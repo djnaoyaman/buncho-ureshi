@@ -1,0 +1,21 @@
+{
+  "baseCommit": "81df293dd6627ed2ae5508fd39765c2f044bca67",
+  "changedSource": {
+    "src/collection-ending-player.js": {
+      "before": "ff15b7ee105b3d6a645e4a3e23d5bc4904d6a1a205c32da085d4c92deaf55fe9",
+      "after": "5e9261f4125b23ec4ff3ea72d83418b4413416740dd36c2ba78a628b65e64473"
+    }
+  },
+  "media": {
+    "public/game-endings/friendship-oriental-greenfinch-cc-by-sa.mp4": "539a914d25f9b140a602e05152d140f298da3131a20691f28af80cb23990fd7e",
+    "public/game-endings/friendship-oriental-greenfinch-card-logo09.webp": "50dd41d83439a141a9bced7f8adc9dc80163d90d8a07b3668b06b8c54a7a8073"
+  },
+  "revert": {
+    "src/collection-ending-player.js": [
+      {
+        "before": "",
+        "after": " 'oriental-greenfinch':Object.freeze({\n  bird:'カワラヒワ',title:'カワラヒワと なかよしになった記念',file:'friendship-oriental-greenfinch-cc-by-sa.mp4',\n  independentTitleCard:'friendship-oriental-greenfinch-card-logo09.webp',\n  copy:'水しぶき。ひらいた羽に、黄色のひとすじ。',\n  source:'https://commons.wikimedia.org/wiki/File:Carduelis_sinica_bathing_and_flying_x40_slowmotion.webm',sourceTitle:'Carduelis sinica bathing and flying x40 slowmotion',\n  license:'https://creativecommons.org/licenses/by-sa/4.0/',licenseLabel:'CC BY-SA 4.0',creator:'Phonon.b',\n  place:'日本・東海地方（2020年の記録）',\n  edit:'40倍のスローモーション原版を約16倍のゆっくりした映像に調整し、縦画面に切り出した15秒の実写です。映像部分は CC BY-SA 4.0、ゲームのタイトルカードは別の作品です。'\n }),\n"
+      }
+    ]
+  }
+}

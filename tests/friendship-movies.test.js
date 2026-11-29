@@ -205,3 +205,18 @@ test('アトリ credits its archive film and keeps the Logo09 card separate',()=
  for(const [file,sha] of Object.entries({"public/game-endings/friendship-brambling-cc-by-sa.mp4": "37687bc34d52b4b3228fcfb86cfad7ad9bd65807f74abbab327226e5c8de88c8", "public/game-endings/friendship-brambling-card-logo09.webp": "7674e5eaffc7b14e6193cfcea426bdf088530e128c49687a6dc961afe0657b13"}))
   assert.equal(createHash('sha256').update(readFileSync(new URL('../'+file,import.meta.url))).digest('hex'),sha);
 });
+
+test('カワラヒワ unlocks its separate Logo09 card and credited 15-second real footage',()=>{
+ const id='oriental-greenfinch',w=fixture(99,id);
+ assert.deepEqual(unlockedFriendshipMovies(w),[]);
+ assert.equal(encounterSystem.pet(w,id,1,{worldId:w.worldId,revision:w.revision}).changed,true);
+ assert.deepEqual(newlyUnlockedFriendshipMovies([],w.worldId,w),[id]);
+ const html=renderFriendshipMovieCard(w,id);
+ assert.match(html,/Carduelis_sinica_bathing_and_flying_x40_slowmotion.*CC BY-SA 4[.]0/);
+ assert.match(html,/Phonon[.]b/);
+ assert.match(html,/約16倍/);
+ assert.match(html,/friendship-oriental-greenfinch-cc-by-sa[.]mp4/);
+ assert.match(renderFriendshipMovieDiary(w),/data-friendship-movie-open="oriental-greenfinch"/);
+ for(const [file,sha] of Object.entries({"public/game-endings/friendship-oriental-greenfinch-cc-by-sa.mp4": "539a914d25f9b140a602e05152d140f298da3131a20691f28af80cb23990fd7e", "public/game-endings/friendship-oriental-greenfinch-card-logo09.webp": "50dd41d83439a141a9bced7f8adc9dc80163d90d8a07b3668b06b8c54a7a8073"}))
+  assert.equal(createHash('sha256').update(readFileSync(new URL('../'+file,import.meta.url))).digest('hex'),sha);
+});
