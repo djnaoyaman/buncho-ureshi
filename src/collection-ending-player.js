@@ -97,6 +97,15 @@ const FRIENDSHIP_MOVIES=Object.freeze({
   place:'カナダ・ケベック州カップ・トゥルマント（2013年2月4日）',
   edit:'原速の15.05〜30.05秒を縦画面に収め、音声を除いています。映像部分は CC BY-SA 3.0 です。ゲームのタイトルカードは別の作品です。'
  }),
+ 'oriental-greenfinch':Object.freeze({
+  bird:'カワラヒワ',title:'カワラヒワと なかよしになった記念',file:'friendship-oriental-greenfinch-cc-by-sa.mp4',
+  independentTitleCard:'friendship-oriental-greenfinch-card-logo09.webp',
+  copy:'水しぶき。ひらいた羽に、黄色のひとすじ。',
+  source:'https://commons.wikimedia.org/wiki/File:Carduelis_sinica_bathing_and_flying_x40_slowmotion.webm',sourceTitle:'Carduelis sinica bathing and flying x40 slowmotion',
+  license:'https://creativecommons.org/licenses/by-sa/4.0/',licenseLabel:'CC BY-SA 4.0',creator:'Phonon.b',
+  place:'日本・東海地方（2020年の記録）',
+  edit:'40倍のスローモーション原版を約16倍のゆっくりした映像に調整し、縦画面に切り出した15秒の実写です。映像部分は CC BY-SA 4.0、ゲームのタイトルカードは別の作品です。'
+ }),
  'brambling':Object.freeze({
   bird:'アトリ',title:'アトリと なかよしになった記念',file:'friendship-brambling-cc-by-sa.mp4',
   independentTitleCard:'friendship-brambling-card-logo09.webp',
