@@ -16,7 +16,7 @@ function whiteFrames(document,source){
 }
 let serial=0;
 const reset='display:block;position:absolute;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;pointer-events:none;max-width:none;';
-export function createActorFlight(sprite,color){
+export function createActorFlight(sprite,color,{poseSelector='.garden-bird-pose-window'}={}){
  const document=sprite.ownerDocument,container=document.createElement('span');
  container.className='garden-actor-flight';container.setAttribute('aria-hidden','true');
  container.style.cssText=reset+'left:-26.470588%;top:-8%;width:152.941176%;height:120%;transform-origin:52.615385% 87.916667%;visibility:hidden;';
@@ -71,7 +71,7 @@ export function createActorFlight(sprite,color){
   }
   const air=ready&&a.state==='fly'&&a.height>.002&&(!whiteSet||flightMode!=='pending');
   container.style.visibility=air?'visible':'hidden';
-  const pose=sprite.querySelector('.garden-bird-pose-window');
+  const pose=sprite.querySelector(poseSelector);
   pose.style.visibility=air?'hidden':'visible';pose.toggleAttribute('data-terrain-flight-active',air);
   if(whiteSet){whiteImage.style.visibility=air&&flightMode==='ready'?'visible':'hidden';whiteFallback.style.visibility=air&&flightMode==='fallback'?'visible':'hidden';}
   if(!air)return;

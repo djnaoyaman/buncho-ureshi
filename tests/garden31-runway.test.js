@@ -29,6 +29,12 @@ const redpoll=JSON.parse(read('docs/qa/friendship-movie-common-redpoll-scope.jso
 const avadavat=JSON.parse(read('docs/qa/friendship-movie-red-avadavat-scope.json'));
 const newFriendship=JSON.parse(read('docs/qa/garden-friendship-movie-gouldian-crossbill-scope.json'));
 const friendScale=JSON.parse(read('docs/qa/friend-cage-scale-scope.json'));
+const homeAutonomy=JSON.parse(read('docs/qa/home-autonomy-scope.json'));
+function afterHomeAutonomy(file,prior){
+ const change=homeAutonomy.changedSource[file];
+ if(change)assert.equal(change.before,prior,file);
+ return change?.after??prior;
+}
 function afterFriendScale(file,prior){
  const change=friendScale.changedSource[file];
  if(change)assert.equal(change.before,prior,file);
@@ -49,7 +55,7 @@ function afterEvening(file,prior){
  const afterBrambling=bramblingChange?.after??afterPine;
  const greenfinchChange=greenfinch.changedSource[file];
  if(greenfinchChange)assert.equal(greenfinchChange.before,afterBrambling,file);
- return greenfinchChange?.after??afterBrambling;
+ return afterHomeAutonomy(file,greenfinchChange?.after??afterBrambling);
 }
 function afterFriendshipMovie(file,prior){
  const change=friendshipFilm.changedSource[file];
@@ -456,4 +462,15 @@ test('independent title card extends only the reviewed ending player and stylesh
   }
   assert.equal(hash(source),evening.changedSource[file].before,file);
  }
+});
+
+test('home autonomy touches only the self-home controller and the compatible wing renderer',()=>{
+ assert.equal(homeAutonomy.home,'field-home');
+ assert.deepEqual(Object.keys(homeAutonomy.changedSource),['src/game.js','src/garden-actor-flight.js']);
+ assert.deepEqual(Object.keys(homeAutonomy.newSource),['src/home-autonomy.js','src/home-autonomy-plan.js']);
+ for(const [file,digest] of Object.entries(homeAutonomy.changedSource)){
+  assert.notEqual(digest.before,digest.after,file);
+  assert.equal(hash(read(file)),digest.after,file);
+ }
+ for(const [file,digest] of Object.entries(homeAutonomy.newSource))assert.equal(hash(read(file)),digest,file);
 });
