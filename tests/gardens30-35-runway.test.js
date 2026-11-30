@@ -13,8 +13,9 @@ const raptorCapacity=JSON.parse(read('docs/qa/garden-raptor-capacity-scope.json'
 const journey=JSON.parse(read('docs/qa/garden-home-journey-scope.json'));
 const friendshipFilm=JSON.parse(read('docs/qa/garden-friendship-movie-scope.json'));
 const friendScale=JSON.parse(read('docs/qa/friend-cage-scale-scope.json'));
+const firstCare=JSON.parse(read('docs/qa/first-care-guide-scope.json'));
 function afterNewerPresentation(file,prior){
- for(const release of [journey,friendshipFilm,friendScale]){
+ for(const release of [journey,friendshipFilm,friendScale,firstCare]){
   const change=release.changedSource[file];
   if(change){assert.equal(change.before,prior,file);prior=change.after;}
  }
