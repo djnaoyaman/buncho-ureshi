@@ -50,6 +50,11 @@ for(const [width,height] of [[375,667],[430,932]])test(`first touch returns the 
    expect((await room.boundingBox()).x).toBeCloseTo(shifted.x,0);
   }
  }
+ // Reproduce a missing compatibility click deterministically. The real
+ // touchscreen event still reaches the actual, visible button.
+ await page.evaluate(()=>document.addEventListener('click',event=>{
+  if(event.target.closest?.('[data-home-camera-reset]')){event.preventDefault();event.stopImmediatePropagation();}
+ },{capture:true,once:true}));
  await reset.tap();
  await expect(reset).toBeHidden();await expect(sheet).toHaveCount(0);
  expect((await room.boundingBox()).x).toBeCloseTo(start.x,0);
