@@ -1,9 +1,9 @@
 {
-  "base": "4f763c38c6211e22dd5555e10c5b0a1c5858bfc8",
+  "base": "a64f5b06ebc8c794b04b22e1f39b1572fbbf3c51",
   "tests": [
-    "tests/browser/home-camera.spec.js",
-    "tests/browser/home-reset-touch.spec.js",
-    "tests/browser/first-care-guide.spec.js"
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/help-guide.spec.js",
+    "tests/browser/care-practice.spec.js"
   ],
-  "reason": "Refine only the own-home return button touch after panning, preserving native mouse/keyboard, visible nest and first-care flow."
+  "reason": "Verify repeatable tutorial via Help at phone widths with exact save preservation and original first-play flow."
 }

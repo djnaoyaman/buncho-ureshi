@@ -1,0 +1,17 @@
+{
+  "baseCommit": "a64f5b06ebc8c794b04b22e1f39b1572fbbf3c51",
+  "changedSource": {
+    "src/game.js": {
+      "before": "68b9fe575006dfc7f4b1f746a92b6c7bf60bddd8982ad51ee17d40e513ca3812",
+      "after": "89fc5b1fcab25b8ac302de74b455d7af92fac684df9b295b16d1c1a174238a8d"
+    },
+    "src/game-help.js": {
+      "before": "6cf12d3fcbb56797531a18a43fd7e862273b9f84b8bdb916849f93526dfabcbf",
+      "after": "f7e7d20c1d930a511b2bc3de60dc84b94a89673c2938095c236edcf5655a1738"
+    },
+    "src/game-help-guide.css": {
+      "before": "8dfe447eedd664108039e9187cea8529026b80a78ddebb5487368110328b645c",
+      "after": "89c91399f1213773d7e8aabcd67a973da1d814b9ee1f8e26ffb4e197f188e091"
+    }
+  }
+}

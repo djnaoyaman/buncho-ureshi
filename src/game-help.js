@@ -1,10 +1,40 @@
 // Authored help only. User input must never be passed through this markup helper.
 const ruby = text => text.replace(/([一-龠々]+)\{([^{}]+)\}/g, '<ruby>$1<rt aria-hidden="true">$2</rt></ruby>');
 
-export function renderGameHelp({holidayCoverageKnown = true} = {}) {
+const practice = [
+ ['ようすを みる','エドを タップすると、お世話{せわ}の がめんが ひらくよ。','bird','エドを タップ'],
+ ['おなかを みる','おなかが すいていたら「ごはん」を 押{お}そう。','food','ごはん'],
+ ['なまえを よぶ','おなかが いっぱいの ときは、ごはんは いらないよ。なまえを よんでみよう。','call','なまえを よぶ'],
+ ['おせわが できたね','また ためしたい ときは、いつでも ここに もどってきてね。','restart','もういちど']
+];
+
+export function nextCarePractice(step,action){
+ if(action==='start')return 0;
+ if(action==='exit')return null;
+ if(practice[step]?.[2]!==action)return step;
+ return action==='restart'?0:step+1;
+}
+
+export function renderCarePractice(step){
+ const item=practice[step];
+ if(!item)return '';
+ const [title,copy,action,label]=item;
+ const bird='<img src="./game-art/white.webp" alt="" width="1176" height="1364">';
+ return ruby(`<section class="game-help game-help-practice" data-care-practice-screen="${step}" aria-labelledby="care-practice-title">
+ <p class="game-help-practice-kicker">おせわの れんしゅう · ${Math.min(step+1,3)} / 3</p>
+ <h3 id="care-practice-title">${title}</h3>
+ <p>${copy}</p>
+ <div class="game-help-practice-scene">${step===0?`<button type="button" class="game-help-practice-bird" data-care-practice="bird">${bird}<span>${label}</span></button>`:bird}${step>0?`<p class="game-help-practice-status">${step===1?'おなか：すいている':step===2?'おなか：いっぱい':'エド：ぴっ！'}</p>`:''}</div>
+ <div class="game-help-practice-actions">${step===0?'':`<button type="button" class="game-help-practice-main" data-care-practice="${action}">${label}</button>`}<button type="button" data-care-practice="exit">あそびかたへ もどる</button></div>
+ <p class="game-help-practice-note">これは れんしゅうだよ。いつもの おうちの 記録{きろく}は かわらないよ。</p>
+ </section>`);
+}
+
+export function renderGameHelp({holidayCoverageKnown = true, carePractice = false} = {}) {
   return ruby(`<section class="game-help game-help-guide">
 <h3>ようこそ、おもちの文鳥{ぶんちょう}ぐらしへ</h3>
 <p>文鳥{ぶんちょう}たちといっしょに、鳥{とり}たちのくらしを楽{たの}しもう。</p>
+${carePractice?'<div class="game-help-practice-entry"><strong>おせわの チュートリアル</strong><p>エドと 3つの おせわを ためしてみよう。なんどでも できるよ。</p><button type="button" class="game-help-practice-main" data-care-practice="start">れんしゅうを はじめる</button></div>':''}
 <p class="game-help-guide-intro">すきなところから、のぞいてね。</p>
 <ol class="game-help-guide-map" role="list" aria-label="5つのあそびかた">
 <li class="game-help-guide-stop"><details class="game-help-guide-card" data-game-details="help-guide-step-1"><summary><span class="game-help-guide-label"><span class="game-help-guide-number">01</span><span>ながめる</span></span><span class="game-help-guide-caption">のんびりした姿{すがた}をみよう</span></summary><div class="game-help-guide-explanation"><h4>まずは、ながめよう。</h4><p>鳥{とり}たちは、えだや巣{す}でのんびりしたり、ごはんを食{た}べたり、水{みず}あびをしたりするよ。</p></div></details><svg class="game-help-guide-curve" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M 30 0 C 30 20, 70 20, 70 40" /></svg></li>
