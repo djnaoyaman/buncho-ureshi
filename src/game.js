@@ -189,6 +189,32 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     room.style.setProperty('--home-camera-delta',`${homeCropOffset(camera,homePan)-camera.left}px`);
     const reset=root.querySelector('[data-home-camera-reset]');if(reset){reset.hidden=homePan==null;reset.dataset.current=String(homePan!=null);}
   }
+  // After a touch pan, a browser can omit the compatibility click for the
+  // next tap. Reset on a confirmed single touch; keep native keyboard/mouse.
+  let resetTouch=null;
+  const currentHomeReset=button=>world.field.place==='home'&&activeHome()&&
+    button?.isConnected&&!button.hidden&&button===root.querySelector('[data-home-camera-reset]');
+  const resetTouchDistance=(t,start)=>Math.hypot(t.clientX-start.x,t.clientY-start.y);
+  function startResetTouch(ev){
+    resetTouch=null;
+    const button=ev.target.closest?.('[data-home-camera-reset]');
+    if(ev.touches.length!==1||!currentHomeReset(button))return;
+    const t=ev.touches[0];resetTouch={button,scene:cameraScene(),id:t.identifier,x:t.clientX,y:t.clientY};
+  }
+  function moveResetTouch(ev){
+    const t=ev.touches[0];
+    if(resetTouch&&(ev.touches.length!==1||t.identifier!==resetTouch.id||resetTouchDistance(t,resetTouch)>10))resetTouch=null;
+  }
+  function cancelResetTouch(){resetTouch=null;}
+  function endResetTouch(ev){
+    const start=resetTouch;cancelResetTouch();
+    if(!start||!currentHomeReset(start.button)||start.scene!==cameraScene()||ev.touches.length||ev.changedTouches.length!==1||!ev.cancelable)return;
+    const t=ev.changedTouches[0],hit=root.ownerDocument.elementFromPoint(t.clientX,t.clientY);
+    if(t.identifier!==start.id||resetTouchDistance(t,start)>10||!start.button.contains(hit))return;
+    ev.preventDefault();noteInteraction();liveHomeCamera(null);
+  }
+  const resetTouchBindings=[['touchstart',startResetTouch,{passive:true}],['touchmove',moveResetTouch,{passive:true}],
+    ['touchend',endResetTouch,{passive:false}],['touchcancel',cancelResetTouch,{passive:true}]];
   function moveHomeCamera(ev){
     const g=homePointer;if(!g||g.id!==ev.pointerId)return;
     if(!g.room.isConnected||!activeHome()||g.scene!==cameraScene()){homePointer=null;return;}
@@ -215,7 +241,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     else rub.target.removeAttribute('data-rubbing');
   }
   function lostCareRub(ev){if(careRub?.id===ev.pointerId)clearCareRub();}
-  function blurCareRub(){clearCareRub();pressedPointers.clear();birdSwipe=null;homePointer=null;}
+  function blurCareRub(){cancelResetTouch();clearCareRub();pressedPointers.clear();birdSwipe=null;homePointer=null;}
   function careRubKey(ev){if(ev.target.closest?.('[data-care-rub]')&&['Enter',' '].includes(ev.key)&&ev.repeat)ev.preventDefault();}
 
   const pointerStart=ev=>{
@@ -1327,6 +1353,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     (control&&!control.disabled?control:root.querySelector('[data-rel-map]'))?.focus({preventScroll:true});
   });
   for(const type of ['click','keydown','input'])root.addEventListener(type,noteInteraction,true);
+  for(const [type,handler,options] of resetTouchBindings)root.addEventListener(type,handler,options);
   root.addEventListener('cancel',sheetCancel,true);root.addEventListener('keydown',menuKeydown);root.addEventListener('click',click);root.addEventListener('submit',submit);root.addEventListener('change',change);root.addEventListener('input',rememberDraft);root.addEventListener('pointerdown',pointerStart);root.addEventListener('dragstart',preventHomeNativeDrag,true);root.addEventListener('keydown',careRubKey);root.addEventListener('lostpointercapture',lostCareRub);root.ownerDocument.defaultView.addEventListener('blur',blurCareRub);document.addEventListener('pointermove',moveCareRub,{passive:false});document.addEventListener('pointermove',moveHomeCamera,{passive:false});document.addEventListener('pointerup',pointerEnd);document.addEventListener('pointercancel',pointerEnd);
   if(globalThis.BroadcastChannel){channel=new BroadcastChannel('buncho-garden-updates');channel.onmessage=()=>poll();}
   let awayReturnRequest=null;
@@ -1397,6 +1424,6 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const poseTimer=setInterval(updatePoses,600);
   root.ownerDocument.defaultView.addEventListener('resize',resizeFamily);
   document.addEventListener('visibilitychange',holdPoses);document.addEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.addEventListener?.('change',holdPoses);poseLayout?.addEventListener?.('change',reframePoses);compactLayout?.addEventListener?.('change',reframeCompact);
-  return ()=>{homeAutonomy.destroy();endingPlayer?.destroy();document.removeEventListener('visibilitychange',observeVisibility);root.ownerDocument.defaultView.removeEventListener('pagehide',rememberPresence);root.ownerDocument.defaultView.removeEventListener('pageshow',observePageShow);pendingGachaAudio?.close()?.catch(()=>{});drawMotion?.destroy();feedbackTimer.destroy();raptorController.destroy();raptorReturnPrompt.destroy();captionObserver.disconnect();const resultDialog=root.querySelector('.game-draw-result');if(resultDialog?.open)resultDialog.close();resultDialog?.remove();closeAdoptionDialog(false);closeIndependenceDialog(false);closeSuccessorDialog(false);encounterController?.destroy();encounterController=null;encounterRoot=null;document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:null,worldId:world.worldId}}));closeResetDialog(false);document.removeEventListener('buncho-world-action',worldAction);disposeRelations();root.ownerDocument.defaultView.removeEventListener('storage',syncCarePreference);document.removeEventListener('click',unlockCareCapture,true);root.ownerDocument.defaultView.removeEventListener('pagehide',cancelCareEffects);root.ownerDocument.defaultView.removeEventListener('pagehide',suspendAtmosphere);alive=false;importRequest++;soundRequest++;cancelCareEffects();audio.close();clearInterval(timer);clearInterval(poseTimer);root.ownerDocument.defaultView.removeEventListener('resize',resizeFamily);document.removeEventListener('visibilitychange',holdPoses);document.removeEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.removeEventListener?.('change',holdPoses);poseLayout?.removeEventListener?.('change',reframePoses);compactLayout?.removeEventListener?.('change',reframeCompact);channel?.close();store.close();root.querySelector('.game-bird-sheet')?.close();for(const type of ['click','keydown','input'])root.removeEventListener(type,noteInteraction,true);root.removeEventListener('cancel',sheetCancel,true);root.removeEventListener('keydown',menuKeydown);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);root.removeEventListener('input',rememberDraft);root.removeEventListener('pointerdown',pointerStart);root.removeEventListener('dragstart',preventHomeNativeDrag,true);root.removeEventListener('keydown',careRubKey);root.removeEventListener('lostpointercapture',lostCareRub);root.ownerDocument.defaultView.removeEventListener('blur',blurCareRub);document.removeEventListener('pointermove',moveCareRub);document.removeEventListener('pointermove',moveHomeCamera);document.removeEventListener('pointerup',pointerEnd);document.removeEventListener('pointercancel',pointerEnd);clearTimeout(releaseTimer);pressedPointers.clear();drafts.clear();};
+  return ()=>{cancelResetTouch();for(const [type,handler] of resetTouchBindings)root.removeEventListener(type,handler);homeAutonomy.destroy();endingPlayer?.destroy();document.removeEventListener('visibilitychange',observeVisibility);root.ownerDocument.defaultView.removeEventListener('pagehide',rememberPresence);root.ownerDocument.defaultView.removeEventListener('pageshow',observePageShow);pendingGachaAudio?.close()?.catch(()=>{});drawMotion?.destroy();feedbackTimer.destroy();raptorController.destroy();raptorReturnPrompt.destroy();captionObserver.disconnect();const resultDialog=root.querySelector('.game-draw-result');if(resultDialog?.open)resultDialog.close();resultDialog?.remove();closeAdoptionDialog(false);closeIndependenceDialog(false);closeSuccessorDialog(false);encounterController?.destroy();encounterController=null;encounterRoot=null;document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:null,worldId:world.worldId}}));closeResetDialog(false);document.removeEventListener('buncho-world-action',worldAction);disposeRelations();root.ownerDocument.defaultView.removeEventListener('storage',syncCarePreference);document.removeEventListener('click',unlockCareCapture,true);root.ownerDocument.defaultView.removeEventListener('pagehide',cancelCareEffects);root.ownerDocument.defaultView.removeEventListener('pagehide',suspendAtmosphere);alive=false;importRequest++;soundRequest++;cancelCareEffects();audio.close();clearInterval(timer);clearInterval(poseTimer);root.ownerDocument.defaultView.removeEventListener('resize',resizeFamily);document.removeEventListener('visibilitychange',holdPoses);document.removeEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.removeEventListener?.('change',holdPoses);poseLayout?.removeEventListener?.('change',reframePoses);compactLayout?.removeEventListener?.('change',reframeCompact);channel?.close();store.close();root.querySelector('.game-bird-sheet')?.close();for(const type of ['click','keydown','input'])root.removeEventListener(type,noteInteraction,true);root.removeEventListener('cancel',sheetCancel,true);root.removeEventListener('keydown',menuKeydown);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);root.removeEventListener('input',rememberDraft);root.removeEventListener('pointerdown',pointerStart);root.removeEventListener('dragstart',preventHomeNativeDrag,true);root.removeEventListener('keydown',careRubKey);root.removeEventListener('lostpointercapture',lostCareRub);root.ownerDocument.defaultView.removeEventListener('blur',blurCareRub);document.removeEventListener('pointermove',moveCareRub);document.removeEventListener('pointermove',moveHomeCamera);document.removeEventListener('pointerup',pointerEnd);document.removeEventListener('pointercancel',pointerEnd);clearTimeout(releaseTimer);pressedPointers.clear();drafts.clear();};
 }
 
