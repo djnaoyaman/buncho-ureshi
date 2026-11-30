@@ -23,7 +23,11 @@ const icon = token => token==='garden'||token==='home'?mini(token):
  `<svg class="care-learn-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[token]}"/></svg>`;
 const button=(action,label,{main=false,glyph=''}={})=>`<button type="button" class="care-learn-button${main?' game-help-practice-main':''}" data-care-practice="${action}">${glyph?icon(glyph):''}<span>${label}</span>${main?'<span class="care-learn-arrow" aria-hidden="true">→</span>':''}</button>`;
 const tile= (item,i) => `<li><button type="button" data-care-practice="go-${i+1}"><span class="care-learn-tile-number">${String(i+1).padStart(2,'0')}</span>${icon(item.icon)}<span>${item.short}</span></button></li>`;
-const landscape=(kind,content)=>`<div class="care-learn-scene is-${kind}">${content}</div>`;
+const landscapes={home:['field-home-wide.webp',1600,1000],garden:['gardens35/bird-garden-01.webp',941,1672]};
+const landscape=(kind,content)=>{
+ const [file,width,height]=landscapes[kind];
+ return `<div class="care-learn-scene is-${kind}"><img class="care-learn-backdrop" src="./game-art/${file}" width="${width}" height="${height}" alt="" draggable="false">${content}</div>`;
+};
 const gauge=(name,n)=>`<div class="care-learn-gauge"><span>${name}</span><output>${n} / 100</output><meter aria-label="${name}" min="0" max="100" value="${n}">${n} / 100</meter></div>`;
 function careBoard(food,energy,action){
  return `<div class="care-learn-board"><div class="care-learn-gauges">${gauge('おなか',food)}${gauge('元気',energy)}</div>
