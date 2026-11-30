@@ -1,9 +1,9 @@
 {
-  "base": "8c31233c818d460855c2615e5c2c24159afa0ab0",
+  "base": "4f763c38c6211e22dd5555e10c5b0a1c5858bfc8",
   "tests": [
-    "tests/browser/first-care-guide.spec.js",
-    "tests/browser/home-autonomy.spec.js",
-    "tests/browser/home-care-response.spec.js"
+    "tests/browser/home-camera.spec.js",
+    "tests/browser/home-reset-touch.spec.js",
+    "tests/browser/first-care-guide.spec.js"
   ],
-  "reason": "新規セーブと既存セーブを実際の起動経路で区別。初回のエド・中断と再開・満腹時の声かけ・任意の見直し・既存のお世話と自宅の動作を確認。"
+  "reason": "Refine only the own-home return button touch after panning, preserving native mouse/keyboard, visible nest and first-care flow."
 }
