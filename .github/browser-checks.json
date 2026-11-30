@@ -1,11 +1,9 @@
 {
-  "base": "ddee0a85865a1a188ff76585747fc49efe3b3097",
+  "base": "8c31233c818d460855c2615e5c2c24159afa0ab0",
   "tests": [
+    "tests/browser/first-care-guide.spec.js",
     "tests/browser/home-autonomy.spec.js",
-    "tests/browser/home-atmosphere-motion.spec.js",
-    "tests/browser/home-camera.spec.js",
-    "tests/browser/garden-home-journey.spec.js",
-    "tests/browser/flight-integrity.spec.js"
+    "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "自宅の一かごに限り、既存の足場を使う自発行動を追加。Chrome/WebKitで小跳び、翼表示、着地、複数羽のタップ、保存不変、動きの軽減、既存のカメラと帰宅を検査。"
+  "reason": "新規セーブと既存セーブを実際の起動経路で区別。初回のエド・中断と再開・満腹時の声かけ・任意の見直し・既存のお世話と自宅の動作を確認。"
 }

@@ -29,6 +29,7 @@ import {renderConsultationLetter} from './consultation-letter.js';
 import { renderDiaryPaper } from './diary-paper.js';
 import { LIFE_MENU_ITEMS, renderLifeMenuIcon } from './life-menu-icons.js';
 import {renderGameHelp} from './game-help.js';
+import {createFirstCareGuide,firstCareGuideMarkup} from './first-care-guide.js';
 import { createFeedbackTimer } from './game-feedback.js';
 import {mountGardenRaptors} from './garden-raptor-controller.js';
 import {renderRaptorNotice,updateRaptorNotice} from './garden-raptor-ui.js';
@@ -139,8 +140,21 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(!error)for(const node of root.querySelectorAll('.game-message,.game-overlay-message,.game-sheet-message,.game-name-feedback')){node.textContent='';node.hidden=true;}
   });
   function setMessage(text,options){message=text||'';feedbackTimer.set(message,options);}
-  try { store=await openGameStore();world=await store.transact(w=>{advanceObservedWorld(w,Date.now(),{returning:true});syncCollectionEndings(w);const desired=explicitSound??true;if(w.settings.careSound!==desired){w.settings.careSound=desired;bumpRevision(w);}return w;}); } catch(e){store?.close();if(!root.isConnected)return()=>{};root.innerHTML=`<div role="alert"><h2>保存を開けませんでした</h2><p>${escape(e.message)}</p><p>いまの保存は削除していません。ほかのタブを閉じて、再読み込みしてください。</p></div>`;return()=>{};}
+  let newSave=false;
+  try { store=await openGameStore();world=await store.transact((w,meta)=>{newSave=meta?.created===true;advanceObservedWorld(w,Date.now(),{returning:true});syncCollectionEndings(w);const desired=explicitSound??true;if(w.settings.careSound!==desired){w.settings.careSound=desired;bumpRevision(w);}return w;}); } catch(e){store?.close();if(!root.isConnected)return()=>{};root.innerHTML=`<div role="alert"><h2>保存を開けませんでした</h2><p>${escape(e.message)}</p><p>いまの保存は削除していません。ほかのタブを閉じて、再読み込みしてください。</p></div>`;return()=>{};}
   if(!alive||!root.isConnected){store.close();return()=>{};}
+  let guideStorage;try{guideStorage=root.ownerDocument.defaultView.localStorage;}catch{}
+  let guideWorldId=world.worldId,firstGuide=createFirstCareGuide({storage:guideStorage,worldId:guideWorldId,newSave});
+  function firstCareText(inSheet){
+    if(panel!=='garden'||world.field.place!=='home'||sheetOpen!==inSheet||(!inSheet&&welcomeViewKey()))return '';
+    const bird=getProtagonistBird(world);
+    if(!bird||!isAlive(world,bird)||(inSheet&&selected!==bird.id))return '';
+    return firstCareGuideMarkup({step:firstGuide.step,name:bird.name||'この子',sheetOpen:inSheet,
+      food:getFullness(world,bird.id)<90});
+  }
+  function firstCareEarned(birdId){
+    if(sheetOpen&&panel==='garden'&&world.field.place==='home'&&birdId===getProtagonistId(world))firstGuide.complete();
+  }
   const gardenAnalytics=createGardenAnalytics();
   selected=getProtagonistId(world);
   if(world.encounters.raptor?.active)panel='outdoors';
@@ -536,9 +550,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   }
   function birdSheet(){
     const b=chosen();
-    return `<header class="game-sheet-heading"><div>${carePortrait(b)}<div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${ACTIONS[b.action.kind]}</p></div></div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="文鳥の操作をとじる">とじる</button></header>${birdSwitchControls()}${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${renderLifeSummary(world,b)}<button id="game-sheet-health" type="button" data-game-panel="${isAlive(world,b)?'health':'memorial'}">${isAlive(world,b)?'健康・病院・お留守番':'思い出の庭へ'}</button>${careControls(b)}${friendGoodbye(b)}${lastReply&&replyBird===b.id?`<p class="game-reply" role="status">${escape(lastReply)}</p>`:''}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>もっと話す</summary>${talkControls(b)}</details><footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
+    return `<header class="game-sheet-heading"><div>${carePortrait(b)}<div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${ACTIONS[b.action.kind]}</p></div></div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="文鳥の操作をとじる">とじる</button></header>${firstCareText(true)}${birdSwitchControls()}${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${renderLifeSummary(world,b)}<button id="game-sheet-health" type="button" data-game-panel="${isAlive(world,b)?'health':'memorial'}">${isAlive(world,b)?'健康・病院・お留守番':'思い出の庭へ'}</button>${careControls(b)}${friendGoodbye(b)}${lastReply&&replyBird===b.id?`<p class="game-reply" role="status">${escape(lastReply)}</p>`:''}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>もっと話す</summary>${talkControls(b)}</details><footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
   }
-  function openBirdSheet(birdId){fieldViewRequest++;cancelCareEffects();selected=birdId;sheetOpen=true;sheetReturn={birdId,worldId:world.worldId};lastReply='';setMessage('');render();}
+  function openBirdSheet(birdId){if(panel==='garden'&&world.field.place==='home'&&birdId===getProtagonistId(world))firstGuide.observe();fieldViewRequest++;cancelCareEffects();selected=birdId;sheetOpen=true;sheetReturn={birdId,worldId:world.worldId};lastReply='';setMessage('');render();}
   function closeBirdSheet(restore=true){
     const back=sheetReturn;sheetOpen=false;cancelCareEffects();root.querySelector('.game-panel-overlay')?.close();root.querySelector('.game-bird-sheet')?.close();
     render();if(restore&&back?.worldId===world.worldId){
@@ -835,8 +849,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     return `<section class="game-roster-catalog"><h3>みんなの名簿</h3><p class="game-roster-intro">名前を押すと、その子の紹介へ。</p>${['resident','visitor','departed'].map(group).join('')}<aside class="game-roster-note">${current?portrait(current):''}<p>少しずつ、にぎやかに。<br>名前も、家族も、<br>ここに残っていきます。</p></aside><details class="game-roster-capacity" data-game-details="roster-capacity"><summary>人数と名簿のしくみ</summary><p>家族は6羽、お友達の来訪は文鳥もほかの鳥も合わせて6羽まで。以前から7〜10羽の家族がいるおうちは、そのまま暮らせます。名簿は128羽まで残します。お迎え・誕生は家族6羽を上限に、新規来訪は名簿に空きがある間楽しめます。</p></details></section>`;
   }
   function settings() {return `<section class="game-settings game-switchbook"><h3 id="game-settings-title" tabindex="-1">暮らしの設定</h3><p class="game-settings-intro">いまの設定が、ひと目で。</p><div data-settings-music></div>${soundControl()}<label class="game-check game-motion-switch game-switch-card"><span class="game-switch-copy"><strong>文鳥の小さな動き</strong><span id="game-motion-state">${world.settings.motion?'動きを表示する':'動きを表示しない'}</span></span><input id="game-motion-switch" type="checkbox" role="switch" aria-label="文鳥の小さな動きを表示" aria-describedby="game-motion-state" data-game-motion ${world.settings.motion?'checked':''}><span class="game-switch-track" aria-hidden="true"></span></label><fieldset class="game-adoption-settings"><legend>友達のお迎え</legend><button id="game-adoption-ask" data-adoption-mode="ask" aria-pressed="${world.settings.adoptionMode==='ask'}"><span class="game-choice-check" aria-hidden="true">${world.settings.adoptionMode==='ask'?'✓':''}</span>そのつど選ぶ</button><button id="game-adoption-auto" data-adoption-mode="auto" aria-pressed="${world.settings.adoptionMode==='auto'}"><span class="game-choice-check" aria-hidden="true">${world.settings.adoptionMode==='auto'?'✓':''}</span>文鳥たちに任せる</button><small>どちらをえらんでも、友だちは遊びに来ます。ひとり立ちした仲間や「また遊ぼう」をえらんだ友だちは、勝手に家族にはなりません。</small></fieldset><details class="game-wallet-details" data-game-details="wallet"><summary>もちものの数</summary><p>Gems：${world.decor.points.toLocaleString('ja-JP')}<br>Gold：${world.economy.gold.toLocaleString('ja-JP')}</p></details><details class="game-settings-management" data-game-details="management"><summary>保存とリセット</summary>${renderPreservationBox()}<button type="button" data-game-action="export-tour-migration">庭めぐり作品の追加前の保存を書き出す</button><button type="button" data-game-action="export-ending-migration">エンディング記録更新前の保存を書き出す</button><button type="button" data-game-action="export-care-migration">お世話ルール更新前の保存を書き出す</button><button type="button" data-game-action="export-away-migration">留守の記録更新前の保存を書き出す</button><button type="button" data-game-action="export-growth-migration">成長更新前の保存を書き出す</button><button type="button" data-game-action="export-household-migration">Gold更新前の保存を書き出す</button><button type="button" data-game-action="export-migration">時刻更新前の保存を書き出す</button></details><p class="game-care-disclosure">この声はゲームのために作った音です。本物のおもちの声ではありません。音をOFFにすると、鳴っている音もすぐに止まります。</p><p class="game-settings-time" data-game-time-state>${world.paused?'時間は、一時停止中':'時間は、のんびり進行中'}</p><button data-game-action="pause">${world.paused?'時間を動かす':'時間を一時停止'}</button><details data-game-details="save-help"><summary>保存と時間のしくみ</summary><section class="kids-guide"><h4>ゲームの時計</h4><p>本当の1分で、ゲームの中では1時間が進みます。本当の24分で、ゲームの1日です。</p><h4>卵から大人になるまで</h4><p>下の時間は、本当の時間です。ゲームの時間を止めている間は数えません。</p><ol class="kids-steps"><li>卵をうんでから約5時間36分で、ひなが生まれる</li><li>生まれてから約11時間12分で、巣から出る</li><li>生まれてから約3.5日で大人になり、子どもを作れるようになる</li></ol><p>ごはんによって、大人になるまでの時間が少し短くなります。くわしくは「ごはん」で見られます。</p><p>前のルールで育っていた子は、そのままの時間で育ちます。卵は12分、ひなは24分、巣を出た若い鳥は48分です。本物の鳥の育ち方や、子どもの育て方とはちがいます。</p></section><section class="kids-guide"><h4>画面を閉じている間</h4><p>年れいと成長は進みます。次に開いたときに、進んだ分がわかります。新しいお客さんは来ません。</p><p>30分以上お休みすると、家族や知っている友だちの様子が日記にとどくことがあります。日本時間で1日1件、最近の7日分までです。</p><p>この日記だけでGems・Goldや仲のよさがふえることはありません。新しく家族やカップルが決まることもありません。ゲームの時間を止めていた間や、このしくみができる前のお休みは、日記に残りません。</p><h4>時間を止めたとき</h4><p>物語の時間は止まります。でも、おなかと元気は、本当の時間でゆっくりへります。</p><h4>久しぶりに遊ぶとき</h4><p>留守にしたことだけで、鳥が亡くなることはありません。もどったときにごはんや病院が必要でも、その時から少なくとも24時間はお世話できます。</p><p><ruby>寿命<rt aria-hidden="true">じゅみょう</rt></ruby>（生きられる長さ）や事故には、別のルールがあります。</p></section><details><summary>保存のくわしいしくみ（大人の方へ）</summary><p>いくつものタブで開いても、保存は順番に行います。同じ時間が2回進まないようにしています。保存の形式は版${SAVE_VERSION}です。</p><p>使えることを確認した古い保存は、名前・家族・日記・Gem・おかざりを残して引きつぎます。新しいお世話の時刻や名前の情報も加えます。古い画面を開いたままなら、読み直してください。まだ使えない新しい版の保存は、書きかえずに止めます。</p></details><p>羽の色はゲームのためにえらんでいます。親の色が子に伝わる、本物の鳥のしくみを再現したものではありません。</p></details>${new URLSearchParams(location.search).get('qa')==='1'?'<details data-game-details="qa"><summary>検証用（通常の遊びには不要）</summary><button data-game-action="qa-step">1000時間を検証する</button><p>世代・家系・上限の確認用です。先に保存を書き出してください。</p></details>':''}</section>`;}
-  function help() {return renderGameHelp({holidayCoverageKnown:!careWindow(world.careSchedule.seenAt).coverageMessage});}
+  function help() {return renderGameHelp({holidayCoverageKnown:!careWindow(world.careSchedule.seenAt).coverageMessage})+(world.field.place==='home'?'<div class="game-first-care-entry"><button type="button" data-first-care="replay">さいしょの おせわを みる</button></div>':'');}
   function render() {
+    if(guideWorldId!==world.worldId){guideWorldId=world.worldId;firstGuide=createFirstCareGuide({storage:guideStorage,worldId:guideWorldId});}
     if(panel!=='family'&&independenceDialogToken)closeIndependenceDialog(false);
     if(successorDialogToken&&panel!==successorDialogToken.panel)closeSuccessorDialog(false);
     // Keep an in-flight stroke attached when an earlier reply/audio timer or
@@ -880,7 +895,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     root.querySelector('.game-app').dataset.worldId=world.worldId;
     root.querySelector('.game-main').inert=panel==='outdoors';
     root.querySelector('.game-app').dataset.careMotion=world.settings.motion&&!world.paused&&document.documentElement.dataset.motion!=='off'&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'on':'off';
-    root.querySelector('.game-main').innerHTML=`<header class="game-heading"><div class="game-status"><span>${day(world.tick)}</span><span>${world.paused?'おやすみ中':'のんびり進行中'}</span><button data-game-action="pause">${world.paused?'つづける':'一時停止'}</button></div></header>${store.mode==='memory'?'<p class="game-warning" role="alert">このブラウザでは端末保存が使えません。いまのタブだけで遊べます。閉じる前に設定から保存ファイルを書き出してください。</p>':''}${panel==='garden'?renderRaptorNotice(world):''}${lifeNotice()}${automaticGift()}${adoptionInvitation()}${welcomeCard()}<p class="game-message ${error?'is-error':''}" role="status">${escape(error||message)}</p><div class="${panel==='garden'?'game-panel':'game-scene-base'}">${garden(panel!=='garden')}</div>${panel==='garden'?sceneCaption():''}`;
+    root.querySelector('.game-main').innerHTML=`<header class="game-heading"><div class="game-status"><span>${day(world.tick)}</span><span>${world.paused?'おやすみ中':'のんびり進行中'}</span><button data-game-action="pause">${world.paused?'つづける':'一時停止'}</button></div></header>${store.mode==='memory'?'<p class="game-warning" role="alert">このブラウザでは端末保存が使えません。いまのタブだけで遊べます。閉じる前に設定から保存ファイルを書き出してください。</p>':''}${panel==='garden'?renderRaptorNotice(world):''}${lifeNotice()}${automaticGift()}${adoptionInvitation()}${welcomeCard()}<p class="game-message ${error?'is-error':''}" role="status">${escape(error||message)}</p><div class="${panel==='garden'?'game-panel':'game-scene-base'}">${garden(panel!=='garden')}</div>${panel==='garden'?sceneCaption():''}${firstCareText(false)}${world.field.place==='home'&&panel==='garden'&&!sheetOpen&&firstGuide.canResume?'<button type="button" class="game-first-care-resume" data-first-care="resume">おせわの つづき</button>':''}`;
     const overlay=root.querySelector('.game-panel-overlay');
     overlay.setAttribute('aria-label','文鳥ぐらしの遊び');
     // Removing the host while replacing the overlay resets nested scroll offsets.
@@ -1019,6 +1034,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       releaseCareIntent(intent);
       if(!committed||!feedback||!current())return;
       if(!feedback.birdId&&feedback.kind!=='clean'&&feedback.message){setMessage(feedback.message);render();return;}
+      if((kind==='feed'&&feedback.changed)||(kind==='pet'&&(feedback.changed||feedback.reason==='full')))firstCareEarned(birdId);
       if(feedback.changed)trackEvent('game_care',{site_area:'game',action:kind});
       careFeedback={...feedback,saved:store.mode!=='memory',worldId:expectedWorldId,revision:world.revision};setMessage('');
       startHomeResponse(feedback,{kind,birdId});
@@ -1181,6 +1197,19 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(button.dataset.birdStep){switchBird(Number(button.dataset.birdStep));return;}
     if(button.dataset.gemCollect){await collectGem(button);return;}
     if(button.hasAttribute('data-care-base')||button.hasAttribute('data-family-care')||button.hasAttribute('data-household-income')||button.hasAttribute('data-auto-gift')||button.hasAttribute('data-gold-buy')){await economyAction(button);return;}
+    if(button.dataset.firstCare){
+      const action=button.dataset.firstCare;
+      if(action==='begin')firstGuide.begin();
+      else if(action==='resume')firstGuide.resume();
+      else if(action==='hide')firstGuide.hide();
+      else if(action==='skip'||action==='finish')firstGuide.dismiss();
+      else if(action==='replay'&&panel==='help'&&world.field.place==='home'){
+        fieldViewRequest++;cancelCareEffects();selected=getProtagonistId(world);sheetOpen=false;panel='garden';if(firstGuide.canResume)firstGuide.resume();else if(!firstGuide.step)firstGuide.replay();
+      }
+      render();
+      const target=sheetOpen?root.querySelector('#game-sheet-close'):root.querySelector(`button[data-game-scene-select][data-bird-id="${getProtagonistId(world)}"]`);
+      target?.focus({preventScroll:true});return;
+    }
     if(button.hasAttribute('data-game-open-menu')){const menu=root.querySelector('.game-secondary-menu');menu.open=!menu.open;if(menu.open)menu.querySelector('button')?.focus({preventScroll:true});return;}
     if(button.hasAttribute('data-game-close-panel')){closePanel({returnHome:button.hasAttribute('data-home-icon')});return;}
     if(button.hasAttribute('data-game-close-bird')){closeBirdSheet();return;}
@@ -1256,7 +1285,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const token=intent.poll?await afterCarePoll(intent,current):intent.token;if(!token)return false;
       const committed=await mutate(w=>{const b=findBird(w,birdId);const reply=talkToBird(w,birdId,text==='名前を呼ぶ'?b.name:text,gestureAt,token);responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false});
       releaseCareIntent(intent);
-      if(committed&&generation===careGeneration&&selected===birdId&&world.worldId===worldId){if(current())startHomeResponse(responseResult,{kind:text==='名前を呼ぶ'?'name':'talk',birdId,contact:!!String(text).trim()});lastReply=answer;replyBird=birdId;render();showGemReward(gemAward,undefined,goldAward);}
+      if(committed&&generation===careGeneration&&selected===birdId&&world.worldId===worldId){if(current()){if(text==='名前を呼ぶ'&&responseResult?.topic&&!responseResult.reason)firstCareEarned(birdId);startHomeResponse(responseResult,{kind:text==='名前を呼ぶ'?'name':'talk',birdId,contact:!!String(text).trim()});}lastReply=answer;replyBird=birdId;render();showGemReward(gemAward,undefined,goldAward);}
       if(committed&&eligible&&careChanged&&careSoundEnabled()){
         const current=()=>alive&&root.isConnected&&generation===careGeneration&&selected===birdId&&world.worldId===worldId&&!document.hidden&&careSoundEnabled()&&Date.now()-gestureAt<=1500;
         if(await unlocked&&current())await audio.chirp(current);

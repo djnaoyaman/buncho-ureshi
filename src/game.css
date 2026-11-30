@@ -2319,3 +2319,34 @@ body[data-world="buncho"] .game-main .game-room[data-field="friend"][data-friend
 /* The visual stays on the artwork scale; enlarge the tap area, not the bird. */
 body[data-world="buncho"] .game-main .game-room[data-field="friend"][data-friend-camera] .game-room-bird:not(.game-nestling){width:var(--bird-width);min-width:0;min-height:0}
 body[data-world="buncho"] .game-main .game-room[data-field="friend"][data-friend-camera] .game-room-bird:not(.game-nestling)::before{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+
+/* A small, optional first-care guide. It doesn't replace the scene or care UI. */
+.game-app .game-first-care,.game-app .game-first-care-resume {
+  position:absolute; z-index:44;
+  top:calc(64px + env(safe-area-inset-top, 0px)); inset-inline-start:12px;
+  box-sizing:border-box; max-width:calc(100% - 24px);
+}
+.game-app .game-first-care {
+  inline-size:min(260px,calc(100% - 24px));
+  padding:12px 14px; color:#384735; background:#fffbef;
+  border:1px solid #d9c9a6; border-radius:16px;
+  box-shadow:0 4px 16px #584e3025; font-size:.9rem; line-height:1.6;
+}
+.game-app .game-first-care strong { display:block; font-size:1rem; }
+.game-app .game-first-care p { margin:.2rem 0 .55rem; }
+.game-app .game-first-care>div { display:flex; flex-wrap:wrap; gap:6px; }
+.game-app .game-first-care button,.game-app .game-first-care-resume,.game-app .game-first-care-entry button {
+  min-height:44px; padding:5px 11px; font:inherit;
+  color:#384735; background:#fbf2db; border:1px solid #d4bea0; border-radius:10px;
+}
+.game-app .game-first-care button:focus-visible,.game-app .game-first-care-resume:focus-visible,.game-app .game-first-care-entry button:focus-visible {
+  outline:2px solid #346443; outline-offset:2px;
+}
+.game-app .game-first-care--sheet {
+  position:static; max-width:100%; inline-size:auto; margin:.45rem 0; box-shadow:none;
+}
+.game-app .game-first-care-entry { margin:1rem 0; }
+@media (max-height:500px) {
+  .game-app .game-first-care,.game-app .game-first-care-resume { top:calc(43px + env(safe-area-inset-top,0px)); }
+  .game-app .game-first-care:not(.game-first-care--sheet) { padding:5px 9px; }
+}

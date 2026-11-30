@@ -171,7 +171,7 @@ export async function openGameStore(platform = globalThis) {
               const exists = request.result !== undefined;
               const current = exists ? readCompatibleWorld(request.result) : createWorld();
               const beforeWorldId = current.worldId, beforeRevision = current.revision, beforeTime = current.lastUpdated, beforeCareTime=current.careSchedule?.seenAt,beforeAway=JSON.stringify(current.away),beforeRules=JSON.stringify(current.careRules);
-              result = validateWorld(fn(current));
+              result = validateWorld(fn(current,{created:!exists}));
               if(exists)preserveMigration(store,request.result);
               // Compare against the raw persisted schema, not the already-migrated object.
               if (!exists || request.result.version !== result.version || request.result.encounters?.version !== result.encounters?.version || result.worldId !== beforeWorldId || result.revision !== beforeRevision || result.lastUpdated !== beforeTime || result.careSchedule?.seenAt !== beforeCareTime || JSON.stringify(result.away)!==beforeAway || JSON.stringify(result.careRules)!==beforeRules) store.put(result, 'current');
@@ -254,7 +254,7 @@ function lockedLocalStore(storage, locks) {
     transact(fn) {
       return locked(() => {
         const raw = storage.getItem(STORAGE_KEY), record = localRecord(raw);
-        const result = validateWorld(fn(record.current));
+        const result = validateWorld(fn(record.current,{created:raw===null}));
         const encoded = record.envelope ? encodeRecord(result, record.backup) : serializeWorld(result);
         preserveLocalMigration(storage,raw);
         if (encoded !== raw) storage.setItem(STORAGE_KEY, encoded);
@@ -266,7 +266,7 @@ function lockedLocalStore(storage, locks) {
 }
 
 function memoryStore() {
-  let world = createWorld(), backup = null, closed = false;
+  let world = createWorld(), backup = null, closed = false, created = false;
   const reset = async (expected, restore = false) => {
     if (closed) throw closedError();
     const result = resetResult(world, expected, backup, restore);
@@ -287,8 +287,8 @@ function memoryStore() {
     async hasResetBackup() { if (closed) throw closedError(); return backup !== null; },
     async transact(fn) {
       if (closed) throw closedError();
-      const result = validateWorld(fn(structuredClone(world)));
-      world = result;
+      const result = validateWorld(fn(structuredClone(world),{created:!created}));
+      world = result;created=true;
       return structuredClone(world);
     },
     close() { closed = true; },

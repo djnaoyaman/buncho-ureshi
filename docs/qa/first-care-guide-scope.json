@@ -1,0 +1,21 @@
+{
+  "baseCommit": "8c31233c818d460855c2615e5c2c24159afa0ab0",
+  "changedSource": {
+    "src/game.js": {
+      "before": "ac0069a2ad0738493db53dcdbd4ad1da72c437dac7d1f0d049fb563cab36abd8",
+      "after": "112bd8040dc3b0c4668ca180358fa276a1f8541ced3407b4d488195230f30e3d"
+    },
+    "src/game.css": {
+      "before": "0340bf232073a9d74352c99b5651a39fbd1d781893ecde9a23f43bd4b1142a8f",
+      "after": "b76def47a9b453f37e0812cd16fc52ce9af0594db5a8e78602a5f0f4b8b3677c"
+    },
+    "src/game-store.js": {
+      "before": "0360e86bbd8e96e393c9900ab78e47fe0d39b2ae85d36fc98587ed21ba03931f",
+      "after": "244a1b402174a4dc1bf1faac4f6677b519b7aa99aee3d88ad7deea144b692318"
+    }
+  },
+  "newSource": {
+    "src/first-care-guide.js": "acaf3a688e2b470e270a06792be4090717e5a10e9472861363b9b963bf97f677"
+  },
+  "cssAppend": "\n/* A small, optional first-care guide. It doesn't replace the scene or care UI. */\n.game-app .game-first-care,.game-app .game-first-care-resume {\n  position:absolute; z-index:44;\n  top:calc(64px + env(safe-area-inset-top, 0px)); inset-inline-start:12px;\n  box-sizing:border-box; max-width:calc(100% - 24px);\n}\n.game-app .game-first-care {\n  inline-size:min(260px,calc(100% - 24px));\n  padding:12px 14px; color:#384735; background:#fffbef;\n  border:1px solid #d9c9a6; border-radius:16px;\n  box-shadow:0 4px 16px #584e3025; font-size:.9rem; line-height:1.6;\n}\n.game-app .game-first-care strong { display:block; font-size:1rem; }\n.game-app .game-first-care p { margin:.2rem 0 .55rem; }\n.game-app .game-first-care>div { display:flex; flex-wrap:wrap; gap:6px; }\n.game-app .game-first-care button,.game-app .game-first-care-resume,.game-app .game-first-care-entry button {\n  min-height:44px; padding:5px 11px; font:inherit;\n  color:#384735; background:#fbf2db; border:1px solid #d4bea0; border-radius:10px;\n}\n.game-app .game-first-care button:focus-visible,.game-app .game-first-care-resume:focus-visible,.game-app .game-first-care-entry button:focus-visible {\n  outline:2px solid #346443; outline-offset:2px;\n}\n.game-app .game-first-care--sheet {\n  position:static; max-width:100%; inline-size:auto; margin:.45rem 0; box-shadow:none;\n}\n.game-app .game-first-care-entry { margin:1rem 0; }\n@media (max-height:500px) {\n  .game-app .game-first-care,.game-app .game-first-care-resume { top:calc(43px + env(safe-area-inset-top,0px)); }\n  .game-app .game-first-care:not(.game-first-care--sheet) { padding:5px 9px; }\n}\n"
+}
