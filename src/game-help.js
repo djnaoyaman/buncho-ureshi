@@ -27,7 +27,7 @@ const landscape=(kind,content)=>`<div class="care-learn-scene is-${kind}">${cont
 const gauge=(name,n)=>`<div class="care-learn-gauge"><span>${name}</span><output>${n} / 100</output><meter aria-label="${name}" min="0" max="100" value="${n}">${n} / 100</meter></div>`;
 function careBoard(food,energy,action){
  return `<div class="care-learn-board"><div class="care-learn-gauges">${gauge('おなか',food)}${gauge('元気',energy)}</div>
- <div class="care-learn-board-actions">${action==='food'?button('food','ごはん',{main:true,glyph:'food'}):'<span class="care-learn-inactive">ごはん</span>'}${action==='call'?button('call','名前{なまえ}を 呼{よ}ぶ',{main:true,glyph:'call'}):'<span class="care-learn-inactive">名前{なまえ}を 呼{よ}ぶ</span>'}</div></div>`;
+ <div class="care-learn-board-actions">${action==='food'?button('food','ごはん',{main:true,glyph:'food'}):'<span class="care-learn-inactive">ごはん</span>'}${action==='call'?button('call','名前{なまえ}を 呼{よ}ぶ',{main:true,glyph:'call'}):'<span class="care-learn-inactive"><span>名前{なまえ}を 呼{よ}ぶ</span></span>'}</div></div>`;
 }
 function exercise(item,done){
  switch(item.key){
@@ -59,7 +59,7 @@ export function renderCarePractice(step){
  const picking=step===PICK_GARDEN, done=step>100&&!picking, position=picking?5:done?step-100:step, item=lessons[position-1];
  let body;
  if(step===0){
-  body=`<div class="care-learn-intro"><div><p class="care-learn-kicker">エドと はじめる · 6つの れんしゅう</p><h3 id="care-practice-title">文鳥{ぶんちょう}と<br>くらしてみよう</h3><p>いつもの セーブは かわらないよ。<br>なんどでも ためしてね。</p></div>${bird}</div>
+  body=`<div class="care-learn-intro"><div><p class="care-learn-kicker">エドと はじめる</p><h3 id="care-practice-title">文鳥{ぶんちょう}と<br>くらしてみよう</h3><p>いつもの セーブは そのまま。<br>なんどでも ためせるよ。</p></div>${bird}</div>
  <div class="care-learn-map">${button('begin','さいしょから',{main:true})}<p class="care-learn-list-title">すきな れんしゅうを えらぶ</p><ol>${lessons.map(tile).join('')}</ol></div>`;
  }else if(step===END){
   body=`<div class="care-learn-intro"><div><p class="care-learn-kicker">れんしゅう おしまい</p><h3 id="care-practice-title">さあ、おうちへ</h3><p>まずは 鳥{とり}を タップして、<br>おなかと 元気{げんき}を 見{み}てみよう。</p></div>${bird}</div><div class="care-learn-map">${button('map','れんしゅうを えらぶ',{main:true})}</div>`;

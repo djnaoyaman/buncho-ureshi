@@ -7,7 +7,7 @@
     },
     "src/game-help.js": {
       "before": "6cf12d3fcbb56797531a18a43fd7e862273b9f84b8bdb916849f93526dfabcbf",
-      "after": "fb478a025e6475745c35278cd7fbcfb1b483ebd1362ccbb758760f38263f3b75"
+      "after": "d130c838e86767c1f48f20c07e45d9e87cd2491b2747be9e81edf8f8f6b68214"
     },
     "src/game-help-guide.css": {
       "before": "8dfe447eedd664108039e9187cea8529026b80a78ddebb5487368110328b645c",
@@ -18,7 +18,7 @@
   "redesignChangedSource": {
     "src/game-help.js": {
       "before": "f7e7d20c1d930a511b2bc3de60dc84b94a89673c2938095c236edcf5655a1738",
-      "after": "fb478a025e6475745c35278cd7fbcfb1b483ebd1362ccbb758760f38263f3b75"
+      "after": "d130c838e86767c1f48f20c07e45d9e87cd2491b2747be9e81edf8f8f6b68214"
     },
     "src/game-help-guide.css": {
       "before": "89c91399f1213773d7e8aabcd67a973da1d814b9ee1f8e26ffb4e197f188e091",
