@@ -1,9 +1,9 @@
 {
-  "base": "a64f5b06ebc8c794b04b22e1f39b1572fbbf3c51",
+  "base": "5b1d59862e4740351b676acae6a87c0bddb22b2f",
   "tests": [
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/help-guide.spec.js",
     "tests/browser/care-practice.spec.js"
   ],
-  "reason": "Verify repeatable tutorial via Help at phone widths with exact save preservation and original first-play flow."
+  "reason": "Exercise all six redesigned tutorial lessons at phone widths, including chapter selection, real-control labels, touch hit targets, keyboard focus, and exact save isolation."
 }

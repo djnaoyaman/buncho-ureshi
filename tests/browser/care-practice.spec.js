@@ -13,7 +13,8 @@ async function openHelp(page){
  if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
  await page.locator('[data-game-open-menu]').click();await page.locator('[data-game-panel=help]').click();
 }
-for(const [width,height] of [[320,568],[390,844]])test(`repeatable tutorial, keyboard focus and exact save isolation at ${width}`,async({page})=>{
+test.use({hasTouch:true});
+for(const [width,height] of [[320,568],[390,844]])test(`repeatable tutorial, touch, keyboard focus and exact save isolation at ${width}`,async({page})=>{
  await page.setViewportSize({width,height});
  await page.addInitScript(now=>{Date.now=()=>now;Math.random=()=>.99;},NOW);
  await page.goto('');
@@ -28,14 +29,25 @@ for(const [width,height] of [[320,568],[390,844]])test(`repeatable tutorial, key
  await start.click();
  const title=page.locator('#care-practice-title');
  await expect(title).toBeFocused();
- const image=page.locator('[data-care-practice-screen] img');
- await expect.poll(()=>image.evaluate(e=>e.naturalWidth)).toBeGreaterThan(0);
- for(const [name,step] of [['bird',1],['food',2],['call',3],['restart',0]]){
+ const screen=page.locator('[data-care-practice-screen]');
+ await expect(screen.locator('img.care-learn-bird')).toHaveJSProperty('complete',true);
+ await expect.poll(()=>screen.locator('img.care-learn-bird').evaluate(e=>e.naturalWidth)).toBeGreaterThan(0);
+ const flow=[['begin',1],['bird',101],['continue',2],['food',102],['continue',3],['call',103],['continue',4],['clean',104],['continue',5],['garden',205],['choose',105],['continue',6],['safe',106],['continue',7]];
+ for(const [name,step] of flow){
   const action=page.locator('[data-care-practice='+name+']');
-  await action.focus();await action.press('Enter');
-  await expect(page.locator('[data-care-practice-screen]')).toHaveAttribute('data-care-practice-screen',String(step));
+  const r=await action.boundingBox();
+  expect(r.height).toBeGreaterThanOrEqual(43.9);
+  expect(r.y+r.height).toBeLessThanOrEqual(height+1);
+  expect(await action.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})).toBe(true);
+  if(width===390)await action.tap();else{await action.focus();await action.press('Enter');}
+  await expect(screen).toHaveAttribute('data-care-practice-screen',String(step));
   await expect(title).toBeFocused();
+  expect(await screen.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  if(step===102)await expect(screen.locator('meter').first()).toHaveAttribute('value','100');
  }
+ await page.locator('[data-care-practice=map]').click();
+ await page.locator('[data-care-practice=go-6]').click();
+ await expect(screen).toHaveAttribute('data-care-practice-screen','6');
  await page.locator('[data-care-practice=exit]').click();
  await expect(start).toBeFocused();await start.click();
  await page.keyboard.press('Escape');await expect(page.locator('[data-care-practice-screen]')).toHaveCount(0);

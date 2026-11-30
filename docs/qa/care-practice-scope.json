@@ -7,11 +7,22 @@
     },
     "src/game-help.js": {
       "before": "6cf12d3fcbb56797531a18a43fd7e862273b9f84b8bdb916849f93526dfabcbf",
-      "after": "f7e7d20c1d930a511b2bc3de60dc84b94a89673c2938095c236edcf5655a1738"
+      "after": "c32ad6997bdee338ab7ef3e885a20724fda844f2a772e98d07a5977965a0ecf9"
     },
     "src/game-help-guide.css": {
       "before": "8dfe447eedd664108039e9187cea8529026b80a78ddebb5487368110328b645c",
-      "after": "89c91399f1213773d7e8aabcd67a973da1d814b9ee1f8e26ffb4e197f188e091"
+      "after": "15011e7f4ca886dd2c35dc1c7896ad202fbd995939499f25f2ac64ed80fb8cb3"
+    }
+  },
+  "redesignBaseCommit": "5b1d59862e4740351b676acae6a87c0bddb22b2f",
+  "redesignChangedSource": {
+    "src/game-help.js": {
+      "before": "f7e7d20c1d930a511b2bc3de60dc84b94a89673c2938095c236edcf5655a1738",
+      "after": "c32ad6997bdee338ab7ef3e885a20724fda844f2a772e98d07a5977965a0ecf9"
+    },
+    "src/game-help-guide.css": {
+      "before": "89c91399f1213773d7e8aabcd67a973da1d814b9ee1f8e26ffb4e197f188e091",
+      "after": "15011e7f4ca886dd2c35dc1c7896ad202fbd995939499f25f2ac64ed80fb8cb3"
     }
   }
 }
