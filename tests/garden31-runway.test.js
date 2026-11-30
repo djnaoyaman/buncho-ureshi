@@ -30,10 +30,16 @@ const avadavat=JSON.parse(read('docs/qa/friendship-movie-red-avadavat-scope.json
 const newFriendship=JSON.parse(read('docs/qa/garden-friendship-movie-gouldian-crossbill-scope.json'));
 const friendScale=JSON.parse(read('docs/qa/friend-cage-scale-scope.json'));
 const homeAutonomy=JSON.parse(read('docs/qa/home-autonomy-scope.json'));
+const firstCare=JSON.parse(read('docs/qa/first-care-guide-scope.json'));
+function afterFirstCare(file,prior){
+ const change=firstCare.changedSource[file];
+ if(change)assert.equal(change.before,prior,file);
+ return change?.after??prior;
+}
 function afterHomeAutonomy(file,prior){
  const change=homeAutonomy.changedSource[file];
  if(change)assert.equal(change.before,prior,file);
- return change?.after??prior;
+ return afterFirstCare(file,change?.after??prior);
 }
 function afterFriendScale(file,prior){
  const change=friendScale.changedSource[file];
@@ -455,6 +461,12 @@ test('independent title card extends only the reviewed ending player and stylesh
    }
    assert.equal(hash(source),doubleBarred.changedSource[file].before,file);
   }
+  if(file==='src/game.css'){
+   assert.equal(hash(source),firstCare.changedSource[file].after,file);
+   assert.ok(source.endsWith(firstCare.cssAppend),file);
+   source=source.slice(0,-firstCare.cssAppend.length);
+   assert.equal(hash(source),firstCare.changedSource[file].before,file);
+  }
   assert.equal(hash(source),evening.changedSource[file].after,file);
   for(const {after,before} of [...evening.revert[file]].reverse()){
    assert.equal(source.split(after).length,2,file);
@@ -470,7 +482,16 @@ test('home autonomy touches only the self-home controller and the compatible win
  assert.deepEqual(Object.keys(homeAutonomy.newSource),['src/home-autonomy.js','src/home-autonomy-plan.js']);
  for(const [file,digest] of Object.entries(homeAutonomy.changedSource)){
   assert.notEqual(digest.before,digest.after,file);
-  assert.equal(hash(read(file)),digest.after,file);
+  assert.equal(hash(read(file)),afterFirstCare(file,digest.after),file);
  }
  for(const [file,digest] of Object.entries(homeAutonomy.newSource))assert.equal(hash(read(file)),digest,file);
+});
+
+test('first-care guide changes only the game view and a created-world signal, not existing save rules',()=>{
+ assert.deepEqual(Object.keys(firstCare.changedSource),['src/game.js','src/game.css','src/game-store.js']);
+ assert.deepEqual(Object.keys(firstCare.newSource),['src/first-care-guide.js']);
+ for(const [file,digest] of Object.entries(firstCare.changedSource)){
+  assert.notEqual(digest.before,digest.after,file);assert.equal(hash(read(file)),digest.after,file);
+ }
+ for(const [file,digest] of Object.entries(firstCare.newSource))assert.equal(hash(read(file)),digest,file);
 });
