@@ -4,20 +4,28 @@ import {nextCarePractice,renderCarePractice,renderGameHelp} from '../src/game-he
 
 test('Help offers practice before the reading guide only when enabled',()=>{
  assert.doesNotMatch(renderGameHelp(),/data-care-practice=/);
- const help=renderGameHelp({carePractice:true});
- assert(help.indexOf('data-care-practice="start"')>0);
- assert(help.indexOf('data-care-practice="start"')<help.indexOf('game-help-guide-map'));
+ const html=renderGameHelp({carePractice:true});
+ assert(html.indexOf('data-care-practice="start"')>0);
+ assert(html.indexOf('data-care-practice="start"')<html.indexOf('game-help-guide-map'));
 });
-test('Practice can be quit and repeated, but cannot skip actions',()=>{
- let step=nextCarePractice(null,'start');
- for(const [i,action] of ['bird','food','call','restart'].entries()){
-   assert.equal(step,i);
-   const html=renderCarePractice(step);
-   assert(html.includes('data-care-practice="'+action+'"'));
-   assert.doesNotMatch(html,/data-game-(care|action)|data-first-care/);
-   assert.equal(nextCarePractice(step,'exit'),null);
-   assert.equal(nextCarePractice(step,'unexpected'),step);
-   step=nextCarePractice(step,action);
+test('Practice supports the full route, feedback, an explicit garden choice and no real actions',()=>{
+ let state=nextCarePractice(null,'start');assert.equal(state,0);
+ for(const [action,expected] of [['begin',1],['bird',101],['continue',2],['food',102],['continue',3],['call',103],['continue',4],['clean',104],['continue',5],['garden',205],['choose',105],['continue',6],['safe',106],['continue',7],['map',0]]){
+   const html=renderCarePractice(state);
+   assert(html.includes('data-care-practice="'+action+'"'),state+': '+action);
+   assert.doesNotMatch(html,/data-game-(care|action|panel|talk)|data-first-care/);
+   assert.equal(nextCarePractice(state,'exit'),null);
+   assert.equal(nextCarePractice(state,'unexpected'),state);
+   state=nextCarePractice(state,action);
+   assert.equal(state,expected);
  }
- assert.equal(step,0);
+});
+test('Any lesson can be opened from the map without write access or false success',()=>{
+ for(let i=1;i<=6;i++)assert.equal(nextCarePractice(0,'go-'+i),i);
+ assert.equal(nextCarePractice(0,'go-7'),0);
+ assert.equal(nextCarePractice(2,'continue'),2);
+ assert.equal(nextCarePractice(2,'go-6'),2);
+ assert.equal(nextCarePractice(6,'map'),0);
+ assert.match(renderCarePractice(102),/value="100"/);
+ assert.match(renderCarePractice(106),/is-home/);
 });

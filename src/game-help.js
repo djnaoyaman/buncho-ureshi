@@ -1,40 +1,82 @@
 // Authored help only. User input must never be passed through this markup helper.
 const ruby = text => text.replace(/([一-龠々]+)\{([^{}]+)\}/g, '<ruby>$1<rt aria-hidden="true">$2</rt></ruby>');
 
-const practice = [
- ['ようすを みる','エドを タップすると、お世話{せわ}の がめんが ひらくよ。','bird','エドを タップ'],
- ['おなかを みる','おなかが すいていたら「ごはん」を 押{お}そう。','food','ごはん'],
- ['なまえを よぶ','おなかが いっぱいの ときは、ごはんは いらないよ。なまえを よんでみよう。','call','なまえを よぶ'],
- ['おせわが できたね','また ためしたい ときは、いつでも ここに もどってきてね。','restart','もういちど']
+const lessons = [
+ {key:'bird', icon:'home', short:'鳥{とり}を えらぶ', title:'エドを タップしよう', copy:'おうちで 鳥{とり}を タップすると、その子{こ}の おせわが ひらくよ。', result:'エドの おせわが ひらいたよ。ここで おなかと 元気{げんき}を 見{み}られるよ。'},
+ {key:'food', icon:'food', short:'ごはん', title:'おなかを 見{み}よう', copy:'エドの おなかが すいているよ。「ごはん」を 押{お}してみよう。', result:'おなかが いっぱい！ 100に なったら、もう あげなくて いいよ。'},
+ {key:'call', icon:'call', short:'名前{なまえ}を よぶ', title:'エドに 声{こえ}を かけよう', copy:'おなかが いっぱいでも、ふれあえるよ。「名前{なまえ}を 呼{よ}ぶ」を 押{お}そう。', result:'「ぴっ！」エドが おへんじしたよ。鳥{とり}を やさしく なでることも できるよ。'},
+ {key:'clean', icon:'clean', short:'おそうじ', title:'おうちを きれいに', copy:'おうちの ゆかが よごれているよ。「おそうじ」を 押{お}そう。', result:'ゆかが ぴかぴか！ おそうじは 鳥{とり}の おせわの がめんではなく、おうちで できるよ。'},
+ {key:'garden', icon:'garden', short:'おにわへ', title:'おにわに 出{で}てみよう', copy:'「おにわ」の ボタンが おでかけの いりぐちだよ。押{お}してみよう。', result:'梅島公園{うめじまこうえん}に ついたよ。本編{ほんぺん}では、ほかの おにわも えらべるよ。'},
+ {key:'safe', icon:'safe', short:'安全{あんぜん}に かえる', title:'大{おお}きな かげが 出{で}たら', copy:'カラスの かげが 出{で}たら、「おうちへ 戻{もど}る」。ここは れんしゅうだから、じかんは へらないよ。', result:'おうちに かえれたね。ワシや タカの おしらせが 出{で}た ときも、おうちに かえろう。'}
 ];
+const END=lessons.length+1;
+const PICK_GARDEN=205;
+const bird='<img class="care-learn-bird" src="./game-art/white.webp" alt="" width="1176" height="1364" draggable="false">';
+const mini = token => `<img class="care-learn-icon" src="./game-art/nav-mini/nav-mini-${token}.svg" alt="" width="26" height="26" draggable="false">`;
+const paths={
+ food:'M4 13h16l-2 7H6l-2-7ZM6 13c2-5 10-5 12 0M10 5l.01.01M14 4l.01.01',
+ call:'M11 19H9l-4 3v-4a7 7 0 1 1 6 1ZM17 6c2 1 3 3 3 5m1-7c2 2 3 4 3 7',
+ clean:'m17 2-7 12m-4-1 8 5-4 5-8-5 4-5Zm0 4-2 3m5-2-2 3',
+ safe:'M12 22s8-3 8-11V5l-8-3-8 3v6c0 8 8 11 8 11Zm-4-10 3 3 5-6',
+};
+const icon = token => token==='garden'||token==='home'?mini(token):
+ `<svg class="care-learn-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[token]}"/></svg>`;
+const button=(action,label,{main=false,glyph=''}={})=>`<button type="button" class="care-learn-button${main?' game-help-practice-main':''}" data-care-practice="${action}">${glyph?icon(glyph):''}<span>${label}</span>${main?'<span class="care-learn-arrow" aria-hidden="true">→</span>':''}</button>`;
+const tile= (item,i) => `<li><button type="button" data-care-practice="go-${i+1}"><span class="care-learn-tile-number">${String(i+1).padStart(2,'0')}</span>${icon(item.icon)}<span>${item.short}</span></button></li>`;
+const landscape=(kind,content)=>`<div class="care-learn-scene is-${kind}">${content}</div>`;
+const gauge=(name,n)=>`<div class="care-learn-gauge"><span>${name}</span><output>${n} / 100</output><meter aria-label="${name}" min="0" max="100" value="${n}">${n} / 100</meter></div>`;
+function careBoard(food,energy,action){
+ return `<div class="care-learn-board"><div class="care-learn-gauges">${gauge('おなか',food)}${gauge('元気',energy)}</div>
+ <div class="care-learn-board-actions">${action==='food'?button('food','ごはん',{main:true,glyph:'food'}):'<span class="care-learn-inactive">ごはん</span>'}${action==='call'?button('call','名前{なまえ}を 呼{よ}ぶ',{main:true,glyph:'call'}):'<span class="care-learn-inactive">名前{なまえ}を 呼{よ}ぶ</span>'}</div></div>`;
+}
+function exercise(item,done){
+ switch(item.key){
+ case 'bird':return done?careBoard(80,80):landscape('home',`<button type="button" class="care-learn-bird-button" data-care-practice="bird" aria-label="エドを タップ">${bird}<span>エド</span></button>`);
+ case 'food':return careBoard(done?100:80,80,done?null:'food');
+ case 'call':return careBoard(100,done?100:80,done?null:'call');
+ case 'clean':return landscape('home',`<div class="care-learn-floor${done?' is-clean':''}">${gauge('ゆか',done?100:68)}${done?'':button('clean','おそうじ',{main:true,glyph:'clean'})}</div>`);
+ case 'garden': return done?landscape('garden',`<span class="care-learn-location">${icon('garden')} おにわ</span>`):landscape('home',`<div class="care-learn-travel"><span class="care-learn-location">${icon('home')} おうち</span>${button('garden','おにわ',{main:true,glyph:'garden'})}</div>`);
+ case 'safe':return done?landscape('home',`<span class="care-learn-location">${icon('home')} おうち</span>`):landscape('garden',`<span class="care-learn-shadow" aria-hidden="true"></span><div class="care-learn-alert"><strong>大{おお}きな かげ！</strong>${button('safe','おうちへ 戻{もど}る',{main:true,glyph:'home'})}</div>`);
+ }
+}
 
 export function nextCarePractice(step,action){
- if(action==='start')return 0;
+ if(action==='start'&&step===null)return 0;
  if(action==='exit')return null;
- if(practice[step]?.[2]!==action)return step;
- return action==='restart'?0:step+1;
+ if(action==='map'&&step!==null)return 0;
+ if(step===PICK_GARDEN&&action==='choose')return 105;
+ if(step===5&&action==='garden')return PICK_GARDEN;
+ if(step===0){
+  if(action==='begin')return 1;
+  if(/^go-[1-6]$/.test(action))return +action.slice(3);
+ }
+ if(step>0&&step<END&&lessons[step-1].key===action)return step+100;
+ if(step>100&&step<100+END&&action==='continue')return step-99;
+ return step;
 }
 
 export function renderCarePractice(step){
- const item=practice[step];
- if(!item)return '';
- const [title,copy,action,label]=item;
- const bird='<img src="./game-art/white.webp" alt="" width="1176" height="1364">';
- return ruby(`<section class="game-help game-help-practice" data-care-practice-screen="${step}" aria-labelledby="care-practice-title">
- <p class="game-help-practice-kicker">おせわの れんしゅう · ${Math.min(step+1,3)} / 3</p>
- <h3 id="care-practice-title">${title}</h3>
- <p>${copy}</p>
- <div class="game-help-practice-scene">${step===0?`<button type="button" class="game-help-practice-bird" data-care-practice="bird">${bird}<span>${label}</span></button>`:bird}${step>0?`<p class="game-help-practice-status">${step===1?'おなか：すいている':step===2?'おなか：いっぱい':'エド：ぴっ！'}</p>`:''}</div>
- <div class="game-help-practice-actions">${step===0?'':`<button type="button" class="game-help-practice-main" data-care-practice="${action}">${label}</button>`}<button type="button" data-care-practice="exit">あそびかたへ もどる</button></div>
- <p class="game-help-practice-note">これは れんしゅうだよ。いつもの おうちの 記録{きろく}は かわらないよ。</p>
- </section>`);
+ const picking=step===PICK_GARDEN, done=step>100&&!picking, position=picking?5:done?step-100:step, item=lessons[position-1];
+ let body;
+ if(step===0){
+  body=`<div class="care-learn-intro"><div><p class="care-learn-kicker">エドと はじめる · 6つの れんしゅう</p><h3 id="care-practice-title">文鳥{ぶんちょう}と<br>くらしてみよう</h3><p>いつもの セーブは かわらないよ。<br>なんどでも ためしてね。</p></div>${bird}</div>
+ <div class="care-learn-map">${button('begin','さいしょから',{main:true})}<p class="care-learn-list-title">すきな れんしゅうを えらぶ</p><ol>${lessons.map(tile).join('')}</ol></div>`;
+ }else if(step===END){
+  body=`<div class="care-learn-intro"><div><p class="care-learn-kicker">れんしゅう おしまい</p><h3 id="care-practice-title">さあ、おうちへ</h3><p>まずは 鳥{とり}を タップして、<br>おなかと 元気{げんき}を 見{み}てみよう。</p></div>${bird}</div><div class="care-learn-map">${button('map','れんしゅうを えらぶ',{main:true})}</div>`;
+ }else if(item){
+  body=`<div class="care-learn-head"><p class="care-learn-kicker"><span>れんしゅう</span><span>${position} / ${lessons.length}</span></p>
+ <ol class="care-learn-progress" aria-hidden="true">${lessons.map((_,i)=>`<li class="${i+1===position?'is-current':i+1<position?'is-past':''}"></li>`).join('')}</ol>
+ <h3 id="care-practice-title">${done?'できたね！':picking?'おにわを えらぼう':item.title}</h3><p class="care-learn-instruction${done?' is-done':''}">${done?item.result:picking?'れんしゅうでは、梅島公園{うめじまこうえん}に 行{い}ってみよう。':item.copy}</p></div>
+ ${picking?landscape('garden',button('choose','梅島公園{うめじまこうえん}',{main:true,glyph:'garden'})):exercise(item,done)}${done?`<div class="care-learn-map">${button('continue',position===lessons.length?'おしまいへ':'つぎへ',{main:true})}</div>`:''}`;
+ }else return '';
+ return ruby(`<section class="game-help game-help-practice" data-care-practice-screen="${step}" aria-labelledby="care-practice-title">${body}<footer class="care-learn-footer">${step>0&&step!==END?button('map','れんしゅう 一覧{いちらん}') : ''}${button('exit','あそびかたに 戻{もど}る')}</footer></section>`);
 }
 
 export function renderGameHelp({holidayCoverageKnown = true, carePractice = false} = {}) {
   return ruby(`<section class="game-help game-help-guide">
 <h3>ようこそ、おもちの文鳥{ぶんちょう}ぐらしへ</h3>
 <p>文鳥{ぶんちょう}たちといっしょに、鳥{とり}たちのくらしを楽{たの}しもう。</p>
-${carePractice?'<div class="game-help-practice-entry"><strong>おせわの チュートリアル</strong><p>エドと 3つの おせわを ためしてみよう。なんどでも できるよ。</p><button type="button" class="game-help-practice-main" data-care-practice="start">れんしゅうを はじめる</button></div>':''}
+${carePractice?'<section class="game-help-practice-entry"><p class="care-learn-entry-kicker">はじめての ひとへ</p><strong>エドと はじめる 文鳥{ぶんちょう}ぐらし</strong><p>ごはん、おそうじ、おでかけ。6つの れんしゅう。</p><button type="button" class="care-learn-button game-help-practice-main" data-care-practice="start"><span>れんしゅうを はじめる</span><span class="care-learn-arrow" aria-hidden="true">→</span></button></section>':''}
 <p class="game-help-guide-intro">すきなところから、のぞいてね。</p>
 <ol class="game-help-guide-map" role="list" aria-label="5つのあそびかた">
 <li class="game-help-guide-stop"><details class="game-help-guide-card" data-game-details="help-guide-step-1"><summary><span class="game-help-guide-label"><span class="game-help-guide-number">01</span><span>ながめる</span></span><span class="game-help-guide-caption">のんびりした姿{すがた}をみよう</span></summary><div class="game-help-guide-explanation"><h4>まずは、ながめよう。</h4><p>鳥{とり}たちは、えだや巣{す}でのんびりしたり、ごはんを食{た}べたり、水{みず}あびをしたりするよ。</p></div></details><svg class="game-help-guide-curve" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M 30 0 C 30 20, 70 20, 70 40" /></svg></li>
