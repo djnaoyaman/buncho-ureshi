@@ -1,7 +1,10 @@
 {
-  "base": "81df293dd6627ed2ae5508fd39765c2f044bca67",
+  "base": "ddee0a85865a1a188ff76585747fc49efe3b3097",
   "tests": [
-    "tests/browser/friendship-movie.spec.js"
+    "tests/browser/home-autonomy.spec.js",
+    "tests/browser/home-atmosphere-motion.spec.js",
+    "tests/browser/home-camera.spec.js",
+    "tests/browser/garden-home-journey.spec.js"
   ],
-  "reason": "カワラヒワの水浴びと飛翔の実写、ロゴ09、Lv99→100、著作権表示、図鑑と日記、スマホ幅Chrome/WebKitで実再生と保存不変を既存映像とともに確認。"
+  "reason": "自宅の一かごに限り、既存の足場を使う自発行動を追加。Chrome/WebKitで小跳び、翼表示、着地、複数羽のタップ、保存不変、動きの軽減、既存のカメラと帰宅を検査。"
 }
