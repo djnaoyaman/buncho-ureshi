@@ -32,10 +32,12 @@ const friendScale=JSON.parse(read('docs/qa/friend-cage-scale-scope.json'));
 const homeAutonomy=JSON.parse(read('docs/qa/home-autonomy-scope.json'));
 const firstCare=JSON.parse(read('docs/qa/first-care-guide-scope.json'));
 const homeReset=JSON.parse(read('docs/qa/home-reset-touch-scope.json'));
+const carePractice=JSON.parse(read('docs/qa/care-practice-scope.json'));
+function afterCarePractice(file,prior){const edge=carePractice.changedSource[file];if(edge)assert.equal(edge.before,prior,file);return edge?.after??prior;}
 function afterHomeReset(file,prior){
  const change=homeReset.changedSource[file];
  if(change)assert.equal(change.before,prior,file);
- return change?.after??prior;
+ return afterCarePractice(file,change?.after??prior);
 }
 function afterFirstCare(file,prior){
  const change=firstCare.changedSource[file];
@@ -506,5 +508,5 @@ test('home touch reset explicitly supersedes only the own-home view source',()=>
  assert.deepEqual(Object.keys(homeReset.changedSource),['src/game.js']);
  const digest=homeReset.changedSource['src/game.js'];
  assert.equal(digest.before,firstCare.changedSource['src/game.js'].after);
- assert.equal(hash(read('src/game.js')),digest.after);
+ assert.equal(hash(read('src/game.js')),afterCarePractice('src/game.js',digest.after));
 });
