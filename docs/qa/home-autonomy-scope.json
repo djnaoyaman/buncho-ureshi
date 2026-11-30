@@ -1,0 +1,18 @@
+{
+  "baseCommit": "ddee0a85865a1a188ff76585747fc49efe3b3097",
+  "home": "field-home",
+  "changedSource": {
+    "src/game.js": {
+      "before": "812a71c49c4b29d42dd01c56a038ef2567de6ce67b322ca989fee62011938aa7",
+      "after": "ac0069a2ad0738493db53dcdbd4ad1da72c437dac7d1f0d049fb563cab36abd8"
+    },
+    "src/garden-actor-flight.js": {
+      "before": "419f6cf7647d7aa19bc672a1961fe1b34980fc106cc90d7d7364ede137a3c919",
+      "after": "0362dbd68e608893222209f257bb252e9e0523ae12f5c15810873574a2647600"
+    }
+  },
+  "newSource": {
+    "src/home-autonomy.js": "d8557ab7be37c078036395d166036fac39fddf774ed0305a4dba85b331450741",
+    "src/home-autonomy-plan.js": "d89933f028da159444c50be7d1ae6ac82c1ab9eab4ad7df1daed1b62d240fcdd"
+  }
+}

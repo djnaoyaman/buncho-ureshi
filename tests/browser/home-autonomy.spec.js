@@ -52,6 +52,20 @@ test('an adult actually opens wings, lands and preserves the save',async({page})
  const before=await gameSave(page);
  await expect.poll(()=>page.evaluate(()=>window.homeObserved),{timeout:24000}).toEqual({flight:true,feet:true});
  expect(await gameSave(page)).toEqual(before);
+ const flying=await bird.evaluate(b=>new Promise((resolve,reject)=>{
+  const started=performance.now();
+  const sample=()=>{if(b.dataset.homeAutonomy==='flight'&&b.querySelector('[data-terrain-flight-active]')){
+    const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+    if(document.elementFromPoint(x,y)?.closest('button')===b)return resolve({x,y});
+   }
+   if(performance.now()-started>22000)return reject(new Error('tappable airborne bird not observed'));
+   requestAnimationFrame(sample);
+  };sample();
+ }));
+ await page.mouse.move(flying.x,flying.y);await page.mouse.down();
+ await page.waitForTimeout(260);
+ await page.mouse.up();
+ await expect(page.locator('.game-bird-sheet')).toHaveJSProperty('open',true);
 });
 test('multiple birds keep independent actions and native selection',async({page})=>{
  await page.setViewportSize({width:390,height:844});

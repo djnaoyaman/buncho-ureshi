@@ -259,7 +259,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const observeGameView=()=>{holdPoses();if(!document.body.dataset.gameViewBlocked)updatePoses(true);};
   const poseFor=(bird,positions,birds)=>homeResponsePose(currentHomeResponse(),bird)||homeIdlePose(world,bird,poseClock.elapsed,homeAtmosphere(world,{selectedId:selected,panel,error:!!error,memory:store.mode==='memory',ending:!!endingPlayer?.active()}).visible)||birdPose(bird,{worldId:world.worldId,elapsed:poseClock.elapsed,positions,birds});
   const homeAutonomy=createHomeAutonomy(root,{
-    allowed:()=>poseEnabled()&&world.field.place==='home'&&!sheetOpen&&!homePointer&&!interactionActive()&&!fieldPending&&!error&&!currentHomeResponse()&&!endingPlayer?.active()&&!root.querySelector('dialog[open]'),
+    allowed:()=>poseEnabled()&&world.field.place==='home'&&!sheetOpen&&!fieldPending&&!error&&!currentHomeResponse()&&!endingPlayer?.active()&&!root.querySelector('dialog[open]'),
+    inputHeld:()=>!!homePointer||interactionActive(),
+    cameraDragging:()=>!!homePointer?.drag,
     paintPose:(node,pose)=>{
       const b=findBird(world,node.dataset.birdId);if(!b)return;
       const birds=fieldBirds(world),positions=fieldPositions(birds,homeKind(),'home');

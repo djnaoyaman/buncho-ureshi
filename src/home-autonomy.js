@@ -14,7 +14,7 @@ const translate=(node,x,y)=>{node.style.translate=x||y?x+'px '+y+'px':'';};
 const usable=rect=>rect&&rect.width>0&&rect.height>0;
 // Eligible home resting poses are purely visual. Render replaces the room
 // wholesale, so the controller never retains detached elements for a new scene.
-export function createHomeAutonomy(root,{allowed,paintPose,contacts,now=()=>root.ownerDocument.defaultView.performance.now()}){
+export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintPose,contacts,now=()=>root.ownerDocument.defaultView.performance.now()}){
  const view=root.ownerDocument.defaultView,positions=new Map(),flightCache=new WeakMap();
  let run=null,frameId=0,nextAt=null,turn=0,room=null,key=null;
  function resetActive(){
@@ -62,6 +62,15 @@ export function createHomeAutonomy(root,{allowed,paintPose,contacts,now=()=>root
  function paint(time){
   frameId=0;const r=run;if(!r)return;
   if(!allowed()||!room?.isConnected||!r.node.isConnected){resetActive();return;}
+  if(inputHeld()){
+   if(r.heldAt==null)r.heldAt=time;
+   r.dragged||=cameraDragging();
+   frameId=view.requestAnimationFrame(paint);return;
+  }
+  // A tap holds the exact same native button and painted position until
+  // pointerup/click. A true camera drag instead invalidates the old route.
+  if(r.dragged){resetActive();return;}
+  if(r.heldAt!=null){r.started+=time-r.heldAt;r.heldAt=null;}
   const t=Math.max(0,Math.min(1,(time-r.started)/r.duration)),f=homeFrame(r.kind,t,r.lift);
   translate(r.node,r.origin.x+r.dx*f.progress,r.origin.y+r.dy*f.progress-f.height);
   if(r.pose!==f.pose){r.pose=f.pose;paintPose(r.node,f.pose);}
@@ -76,7 +85,7 @@ export function createHomeAutonomy(root,{allowed,paintPose,contacts,now=()=>root
  }
  function tick(){
   if(!room||!allowed()){resetActive();return;}
-  if(run||now()<nextAt)return;
+  if(run||inputHeld()||now()<nextAt)return;
   const frame=root.querySelector('.game-main'),bounds=frame?.getBoundingClientRect();
   if(!usable(bounds))return;
   const clip={left:Math.max(0,bounds.left)+3,right:Math.min(view.innerWidth,bounds.right)-3,

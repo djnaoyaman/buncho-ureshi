@@ -4,7 +4,8 @@
     "tests/browser/home-autonomy.spec.js",
     "tests/browser/home-atmosphere-motion.spec.js",
     "tests/browser/home-camera.spec.js",
-    "tests/browser/garden-home-journey.spec.js"
+    "tests/browser/garden-home-journey.spec.js",
+    "tests/browser/flight-integrity.spec.js"
   ],
   "reason": "自宅の一かごに限り、既存の足場を使う自発行動を追加。Chrome/WebKitで小跳び、翼表示、着地、複数羽のタップ、保存不変、動きの軽減、既存のカメラと帰宅を検査。"
 }
