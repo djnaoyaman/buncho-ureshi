@@ -220,3 +220,16 @@ test('カワラヒワ unlocks its separate Logo09 card and credited 15-second re
  for(const [file,sha] of Object.entries({"public/game-endings/friendship-oriental-greenfinch-cc-by-sa.mp4": "539a914d25f9b140a602e05152d140f298da3131a20691f28af80cb23990fd7e", "public/game-endings/friendship-oriental-greenfinch-card-logo09.webp": "50dd41d83439a141a9bced7f8adc9dc80163d90d8a07b3668b06b8c54a7a8073"}))
   assert.equal(createHash('sha256').update(readFileSync(new URL('../'+file,import.meta.url))).digest('hex'),sha);
 });
+
+test('コモンチョウ only adds its own silent generated film at 100',()=>{
+ const bird='star-finch',w=fixture(99,bird);
+ assert.deepEqual(unlockedFriendshipMovies(w),[]);
+ assert.equal(encounterSystem.pet(w,bird,1,{worldId:w.worldId,revision:w.revision}).changed,true);
+ assert.deepEqual(newlyUnlockedFriendshipMovies([],w.worldId,w),[bird]);
+ const before=structuredClone(w),html=renderFriendshipMovieCard(w,bird);
+ assert.match(html,/実写ではなく、写真を参考にした生成映像/);
+ assert.match(html,/Neochmia_ruficauda_2/);
+ assert.match(html,/CC BY 2.0/);
+ assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-star-finch-logo09.mp4',import.meta.url))).digest('hex'),'4e4014b679483c6e7771f4742b3625801024456dd30658a1c0cee7d0545522c9');
+ assert.deepEqual(w,before);
+});

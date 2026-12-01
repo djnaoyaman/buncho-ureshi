@@ -106,6 +106,12 @@ const FRIENDSHIP_MOVIES=Object.freeze({
   place:'日本・東海地方（2020年の記録）',
   edit:'40倍のスローモーション原版を約16倍のゆっくりした映像に調整し、縦画面に切り出した15秒の実写です。映像部分は CC BY-SA 4.0、ゲームのタイトルカードは別の作品です。'
  }),
+ 'star-finch':Object.freeze({
+  bird:'コモンチョウ',title:'コモンチョウと なかよしになった記念',file:'friendship-star-finch-logo09.mp4',silent:true,
+  photoReferences:Object.freeze([
+   Object.freeze({credit:'exiter™',source:'https://commons.wikimedia.org/wiki/File:Neochmia_ruficauda_2.jpg',license:'https://creativecommons.org/licenses/by/2.0/',label:'CC BY 2.0'})
+  ])
+ }),
  'brambling':Object.freeze({
   bird:'アトリ',title:'アトリと なかよしになった記念',file:'friendship-brambling-cc-by-sa.mp4',
   independentTitleCard:'friendship-brambling-card-logo09.webp',
@@ -240,7 +246,7 @@ export function mountCollectionEndingPlayer(root,{getWorld,transact,canPresent=(
    dialog.addEventListener('click',ev=>{if(!isCurrent())return;ev.stopPropagation();if(ev.target.closest('[data-ending-play]'))void play({fullscreen:true});else if(ev.target.closest('[data-ending-fullscreen]'))enterFullscreen();else if(ev.target.closest('[data-ending-close],[data-ending-skip]'))void close();});
    dialog.addEventListener('cancel',ev=>{if(!isCurrent())return;ev.preventDefault();ev.stopPropagation();void close();});
    dialog.addEventListener('keydown',ev=>{if(!isCurrent())return;if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();void close();}else if(ev.key==='Tab'){const controls=[...dialog.querySelectorAll('button,video')].filter(e=>!e.disabled&&(!mini?.independentTitleCard||win.getComputedStyle(e).visibility!=='hidden'));const i=controls.indexOf(doc.activeElement);if(ev.shiftKey&&i<=0){ev.preventDefault();controls.at(-1)?.focus();}else if(!ev.shiftKey&&i===controls.length-1){ev.preventDefault();controls[0]?.focus();}}});
-   dialog.showModal();dialog.querySelector('[data-ending-play]').focus({preventScroll:true});if(mini){dialog.dataset.friendshipMovie=id;dialog.querySelector('[data-ending-play]').textContent=mini.independentTitleCard?'▶ 15秒の映像を再生':'▶ 音と映像を再生';message(mini.independentTitleCard?`野鳥の実写・音声なし。撮影：${mini.creator}。`:mini.photoReferences?'写真を参考にした生成映像と、音楽を使った短い作品です。':'実写と音楽を使った短い作品です。');}else if(id==='garden-tour'){dialog.querySelector('[data-ending-play]').textContent='▶ 音声と映像を再生';message('35の庭を訪ねた記念の作品です。あなたの訪問順や個体を再現した映像ではありません。');}else if(id==='garden'){dialog.querySelector('[data-ending-play]').textContent='▶ 音声と映像を再生';message('▶ をおすと、35種の鳥との出会いを祝う作品がはじまります。ゲームの世界を描いた創作映像です。');}else if(id==='crows'){dialog.querySelector('[data-ending-play]').textContent='▶ 音声と映像を再生';message('▶ をおすと、5種のカラスとの出会いを祝う作品がはじまります。ゲームの世界を描いた創作映像です。');}else void play();return true;
+   dialog.showModal();dialog.querySelector('[data-ending-play]').focus({preventScroll:true});if(mini){dialog.dataset.friendshipMovie=id;dialog.querySelector('[data-ending-play]').textContent=(mini.independentTitleCard||mini.silent)?'▶ 15秒の映像を再生':'▶ 音と映像を再生';message(mini.silent?'写真を参考にした生成映像です。音声はありません。':mini.independentTitleCard?`野鳥の実写・音声なし。撮影：${mini.creator}。`:mini.photoReferences?'写真を参考にした生成映像と、音楽を使った短い作品です。':'実写と音楽を使った短い作品です。');}else if(id==='garden-tour'){dialog.querySelector('[data-ending-play]').textContent='▶ 音声と映像を再生';message('35の庭を訪ねた記念の作品です。あなたの訪問順や個体を再現した映像ではありません。');}else if(id==='garden'){dialog.querySelector('[data-ending-play]').textContent='▶ 音声と映像を再生';message('▶ をおすと、35種の鳥との出会いを祝う作品がはじまります。ゲームの世界を描いた創作映像です。');}else if(id==='crows'){dialog.querySelector('[data-ending-play]').textContent='▶ 音声と映像を再生';message('▶ をおすと、5種のカラスとの出会いを祝う作品がはじまります。ゲームの世界を描いた創作映像です。');}else void play();return true;
   }catch{if(current)remove();return false;}
   finally{flight=false;if(!current&&claimed)void transactFor(worldId,w=>releaseCollectionEnding(w,id,owner)).catch(()=>{});}
  }

@@ -1,0 +1,34 @@
+{
+  "baseCommit": "93c9ffd7f3efceac63a02d0cc40ebb6e2ff6b179",
+  "changedSource": {
+    "src/collection-ending-player.js": {
+      "before": "5e9261f4125b23ec4ff3ea72d83418b4413416740dd36c2ba78a628b65e64473",
+      "after": "83960ea2ddd0fe0af7c4ce04218067ffecee8f6d359709374959a00eadca3b9f"
+    }
+  },
+  "media": {
+    "public/game-endings/friendship-star-finch-logo09.mp4": "4e4014b679483c6e7771f4742b3625801024456dd30658a1c0cee7d0545522c9"
+  },
+  "revert": {
+    "src/collection-ending-player.js": [
+      {
+        "before": "",
+        "after": " 'star-finch':Object.freeze({\n  bird:'コモンチョウ',title:'コモンチョウと なかよしになった記念',file:'friendship-star-finch-logo09.mp4',silent:true,\n  photoReferences:Object.freeze([\n   Object.freeze({credit:'exiter™',source:'https://commons.wikimedia.org/wiki/File:Neochmia_ruficauda_2.jpg',license:'https://creativecommons.org/licenses/by/2.0/',label:'CC BY 2.0'})\n  ])\n }),\n"
+      },
+      {
+        "before": "mini.independentTitleCard?'▶ 15秒の映像を再生'",
+        "after": "(mini.independentTitleCard||mini.silent)?'▶ 15秒の映像を再生'"
+      },
+      {
+        "before": "message(mini.independentTitleCard?",
+        "after": "message(mini.silent?'写真を参考にした生成映像です。音声はありません。':mini.independentTitleCard?"
+      }
+    ]
+  },
+  "reference": {
+    "source": "https://commons.wikimedia.org/wiki/File:Neochmia_ruficauda_2.jpg",
+    "credit": "exiter™",
+    "license": "CC BY 2.0",
+    "edit": "写真を姿の参照に使った2カットの生成映像。0–5秒は足運び、5–15秒は別の角度からの種への動き。原速・無音。"
+  }
+}

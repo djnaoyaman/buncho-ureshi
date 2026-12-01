@@ -1,9 +1,7 @@
 {
-  "base": "5b1d59862e4740351b676acae6a87c0bddb22b2f",
+  "base": "93c9ffd7f3efceac63a02d0cc40ebb6e2ff6b179",
   "tests": [
-    "tests/browser/first-care-guide.spec.js",
-    "tests/browser/help-guide.spec.js",
-    "tests/browser/care-practice.spec.js"
+    "tests/browser/friendship-movie.spec.js"
   ],
-  "reason": "Exercise all six redesigned tutorial lessons at phone widths, including chapter selection, real-control labels, touch hit targets, keyboard focus, and exact save isolation."
+  "reason": "Verify only the new silent portrait film, source attribution and 99\u2192100 unlock without modifying save state, while rechecking existing films."
 }
