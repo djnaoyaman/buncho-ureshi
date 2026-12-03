@@ -126,6 +126,13 @@ const FRIENDSHIP_MOVIES=Object.freeze({
    Object.freeze({"credit":"Derek Keats","source":"https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16992580755).jpg","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"})
   ])
  }),
+ 'chestnut-munia':Object.freeze({
+  bird:'キンパラ',title:'キンパラと なかよしになった記念',file:'friendship-chestnut-munia-logo09.mp4',silent:true,inlineStart:true,
+  photoReferences:Object.freeze([
+   Object.freeze({"credit":". Ray in Manila","source":"https://www.flickr.com/photos/rayinmanila/51444908516/","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"}),
+   Object.freeze({"credit":"Tareq Uddin Ahmed","source":"https://commons.wikimedia.org/wiki/File:Chestnut_munia_(25186787513).jpg","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"})
+  ])
+ }),
  'japanese-grosbeak':Object.freeze({
   bird:'イカル',title:'イカルと なかよしになった記念',file:'friendship-japanese-grosbeak-logo09.mp4',silent:true,inlineStart:true,
   photoReferences:Object.freeze([

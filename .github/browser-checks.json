@@ -1,7 +1,7 @@
 {
-  "base": "411e8e223b8f8f3978412312009bf632da2fbccb",
+  "base": "e66453a6875a501fec7affa5c102859d8292b913",
   "tests": [
     "tests/browser/friendship-movie.spec.js"
   ],
-  "reason": "Verify only Japanese grosbeak starts muted and inline on explicit request, plays through the first cut on Chrome and WebKit, and does not change the game save or other birds."
+  "reason": "Verify chestnut munia records unlock 100, starts only on request, and crosses the 10-second cut inline on both browsers without changing saves."
 }

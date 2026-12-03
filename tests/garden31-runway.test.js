@@ -22,6 +22,7 @@ const pine=JSON.parse(read('docs/qa/friendship-movie-pine-grosbeak-scope.json'))
 const starFinch=JSON.parse(read('docs/qa/friendship-movie-star-finch-scope.json'));
 const whiteHeaded=JSON.parse(read('docs/qa/friendship-movie-white-headed-munia-scope.json'));
 const pinTailed=JSON.parse(read('docs/qa/friendship-movie-pin-tailed-whydah-scope.json'));
+const chestnut=JSON.parse(read('docs/qa/friendship-movie-chestnut-munia-scope.json'));
 const ikaru=JSON.parse(read('docs/qa/friendship-movie-japanese-grosbeak-scope.json'));
 const greenfinch=JSON.parse(read('docs/qa/friendship-movie-oriental-greenfinch-scope.json'));
 const brambling=JSON.parse(read('docs/qa/friendship-movie-brambling-scope.json'));
@@ -88,7 +89,9 @@ function afterEvening(file,prior){
  if(pinTailedChange)assert.equal(pinTailedChange.before,afterWhiteHeaded,file);
  const afterPin=pinTailedChange?.after??afterWhiteHeaded,ikaruChange=ikaru.changedSource[file];
  if(ikaruChange)assert.equal(ikaruChange.before,afterPin,file);
- return ikaruChange?.after??afterPin;
+ const afterIkaru=ikaruChange?.after??afterPin,chestnutChange=chestnut.changedSource[file];
+ if(chestnutChange)assert.equal(chestnutChange.before,afterIkaru,file);
+ return chestnutChange?.after??afterIkaru;
 }
 function afterFriendshipMovie(file,prior){
  const change=friendshipFilm.changedSource[file];
@@ -364,6 +367,14 @@ test('approved logo09 only changes the four movie URLs, not the player or origin
  assert.equal(Object.keys(friendshipLogo.media).length,4);
  let reverted=read(file).toString("utf8");
  for(const [asset,sha] of Object.entries(greenfinch.media))assert.equal(hash(read(asset)),sha,asset);
+ if(chestnut.changedSource[file]){
+  assert.equal(hash(reverted),chestnut.changedSource[file].after,file);
+  for(const {after,before} of [...chestnut.revert[file]].reverse()){
+   assert.equal(reverted.split(after).length,2,file);
+   reverted=reverted.replace(after,before);
+  }
+  assert.equal(hash(reverted),chestnut.changedSource[file].before,file);
+ }
  if(ikaru.changedSource[file]){
   assert.equal(hash(reverted),ikaru.changedSource[file].after,file);
   for(const {after,before} of [...ikaru.revert[file]].reverse()){
@@ -488,6 +499,14 @@ test('independent title card extends only the reviewed ending player and stylesh
  assert.deepEqual(Object.keys(evening.changedSource),files);
  for(const file of files){
   let source=read(file).toString();
+ if(chestnut.changedSource[file]){
+  assert.equal(hash(source),chestnut.changedSource[file].after,file);
+  for(const {after,before} of [...chestnut.revert[file]].reverse()){
+   assert.equal(source.split(after).length,2,file);
+   source=source.replace(after,before);
+  }
+  assert.equal(hash(source),chestnut.changedSource[file].before,file);
+ }
  if(ikaru.changedSource[file]){
   assert.equal(hash(source),ikaru.changedSource[file].after,file);
   for(const {after,before} of [...ikaru.revert[file]].reverse()){
@@ -610,4 +629,9 @@ test('pin-tailed whydah adds only the verified clip and catalog entry',()=>{
 test('Japanese grosbeak adds only the verified clip and catalog entry',()=>{
  assert.deepEqual(Object.keys(ikaru.media),['public/game-endings/friendship-japanese-grosbeak-logo09.mp4']);
  for(const [f,sha] of Object.entries(ikaru.media))assert.equal(hash(read(f)),sha,f);
+});
+
+test('Chestnut munia adds only the verified clip and catalog entry',()=>{
+ assert.deepEqual(Object.keys(chestnut.media),['public/game-endings/friendship-chestnut-munia-logo09.mp4']);
+ for(const [f,sha] of Object.entries(chestnut.media))assert.equal(hash(read(f)),sha,f);
 });

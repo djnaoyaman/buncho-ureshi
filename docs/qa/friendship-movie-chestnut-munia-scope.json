@@ -1,0 +1,35 @@
+{
+  "baseCommit": "e66453a6875a501fec7affa5c102859d8292b913",
+  "changedSource": {
+    "src/collection-ending-player.js": {
+      "before": "72780ecf21822960bb5de23585caf04489dfcad82ab331d1ef19263501f11060",
+      "after": "b1f1df20f6912ad776e762423296173f1d3f3466f9a757b0927fe16d71202841"
+    }
+  },
+  "media": {
+    "public/game-endings/friendship-chestnut-munia-logo09.mp4": "86ac0dcfeeaf06908acac0e23f2b11c61c0e4762d4e19c8c69f232441bdb7e98"
+  },
+  "revert": {
+    "src/collection-ending-player.js": [
+      {
+        "before": "",
+        "after": " 'chestnut-munia':Object.freeze({\n  bird:'キンパラ',title:'キンパラと なかよしになった記念',file:'friendship-chestnut-munia-logo09.mp4',silent:true,inlineStart:true,\n  photoReferences:Object.freeze([\n   Object.freeze({\"credit\":\". Ray in Manila\",\"source\":\"https://www.flickr.com/photos/rayinmanila/51444908516/\",\"license\":\"https://creativecommons.org/licenses/by/2.0/\",\"label\":\"CC BY 2.0\"}),\n   Object.freeze({\"credit\":\"Tareq Uddin Ahmed\",\"source\":\"https://commons.wikimedia.org/wiki/File:Chestnut_munia_(25186787513).jpg\",\"license\":\"https://creativecommons.org/licenses/by/2.0/\",\"label\":\"CC BY 2.0\"})\n  ])\n }),\n"
+      }
+    ]
+  },
+  "references": [
+    {
+      "credit": ". Ray in Manila",
+      "source": "https://www.flickr.com/photos/rayinmanila/51444908516/",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "label": "CC BY 2.0"
+    },
+    {
+      "credit": "Tareq Uddin Ahmed",
+      "source": "https://commons.wikimedia.org/wiki/File:Chestnut_munia_(25186787513).jpg",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "label": "CC BY 2.0"
+    }
+  ],
+  "description": "Chestnut munia friendship film: two distinctly framed, separately sourced shots (perch 0–10s and pool 10–15s), 720×1280, 24 fps, silent, runs inline after explicit start. The source photographs were cropped and animated for this original film; not field video. Existing playback and saves unchanged."
+}
