@@ -126,6 +126,13 @@ const FRIENDSHIP_MOVIES=Object.freeze({
    Object.freeze({"credit":"Derek Keats","source":"https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16992580755).jpg","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"})
   ])
  }),
+ 'japanese-grosbeak':Object.freeze({
+  bird:'イカル',title:'イカルと なかよしになった記念',file:'friendship-japanese-grosbeak-logo09.mp4',silent:true,
+  photoReferences:Object.freeze([
+   Object.freeze({"credit":"mami_t_t","source":"https://www.inaturalist.org/observations/334600328","license":"https://creativecommons.org/licenses/by/4.0/","label":"CC BY 4.0"}),
+   Object.freeze({"credit":"H yamaguchi","source":"https://commons.wikimedia.org/wiki/File:%E3%82%A4%E3%82%AB%E3%83%AB.jpg","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"})
+  ])
+ }),
  'brambling':Object.freeze({
   bird:'アトリ',title:'アトリと なかよしになった記念',file:'friendship-brambling-cc-by-sa.mp4',
   independentTitleCard:'friendship-brambling-card-logo09.webp',

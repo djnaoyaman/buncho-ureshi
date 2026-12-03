@@ -1,5 +1,7 @@
 {
-  "base": "83258dc9862e2365323ec8370dc8d70431f4fe78",
-  "tests": ["tests/browser/friendship-movie.spec.js"],
-  "reason": "Verify white-headed munia starts only on request and plays past the first edit in Chromium and WebKit. Container-only remux; keep every decoded frame, clip length, credits, and game saves unchanged."
+  "base": "411e8e223b8f8f3978412312009bf632da2fbccb",
+  "tests": [
+    "tests/browser/friendship-movie.spec.js"
+  ],
+  "reason": "Verify earned Japanese grosbeak film lasts 15 seconds and decodes past the edit on explicit playback; preserve existing saves and credits."
 }
