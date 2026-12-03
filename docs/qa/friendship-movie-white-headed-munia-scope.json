@@ -1,0 +1,35 @@
+{
+  "baseCommit": "0c419fb6b505eaff85797014592040164fcd7cc0",
+  "changedSource": {
+    "src/collection-ending-player.js": {
+      "before": "83960ea2ddd0fe0af7c4ce04218067ffecee8f6d359709374959a00eadca3b9f",
+      "after": "3815ae44f1a6b3f28ccad8690d20bc59c02042fb727fb44ff19e528c015c35a3"
+    }
+  },
+  "media": {
+    "public/game-endings/friendship-white-headed-munia-logo09.mp4": "a997a443801e15bf74b8930492256a693936988a0e15f6d8363f0256080c1cae"
+  },
+  "revert": {
+    "src/collection-ending-player.js": [
+      {
+        "before": "",
+        "after": " 'white-headed-munia':Object.freeze({\n  bird:'ヘキチョウ',title:'ヘキチョウと なかよしになった記念',file:'friendship-white-headed-munia-logo09.mp4',silent:true,\n  photoReferences:Object.freeze([\n   Object.freeze({\"credit\":\"fishhead\",\"source\":\"https://commons.wikimedia.org/wiki/File:Lonchura_maja_350602573.jpg\",\"license\":\"https://creativecommons.org/publicdomain/zero/1.0/\",\"label\":\"CC0\"}),\n   Object.freeze({\"credit\":\"anukma\",\"source\":\"https://commons.wikimedia.org/wiki/File:White-headed_Munia_imported_from_iNaturalist_photo_22501381_on_23_June_2024.jpg\",\"license\":\"https://creativecommons.org/licenses/by/4.0/\",\"label\":\"CC BY 4.0\"})\n  ])\n }),\n"
+      }
+    ]
+  },
+  "references": [
+    {
+      "credit": "fishhead",
+      "source": "https://commons.wikimedia.org/wiki/File:Lonchura_maja_350602573.jpg",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "label": "CC0"
+    },
+    {
+      "credit": "anukma",
+      "source": "https://commons.wikimedia.org/wiki/File:White-headed_Munia_imported_from_iNaturalist_photo_22501381_on_23_June_2024.jpg",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "label": "CC BY 4.0"
+    }
+  ],
+  "description": "Separate licensed adult white-headed munia reference images used for two new generated cuts. No real-video claim; no audio; exact game title logo and 15 seconds."
+}

@@ -1,9 +1,7 @@
 {
-  "base": "07d4a2661037780abbfad8598409133b44ee0249",
+  "base": "0c419fb6b505eaff85797014592040164fcd7cc0",
   "tests": [
-    "tests/browser/home-camera.spec.js",
-    "tests/browser/home-reset-touch.spec.js",
-    "tests/browser/nestling-visibility.spec.js"
+    "tests/browser/friendship-movie.spec.js"
   ],
-  "reason": "Verify the self-owned home across both existing backdrop variants, horizontal swipes, first reset tap, rotation into a no-crop view, and egg/chick scaling and save-state invariance."
+  "reason": "Check the independent 15-second white-headed munia film and credits at its friendship unlock; preserve all other game behavior."
 }
