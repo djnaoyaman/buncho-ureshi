@@ -1,7 +1,9 @@
 {
-  "base": "93c9ffd7f3efceac63a02d0cc40ebb6e2ff6b179",
+  "base": "07d4a2661037780abbfad8598409133b44ee0249",
   "tests": [
-    "tests/browser/friendship-movie.spec.js"
+    "tests/browser/home-camera.spec.js",
+    "tests/browser/home-reset-touch.spec.js",
+    "tests/browser/nestling-visibility.spec.js"
   ],
-  "reason": "Verify only the new silent portrait film, source attribution and 99\u2192100 unlock without modifying save state, while rechecking existing films."
+  "reason": "Verify the self-owned home across both existing backdrop variants, horizontal swipes, first reset tap, rotation into a no-crop view, and egg/chick scaling and save-state invariance."
 }

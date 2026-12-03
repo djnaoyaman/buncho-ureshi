@@ -34,7 +34,13 @@ const homeAutonomy=JSON.parse(read('docs/qa/home-autonomy-scope.json'));
 const firstCare=JSON.parse(read('docs/qa/first-care-guide-scope.json'));
 const homeReset=JSON.parse(read('docs/qa/home-reset-touch-scope.json'));
 const carePractice=JSON.parse(read('docs/qa/care-practice-scope.json'));
-function afterCarePractice(file,prior){const edge=carePractice.changedSource[file];if(edge)assert.equal(edge.before,prior,file);return edge?.after??prior;}
+const homeRotation=JSON.parse(read('docs/qa/home-camera-rotation-scope.json'));
+function afterCarePractice(file,prior){
+ const edge=carePractice.changedSource[file];if(edge)assert.equal(edge.before,prior,file);
+ const current=edge?.after??prior,rotation=homeRotation.changedSource[file];
+ if(rotation)assert.equal(rotation.before,current,file);
+ return rotation?.after??current;
+}
 function afterHomeReset(file,prior){
  const change=homeReset.changedSource[file];
  if(change)assert.equal(change.before,prior,file);

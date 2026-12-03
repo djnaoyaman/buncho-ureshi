@@ -87,3 +87,52 @@ test('six mobile home adults retain separate live targets after panning and rese
  for(const [i,a]of adults.entries())for(const b of adults.slice(i+1))expect(Math.min(a.box.right,b.box.right)>Math.max(a.box.left,b.box.left)&&Math.min(a.box.bottom,b.box.bottom)>Math.max(a.box.top,b.box.top),JSON.stringify({a,b})).toBe(false);
  expect(identity(await save(page))).toEqual(before);
 });
+
+for (const [width,height,variant,shouldPan] of [[600,1000,'tall',true],[601,1000,'wide',true],[768,1024,'wide',true],[844,390,'wide',false],[1280,900,'wide',true]]) test(`home breakpoint ${width}x${height}: ${variant} source, scale, swipe and restore`,async({page},info)=>{
+ const w=createWorld(NOW,9127);w.paused=true;w.settings.motion=false;
+ const chick=createBird(w,{home:'resident',stage:'chick'}),egg=createBird(w,{home:'resident',stage:'egg'});
+ await setup(page,w,width,height);
+ await expect.poll(async()=>{const s=await snapshot(page);return s.ink&&s.birds.length===3&&s.birds.every(b=>b.loaded);}).toBe(true);
+ const fresh=await snapshot(page), before=identity(await save(page));
+ expect(fresh.bg).toMatch(new RegExp('field-home-'+variant+'.webp$'));
+ const c=fresh.birds.find(x=>x.id===chick.id),e=fresh.birds.find(x=>x.id===egg.id);
+ expect((e.art.height*HOME_VISIBLE_STAGE_HEIGHT.egg)/(c.art.height*HOME_VISIBLE_STAGE_HEIGHT.chick)).toBeCloseTo(.23/.62,1);
+ for(const bird of [c,e]) {expect(bird.art.x).toBeGreaterThanOrEqual(-1);expect(bird.art.right).toBeLessThanOrEqual(width+1);}
+ const reset=page.locator('[data-home-camera-reset]');
+ const points=await page.evaluate(()=>{let room=document.querySelector('.game-main .game-room[data-field="home"]');const x1=Math.max(room.getBoundingClientRect().left,0)+28,x2=Math.min(room.getBoundingClientRect().right,innerWidth)-28;return {x1,x2,y:[.22,.29,.36,.43,.52,.61,.7].map(p=>innerHeight*p).find(y=>[x1,x2].every(x=>document.elementFromPoint(x,y)?.closest('.game-main .game-room[data-field="home"]')===room))};});
+ expect(points.y).toBeDefined();
+ await drag(page,points.x1,points.y,points.x2);
+ if(shouldPan){
+  await expect(reset).toHaveText('巣へ戻る');await expect(reset).toBeVisible();const moved=await snapshot(page);
+  expect(moved.r.x).toBeGreaterThan(fresh.r.x+10);
+  expect(moved.dock).toEqual(fresh.dock);
+  await reset.tap();await expect(reset).toBeHidden();
+ }else await expect(reset).toBeHidden();
+ const end=await snapshot(page);expect(end.r.x).toBeCloseTo(fresh.r.x,0);expect(end.birds.map(b=>b.art)).toEqual(fresh.birds.map(b=>b.art));
+ expect(identity(await save(page))).toEqual(before);
+ await info.attach(`home-${variant}-${width}x${height}`,{body:await page.screenshot(),contentType:'image/png'});
+});
+test('home rotation clamps old camera pan when the whole backdrop fits',async({page})=>{
+ const w=createWorld(NOW,9130);w.paused=true;w.settings.motion=false;
+ const chick=createBird(w,{home:'resident',stage:'chick'}),egg=createBird(w,{home:'resident',stage:'egg'});
+ await setup(page,w,390,844);
+ const before=identity(await save(page)),reset=page.locator('[data-home-camera-reset]');
+ const initial=await snapshot(page);
+ await drag(page,25,230,360);
+ await expect(reset).toBeVisible();
+ await page.setViewportSize({width:844,height:390});
+ await expect.poll(async()=>{const s=await snapshot(page);return s.bg.endsWith('field-home-wide.webp')&&Math.abs(s.r.width-844)<1;}).toBe(true);
+ await expect(reset).toBeHidden();
+ await page.setViewportSize({width:390,height:844});
+ // Source selection and the browser's resize event can settle on different frames.
+ await expect(async()=>{
+  const last=await snapshot(page);expect(last.bg).toMatch(/field-home-tall\.webp$/);
+  expect(last.r.x).toBeCloseTo(initial.r.x,0);
+  for(const id of [chick.id,egg.id]){
+   const b=last.birds.find(b=>b.id===id);
+   expect(b.art.x).toBeGreaterThanOrEqual(-1);expect(b.art.right).toBeLessThanOrEqual(391);
+  }
+ }).toPass();
+ await expect(reset).toBeHidden();
+ expect(identity(await save(page))).toEqual(before);
+});

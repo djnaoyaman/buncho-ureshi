@@ -35,6 +35,7 @@ test('camera rollout keeps the exact nine original friend cage art files',async(
  const scale=JSON.parse(await read('docs/qa/friend-cage-scale-scope.json'));
  const firstCare=JSON.parse(await read('docs/qa/first-care-guide-scope.json'));
  const carePractice=JSON.parse(await read('docs/qa/care-practice-scope.json'));
+ const homeRotation=JSON.parse(await read('docs/qa/home-camera-rotation-scope.json'));
  const homeReset=JSON.parse(await read('docs/qa/home-reset-touch-scope.json'));
  const homeAutonomy=JSON.parse(await read('docs/qa/home-autonomy-scope.json'));
  const evening=JSON.parse(await read('docs/qa/friendship-movie-evening-grosbeak-scope.json'));
@@ -59,7 +60,9 @@ test('camera rollout keeps the exact nine original friend cage art files',async(
   if(reset)assert.equal(reset.before,afterGuide,file);
   const afterReset=reset?.after??afterGuide,practice=carePractice.changedSource[file];
   if(practice)assert.equal(practice.before,afterReset,file);
-  assert.equal(sha(await read(file)),practice?.after??afterReset,file);
+  const afterPractice=practice?.after??afterReset,rotation=homeRotation.changedSource[file];
+  if(rotation)assert.equal(rotation.before,afterPractice,file);
+  assert.equal(sha(await read(file)),rotation?.after??afterPractice,file);
  }
  assert.deepEqual(Object.keys(scale.changedSource),['src/game.js','src/game.css','src/friend-cages.js']);
  assert.equal(sha(await read('src/friend-cages.js')),scale.changedSource['src/friend-cages.js'].after);

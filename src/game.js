@@ -810,7 +810,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const atmosphere=homeAtmosphere(world,{selectedId:selected,panel,error:!!error,memory:store.mode==='memory',ending:!!endingPlayer?.active(),hidden:document.hidden,motion:poseEnabled()});
     const cage=world.field.place==='friend'?friendCage(world,world.field.hostId):null,scene=cameraScene(cage);
     const camera=roomGeometry((root.ownerDocument.defaultView.innerWidth||390)<=600?'tall':'wide',!!scene);
-    if(homePanWorld!==scene){homePan=null;homePanWorld=scene;}
+    // A rotation can remove the horizontal crop. Discard the old home pan
+    // then, so returning to a narrow viewport opens on the occupied nest.
+    if(homePanWorld!==scene||(world.field.place==='home'&&camera.planeWidth-camera.width<=1)){homePan=null;homePanWorld=scene;}
     const homeDelta=scene?homeCropOffset(camera,homePan)-camera.left:0;
     const hasNestlings=world.field.place==='home'&&active.some(b=>['egg','chick'].includes(b.stage));
     // Compact mode may simplify adult perches, but must not hide newborns.
