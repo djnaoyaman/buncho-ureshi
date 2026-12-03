@@ -243,7 +243,7 @@ test('ヘキチョウ only adds its own silent generated film at 100',()=>{
  assert.match(html,/実写ではなく、写真を参考にした生成映像/);
  assert.match(html,/Lonchura_maja_350602573/);
  assert.match(html,/CC BY 4.0/);
- assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-white-headed-munia-logo09.mp4',import.meta.url))).digest('hex'),'a997a443801e15bf74b8930492256a693936988a0e15f6d8363f0256080c1cae');
+ assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-white-headed-munia-logo09.mp4',import.meta.url))).digest('hex'),'27a9d2be4b9ad6dc413da60e0419b3075ce6777305e377db1b4cd164fb93d62e');
  assert.deepEqual(w,before);
 });
 
