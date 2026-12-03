@@ -73,7 +73,7 @@ test('recorded 100+ unlocks the bird card but does not create an offer; unrelate
  await expect(page.locator('[data-friendship-movie-open]')).toHaveCount(0);
  expect((await record(page)).encounters.friendship).toEqual(w.encounters.friendship);
 });
-for(const [pilot,license] of [['eurasian-bullfinch','3.0'],['hawfinch','3.0'],['tricolored-munia','2.0'],['gouldian-finch','pixabay'],['red-crossbill','nps'],['red-avadavat','2.0'],['eurasian-siskin','pixabay'],['common-redpoll','2.0'],['zebra-finch','2.0'],['star-finch','2.0'],['white-headed-munia','4.0'],['diamond-firetail','4.0'],['red-throated-parrotfinch','4.0']]){
+for(const [pilot,license] of [['eurasian-bullfinch','3.0'],['hawfinch','3.0'],['tricolored-munia','2.0'],['gouldian-finch','pixabay'],['red-crossbill','nps'],['red-avadavat','2.0'],['eurasian-siskin','pixabay'],['common-redpoll','2.0'],['zebra-finch','2.0'],['star-finch','2.0'],['white-headed-munia','4.0'],['pin-tailed-whydah','2.0'],['diamond-firetail','4.0'],['red-throated-parrotfinch','4.0']]){
  test(pilot+' own bird entry links exact edition and decodes without playing',async({page})=>{
   await start(page,390,844,99,pilot);await bird(page,pilot);
   const card=page.locator('.game-friendship-movie-card');
@@ -91,6 +91,9 @@ for(const [pilot,license] of [['eurasian-bullfinch','3.0'],['hawfinch','3.0'],['
   }else if(license==='nps'){
    await expect(card.getByRole('link',{name:'Public Domain（原典の権利表示）',exact:true})).toHaveAttribute('href','https://www.nps.gov/media/video/view.htm?id=7aee6259-50b8-49e3-8536-d78ab098df87');
    await expect(card).toContainText('ロングマイア・メドウ');
+  }else if(pilot==='pin-tailed-whydah'){
+   const links=card.getByRole('link',{name:'CC BY 2.0',exact:true});await expect(links).toHaveCount(2);
+   for(const link of await links.all())await expect(link).toHaveAttribute('href','https://creativecommons.org/licenses/by/2.0/');
   }else await expect(card.getByRole('link',{name:'CC BY '+license,exact:true})).toHaveAttribute('href','https://creativecommons.org/licenses/by/'+license+'/');
   if(pilot==='red-avadavat'){
    await expect(card.getByRole('link',{name:'原典',exact:true})).toHaveAttribute('href','https://www.flickr.com/photos/krishnacolor/51482148959/');
@@ -111,6 +114,13 @@ for(const [pilot,license] of [['eurasian-bullfinch','3.0'],['hawfinch','3.0'],['
    await expect(card).toContainText('実写ではなく、写真を参考にした生成映像');
    await expect(card.getByRole('link',{name:'exiter™',exact:true})).toHaveAttribute('href','https://commons.wikimedia.org/wiki/File:Neochmia_ruficauda_2.jpg');
   }
+  if(pilot==='pin-tailed-whydah'){
+   await expect(card).toContainText('実写ではなく、写真を参考にした生成映像');
+   const credits=card.getByRole('link',{name:'Derek Keats',exact:true});
+   await expect(credits).toHaveCount(2);
+   await expect(credits.nth(0)).toHaveAttribute('href',"https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16372460383).jpg");
+   await expect(credits.nth(1)).toHaveAttribute('href',"https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16992580755).jpg");
+  }
   if(pilot==='white-headed-munia'){
    await expect(card).toContainText('実写ではなく、写真を参考にした生成映像');
    await expect(card.getByRole('link',{name:'fishhead',exact:true})).toHaveAttribute('href','https://commons.wikimedia.org/wiki/File:Lonchura_maja_350602573.jpg');
@@ -125,9 +135,11 @@ for(const [pilot,license] of [['eurasian-bullfinch','3.0'],['hawfinch','3.0'],['
    await expect(card).toContainText('ワショー郡ドライバレー');
   }
   await expect(page.locator(offer)).toHaveCount(0);
-  await card.locator('[data-friendship-movie-open="'+pilot+'"]').click();
+  const open=card.locator('[data-friendship-movie-open="'+pilot+'"]');
+  if(pilot==='pin-tailed-whydah')await open.press('Enter');
+  else await open.click();
   const video=page.locator(dialog+' video');await expect(video).toBeVisible();
-  if(pilot==='star-finch'||pilot==='white-headed-munia')await expect(page.locator(dialog+' [role=status]')).toContainText('音声はありません');
+  if(pilot==='star-finch'||pilot==='white-headed-munia'||pilot==='pin-tailed-whydah')await expect(page.locator(dialog+' [role=status]')).toContainText('音声はありません');
   if(pilot==='zebra-finch'||pilot==='diamond-firetail'||pilot==='red-throated-parrotfinch')await expect(page.locator(dialog+' [role=status]')).toContainText('写真を参考にした生成映像');
   expect(await video.evaluate(async v=>{
    if(v.readyState<1)await new Promise((resolve,reject)=>{v.addEventListener('loadedmetadata',resolve,{once:true});v.addEventListener('error',()=>reject(new Error('Failed media decode')),{once:true});v.preload='metadata';v.load()});
@@ -218,4 +230,25 @@ for(const [pilot,licenseLabel,licenseUrl] of [
  await page.locator('.game-panel-overlay[open] [data-game-close-panel]').click();
  await menu(page,'diary');
  await expect(page.locator('[data-friendship-movie-open="'+pilot+'"]')).toBeVisible();
+});
+
+test('pin-tailed-whydah plays decoded frames only on request and leaves the save unchanged',async({page})=>{
+ const pilot='pin-tailed-whydah';
+ await start(page,390,844,100,pilot);await bird(page,pilot);
+ const before=await record(page), card=page.locator('.game-friendship-movie-card');
+ await card.locator('[data-friendship-movie-open="'+pilot+'"]').click();
+ const modal=page.locator(dialog),video=modal.locator('video');
+ await expect(modal.locator('[role=status]')).toContainText('音声はありません');
+ expect(await video.evaluate(v=>v.paused&&!v.autoplay&&v.currentTime===0)).toBe(true);
+ await modal.locator('[data-ending-play]').click();
+ await expect.poll(()=>video.evaluate(v=>v.currentTime),{timeout:20000}).toBeGreaterThan(5.3);
+ const seen=await video.evaluate(v=>{
+  const c=document.createElement('canvas');c.width=72;c.height=128;
+  const ctx=c.getContext('2d');ctx.drawImage(v,0,0,72,128);
+  return {playing:!v.paused,seconds:v.duration,colors:new Set(ctx.getImageData(1,1,70,126).data).size,name:new URL(v.currentSrc).pathname.split('/').at(-1)};
+ });
+ expect(seen).toMatchObject({playing:true,seconds:15,name:'friendship-pin-tailed-whydah-logo09.mp4'});
+ expect(seen.colors).toBeGreaterThan(12);
+ await modal.locator('[data-ending-close]').click();
+ await expect(modal).toHaveCount(0);expect(await record(page)).toEqual(before);
 });

@@ -246,3 +246,17 @@ test('ヘキチョウ only adds its own silent generated film at 100',()=>{
  assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-white-headed-munia-logo09.mp4',import.meta.url))).digest('hex'),'a997a443801e15bf74b8930492256a693936988a0e15f6d8363f0256080c1cae');
  assert.deepEqual(w,before);
 });
+
+test('テンニンチョウ only adds its own silent generated film at 100',()=>{
+ const bird='pin-tailed-whydah',w=fixture(99,bird);
+ assert.deepEqual(unlockedFriendshipMovies(w),[]);
+ assert.equal(encounterSystem.pet(w,bird,1,{worldId:w.worldId,revision:w.revision}).changed,true);
+ assert.deepEqual(newlyUnlockedFriendshipMovies([],w.worldId,w),[bird]);
+ const before=structuredClone(w),html=renderFriendshipMovieCard(w,bird);
+ assert.match(html,/実写ではなく、写真を参考にした生成映像/);
+ assert.match(html,/16372460383/);
+ assert.match(html,/16992580755/);
+ assert.match(html,/CC BY 2.0/);
+ assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-pin-tailed-whydah-logo09.mp4',import.meta.url))).digest('hex'),'f132f907026bbe7122df18e9883055c4fbc53c5d4d77eceb680214a6f3fa395d');
+ assert.deepEqual(w,before);
+});

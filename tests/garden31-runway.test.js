@@ -21,6 +21,7 @@ const doubleBarred=JSON.parse(read('docs/qa/friendship-movie-double-barred-finch
 const pine=JSON.parse(read('docs/qa/friendship-movie-pine-grosbeak-scope.json'));
 const starFinch=JSON.parse(read('docs/qa/friendship-movie-star-finch-scope.json'));
 const whiteHeaded=JSON.parse(read('docs/qa/friendship-movie-white-headed-munia-scope.json'));
+const pinTailed=JSON.parse(read('docs/qa/friendship-movie-pin-tailed-whydah-scope.json'));
 const greenfinch=JSON.parse(read('docs/qa/friendship-movie-oriental-greenfinch-scope.json'));
 const brambling=JSON.parse(read('docs/qa/friendship-movie-brambling-scope.json'));
 const evening=JSON.parse(read('docs/qa/friendship-movie-evening-grosbeak-scope.json'));
@@ -82,7 +83,9 @@ function afterEvening(file,prior){
  if(starChange)assert.equal(starChange.before,afterGreenfinch,file);
  const afterStar=afterHomeAutonomy(file,starChange?.after??afterGreenfinch),whiteHeadedChange=whiteHeaded.changedSource[file];
  if(whiteHeadedChange)assert.equal(whiteHeadedChange.before,afterStar,file);
- return whiteHeadedChange?.after??afterStar;
+ const afterWhiteHeaded=whiteHeadedChange?.after??afterStar,pinTailedChange=pinTailed.changedSource[file];
+ if(pinTailedChange)assert.equal(pinTailedChange.before,afterWhiteHeaded,file);
+ return pinTailedChange?.after??afterWhiteHeaded;
 }
 function afterFriendshipMovie(file,prior){
  const change=friendshipFilm.changedSource[file];
@@ -358,6 +361,14 @@ test('approved logo09 only changes the four movie URLs, not the player or origin
  assert.equal(Object.keys(friendshipLogo.media).length,4);
  let reverted=read(file).toString("utf8");
  for(const [asset,sha] of Object.entries(greenfinch.media))assert.equal(hash(read(asset)),sha,asset);
+ if(pinTailed.changedSource[file]){
+  assert.equal(hash(reverted),pinTailed.changedSource[file].after,file);
+  for(const {after,before} of [...pinTailed.revert[file]].reverse()){
+   assert.equal(reverted.split(after).length,2,file);
+   reverted=reverted.replace(after,before);
+  }
+  assert.equal(hash(reverted),pinTailed.changedSource[file].before,file);
+ }
  if(whiteHeaded.changedSource[file]){
   assert.equal(hash(reverted),whiteHeaded.changedSource[file].after,file);
   for(const {after,before} of [...whiteHeaded.revert[file]].reverse()){
@@ -466,6 +477,14 @@ test('independent title card extends only the reviewed ending player and stylesh
  assert.deepEqual(Object.keys(evening.changedSource),files);
  for(const file of files){
   let source=read(file).toString();
+ if(pinTailed.changedSource[file]){
+  assert.equal(hash(source),pinTailed.changedSource[file].after,file);
+  for(const {after,before} of [...pinTailed.revert[file]].reverse()){
+   assert.equal(source.split(after).length,2,file);
+   source=source.replace(after,before);
+  }
+  assert.equal(hash(source),pinTailed.changedSource[file].before,file);
+ }
  if(whiteHeaded.changedSource[file]){
   assert.equal(hash(source),whiteHeaded.changedSource[file].after,file);
   for(const {after,before} of [...whiteHeaded.revert[file]].reverse()){
@@ -563,4 +582,8 @@ test('star finch fixes the new exact 15-second video digest',()=>{
 
 test('white-headed munia adds only the verified clip and catalog entry',()=>{
  for(const [f,sha] of Object.entries(whiteHeaded.media))assert.equal(hash(read(f)),sha,f);
+});
+
+test('pin-tailed whydah adds only the verified clip and catalog entry',()=>{
+ for(const [f,sha] of Object.entries(pinTailed.media))assert.equal(hash(read(f)),sha,f);
 });

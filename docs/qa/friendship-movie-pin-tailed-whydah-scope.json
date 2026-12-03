@@ -1,0 +1,35 @@
+{
+  "baseCommit": "2f8361cb1ed0ec944f963feedd57bd6ab1b8c643",
+  "changedSource": {
+    "src/collection-ending-player.js": {
+      "before": "3815ae44f1a6b3f28ccad8690d20bc59c02042fb727fb44ff19e528c015c35a3",
+      "after": "ad94e19c363ef98fb9d8bb623c03789ef70ed27f149b62be32ece54c457ea996"
+    }
+  },
+  "media": {
+    "public/game-endings/friendship-pin-tailed-whydah-logo09.mp4": "f132f907026bbe7122df18e9883055c4fbc53c5d4d77eceb680214a6f3fa395d"
+  },
+  "revert": {
+    "src/collection-ending-player.js": [
+      {
+        "before": "",
+        "after": " 'pin-tailed-whydah':Object.freeze({\n  bird:'テンニンチョウ',title:'テンニンチョウと なかよしになった記念',file:'friendship-pin-tailed-whydah-logo09.mp4',silent:true,\n  photoReferences:Object.freeze([\n   Object.freeze({\"credit\":\"Derek Keats\",\"source\":\"https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16372460383).jpg\",\"license\":\"https://creativecommons.org/licenses/by/2.0/\",\"label\":\"CC BY 2.0\"}),\n   Object.freeze({\"credit\":\"Derek Keats\",\"source\":\"https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16992580755).jpg\",\"license\":\"https://creativecommons.org/licenses/by/2.0/\",\"label\":\"CC BY 2.0\"})\n  ])\n }),\n"
+      }
+    ]
+  },
+  "references": [
+    {
+      "credit": "Derek Keats",
+      "source": "https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16372460383).jpg",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "label": "CC BY 2.0"
+    },
+    {
+      "credit": "Derek Keats",
+      "source": "https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16992580755).jpg",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "label": "CC BY 2.0"
+    }
+  ],
+  "description": "Restored same two already-rendered independent Pin-tailed Whydah reference-derived shots (5 + 10 seconds at 720x1280, 24fps, silent). Visually re-verified with game logo09 at bottom left; generated motion, not real footage. MP4 stream copied without edit list for local WebKit after exact comparison of all 360 decoded frame checksums. No additional generation or credit spend."
+}

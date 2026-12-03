@@ -1,7 +1,7 @@
 {
-  "base": "0c419fb6b505eaff85797014592040164fcd7cc0",
+  "base": "2f8361cb1ed0ec944f963feedd57bd6ab1b8c643",
   "tests": [
     "tests/browser/friendship-movie.spec.js"
   ],
-  "reason": "Check the independent 15-second white-headed munia film and credits at its friendship unlock; preserve all other game behavior."
+  "reason": "Check the 15-second pin-tailed whydah film at friendship unlock: exact media, generated/silent labels, both image credits, start only on user request, and preserve surrounding game behavior."
 }

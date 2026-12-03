@@ -119,6 +119,13 @@ const FRIENDSHIP_MOVIES=Object.freeze({
    Object.freeze({"credit":"anukma","source":"https://commons.wikimedia.org/wiki/File:White-headed_Munia_imported_from_iNaturalist_photo_22501381_on_23_June_2024.jpg","license":"https://creativecommons.org/licenses/by/4.0/","label":"CC BY 4.0"})
   ])
  }),
+ 'pin-tailed-whydah':Object.freeze({
+  bird:'テンニンチョウ',title:'テンニンチョウと なかよしになった記念',file:'friendship-pin-tailed-whydah-logo09.mp4',silent:true,
+  photoReferences:Object.freeze([
+   Object.freeze({"credit":"Derek Keats","source":"https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16372460383).jpg","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"}),
+   Object.freeze({"credit":"Derek Keats","source":"https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16992580755).jpg","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"})
+  ])
+ }),
  'brambling':Object.freeze({
   bird:'アトリ',title:'アトリと なかよしになった記念',file:'friendship-brambling-cc-by-sa.mp4',
   independentTitleCard:'friendship-brambling-card-logo09.webp',
