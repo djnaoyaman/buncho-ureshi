@@ -126,6 +126,13 @@ const FRIENDSHIP_MOVIES=Object.freeze({
    Object.freeze({"credit":"Derek Keats","source":"https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16992580755).jpg","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"})
   ])
  }),
+ 'japanese-grosbeak':Object.freeze({
+  bird:'イカル',title:'イカルと なかよしになった記念',file:'friendship-japanese-grosbeak-logo09.mp4',silent:true,inlineStart:true,
+  photoReferences:Object.freeze([
+   Object.freeze({"credit":"mami_t_t","source":"https://www.inaturalist.org/observations/334600328","license":"https://creativecommons.org/licenses/by/4.0/","label":"CC BY 4.0"}),
+   Object.freeze({"credit":"H yamaguchi","source":"https://commons.wikimedia.org/wiki/File:%E3%82%A4%E3%82%AB%E3%83%AB.jpg","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"})
+  ])
+ }),
  'brambling':Object.freeze({
   bird:'アトリ',title:'アトリと なかよしになった記念',file:'friendship-brambling-cc-by-sa.mp4',
   independentTitleCard:'friendship-brambling-card-logo09.webp',
@@ -252,12 +259,12 @@ export function mountCollectionEndingPlayer(root,{getWorld,transact,canPresent=(
     dialog.querySelector('video').after(cover);
    }
    if(id==='garden-tour'||id==='garden'||id==='crows'){dialog.dataset.film=id==='garden-tour'?'tour':id;const controls=doc.createElement('div');controls.className='game-ending-tour-controls';controls.append(dialog.querySelector('[role=status]'),dialog.querySelector('.game-ending-actions'));dialog.querySelector('.game-ending-screen').append(controls);}
-   root.append(dialog);video=dialog.querySelector('video');video.tabIndex=0;video.volume=.5;video.src=new URL(`../game-endings/${file}`,import.meta.url).href;const session=current,media=video,isCurrent=()=>alive&&current===session&&video===media;
+   root.append(dialog);video=dialog.querySelector('video');video.tabIndex=0;video.volume=.5;if(mini?.inlineStart){video.preload='metadata';video.muted=true;}video.src=new URL(`../game-endings/${file}`,import.meta.url).href;const session=current,media=video,isCurrent=()=>alive&&current===session&&video===media;
    video.addEventListener('playing',()=>{if(!isCurrent()||closing)return;dialog?.setAttribute('data-playing','');if(doc.activeElement?.matches('[data-ending-play]'))video?.focus({preventScroll:true});message('');void savePlayback('started').catch(()=>{if(isCurrent())message('きろくの ほぞんを まっています。');});});
    video.addEventListener('pause',()=>{if(!isCurrent())return;dialog?.removeAttribute('data-playing');});
    video.addEventListener('ended',()=>{if(!isCurrent())return;void close({playback:'completed'});});
    video.addEventListener('error',()=>{if(!isCurrent())return;if(mini?.independentTitleCard)showIndependentFilm(dialog,false);message('どうがを よみこめませんでした。つうしんを たしかめて、もういちど ▶ をおしてね。');});
-   dialog.addEventListener('click',ev=>{if(!isCurrent())return;ev.stopPropagation();if(ev.target.closest('[data-ending-play]'))void play({fullscreen:true});else if(ev.target.closest('[data-ending-fullscreen]'))enterFullscreen();else if(ev.target.closest('[data-ending-close],[data-ending-skip]'))void close();});
+   dialog.addEventListener('click',ev=>{if(!isCurrent())return;ev.stopPropagation();if(ev.target.closest('[data-ending-play]'))void play({fullscreen:!mini?.inlineStart});else if(ev.target.closest('[data-ending-fullscreen]'))enterFullscreen();else if(ev.target.closest('[data-ending-close],[data-ending-skip]'))void close();});
    dialog.addEventListener('cancel',ev=>{if(!isCurrent())return;ev.preventDefault();ev.stopPropagation();void close();});
    dialog.addEventListener('keydown',ev=>{if(!isCurrent())return;if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();void close();}else if(ev.key==='Tab'){const controls=[...dialog.querySelectorAll('button,video')].filter(e=>!e.disabled&&(!mini?.independentTitleCard||win.getComputedStyle(e).visibility!=='hidden'));const i=controls.indexOf(doc.activeElement);if(ev.shiftKey&&i<=0){ev.preventDefault();controls.at(-1)?.focus();}else if(!ev.shiftKey&&i===controls.length-1){ev.preventDefault();controls[0]?.focus();}}});
    dialog.showModal();dialog.querySelector('[data-ending-play]').focus({preventScroll:true});if(mini){dialog.dataset.friendshipMovie=id;dialog.querySelector('[data-ending-play]').textContent=(mini.independentTitleCard||mini.silent)?'▶ 15秒の映像を再生':'▶ 音と映像を再生';message(mini.silent?'写真を参考にした生成映像です。音声はありません。':mini.independentTitleCard?`野鳥の実写・音声なし。撮影：${mini.creator}。`:mini.photoReferences?'写真を参考にした生成映像と、音楽を使った短い作品です。':'実写と音楽を使った短い作品です。');}else if(id==='garden-tour'){dialog.querySelector('[data-ending-play]').textContent='▶ 音声と映像を再生';message('35の庭を訪ねた記念の作品です。あなたの訪問順や個体を再現した映像ではありません。');}else if(id==='garden'){dialog.querySelector('[data-ending-play]').textContent='▶ 音声と映像を再生';message('▶ をおすと、35種の鳥との出会いを祝う作品がはじまります。ゲームの世界を描いた創作映像です。');}else if(id==='crows'){dialog.querySelector('[data-ending-play]').textContent='▶ 音声と映像を再生';message('▶ をおすと、5種のカラスとの出会いを祝う作品がはじまります。ゲームの世界を描いた創作映像です。');}else void play();return true;

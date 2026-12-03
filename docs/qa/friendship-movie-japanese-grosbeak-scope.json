@@ -1,0 +1,43 @@
+{
+  "baseCommit": "411e8e223b8f8f3978412312009bf632da2fbccb",
+  "changedSource": {
+    "src/collection-ending-player.js": {
+      "before": "ad94e19c363ef98fb9d8bb623c03789ef70ed27f149b62be32ece54c457ea996",
+      "after": "72780ecf21822960bb5de23585caf04489dfcad82ab331d1ef19263501f11060"
+    }
+  },
+  "media": {
+    "public/game-endings/friendship-japanese-grosbeak-logo09.mp4": "8d049be02c7faacba91717c9657d0a47ad9af50f103988c4b66cb78c6cb4f807"
+  },
+  "revert": {
+    "src/collection-ending-player.js": [
+      {
+        "before": "",
+        "after": " 'japanese-grosbeak':Object.freeze({\n  bird:'イカル',title:'イカルと なかよしになった記念',file:'friendship-japanese-grosbeak-logo09.mp4',silent:true,inlineStart:true,\n  photoReferences:Object.freeze([\n   Object.freeze({\"credit\":\"mami_t_t\",\"source\":\"https://www.inaturalist.org/observations/334600328\",\"license\":\"https://creativecommons.org/licenses/by/4.0/\",\"label\":\"CC BY 4.0\"}),\n   Object.freeze({\"credit\":\"H yamaguchi\",\"source\":\"https://commons.wikimedia.org/wiki/File:%E3%82%A4%E3%82%AB%E3%83%AB.jpg\",\"license\":\"https://creativecommons.org/licenses/by/2.0/\",\"label\":\"CC BY 2.0\"})\n  ])\n }),\n"
+      },
+      {
+        "before": "video.volume=.5;video.src=",
+        "after": "video.volume=.5;if(mini?.inlineStart){video.preload='metadata';video.muted=true;}video.src="
+      },
+      {
+        "before": "void play({fullscreen:true})",
+        "after": "void play({fullscreen:!mini?.inlineStart})"
+      }
+    ]
+  },
+  "references": [
+    {
+      "credit": "mami_t_t",
+      "source": "https://www.inaturalist.org/observations/334600328",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "label": "CC BY 4.0"
+    },
+    {
+      "credit": "H yamaguchi",
+      "source": "https://commons.wikimedia.org/wiki/File:%E3%82%A4%E3%82%AB%E3%83%AB.jpg",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "label": "CC BY 2.0"
+    }
+  ],
+  "description": "One Japanese grosbeak friendship film (two independently sourced shots, 5 + 10 seconds, 24 fps, 720×1280, silent). Only this clip prepares metadata and starts muted in the existing onscreen dialog; no autoplay. The fullscreen control remains available and existing birds are unchanged. Original 360-frame composition and file retained. Photo-derived moving images, not field footage. First source is iNaturalist photo 607671481 on observation 334600328."
+}
