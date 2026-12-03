@@ -260,3 +260,18 @@ test('テンニンチョウ only adds its own silent generated film at 100',()=>
  assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-pin-tailed-whydah-logo09.mp4',import.meta.url))).digest('hex'),'f132f907026bbe7122df18e9883055c4fbc53c5d4d77eceb680214a6f3fa395d');
  assert.deepEqual(w,before);
 });
+
+test('イカル only adds its own silent generated film at 100',()=>{
+ const bird='japanese-grosbeak',w=fixture(99,bird);
+ assert.deepEqual(unlockedFriendshipMovies(w),[]);
+ assert.equal(encounterSystem.pet(w,bird,1,{worldId:w.worldId,revision:w.revision}).changed,true);
+ assert.deepEqual(newlyUnlockedFriendshipMovies([],w.worldId,w),[bird]);
+ const before=structuredClone(w),html=renderFriendshipMovieCard(w,bird);
+ assert.match(html,/実写ではなく、写真を参考にした生成映像/);
+ assert.match(html,/334600328/);
+ assert.match(html,/H yamaguchi/);
+ assert.match(html,/CC BY 2.0/);
+ assert.match(html,/CC BY 4.0/);
+ assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-japanese-grosbeak-logo09.mp4',import.meta.url))).digest('hex'),'8d049be02c7faacba91717c9657d0a47ad9af50f103988c4b66cb78c6cb4f807');
+ assert.deepEqual(w,before);
+});
