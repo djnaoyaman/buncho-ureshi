@@ -112,6 +112,13 @@ const FRIENDSHIP_MOVIES=Object.freeze({
    Object.freeze({credit:'exiter™',source:'https://commons.wikimedia.org/wiki/File:Neochmia_ruficauda_2.jpg',license:'https://creativecommons.org/licenses/by/2.0/',label:'CC BY 2.0'})
   ])
  }),
+ 'white-headed-munia':Object.freeze({
+  bird:'ヘキチョウ',title:'ヘキチョウと なかよしになった記念',file:'friendship-white-headed-munia-logo09.mp4',silent:true,
+  photoReferences:Object.freeze([
+   Object.freeze({"credit":"fishhead","source":"https://commons.wikimedia.org/wiki/File:Lonchura_maja_350602573.jpg","license":"https://creativecommons.org/publicdomain/zero/1.0/","label":"CC0"}),
+   Object.freeze({"credit":"anukma","source":"https://commons.wikimedia.org/wiki/File:White-headed_Munia_imported_from_iNaturalist_photo_22501381_on_23_June_2024.jpg","license":"https://creativecommons.org/licenses/by/4.0/","label":"CC BY 4.0"})
+  ])
+ }),
  'brambling':Object.freeze({
   bird:'アトリ',title:'アトリと なかよしになった記念',file:'friendship-brambling-cc-by-sa.mp4',
   independentTitleCard:'friendship-brambling-card-logo09.webp',

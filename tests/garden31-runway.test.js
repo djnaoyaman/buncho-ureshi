@@ -20,6 +20,7 @@ const siskin=JSON.parse(read('docs/qa/friendship-movie-eurasian-siskin-scope.jso
 const doubleBarred=JSON.parse(read('docs/qa/friendship-movie-double-barred-finch-scope.json'));
 const pine=JSON.parse(read('docs/qa/friendship-movie-pine-grosbeak-scope.json'));
 const starFinch=JSON.parse(read('docs/qa/friendship-movie-star-finch-scope.json'));
+const whiteHeaded=JSON.parse(read('docs/qa/friendship-movie-white-headed-munia-scope.json'));
 const greenfinch=JSON.parse(read('docs/qa/friendship-movie-oriental-greenfinch-scope.json'));
 const brambling=JSON.parse(read('docs/qa/friendship-movie-brambling-scope.json'));
 const evening=JSON.parse(read('docs/qa/friendship-movie-evening-grosbeak-scope.json'));
@@ -79,7 +80,9 @@ function afterEvening(file,prior){
  const afterGreenfinch=greenfinchChange?.after??afterBrambling;
  const starChange=starFinch.changedSource[file];
  if(starChange)assert.equal(starChange.before,afterGreenfinch,file);
- return afterHomeAutonomy(file,starChange?.after??afterGreenfinch);
+ const afterStar=afterHomeAutonomy(file,starChange?.after??afterGreenfinch),whiteHeadedChange=whiteHeaded.changedSource[file];
+ if(whiteHeadedChange)assert.equal(whiteHeadedChange.before,afterStar,file);
+ return whiteHeadedChange?.after??afterStar;
 }
 function afterFriendshipMovie(file,prior){
  const change=friendshipFilm.changedSource[file];
@@ -355,6 +358,14 @@ test('approved logo09 only changes the four movie URLs, not the player or origin
  assert.equal(Object.keys(friendshipLogo.media).length,4);
  let reverted=read(file).toString("utf8");
  for(const [asset,sha] of Object.entries(greenfinch.media))assert.equal(hash(read(asset)),sha,asset);
+ if(whiteHeaded.changedSource[file]){
+  assert.equal(hash(reverted),whiteHeaded.changedSource[file].after,file);
+  for(const {after,before} of [...whiteHeaded.revert[file]].reverse()){
+   assert.equal(reverted.split(after).length,2,file);
+   reverted=reverted.replace(after,before);
+  }
+  assert.equal(hash(reverted),whiteHeaded.changedSource[file].before,file);
+ }
  if(starFinch.changedSource[file]){
   assert.equal(hash(reverted),starFinch.changedSource[file].after,file);
   for(const {after,before} of [...starFinch.revert[file]].reverse()){
@@ -455,6 +466,14 @@ test('independent title card extends only the reviewed ending player and stylesh
  assert.deepEqual(Object.keys(evening.changedSource),files);
  for(const file of files){
   let source=read(file).toString();
+ if(whiteHeaded.changedSource[file]){
+  assert.equal(hash(source),whiteHeaded.changedSource[file].after,file);
+  for(const {after,before} of [...whiteHeaded.revert[file]].reverse()){
+   assert.equal(source.split(after).length,2,file);
+   source=source.replace(after,before);
+  }
+  assert.equal(hash(source),whiteHeaded.changedSource[file].before,file);
+ }
  if(starFinch.changedSource[file]){
   assert.equal(hash(source),starFinch.changedSource[file].after,file);
   for(const {after,before} of [...starFinch.revert[file]].reverse()){
@@ -539,4 +558,9 @@ test('home touch reset explicitly supersedes only the own-home view source',()=>
 
 test('star finch fixes the new exact 15-second video digest',()=>{
  for(const [f,sha] of Object.entries(starFinch.media))assert.equal(hash(read(f)),sha,f);
+});
+
+
+test('white-headed munia adds only the verified clip and catalog entry',()=>{
+ for(const [f,sha] of Object.entries(whiteHeaded.media))assert.equal(hash(read(f)),sha,f);
 });

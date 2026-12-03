@@ -233,3 +233,16 @@ test('コモンチョウ only adds its own silent generated film at 100',()=>{
  assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-star-finch-logo09.mp4',import.meta.url))).digest('hex'),'4e4014b679483c6e7771f4742b3625801024456dd30658a1c0cee7d0545522c9');
  assert.deepEqual(w,before);
 });
+
+test('ヘキチョウ only adds its own silent generated film at 100',()=>{
+ const bird='white-headed-munia',w=fixture(99,bird);
+ assert.deepEqual(unlockedFriendshipMovies(w),[]);
+ assert.equal(encounterSystem.pet(w,bird,1,{worldId:w.worldId,revision:w.revision}).changed,true);
+ assert.deepEqual(newlyUnlockedFriendshipMovies([],w.worldId,w),[bird]);
+ const before=structuredClone(w),html=renderFriendshipMovieCard(w,bird);
+ assert.match(html,/実写ではなく、写真を参考にした生成映像/);
+ assert.match(html,/Lonchura_maja_350602573/);
+ assert.match(html,/CC BY 4.0/);
+ assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-white-headed-munia-logo09.mp4',import.meta.url))).digest('hex'),'a997a443801e15bf74b8930492256a693936988a0e15f6d8363f0256080c1cae');
+ assert.deepEqual(w,before);
+});
