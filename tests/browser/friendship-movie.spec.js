@@ -345,3 +345,27 @@ test('scaly-breasted-munia plays decoded frames only on request and leaves the s
  await modal.locator('[data-ending-close]').click();
  await expect(modal).toHaveCount(0);expect(await record(page)).toEqual(before);
 });
+
+test('black-rumped-waxbill plays decoded frames only on request and leaves the save unchanged',async({page})=>{
+ const pilot='black-rumped-waxbill';
+ await start(page,390,844,100,pilot);await bird(page,pilot);
+ const before=await record(page), card=page.locator('.game-friendship-movie-card');
+ await expect(card).toContainText('カエデチョウ');
+ await expect(card).toContainText('Daniel S. Katz');
+ await expect(card).toContainText('liam1294');
+ await card.locator('[data-friendship-movie-open="'+pilot+'"]').click();
+ const modal=page.locator(dialog),video=modal.locator('video');
+ await expect(modal.locator('[role=status]')).toContainText('音声はありません');
+ expect(await video.evaluate(v=>v.paused&&!v.autoplay&&v.muted&&v.preload==='metadata'&&v.currentTime===0)).toBe(true);
+ await modal.locator('[data-ending-play]').click();
+ await expect.poll(()=>video.evaluate(v=>v.currentTime),{timeout:20000}).toBeGreaterThan(10.3);
+ const seen=await video.evaluate(v=>{
+  const c=document.createElement('canvas');c.width=72;c.height=128;
+  const ctx=c.getContext('2d');ctx.drawImage(v,0,0,72,128);
+  return {playing:!v.paused,inline:!document.fullscreenElement,seconds:v.duration,colors:new Set(ctx.getImageData(1,1,70,126).data).size,name:new URL(v.currentSrc).pathname.split('/').at(-1)};
+ });
+ expect(seen).toMatchObject({playing:true,inline:true,seconds:15,name:'friendship-black-rumped-waxbill-logo09.mp4'});
+ expect(seen.colors).toBeGreaterThan(12);
+ await modal.locator('[data-ending-close]').click();
+ await expect(modal).toHaveCount(0);expect(await record(page)).toEqual(before);
+});

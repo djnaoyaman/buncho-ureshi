@@ -126,6 +126,14 @@ const FRIENDSHIP_MOVIES=Object.freeze({
    Object.freeze({"credit":"Derek Keats","source":"https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16992580755).jpg","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"})
   ])
  }),
+ 'black-rumped-waxbill':Object.freeze({
+  bird:'カエデチョウ',title:'カエデチョウと なかよしになった記念',file:'friendship-black-rumped-waxbill-logo09.mp4',silent:true,inlineStart:true,
+  edit:'別々の二枚の写真から構図と動きを整えた作品です。前半はゆっくり見せています。',
+  photoReferences:Object.freeze([
+   Object.freeze({"credit":"Daniel S. Katz","source":"https://www.inaturalist.org/observations/150770962","license":"https://creativecommons.org/licenses/by/4.0/","label":"CC BY 4.0"}),
+   Object.freeze({"credit":"liam1294","source":"https://www.inaturalist.org/observations/111442855","license":"https://creativecommons.org/licenses/by/4.0/","label":"CC BY 4.0"})
+  ])
+ }),
  'scaly-breasted-munia':Object.freeze({
   bird:'シマキンパラ',title:'シマキンパラと なかよしになった記念',file:'friendship-scaly-breasted-munia-logo09.mp4',silent:true,inlineStart:true,
   edit:'二枚の写真をもとに構図と動きを整えた作品です。草地のカットはゆっくり見せています。',

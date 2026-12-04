@@ -1,0 +1,35 @@
+{
+  "baseCommit": "eb300c6cb5eeeacf3d355bcd5d283dbe213b3b1e",
+  "changedSource": {
+    "src/collection-ending-player.js": {
+      "before": "228d2183801238ad8b05e3d53b4fc2866680802953639915df3d1c26f729dca6",
+      "after": "22d1fb292d90bd9b69c8a28d3c69ef9538cc4d4c41d0aa75eaaf037d10591aec"
+    }
+  },
+  "media": {
+    "public/game-endings/friendship-black-rumped-waxbill-logo09.mp4": "0c1156c72e33f936f03f126f2c5707536066289ebace9eacff4b0496abbafc83"
+  },
+  "revert": {
+    "src/collection-ending-player.js": [
+      {
+        "before": "",
+        "after": " 'black-rumped-waxbill':Object.freeze({\n  bird:'カエデチョウ',title:'カエデチョウと なかよしになった記念',file:'friendship-black-rumped-waxbill-logo09.mp4',silent:true,inlineStart:true,\n  edit:'別々の二枚の写真から構図と動きを整えた作品です。前半はゆっくり見せています。',\n  photoReferences:Object.freeze([\n   Object.freeze({\"credit\":\"Daniel S. Katz\",\"source\":\"https://www.inaturalist.org/observations/150770962\",\"license\":\"https://creativecommons.org/licenses/by/4.0/\",\"label\":\"CC BY 4.0\"}),\n   Object.freeze({\"credit\":\"liam1294\",\"source\":\"https://www.inaturalist.org/observations/111442855\",\"license\":\"https://creativecommons.org/licenses/by/4.0/\",\"label\":\"CC BY 4.0\"})\n  ])\n }),\n"
+      }
+    ]
+  },
+  "references": [
+    {
+      "credit": "Daniel S. Katz",
+      "source": "https://www.inaturalist.org/observations/150770962",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "label": "CC BY 4.0"
+    },
+    {
+      "credit": "liam1294",
+      "source": "https://www.inaturalist.org/observations/111442855",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "label": "CC BY 4.0"
+    }
+  ],
+  "description": "Two unique licensed photo-based shots of black-rumped waxbill (Estrilda troglodytes), right-facing dark-green woodland and left-facing Senegal morning, 15s, 720×1280. Species checked against original photos, no save changes."
+}
