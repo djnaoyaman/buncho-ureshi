@@ -1,7 +1,7 @@
 {
-  "base": "e66453a6875a501fec7affa5c102859d8292b913",
+  "base": "201f8f92a077f1df98f578abc9f41fd62142558a",
   "tests": [
     "tests/browser/friendship-movie.spec.js"
   ],
-  "reason": "Verify chestnut munia records unlock 100, starts only on request, and crosses the 10-second cut inline on both browsers without changing saves."
+  "reason": "Scaly-breasted Munia 100-point unlock, scoped credits, explicit play, 10-second cut, unchanged save in Chrome and WebKit."
 }

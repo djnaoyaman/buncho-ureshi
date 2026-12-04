@@ -1,0 +1,35 @@
+{
+  "baseCommit": "201f8f92a077f1df98f578abc9f41fd62142558a",
+  "changedSource": {
+    "src/collection-ending-player.js": {
+      "before": "b1f1df20f6912ad776e762423296173f1d3f3466f9a757b0927fe16d71202841",
+      "after": "228d2183801238ad8b05e3d53b4fc2866680802953639915df3d1c26f729dca6"
+    }
+  },
+  "media": {
+    "public/game-endings/friendship-scaly-breasted-munia-logo09.mp4": "611955dafc6fb051a9919e73509f45c825b67ac72ad9bdf8d022876161c9f9de"
+  },
+  "revert": {
+    "src/collection-ending-player.js": [
+      {
+        "before": "",
+        "after": " 'scaly-breasted-munia':Object.freeze({\n  bird:'シマキンパラ',title:'シマキンパラと なかよしになった記念',file:'friendship-scaly-breasted-munia-logo09.mp4',silent:true,inlineStart:true,\n  edit:'二枚の写真をもとに構図と動きを整えた作品です。草地のカットはゆっくり見せています。',\n  photoReferences:Object.freeze([\n   Object.freeze({\"credit\":\"Michael Kuhn\",\"source\":\"https://commons.wikimedia.org/wiki/File:Scaly-Breasted_Munia_on_a_Palm_Tree_Leaf_-_Mauritius.jpg\",\"license\":\"https://creativecommons.org/licenses/by/4.0/\",\"label\":\"CC BY 4.0\"}),\n   Object.freeze({\"credit\":\"Donald Hobern\",\"source\":\"https://commons.wikimedia.org/wiki/File:Lonchura_punctulata_(15661442197).jpg\",\"license\":\"https://creativecommons.org/licenses/by/2.0/\",\"label\":\"CC BY 2.0\"})\n  ])\n }),\n"
+      }
+    ]
+  },
+  "references": [
+    {
+      "credit": "Michael Kuhn",
+      "source": "https://commons.wikimedia.org/wiki/File:Scaly-Breasted_Munia_on_a_Palm_Tree_Leaf_-_Mauritius.jpg",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "label": "CC BY 4.0"
+    },
+    {
+      "credit": "Donald Hobern",
+      "source": "https://commons.wikimedia.org/wiki/File:Lonchura_punctulata_(15661442197).jpg",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "label": "CC BY 2.0"
+    }
+  ],
+  "description": "Two visually distinct, rights-cleared Scaly-breasted Munia photo-based shots: palm at 0–10s and a slowed view of grass at 10–15s. Existing saves and all previous release sources preserved."
+}

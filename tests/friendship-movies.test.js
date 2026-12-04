@@ -289,3 +289,17 @@ test('キンパラ only adds its own silent generated film at 100',()=>{
  assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-chestnut-munia-logo09.mp4',import.meta.url))).digest('hex'),'86ac0dcfeeaf06908acac0e23f2b11c61c0e4762d4e19c8c69f232441bdb7e98');
  assert.deepEqual(w,before);
 });
+
+test('シマキンパラ only adds its own silent generated film at 100',()=>{
+ const bird='scaly-breasted-munia',w=fixture(99,bird);
+ assert.deepEqual(unlockedFriendshipMovies(w),[]);
+ assert.equal(encounterSystem.pet(w,bird,1,{worldId:w.worldId,revision:w.revision}).changed,true);
+ assert.deepEqual(newlyUnlockedFriendshipMovies([],w.worldId,w),[bird]);
+ const before=structuredClone(w),html=renderFriendshipMovieCard(w,bird);
+ assert.match(html,/実写ではなく、写真を参考にした生成映像/);
+ assert.match(html,/15661442197/);
+ assert.match(html,/Donald Hobern/);
+ assert.match(html,/CC BY 2.0/);
+ assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-scaly-breasted-munia-logo09.mp4',import.meta.url))).digest('hex'),'611955dafc6fb051a9919e73509f45c825b67ac72ad9bdf8d022876161c9f9de');
+ assert.deepEqual(w,before);
+});

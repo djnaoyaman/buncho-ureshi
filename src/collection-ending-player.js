@@ -126,6 +126,14 @@ const FRIENDSHIP_MOVIES=Object.freeze({
    Object.freeze({"credit":"Derek Keats","source":"https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16992580755).jpg","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"})
   ])
  }),
+ 'scaly-breasted-munia':Object.freeze({
+  bird:'シマキンパラ',title:'シマキンパラと なかよしになった記念',file:'friendship-scaly-breasted-munia-logo09.mp4',silent:true,inlineStart:true,
+  edit:'二枚の写真をもとに構図と動きを整えた作品です。草地のカットはゆっくり見せています。',
+  photoReferences:Object.freeze([
+   Object.freeze({"credit":"Michael Kuhn","source":"https://commons.wikimedia.org/wiki/File:Scaly-Breasted_Munia_on_a_Palm_Tree_Leaf_-_Mauritius.jpg","license":"https://creativecommons.org/licenses/by/4.0/","label":"CC BY 4.0"}),
+   Object.freeze({"credit":"Donald Hobern","source":"https://commons.wikimedia.org/wiki/File:Lonchura_punctulata_(15661442197).jpg","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"})
+  ])
+ }),
  'chestnut-munia':Object.freeze({
   bird:'キンパラ',title:'キンパラと なかよしになった記念',file:'friendship-chestnut-munia-logo09.mp4',silent:true,inlineStart:true,
   photoReferences:Object.freeze([
