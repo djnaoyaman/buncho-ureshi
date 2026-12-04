@@ -1,0 +1,35 @@
+{
+  "baseCommit": "58d309b7b01304a4fc44022c14f48fc99eec66d6",
+  "changedSource": {
+    "src/collection-ending-player.js": {
+      "before": "22d1fb292d90bd9b69c8a28d3c69ef9538cc4d4c41d0aa75eaaf037d10591aec",
+      "after": "ff60db0440af5fc1240ac4271ca3167b5820b9a56ab07ac27d287afcc4e738e2"
+    }
+  },
+  "media": {
+    "public/game-endings/friendship-long-tailed-paradise-whydah-logo09.mp4": "50a6c11b3e5da9c07a99ef43b754223af3ace731cc0b15cadbf8b0350e15cfc8"
+  },
+  "revert": {
+    "src/collection-ending-player.js": [
+      {
+        "before": "",
+        "after": " 'long-tailed-paradise-whydah':Object.freeze({\n  bird:'ホウオウジャク',title:'ホウオウジャクと なかよしになった記念',file:'friendship-long-tailed-paradise-whydah-logo09.mp4',silent:true,inlineStart:true,\n  edit:'別々の二枚の写真から構図と動きを整えた作品です。長い尾を、向きの異なる二つの角度から見ることができます。',\n  photoReferences:Object.freeze([\n   Object.freeze({\"credit\":\"Jonathan Whitaker\",\"source\":\"https://www.inaturalist.org/observations/73393777\",\"license\":\"https://creativecommons.org/publicdomain/zero/1.0/\",\"label\":\"CC0\"}),\n   Object.freeze({\"credit\":\"Manuel Schwarz\",\"source\":\"https://www.inaturalist.org/observations/61857889\",\"license\":\"https://creativecommons.org/licenses/by/4.0/\",\"label\":\"CC BY 4.0\"})\n  ])\n }),\n"
+      }
+    ]
+  },
+  "references": [
+    {
+      "credit": "Jonathan Whitaker",
+      "source": "https://www.inaturalist.org/observations/73393777",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "label": "CC0"
+    },
+    {
+      "credit": "Manuel Schwarz",
+      "source": "https://www.inaturalist.org/observations/61857889",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "label": "CC BY 4.0"
+    }
+  ],
+  "description": "Two unique licensed photo-based shots of male Long-tailed Paradise Whydah (Vidua paradisaea), right-facing timber and left-facing leafy perch, 15s, 720×1280. Species checked against original photos, no save changes."
+}

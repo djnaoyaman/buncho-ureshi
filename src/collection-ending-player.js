@@ -126,6 +126,14 @@ const FRIENDSHIP_MOVIES=Object.freeze({
    Object.freeze({"credit":"Derek Keats","source":"https://commons.wikimedia.org/wiki/File:Pin-tailed_whydah,_Vidua_macroura,_at_Pilanesberg_National_Park,_Northwest_Province,_South_Africa_(male)_(16992580755).jpg","license":"https://creativecommons.org/licenses/by/2.0/","label":"CC BY 2.0"})
   ])
  }),
+ 'long-tailed-paradise-whydah':Object.freeze({
+  bird:'ホウオウジャク',title:'ホウオウジャクと なかよしになった記念',file:'friendship-long-tailed-paradise-whydah-logo09.mp4',silent:true,inlineStart:true,
+  edit:'別々の二枚の写真から構図と動きを整えた作品です。長い尾を、向きの異なる二つの角度から見ることができます。',
+  photoReferences:Object.freeze([
+   Object.freeze({"credit":"Jonathan Whitaker","source":"https://www.inaturalist.org/observations/73393777","license":"https://creativecommons.org/publicdomain/zero/1.0/","label":"CC0"}),
+   Object.freeze({"credit":"Manuel Schwarz","source":"https://www.inaturalist.org/observations/61857889","license":"https://creativecommons.org/licenses/by/4.0/","label":"CC BY 4.0"})
+  ])
+ }),
  'black-rumped-waxbill':Object.freeze({
   bird:'カエデチョウ',title:'カエデチョウと なかよしになった記念',file:'friendship-black-rumped-waxbill-logo09.mp4',silent:true,inlineStart:true,
   edit:'別々の二枚の写真から構図と動きを整えた作品です。前半はゆっくり見せています。',

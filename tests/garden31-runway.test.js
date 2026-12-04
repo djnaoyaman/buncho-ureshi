@@ -25,6 +25,7 @@ const pinTailed=JSON.parse(read('docs/qa/friendship-movie-pin-tailed-whydah-scop
 const chestnut=JSON.parse(read('docs/qa/friendship-movie-chestnut-munia-scope.json'));
 const scaly=JSON.parse(read('docs/qa/friendship-movie-scaly-munia-scope.json'));
 const waxbill=JSON.parse(read('docs/qa/friendship-movie-black-rumped-waxbill-scope.json'));
+const paradise=JSON.parse(read('docs/qa/friendship-movie-paradise-whydah-scope.json'));
 const ikaru=JSON.parse(read('docs/qa/friendship-movie-japanese-grosbeak-scope.json'));
 const greenfinch=JSON.parse(read('docs/qa/friendship-movie-oriental-greenfinch-scope.json'));
 const brambling=JSON.parse(read('docs/qa/friendship-movie-brambling-scope.json'));
@@ -97,7 +98,9 @@ function afterEvening(file,prior){
  if(scalyChange)assert.equal(scalyChange.before,afterChestnut,file);
  const afterScaly=scalyChange?.after??afterChestnut,waxbillChange=waxbill.changedSource[file];
  if(waxbillChange)assert.equal(waxbillChange.before,afterScaly,file);
- return waxbillChange?.after??afterScaly;
+ const afterWaxbill=waxbillChange?.after??afterScaly,paradiseChange=paradise.changedSource[file];
+ if(paradiseChange)assert.equal(paradiseChange.before,afterWaxbill,file);
+ return paradiseChange?.after??afterWaxbill;
 }
 function afterFriendshipMovie(file,prior){
  const change=friendshipFilm.changedSource[file];
@@ -373,6 +376,14 @@ test('approved logo09 only changes the four movie URLs, not the player or origin
  assert.equal(Object.keys(friendshipLogo.media).length,4);
  let reverted=read(file).toString("utf8");
  for(const [asset,sha] of Object.entries(greenfinch.media))assert.equal(hash(read(asset)),sha,asset);
+ if(paradise.changedSource[file]){
+  assert.equal(hash(reverted),paradise.changedSource[file].after,file);
+  for(const {after,before} of [...paradise.revert[file]].reverse()){
+   assert.equal(reverted.split(after).length,2,file);
+   reverted=reverted.replace(after,before);
+  }
+  assert.equal(hash(reverted),paradise.changedSource[file].before,file);
+ }
  if(waxbill.changedSource[file]){
   assert.equal(hash(reverted),waxbill.changedSource[file].after,file);
   for(const {after,before} of [...waxbill.revert[file]].reverse()){
@@ -521,6 +532,14 @@ test('independent title card extends only the reviewed ending player and stylesh
  assert.deepEqual(Object.keys(evening.changedSource),files);
  for(const file of files){
   let source=read(file).toString();
+ if(paradise.changedSource[file]){
+  assert.equal(hash(source),paradise.changedSource[file].after,file);
+  for(const {after,before} of [...paradise.revert[file]].reverse()){
+   assert.equal(source.split(after).length,2,file);
+   source=source.replace(after,before);
+  }
+  assert.equal(hash(source),paradise.changedSource[file].before,file);
+ }
  if(waxbill.changedSource[file]){
   assert.equal(hash(source),waxbill.changedSource[file].after,file);
   for(const {after,before} of [...waxbill.revert[file]].reverse()){
@@ -681,4 +700,11 @@ test('Black-rumped Waxbill adds only one reviewed movie and registry entry',()=>
  assert.deepEqual(Object.keys(waxbill.changedSource),['src/collection-ending-player.js']);
  assert.deepEqual(Object.keys(waxbill.media),['public/game-endings/friendship-black-rumped-waxbill-logo09.mp4']);
  for(const [f,sha] of Object.entries(waxbill.media))assert.equal(hash(read(f)),sha,f);
+});
+
+
+test('Long-tailed Paradise Whydah adds only one reviewed movie and registry entry',()=>{
+ assert.deepEqual(Object.keys(paradise.changedSource),['src/collection-ending-player.js']);
+ assert.deepEqual(Object.keys(paradise.media),['public/game-endings/friendship-long-tailed-paradise-whydah-logo09.mp4']);
+ for(const [f,sha] of Object.entries(paradise.media))assert.equal(hash(read(f)),sha,f);
 });

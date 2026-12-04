@@ -317,3 +317,17 @@ test('カエデチョウ only adds its own silent generated film at 100',()=>{
  assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-black-rumped-waxbill-logo09.mp4',import.meta.url))).digest('hex'),'0c1156c72e33f936f03f126f2c5707536066289ebace9eacff4b0496abbafc83');
  assert.deepEqual(w,before);
 });
+
+test('ホウオウジャク only adds its own silent generated film at 100',()=>{
+ const bird='long-tailed-paradise-whydah',w=fixture(99,bird);
+ assert.deepEqual(unlockedFriendshipMovies(w),[]);
+ assert.equal(encounterSystem.pet(w,bird,1,{worldId:w.worldId,revision:w.revision}).changed,true);
+ assert.deepEqual(newlyUnlockedFriendshipMovies([],w.worldId,w),[bird]);
+ const before=structuredClone(w),html=renderFriendshipMovieCard(w,bird);
+ assert.match(html,/実写ではなく、写真を参考にした生成映像/);
+ assert.match(html,/61857889/);
+ assert.match(html,/Manuel Schwarz/);
+ assert.match(html,/CC BY 4.0/);
+ assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-long-tailed-paradise-whydah-logo09.mp4',import.meta.url))).digest('hex'),'50a6c11b3e5da9c07a99ef43b754223af3ace731cc0b15cadbf8b0350e15cfc8');
+ assert.deepEqual(w,before);
+});

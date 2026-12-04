@@ -1,7 +1,7 @@
 {
-  "base": "eb300c6cb5eeeacf3d355bcd5d283dbe213b3b1e",
+  "base": "58d309b7b01304a4fc44022c14f48fc99eec66d6",
   "tests": [
     "tests/browser/friendship-movie.spec.js"
   ],
-  "reason": "Black-rumped Waxbill 100-point unlock, credits, explicit play and decoded cut at 10s, unchanged save in Chrome and WebKit."
+  "reason": "Long-tailed Paradise Whydah 100-point unlock, credits, explicit play and decoded cut at 10s, unchanged save in Chrome and WebKit."
 }
