@@ -331,3 +331,17 @@ test('ホウオウジャク only adds its own silent generated film at 100',()=>
  assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-long-tailed-paradise-whydah-logo09.mp4',import.meta.url))).digest('hex'),'50a6c11b3e5da9c07a99ef43b754223af3ace731cc0b15cadbf8b0350e15cfc8');
  assert.deepEqual(w,before);
 });
+
+test('ズグロヒワ unlocks only its own attributed 15-second film at 100 without mutating the save',()=>{
+ const bird='hooded-siskin',w=fixture(99,bird);
+ assert.deepEqual(unlockedFriendshipMovies(w),[]);
+ assert.equal(encounterSystem.pet(w,bird,1,{worldId:w.worldId,revision:w.revision}).changed,true);
+ assert.deepEqual(newlyUnlockedFriendshipMovies([],w.worldId,w),[bird]);
+ const before=structuredClone(w),html=renderFriendshipMovieCard(w,bird);
+ assert.match(html,/ズグロヒワ/);
+ assert.match(html,/CC BY-NC 3.0/);
+ assert.match(html,/Gabriele Magurno/);
+ assert.match(html,/https:\/\/archive.org\/details\/fefdba\//);
+ assert.deepEqual(w,before);
+ assert.equal(createHash('sha256').update(readFileSync(new URL('../public/game-endings/friendship-hooded-siskin-cc-by-nc.mp4',import.meta.url))).digest('hex'),'cdc127dee63422c7fec497cf72cab3cdad94bd3dcf2304700ec4800f7644a4ca');
+});

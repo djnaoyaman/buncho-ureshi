@@ -1,0 +1,31 @@
+{
+  "baseCommit": "2fdb11e4f405d0fee57e4b682ead619c5901a973",
+  "source": {
+    "url": "https://archive.org/details/fefdba/",
+    "metadata": "https://archive.org/metadata/fefdba",
+    "license": "https://creativecommons.org/licenses/by-nc/3.0/",
+    "usage": "Existing free, ad-free noncommercial website only. Do not reuse this cut in a paid, ad-supported, or commercial build.",
+    "inSeconds": 817.5,
+    "outSeconds": 832.5,
+    "audio": "none",
+    "taxon": "Spinus magellanicus"
+  },
+  "changedSource": {
+    "src/collection-ending-player.js": {
+      "before": "ff60db0440af5fc1240ac4271ca3167b5820b9a56ab07ac27d287afcc4e738e2",
+      "after": "d55540fe4d1447f24c473e9a592a1a41d6f70ca2e6e8450e3c59def2156fcad3"
+    }
+  },
+  "media": {
+    "public/game-endings/friendship-hooded-siskin-card-logo09.webp": "64346753bdf19ce4c217c0f063cb543b1ddf4b1c8523e11ad67a862afdff0475",
+    "public/game-endings/friendship-hooded-siskin-cc-by-nc.mp4": "cdc127dee63422c7fec497cf72cab3cdad94bd3dcf2304700ec4800f7644a4ca"
+  },
+  "revert": {
+    "src/collection-ending-player.js": [
+      {
+        "before": "",
+        "after": " 'hooded-siskin':Object.freeze({\n  bird:'ズグロヒワ',title:'ズグロヒワと なかよしになった記念',file:'friendship-hooded-siskin-cc-by-nc.mp4',\n  independentTitleCard:'friendship-hooded-siskin-card-logo09.webp',\n  copy:'黒い頭、ひかる黄色。枝から、草のそばへ。',\n  source:'https://archive.org/details/fefdba/',sourceTitle:'Flora & Fauna di Buenos Aires',\n  license:'https://creativecommons.org/licenses/by-nc/3.0/',licenseLabel:'CC BY-NC 3.0',creator:'Gabriele Magurno / Quarto D Bue',\n  place:'アルゼンチン・ブエノスアイレス州（原典は2014年撮影）',\n  edit:'原典13分37.5秒から原速の15秒を縦画面に切り出し、原音を除いています。映像は非営利用途に限ります。ゲームのタイトルカードは別の作品です。'\n }),\n"
+      }
+    ]
+  }
+}
