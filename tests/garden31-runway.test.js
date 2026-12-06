@@ -26,6 +26,7 @@ const chestnut=JSON.parse(read('docs/qa/friendship-movie-chestnut-munia-scope.js
 const scaly=JSON.parse(read('docs/qa/friendship-movie-scaly-munia-scope.json'));
 const waxbill=JSON.parse(read('docs/qa/friendship-movie-black-rumped-waxbill-scope.json'));
 const paradise=JSON.parse(read('docs/qa/friendship-movie-paradise-whydah-scope.json'));
+const hoodedSiskin=JSON.parse(read('docs/qa/friendship-movie-hooded-siskin-scope.json'));
 const ikaru=JSON.parse(read('docs/qa/friendship-movie-japanese-grosbeak-scope.json'));
 const greenfinch=JSON.parse(read('docs/qa/friendship-movie-oriental-greenfinch-scope.json'));
 const brambling=JSON.parse(read('docs/qa/friendship-movie-brambling-scope.json'));
@@ -100,7 +101,9 @@ function afterEvening(file,prior){
  if(waxbillChange)assert.equal(waxbillChange.before,afterScaly,file);
  const afterWaxbill=waxbillChange?.after??afterScaly,paradiseChange=paradise.changedSource[file];
  if(paradiseChange)assert.equal(paradiseChange.before,afterWaxbill,file);
- return paradiseChange?.after??afterWaxbill;
+ const afterParadise=paradiseChange?.after??afterWaxbill,siskinChange=hoodedSiskin.changedSource[file];
+ if(siskinChange)assert.equal(siskinChange.before,afterParadise,file);
+ return siskinChange?.after??afterParadise;
 }
 function afterFriendshipMovie(file,prior){
  const change=friendshipFilm.changedSource[file];
@@ -376,6 +379,14 @@ test('approved logo09 only changes the four movie URLs, not the player or origin
  assert.equal(Object.keys(friendshipLogo.media).length,4);
  let reverted=read(file).toString("utf8");
  for(const [asset,sha] of Object.entries(greenfinch.media))assert.equal(hash(read(asset)),sha,asset);
+ if(hoodedSiskin.changedSource[file]){
+  assert.equal(hash(reverted),hoodedSiskin.changedSource[file].after,file);
+  for(const {after,before} of [...hoodedSiskin.revert[file]].reverse()){
+   assert.equal(reverted.split(after).length,2,file);
+   reverted=reverted.replace(after,before);
+  }
+  assert.equal(hash(reverted),hoodedSiskin.changedSource[file].before,file);
+ }
  if(paradise.changedSource[file]){
   assert.equal(hash(reverted),paradise.changedSource[file].after,file);
   for(const {after,before} of [...paradise.revert[file]].reverse()){
@@ -532,6 +543,14 @@ test('independent title card extends only the reviewed ending player and stylesh
  assert.deepEqual(Object.keys(evening.changedSource),files);
  for(const file of files){
   let source=read(file).toString();
+ if(hoodedSiskin.changedSource[file]){
+  assert.equal(hash(source),hoodedSiskin.changedSource[file].after,file);
+  for(const {after,before} of [...hoodedSiskin.revert[file]].reverse()){
+   assert.equal(source.split(after).length,2,file);
+   source=source.replace(after,before);
+  }
+  assert.equal(hash(source),hoodedSiskin.changedSource[file].before,file);
+ }
  if(paradise.changedSource[file]){
   assert.equal(hash(source),paradise.changedSource[file].after,file);
   for(const {after,before} of [...paradise.revert[file]].reverse()){
@@ -707,4 +726,13 @@ test('Long-tailed Paradise Whydah adds only one reviewed movie and registry entr
  assert.deepEqual(Object.keys(paradise.changedSource),['src/collection-ending-player.js']);
  assert.deepEqual(Object.keys(paradise.media),['public/game-endings/friendship-long-tailed-paradise-whydah-logo09.mp4']);
  for(const [f,sha] of Object.entries(paradise.media))assert.equal(hash(read(f)),sha,f);
+});
+
+test('Hooded Siskin extends only the reviewed film registry, and adds exactly its own verified media',()=>{
+ assert.deepEqual(Object.keys(hoodedSiskin.changedSource),['src/collection-ending-player.js']);
+ assert.deepEqual(Object.keys(hoodedSiskin.media),['public/game-endings/friendship-hooded-siskin-card-logo09.webp','public/game-endings/friendship-hooded-siskin-cc-by-nc.mp4']);
+ assert.equal(hoodedSiskin.source.taxon,'Spinus magellanicus');
+ assert.equal(hoodedSiskin.source.outSeconds - hoodedSiskin.source.inSeconds,15);
+ assert.equal(hoodedSiskin.source.license,'https://creativecommons.org/licenses/by-nc/3.0/');
+ for(const [file,sha] of Object.entries(hoodedSiskin.media))assert.equal(hash(read(file)),sha,file);
 });
