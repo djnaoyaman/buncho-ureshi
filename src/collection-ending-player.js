@@ -5,6 +5,15 @@ const TITLES={'garden-tour':'どこへ行っても、帰る場所',garden:'<ruby
 
 /** Read existing friendship evidence. Opening or playing a mini film does not write a save. */
 const FRIENDSHIP_MOVIES=Object.freeze({
+ 'hooded-siskin':Object.freeze({
+  bird:'ズグロヒワ',title:'ズグロヒワと なかよしになった記念',file:'friendship-hooded-siskin-cc-by-nc.mp4',
+  independentTitleCard:'friendship-hooded-siskin-card-logo09.webp',
+  copy:'黒い頭、ひかる黄色。枝から、草のそばへ。',
+  source:'https://archive.org/details/fefdba/',sourceTitle:'Flora & Fauna di Buenos Aires',
+  license:'https://creativecommons.org/licenses/by-nc/3.0/',licenseLabel:'CC BY-NC 3.0',creator:'Gabriele Magurno / Quarto D Bue',
+  place:'アルゼンチン・ブエノスアイレス州（原典は2014年撮影）',
+  edit:'原典13分37.5秒から原速の15秒を縦画面に切り出し、原音を除いています。映像は非営利用途に限ります。ゲームのタイトルカードは別の作品です。'
+ }),
  'eurasian-tree-sparrow':Object.freeze({
   bird:'スズメ',title:'スズメと なかよしになった記念',file:'friendship-eurasian-tree-sparrow-logo09.mp4',
   source:'https://commons.wikimedia.org/wiki/File:Eurasian_tree_sparrows_(Passer_montanus)_in_Japan.webm',
