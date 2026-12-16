@@ -969,6 +969,23 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function placeSceneCaption(){
     if(!alive||panel!=='garden')return;
     const caption=root.querySelector('.game-main>.game-scene-caption'),main=root.querySelector('.game-main');
+    const note=main?.querySelector(':scope > .game-welcome');
+    if(note){
+      const frame=main.getBoundingClientRect(),room=main.querySelector('.game-room[data-field="home"]');
+      const bird=room?.querySelector('button.game-room-bird.is-selected')||room?.querySelector('button.game-room-bird');
+      const perch=bird?.getBoundingClientRect();
+      const high=perch&&frame.height>440&&perch.top-frame.top>frame.height*.51&&!main.querySelector('.game-save-strip');
+      note.toggleAttribute('data-upper',!!high);
+      if(high){
+        let top=68;
+        for(const el of [...main.querySelectorAll('.game-auto-gift,.game-adoption-invitation,.game-pair-invitation,.game-first-care-resume'),document.querySelector('.game-world-title')]){
+          if(el?.getClientRects().length)top=Math.max(top,el.getBoundingClientRect().bottom-frame.top+10);
+        }
+        note.style.setProperty('--letter-top',Math.ceil(top)+'px');
+        note.style.setProperty('--perch-edge',Math.floor(perch.top-frame.top)+'px');
+      }
+      return;
+    }
     if(!caption||!main)return;
     caption.style.top='';caption.style.bottom='';
     const box=caption.getBoundingClientRect(),frame=main.getBoundingClientRect();

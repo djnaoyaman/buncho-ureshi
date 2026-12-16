@@ -1,5 +1,5 @@
 {
-  "base": "809ea54971d744ff6e43917a40bb19cdcc7630fb",
+  "base": "c58dfaeeb2c33d729f6afd5cb38638726b67b5a3",
   "tests": [
     "tests/browser/return-family.spec.js",
     "tests/browser/away-reports.spec.js",
@@ -9,5 +9,5 @@
     "tests/browser/consultation-letter.spec.js",
     "tests/browser/save-protection.spec.js"
   ],
-  "reason": "再訪時の思い出を下端に一つだけ表示し、留守の記録を開閉。320px幅の配置、名前の安全な表示と実際のお世話の記憶、初回案内、相談・再会と保存警告、文鳥の反応と身体の当たり判定、動きを減らす設定をChromeとWebKitで確認。"
+  "reason": "旧版から初回に開くと手紙がメニューを覆ったため、操作を開くと下部を確保し、見るときは選択中の文鳥の高さに合わせて配置。前回失敗の旧版書き出し2件、残りの90件、さらに390pxの複数羽、320pxの長い名前でメニューへの往復をChromeとWebKitで確認。"
 }

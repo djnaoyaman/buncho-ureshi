@@ -793,6 +793,23 @@ body[data-world="buncho"] .game-app .game-main > .game-welcome {
   color:#284e40; text-align:start; font-size:.94rem; line-height:1.52;
   overflow-wrap:anywhere; overscroll-behavior:contain; scrollbar-width:thin;
 }
+/* A lone bird rests on the lower perch. Leave that perch clear even on
+   short phones, without moving the bird, its name or the hit surface. */
+body[data-world="buncho"][data-scene-controls="closed"] .game-app .game-main > .game-welcome[data-upper] {
+  --letter-left:calc(12px + env(safe-area-inset-left,0px));
+  --letter-right:calc(12px + env(safe-area-inset-right,0px));
+  top:var(--letter-top); bottom:auto;
+  max-height:max(150px,calc(var(--perch-edge) - var(--letter-top) - 10px));
+}
+body[data-world="buncho"][data-scene-controls="closed"] .game-app .game-main > .game-welcome[data-upper]:has(details[open]) {
+  --letter-left:calc(68px + env(safe-area-inset-left,0px));
+  max-height:calc(100% - var(--letter-top) - 14px - env(safe-area-inset-bottom,0px));
+}
+/* Opening the hand control must not put the menu under the note. */
+body[data-world="buncho"][data-scene-controls="open"] .game-app .game-main > .game-welcome {
+  bottom:calc(102px + env(safe-area-inset-bottom,0px));
+  max-height:calc(100% - 130px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px));
+}
 body[data-world="buncho"] .game-main:has(.game-secondary-menu[open]) > .game-welcome,
 body[data-world="buncho"] .game-main > .game-welcome ~ .game-scene-caption { visibility:hidden; }
 body[data-world="buncho"] .game-app .game-main:has(>.game-welcome) > .game-save-strip {
