@@ -1,5 +1,4 @@
-import {createGardenRaptorClock,arriveGardenRaptor,raptorTarget,raptorToken,raptorCoolingDown,raptorScene,raptorReturnChoicePending} from './garden-raptors.js';
-import {advanceGardenRaptor} from './engine.js';
+import {createGardenRaptorClock,arriveGardenRaptor,raptorTarget,raptorToken,raptorCoolingDown,raptorScene,raptorReturnChoicePending,advanceRaptorState} from './garden-raptors.js';
 import {createGardenPredatorClock} from './garden-predator-clock.js';
 import {crowScene} from './garden-crows.js';
 /** One host-owned foreground clock. A saved warning survives navigation and reload.
@@ -48,7 +47,7 @@ export function mountGardenRaptors(root,{getWorld,transact,onChange=()=>{},isAva
      if(active){
       // The current store revision may include an unrelated story tick; preserve
       // the exact event/progress snapshot to reject another tab's earlier step.
-      result=advanceGardenRaptor(current,delta,Date.now(),{...token,revision:current.revision});
+      result=advanceRaptorState(current,delta,Date.now(),{...token,revision:current.revision},{autoReturn:true});
      }else{
       if(arrivals(current)!==arrivals(w)||hasCrowPending()||doc.querySelector('.game-bird-sheet[open]')||root.querySelector('[data-crow-phase=warning]')||crowScene(current)||current.encounters.garden.id!==gardenId||raptorTarget(current)?.id!==targetId||!root.querySelector('.finch-garden-stage[data-scene-state=ready]'))return current;
       result=arriveGardenRaptor(current,event.id,Date.now(),{worldId:current.worldId,revision:current.revision,gardenId});

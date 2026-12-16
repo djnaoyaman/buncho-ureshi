@@ -43,18 +43,50 @@ function item(kind,x,y,w=280,extra={}){return {id:uid(),kind,x,y,w,r:0,tint:0,co
 export function makeStudioTemplate(index=0,seed={}){
  if(!Number.isInteger(index)||index<0||index>=STUDIO_TEMPLATES.length)index=0;
  if(!isRecord(seed))seed={};
- const birds=Array.isArray(seed.birds)?seed.birds.filter(isRecord).slice(0,5):[];
- const names=(Array.isArray(seed.names)?seed.names.slice(0,5):birds.map(b=>b.name)).map(x=>clean(x,16));
+ const birds=Array.isArray(seed.birds)?seed.birds.filter(isRecord).slice(0,9):[];
+ const names=(Array.isArray(seed.names)?seed.names.slice(0,9):birds.map(b=>b.name)).map(x=>clean(x,16));
  const title=clean(seed.title||(seed.name?seed.name+'の記念日':names.length?names.join(' と ')+'の記念日':''));
  const s={version:1,format:'square',background:index%8,palette:0,title:title||['文鳥と、花のある日','文鳥の小さな植物園','みんなで、ひとやすみ','ようこそ、小さないのち','おもちの花園','季節をはこぶ文鳥'][index],items:[]};
  const bird=(x,y,w=350,color='white',stage='adult',name='')=>item('bird',x,y,w,{birdColor:['white','sakura','silver','cinnamon','juvenile'].includes(color)?color:'white',birdStage:['egg','chick','juvenile','adult'].includes(stage)?stage:'adult',birdName:clean(name,16)});
  if(index===0)s.items=[item('branch',.5,.7,700),bird(.5,.42,460),item('flower',.19,.23,150),item('flower',.83,.72,130)];
  if(index===1){s.format='portrait';s.background=5;s.palette=5;s.items=[item('branch',.23,.5,650,{r:72}),bird(.57,.42,450),item('text',.57,.78,390,{text:'Lonchura oryzivora',color:'#36584b'}),item('leaf',.8,.16,160,{r:30})];}
- if(index===2){s.background=2;s.palette=2;const family=birds.length?birds:[{color:'white'},{color:'sakura'},{color:'white'}];s.items=[item('branch',.5,.75,850),...family.map((b,i)=>bird((i+1)/(family.length+1),.4+(i%2)*.12,Math.min(300,850/family.length),b.color,b.stage,b.name))];family.forEach((b,i)=>{const name=clean(b.name||names[i],16);if(name)s.items.push(item('text',(i+1)/(family.length+1),.64+(i%2)*.12,Math.min(250,900/family.length),{text:name,color:STUDIO_PALETTES[s.palette][2]}));});}
+ if(index===2){
+  s.background=2;s.palette=2;
+  if(!birds.length && seed.source!=='game'){
+   s.items=[item('branch',.5,.75,850),bird(.25,.4,850/3),bird(.5,.52,850/3,'sakura'),bird(.75,.4,850/3)];
+  }else{
+   // Six housemates fit two rows. Keep an extra row for parents living elsewhere.
+   const rows=Math.ceil(birds.length/3);
+   if(rows>1)s.format='portrait';
+   const size=rows===3?155:rows===2?218:birds.length===3?270:312;
+   const start=rows===3 ? .112 : rows===2 ? .16 : .31;
+   const step=rows===3 ? .225 : .34;
+   const nameGap=rows===3 ? .09 : rows===2 ? .125 : .205;
+   s.items=[item('branch',.2,.78,190,{r:18}),item('branch',.8,.78,190,{r:-18})];
+   // For a birth, place the little one between the parents.
+   const order=birds.length===3 && ['egg','hatch','grow'].includes(seed.event)?[1,0,2]:birds.map((_,i)=>i);
+   let cursor=0;
+   for(let row=0;row<rows;row++){
+    const count=Math.ceil((birds.length-cursor)/(rows-row));
+    const y=start+step*row;
+    for(let col=0;col<count;col++){
+     const i=order[cursor++],b=birds[i],x=.5+(col-(count-1)/2)*.30;
+     const name=clean(b.name||names[i],16);
+     s.items.push(bird(x,y,size,b.color,b.stage,name));
+     if(name)s.items.push(item('text',x,y+nameGap,260,{text:name,color:STUDIO_PALETTES[s.palette][2]}));
+    }
+   }
+  }
+ }
  if(index===3){s.background=6;s.palette=3;s.items=[item('nest',.5,.65,530),item('egg',.5,.43,210),item('flower',.22,.28,160),item('flower',.79,.31,150),item('ribbon',.5,.84,580)];}
  if(index===4){s.background=1;s.palette=1;s.items=[item('medallion',.5,.45,630),bird(.5,.45,350),item('flower',.17,.75,180),item('flower',.82,.23,180)];}
  if(index===5){s.format='portrait';s.background=3;s.palette=6;s.items=[item('ribbon',.5,.2,760),bird(.43,.48,420),item('branch',.52,.76,800),item('leaf',.8,.57,180,{r:25}),item('flower',.22,.78,170)];}
- if(seed.event||seed.date)s.items.push(item('text',.5,.9,650,{text:clean([seed.event,seed.date].filter(Boolean).join(' · '),48),color:STUDIO_PALETTES[s.palette][2]}));
+ if(seed.event||seed.date){
+  const label=new Map([['egg','たまごの記念日'],['hatch','ひながかえった日'],['grow','成長した日'],['pair','つがいになった日'],['family','家族の記念日']]).get(seed.event);
+  const date=seed.date && seed.source==='game'?'ゲームの'+seed.date:seed.date;
+  const message=clean([label,date].filter(Boolean).join('　'),48);
+  if(message)s.items.push(item('text',.5,.82,298,{text:message,color:STUDIO_PALETTES[s.palette][2]}));
+ }
  return s;
 }
 export function validateStudioState(v,photoIds=[]){

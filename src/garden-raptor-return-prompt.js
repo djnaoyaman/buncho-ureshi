@@ -17,7 +17,7 @@ export function mountRaptorReturnPrompt(root,{getWorld,onHome,onStay}){
    dialog.className='game-raptor-return-dialog';
    dialog.setAttribute('aria-labelledby','game-raptor-return-title');
    dialog.setAttribute('aria-describedby','game-raptor-return-description');
-   dialog.innerHTML=`<p class="game-raptor-return-eyebrow">ぶんちょうを まもろう</p><h2 id="game-raptor-return-title">おおきな鳥が<br>ちかづいてきたよ！</h2><p id="game-raptor-return-description">おうちに かえりますか？<br><small>えらんでいる あいだは、のこり<ruby>時間<rt>じかん</rt></ruby>は へらないよ。</small><small>にわに のこると、じかんが また うごくよ。あぶなくなる まえに かえってね。</small></p><div class="game-raptor-return-actions"><button type="button" data-raptor-choice="home" autofocus>おうちに かえる</button><button type="button" data-raptor-choice="stay">にわに のこる</button></div><p class="game-raptor-return-error" role="alert" hidden></p>`;
+   dialog.innerHTML=`<p class="game-raptor-return-eyebrow">ぶんちょうを まもろう</p><h2 id="game-raptor-return-title">おおきな鳥が<br>ちかづいてきたよ！</h2><p id="game-raptor-return-description">おうちに かえりますか？<br><small>えらんでいる あいだは、のこり<ruby>時間<rt>じかん</rt></ruby>は へらないよ。</small><small>にわに のこると、じかんが また うごくよ。ゼロに なったら、みんなで おうちに かえるよ。</small></p><div class="game-raptor-return-actions"><button type="button" data-raptor-choice="home" autofocus>おうちに かえる</button><button type="button" data-raptor-choice="stay">にわに のこる</button></div><p class="game-raptor-return-error" role="alert" hidden></p>`;
    dialog.addEventListener('click',ev=>{const button=ev.target.closest('button[data-raptor-choice]');if(!button)return;ev.stopPropagation();void choose(button.dataset.raptorChoice);});
    // Escape is the safe action, never silent agreement to remain in danger.
    dialog.addEventListener('keydown',ev=>{

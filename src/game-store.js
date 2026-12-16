@@ -3,6 +3,7 @@ import { MAX_SAVE_BYTES, SAVE_VERSION, createWorld, parseSave, serializeWorld, v
 export const STORAGE_KEY = 'buncho-ureshi-world-v1';
 export const DB_NAME = 'buncho-ureshi-garden-v1';
 const BACKUP_KEY = 'reset-backup';
+const BEFORE_IMPORT_KEY = 'before-file-import';
 const LOCAL_FORMAT = 'buncho-world-with-reset-backup-v1';
 // Keep raw source copies before migration; the current format is never migrated here.
 function migrationVersion(version){return version<12?11:version;}
@@ -45,15 +46,38 @@ function resetResult(current, expectedWorldId, backup, restore, now=Date.now()) 
   next.worldId = newWorldId;
   return validateWorld(next);
 }
-function replacementResult(current,expectedWorldId,replacement,now){
+function replacementResult(current,expectedWorldId,replacement,now,{expectedRevision,expectedSnapshot}){
  if(typeof expectedWorldId!=='string'||current.worldId!==expectedWorldId)throw staleError();
+ if(expectedRevision!==undefined&&current.revision!==expectedRevision)throw staleError();
+ if(expectedSnapshot!==undefined&&JSON.stringify(current)!==expectedSnapshot)throw staleError();
  const nonce=globalThis.crypto?.randomUUID?.()||`${Date.now()}-${++generation}-${Math.random().toString(36).slice(2)}`;
  return prepareWorldReplacement(current,replacement,now,`garden-import-${nonce}`);
 }
 const closedError = () => new Error('この保存画面は閉じられました。');
 
-/** One world has one backend: an IndexedDB failure must never silently open another world. */
+// Older callers pass only worldId. Keep their last read revision per handle,
+// not globally, so another tab's edit cannot silently replace what they saw.
 export async function openGameStore(platform = globalThis) {
+  const store=await openBackend(platform);
+  let seen;
+  const remember=world=>{
+    seen={id:world.worldId,revision:world.revision};
+    return world;
+  };
+  return {
+    ...store,
+    transact:fn=>store.transact(fn).then(remember),
+    resetWorld:id=>store.resetWorld(id).then(remember),
+    restoreResetBackup:id=>store.restoreResetBackup(id).then(remember),
+    replaceWorld(id,next,now,options={}){
+      const expectedRevision=seen?.id===id?seen.revision:undefined;
+      return store.replaceWorld(id,next,now,{expectedRevision,...options}).then(remember);
+    },
+  };
+}
+
+/** One world has one backend: an IndexedDB failure must never silently open another world. */
+async function openBackend(platform) {
   const locks = platform.navigator?.locks;
   let storage;
   try { storage = platform.localStorage; } catch { /* Storage can be disabled by the browser. */ }
@@ -130,7 +154,15 @@ export async function openGameStore(platform = globalThis) {
         });
       },
       async migrationBackup(version=11){if(closed)throw closedError();const key=`migration-backup-v${backupVersion(version)}`;return new Promise((resolve,reject)=>{const tx=db.transaction('world','readonly'),q=tx.objectStore('world').get(key);let result;q.onsuccess=()=>{result=q.result||null;};tx.oncomplete=()=>resolve(result);tx.onerror=tx.onabort=()=>reject(tx.error||new Error('バックアップを読み取れませんでした。'));});},
-      replaceWorld(expectedWorldId,replacement,now=Date.now(),{guard=()=>true}={}){
+      async readImportBackup(){
+        if(closed)throw closedError();
+        return new Promise((resolve,reject)=>{
+          const tx=db.transaction('world','readonly'),q=tx.objectStore('world').get(BEFORE_IMPORT_KEY);
+          tx.oncomplete=()=>resolve(q.result??null);
+          tx.onerror=tx.onabort=()=>reject(tx.error||new Error('読み込み前の庭を確認できませんでした。'));
+        }).then(raw=>raw===null?null:readCompatibleWorld(raw));
+      },
+      replaceWorld(expectedWorldId,replacement,now=Date.now(),{guard=()=>true,...expected}={}){
         if(closed)return Promise.reject(closedError());
         return new Promise((resolve,reject)=>{
           let tx;try{tx=db.transaction('world','readwrite');}catch(error){reject(error);return;}
@@ -139,7 +171,11 @@ export async function openGameStore(platform = globalThis) {
             const current=request.result===undefined?createWorld(now):readCompatibleWorld(request.result,now);
             if(!guard()){result=current;return;}
             if(request.result===undefined)throw staleError();
-            result=replacementResult(current,expectedWorldId,replacement,now);preserveMigration(store,request.result);store.put(result,'current');
+            result=replacementResult(current,expectedWorldId,replacement,now,expected);
+            preserveMigration(store,request.result);
+            // Both writes commit together. Keep the reset and migration copies separate.
+            store.put(request.result,BEFORE_IMPORT_KEY);
+            store.put(result,'current');
           }catch(error){failure=error;tx.abort();}};
           request.onerror=()=>{failure=request.error;};
           tx.oncomplete=()=>resolve(result);
@@ -194,18 +230,26 @@ export async function openGameStore(platform = globalThis) {
   return memoryStore();
 }
 
+function decodeLocal(raw){
+  // The locked fallback stores the current, reset and import copies in a
+  // single atomic write. Existing single worlds and reset envelopes still read.
+  if(raw.length>MAX_SAVE_BYTES*3+256)throw new Error('保存データが大きすぎます。');
+  const parsed=JSON.parse(raw);
+  if(parsed?.format===LOCAL_FORMAT){
+    const fields=Object.hasOwn(parsed,'beforeImport')?4:3;
+    if(Object.keys(parsed).length!==fields||!Object.hasOwn(parsed,'current')||!Object.hasOwn(parsed,'backup'))throw new Error('保存の項目が不正です。');
+  }
+  return parsed;
+}
 function localRecord(raw) {
   if (raw === null) return { current: createWorld(), backup: null, envelope: false };
-  // Bound the wrapper before parsing two independently bounded game saves.
-  if (raw.length > MAX_SAVE_BYTES*2) throw new Error('保存データが大きすぎます。');
-  const parsed = JSON.parse(raw);
+  const parsed = decodeLocal(raw);
   if (parsed?.format === LOCAL_FORMAT) {
-    if (Object.keys(parsed).length !== 3 || !Object.hasOwn(parsed, 'current') || !Object.hasOwn(parsed, 'backup')) throw new Error('保存の項目が不正です。');
-    return { current: readCompatibleWorld(parsed.current), backup: parsed.backup === null ? null : readCompatibleWorld(parsed.backup), envelope: true };
+    return { current: readCompatibleWorld(parsed.current), backup: parsed.backup === null ? null : readCompatibleWorld(parsed.backup), beforeImport: parsed.beforeImport, envelope: true };
   }
   return { current: parseSave(raw), backup: null, envelope: false };
 }
-function encodeRecord(current, backup) { return JSON.stringify({ format: LOCAL_FORMAT, current: validateWorld(current), backup: backup === null ? null : validateWorld(backup) }); }
+function encodeRecord(current, backup, beforeImport) { return JSON.stringify({ format: LOCAL_FORMAT, current: validateWorld(current), backup: backup === null ? null : validateWorld(backup), beforeImport }); }
 function lockedLocalStore(storage, locks) {
   let closed = false;
   const locked = fn => {
@@ -215,11 +259,11 @@ function lockedLocalStore(storage, locks) {
   const reset = (expected, restore = false) => locked(() => {
     const raw = storage.getItem(STORAGE_KEY);
     if (raw === null) throw staleError();
-    const { current, backup } = localRecord(raw);
+    const { current, backup, beforeImport } = localRecord(raw);
     const result = resetResult(current, expected, backup, restore);
     preserveLocalMigration(storage,raw);
     // One key, one atomic storage operation: quota/security errors preserve both old values.
-    storage.setItem(STORAGE_KEY, encodeRecord(result, restore ? null : current));
+    storage.setItem(STORAGE_KEY, encodeRecord(result, restore ? null : current, beforeImport));
     return result;
   });
   return {
@@ -227,24 +271,26 @@ function lockedLocalStore(storage, locks) {
     exportSnapshot:()=>locked(()=>{
       const raw=storage.getItem(STORAGE_KEY);
       if(raw===null)return snapshotText(undefined);
-      if(raw.length>MAX_SAVE_BYTES*2)throw new Error('保存データが大きすぎます。');
-      const parsed=JSON.parse(raw);
+      const parsed=decodeLocal(raw);
       if(parsed?.format===LOCAL_FORMAT){
-        if(Object.keys(parsed).length!==3||!Object.hasOwn(parsed,'current')||!Object.hasOwn(parsed,'backup'))throw new Error('保存の項目が不正です。');
         return snapshotText(parsed.current);
       }
       if(new TextEncoder().encode(raw).byteLength>MAX_SAVE_BYTES)throw new Error('保存ファイルは64MB以下のJSONを選んでください。');
       snapshotText(parsed);return raw;
     }),
     migrationBackup:(version=11)=>locked(()=>{const raw=storage.getItem(STORAGE_KEY+`-migration-v${backupVersion(version)}`);return raw?(JSON.parse(raw).current??JSON.parse(raw)):null;}),
-    replaceWorld(expectedWorldId,replacement,now=Date.now(),{guard=()=>true}={}){
+    readImportBackup:()=>locked(()=>{
+      const {beforeImport}=localRecord(storage.getItem(STORAGE_KEY));
+      return beforeImport===undefined?null:readCompatibleWorld(beforeImport);
+    }),
+    replaceWorld(expectedWorldId,replacement,now=Date.now(),{guard=()=>true,...expected}={}){
       return locked(()=>{
         const raw=storage.getItem(STORAGE_KEY),record=localRecord(raw);
         if(!guard())return record.current;
         if(raw===null)throw staleError();
-        const result=replacementResult(record.current,expectedWorldId,replacement,now);
+        const result=replacementResult(record.current,expectedWorldId,replacement,now,expected);
         preserveLocalMigration(storage,raw);
-        storage.setItem(STORAGE_KEY,record.envelope?encodeRecord(result,record.backup):serializeWorld(result));
+        storage.setItem(STORAGE_KEY,encodeRecord(result,record.backup,record.current));
         return result;
       });
     },
@@ -255,7 +301,7 @@ function lockedLocalStore(storage, locks) {
       return locked(() => {
         const raw = storage.getItem(STORAGE_KEY), record = localRecord(raw);
         const result = validateWorld(fn(record.current,{created:raw===null}));
-        const encoded = record.envelope ? encodeRecord(result, record.backup) : serializeWorld(result);
+        const encoded = record.envelope ? encodeRecord(result, record.backup, record.beforeImport) : serializeWorld(result);
         preserveLocalMigration(storage,raw);
         if (encoded !== raw) storage.setItem(STORAGE_KEY, encoded);
         return result;
@@ -266,7 +312,7 @@ function lockedLocalStore(storage, locks) {
 }
 
 function memoryStore() {
-  let world = createWorld(), backup = null, closed = false, created = false;
+  let world = createWorld(), backup = null, beforeImport = null, closed = false, created = false;
   const reset = async (expected, restore = false) => {
     if (closed) throw closedError();
     const result = resetResult(world, expected, backup, restore);
@@ -278,9 +324,11 @@ function memoryStore() {
     mode: 'memory',
     async exportSnapshot(){if(closed)throw closedError();return snapshotText(world);},
     async migrationBackup(version=11){if(closed)throw closedError();backupVersion(version);return null;},
-    async replaceWorld(expectedWorldId,replacement,now=Date.now(),{guard=()=>true}={}){
+    async readImportBackup(){if(closed)throw closedError();return structuredClone(beforeImport);},
+    async replaceWorld(expectedWorldId,replacement,now=Date.now(),{guard=()=>true,...expected}={}){
       if(closed)throw closedError();if(!guard())return structuredClone(world);
-      const result=replacementResult(world,expectedWorldId,replacement,now);world=result;return structuredClone(world);
+      const result=replacementResult(world,expectedWorldId,replacement,now,expected);
+      beforeImport=structuredClone(world);world=result;return structuredClone(world);
     },
     resetWorld: expected => reset(expected),
     restoreResetBackup: expected => reset(expected, true),

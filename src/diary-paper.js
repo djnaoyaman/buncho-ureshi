@@ -6,6 +6,41 @@ const CARD = new Set(['egg', 'hatch', 'grow', 'pair']);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const day = tick => Number.isFinite(tick) ? `${Math.floor(tick / 24) + 1}日目 ${tick % 24}時` : '時刻の記録なし';
 
+// The journal stores IDs and growth stages, not a second copy of the save.
+// As in the diary, display the current name; don't infer a former name.
+export function gameCardSeed(world,b,e) {
+  const roster=new Map(allBirds(world).map(member=>[member.id,member]));
+  const cast=new Map();
+  const add=(member,stage=member?.stage)=>{
+    if(member && !cast.has(member.id) && ['egg','chick','juvenile','adult'].includes(stage)){
+      const {id,name,color}=member;
+      cast.set(id,{id,name,color,stage});
+    }
+  };
+  if(e){
+    const stage=e.kind==='egg'?'egg':e.kind==='hatch'?'chick':e.kind==='pair'?'adult':e.data?.stage;
+    if(stage)add(b,stage);
+    // Only adults can pair and become parents. Don't add a later partner.
+    const others=e.kind==='pair'?e.ids.slice(1,2):e.ids.length>1?e.ids.slice(1,3):b?.parents||[];
+    for(const id of others)add(roster.get(id),'adult');
+  }else if(b){
+    add(b);
+    add(roster.get(b.partner));
+    for(const id of b.parents)add(roster.get(id));
+    // Include every housemate, plus an existing partner or parents living elsewhere.
+    for(const member of roster.values()){
+      if(member.home==='resident' && (b.home==='resident'||member.parents?.includes(b.id)))add(member);
+    }
+  }
+  const birds=[...cast.values()];
+  return {
+    title:e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',
+    name:b?.name||'',names:birds.map(member=>member.name),birds,
+    date:day(e?.tick??world.tick),event:e?.kind||'family',
+    source:'game',caption:'おもちの文鳥ぐらし・ゲームの記念カード'
+  };
+}
+
 /** Read-only presentation. portrait is trusted application HTML, never saved HTML.
  * A missing historical subject deliberately has no substitute bird photograph.
  * No paging: all retained records remain inside the native full-diary disclosure.

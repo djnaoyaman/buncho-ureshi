@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Window} from 'happy-dom';
-import {createWorld,validateWorld,serializeWorld,parseSave} from '../src/engine.js';
+import {renderCrowNotebook} from '../src/garden-crow-ui.js';
+import {PREDATOR_ENTRY_RULES} from '../src/garden-predator-clock.js';
+import {advanceGardenRaptor,createWorld,validateWorld,serializeWorld,parseSave} from '../src/engine.js';
 import {mountGardenRaptors} from '../src/garden-raptor-controller.js';
 import {arriveGardenRaptor,raptorToken,escapeGardenRaptor,petGardenRaptor,remainWithGardenRaptor} from '../src/garden-raptors.js';
 import {lifeStatus} from '../src/life-care.js';
@@ -17,8 +19,19 @@ function setup(w=fixture(),options={}){
  const run=async n=>{for(let i=0;i<n;i++)await (await tick()).flight;};
  const close=()=>{controller.destroy();Date.now=originalNow;win.happyDOM.abort();};return {win,root,controller,tick,run,close,timers,changes,world:w};
 }
-test('visible ready dwell commits one warning at 2min then exactly one accident after 60s',async()=>{
- const w=fixture(),s=setup(w);try{await s.run(120);assert.equal(w.encounters.raptor.active,null);await s.run(1);assert.equal(w.encounters.raptor.active.remainingMs,60000);remainWithGardenRaptor(w,Date.now(),raptorToken(w));await s.run(59);assert.equal(lifeStatus(w,'b1').death,null);await s.run(1);assert.equal(lifeStatus(w,'b1').death.cause,'accident');assert.equal(w.events.filter(e=>e.kind==='death').length,1);assert.equal(s.changes.filter(x=>x.structural).length,3);validateWorld(w);}finally{s.close();}
+test('the foreground controller returns home at 60s while the legacy engine still handles accident records',async()=>{
+ const w=fixture(),s=setup(w);try{await s.run(120);assert.equal(w.encounters.raptor.active,null);await s.run(1);assert.equal(w.encounters.raptor.active.remainingMs,60000);remainWithGardenRaptor(w,Date.now(),raptorToken(w));await s.run(59);assert.equal(lifeStatus(w,'b1').death,null);assert.equal(w.encounters.raptor.active.remainingMs,1000);
+ const legacy=structuredClone(w);
+ advanceGardenRaptor(legacy,1000,Date.now()+1000,raptorToken(legacy));
+ assert.equal(lifeStatus(legacy,'b1').death.cause,'accident');assert.equal(legacy.events.filter(e=>e.kind==='death').length,1);validateWorld(legacy);
+ const before=structuredClone({visits:w.encounters.raptor.visits,ids:w.birds.map(b=>b.id),protagonist:w.protagonist,seed:w.seed});
+ await s.run(1);assert.equal(lifeStatus(w,'b1').death,null);
+ assert.equal(w.events.filter(e=>e.kind==='death').length,0);
+ assert.equal(w.field.place,'home');assert.equal(w.encounters.garden.open,false);assert.equal(w.encounters.raptor.active,null);
+ assert.deepEqual(w.encounters.gardenFriends.attendees,[]);
+ assert.deepEqual({visits:w.encounters.raptor.visits,ids:w.birds.map(b=>b.id),protagonist:w.protagonist,seed:w.seed},before);
+ assert.equal(s.changes.filter(x=>x.structural).length,3);assert.equal(s.changes.filter(x=>x.result?.autoReturned).length,1);
+ validateWorld(w);assert.deepEqual(parseSave(serializeWorld(w)),w);}finally{s.close();}
 });
 test('hidden, offline, paused and suspended time never consumes the saved warning',async()=>{
  for(const kind of ['hidden','offline','paused','suspended']){const w=fixture(true),s=setup(w);try{await s.run(10);const before=w.encounters.raptor.active.remainingMs;
@@ -42,9 +55,20 @@ test('queued final countdown cannot undo a successful escape or mutate a replace
 test('failed persistence leaves the one minute warning intact and retry is safe',async()=>{
  const w=fixture(true),before=structuredClone(w),s=setup(w,{transact:async()=>{throw new Error('full disk');}});try{await s.run(3);assert.deepEqual(w,before);assert.ok(s.changes.some(x=>x.error));assert.equal(lifeStatus(w,'b1').death,null);}finally{s.close();}
 });
+test('all predator catalogs show the shared draw and separate species cooldowns once',()=>{
+ const w=fixture();
+ for(const html of [renderCrowNotebook(w),renderRaptorNotebook(w)]){
+  assert.ok(html.includes(PREDATOR_ENTRY_RULES.dwellMs/1000+'秒'));
+  assert.ok(html.includes('最短で'+PREDATOR_ENTRY_RULES.retryMs/60000+'分後'));
+  assert.equal(html.split(PREDATOR_ENTRY_RULES.chance*100+'%').length,2);
+  assert.ok(html.includes('カラスは10分後'));assert.ok(html.includes('猛禽は2分後'));
+  assert.ok(html.includes('24時間に1回'));assert.ok(html.includes('自動で帰る'));
+  assert.doesNotMatch(html,/あわせて25%|2分ごとに25%|事故死/);
+ }
+});
 test('catalog uses true species silhouettes; osprey has its separate harmless section',()=>{
  const w=fixture(),html=renderRaptorCatalog(w);assert.equal((html.match(/is-silhouette/g)||[]).length,9);assert.match(html,/水辺の仲間 · 襲わない鳥/);assert.equal((html.match(/data-raptor-entry/g)||[]).length,9);assert.doesNotMatch(html,/<strong>トビ/);
- arriveGardenRaptor(w,'black-kite',NOW,{...raptorToken(w),gardenId:w.encounters.garden.id});assert.match(renderRaptorNotebook(w,{id:'black-kite'}),/data-encounter-rub="black-kite"/);assert.match(renderRaptorNotice(w),/事故死/);
+ arriveGardenRaptor(w,'black-kite',NOW,{...raptorToken(w),gardenId:w.encounters.garden.id});assert.match(renderRaptorNotebook(w,{id:'black-kite'}),/data-encounter-rub="black-kite"/);assert.match(renderRaptorNotice(w),/自動で帰る/);assert.doesNotMatch(renderRaptorNotice(w),/事故死/);
 });
 test('raptor notebook keyboard petting updates this species and retains focus',async()=>{
  const w=fixture(true),win=new Window();win.document.body.innerHTML='<div id="root"></div>';const root=win.document.querySelector('#root');const panel=mountEncounterPanel(root,{petNow:(()=>{let n=0;return()=>n+=250;})(),getWorld:()=>w,transact:async fn=>fn(w)});try{root.querySelector('[data-crow-notebook]').click();root.querySelector('[data-raptor-entry="black-kite"]').click();const target=root.querySelector('[data-encounter-rub]');target.focus();for(let press=0;press<5;press++)target.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await sleep(10);assert.equal(w.encounters.raptor.visits[0].petPoints,1);assert.equal(root.querySelector('[data-raptor-points]').textContent,'1');assert.equal(win.document.activeElement,root.querySelector('[data-encounter-rub]'));validateWorld(w);}finally{panel.destroy();win.happyDOM.abort();}

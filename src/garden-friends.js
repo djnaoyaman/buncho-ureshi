@@ -41,6 +41,22 @@ export function recordGardenVisit(world,returningIds=[]){
  const state=world.encounters.gardenFriends,g=world.encounters.garden;
  rememberGardenAcquaintances(world);
  const visit={gardenId:g.id,visit:g.visits[g.id],friendIds:drawGardenFriendIds(world,g.id),returningIds:[...returningIds]};
+ // The home suggestion promises a leaf story. Seat a watcher on the first
+ // outing, without rerolling the household or changing an existing snapshot.
+ if(world.leafEvent&&!world.leafEvent.entry&&visit.visit===1&&state.visits.length===0){
+  const regulars=new Map(state.regulars.map(friend=>[friend.id,friend]));
+  const ids=visit.friendIds;
+  const ensure=(favorite,slot)=>{
+   const present=ids.map(id=>regulars.get(id)).filter(Boolean);
+   if(favorite?present.some(r=>r.favorite===favorite):present.length>=2)return;
+   const spare=state.regulars.find(r=>(!favorite||r.favorite===favorite)&&!ids.includes(r.id));
+   if(!spare)return;
+   const outside=ids.findIndex(id=>!regulars.has(id));
+   ids[outside>=0?outside:slot]=spare.id;
+  };
+  ensure('watch',ids.length-1);
+  ensure(null,0);
+ }
  state.visits=state.visits.filter(v=>v.gardenId!==g.id);state.visits.push(visit);
 }
 /** The saved story is the durable memory, including saves completed before this UI.

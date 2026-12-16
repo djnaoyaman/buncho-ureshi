@@ -353,3 +353,16 @@ body[data-world="buncho"] .finch-mystery-postcard .finch-page-actions>button:fir
 .finch-garden-image-plane{--garden-tail-reserve:0px}
 .finch-garden-image-plane:has([data-body-art="pin-tailed-whydah"]){--garden-tail-reserve:calc(var(--encounter-frame-height) * .38)}
 .finch-garden-image-plane:has([data-body-art="long-tailed-paradise-whydah"]){--garden-tail-reserve:calc(var(--encounter-frame-height) * .754)}
+
+/* An encounter shows the markings. Mystery entries keep their silhouette. */
+.finch-event .finch-study {
+  display:grid;place-items:center;isolation:isolate;overflow:hidden;
+  border-radius:50% 50% 22% 22% / 40% 40% 14% 14%;
+  width:min(100%,24rem);margin:.5rem auto .7rem;
+  background:radial-gradient(ellipse at 50% 92%,#bdc891 0%,#d4e5bd 19%,transparent 55%),linear-gradient(#e4efde,#fcf1cc);
+}
+.finch-event .finch-study .finch-media {width:100%;margin:0;padding:.3rem;position:relative}
+.finch-event .finch-study .finch-media .finch-art {display:block;object-fit:contain;max-width:100%;height:clamp(128px,32dvh,310px);margin:auto;filter:drop-shadow(0 6px 4px #4d482322)}
+.finch-event .finch-page-actions>button {min-height:48px;line-height:1.45}
+.finch-event>p {max-width:27em;margin:.65em auto;font-size:clamp(1rem,4vw,1.16rem);line-height:1.8}
+@media(max-height:630px){.finch-event .finch-study .finch-media .finch-art{height:clamp(100px,26dvh,156px)}.finch-event>p{line-height:1.55}}

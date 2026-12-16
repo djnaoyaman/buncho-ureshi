@@ -23,7 +23,7 @@ export function renderPreservationBox() {
       <p id="game-preservation-warning"><strong>読み込むと、今の庭と入れ替わります。</strong>読み込む前に、今の保存も書き出しておくと安心です。</p>
       <label class="game-import-label" for="game-import">保存ファイルを読み込む（今の庭と入れ替え）</label>
       <input id="game-import" type="file" accept="application/json,.json" aria-describedby="game-preservation-warning game-preservation-validation">
-      <p id="game-preservation-validation" class="game-small">読み込み前に形式・版・血縁・人数を検査します。不正なファイルで今の庭は壊れません。読み込む前に、今の保存も書き出しておくと安心です。</p>
+      <p id="game-preservation-validation" class="game-small">読み込み前に形式・版・血縁・人数を検査します。不正なファイルで今の庭は壊れません。確認画面で「キャンセル」を選ぶと、今の庭は変わりません。入れ替える直前の庭を１件残します。次の読み込みや、前の庭に戻す操作で、この控えは入れ替わります。</p>
     </section>
     <p class="game-small">保存に失敗したら、リセットやブラウザのデータ削除をせず、まず書き出してください。ファイルを保管できたら、ほかのタブを閉じて空き容量や保存設定を確認します。復旧には、保管したファイルを上の欄から選び、確認して読み込みます。以前の記録に戻り、その後の変更は合流しません。</p>
     <div class="game-preservation-reset"><button type="button" id="game-reset-open" data-game-action="reset-state">リセットするものを選ぶ</button></div>

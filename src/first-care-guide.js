@@ -47,8 +47,8 @@ export function firstCareGuideMarkup({step,name,sheetOpen=false,food=false}){
  const n=clean(name);
  const copy={offer:n+'と、さいしょの おせわを してみる？',
   look:n+'は、いま なにを しているかな？ この子を タップしてみよう。',
-  care:sheetOpen?(food?'「ごはん」を えらんで、ようすを みよう。おなかが いっぱいなら、なまえを よんでね。':'ごはんを いそがなくても だいじょうぶ。なまえを よんでみよう。'):n+'を タップすると、おせわの がめんに もどれるよ。',
-  done:'おせわが できたね。つぎは、すきなことを してみよう。'}[step];
+  care:sheetOpen?(food?'「ごはん」を あげてみよう。':'ごはんを いそがなくても いいよ。なまえを よんでね。'):n+'を タップすると、おせわの がめんに もどれるよ。',
+  done:sheetOpen?'おせわが できたね。':'おせわが できたね。つぎは、すきなことを してみよう。'}[step];
  const buttons=step==='offer'?'<button type="button" data-first-care="begin">はじめる</button><button type="button" data-first-care="skip">いまは しない</button>':
   step==='done'?'<button type="button" data-first-care="finish">じゆうに あそぶ</button>':
   '<button type="button" data-first-care="hide">あとで つづける</button><button type="button" data-first-care="skip">おわる</button>';

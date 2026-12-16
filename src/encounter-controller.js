@@ -375,7 +375,15 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       const scene=button.closest('[data-garden-world]'),token=++generation;
       const expected={worldId:scene.dataset.gardenWorld,revision:Number(scene.dataset.gardenRevision)};
       const result=await mutate(w=>system.observeGarden(w,button.dataset.gardenObserve,expected),token);
-      if(alive&&token===generation){notice=result?.arrived?'小さなお客さまが来たよ。':'';render();}return;
+      if(alive&&token===generation){
+        notice=result?.arrived?'小さなお客さまが来たよ。':'';
+        render();
+        if(result?.arrived&&mode==='garden'){
+          const menu=root.querySelector('details[data-garden-details="observe"]');
+          if(menu)menu.open=false;
+          root.querySelector('.finch-garden-visitor[data-encounter-open]')?.focus({preventScroll:true});
+        }
+      }return;
     }
     if(button.hasAttribute('data-encounter-open')){await open(button.dataset.encounterOpen);return;}
     if(button.hasAttribute('data-encounter-act')){

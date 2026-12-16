@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {createWorld,createBird} from '../../src/engine.js';
+import {advanceGardenRaptor,createWorld,createBird} from '../../src/engine.js';
 import {arriveGardenRaptor,petGardenRaptor,raptorToken} from '../../src/garden-raptors.js';
 import {OLD_GARDEN_IDS} from '../../src/data/gardens.js';
 import {arriveGardenCrow} from '../../src/garden-crows.js';
@@ -21,7 +21,7 @@ for(const [species,size] of [['black-kite',[390,844]],['northern-goshawk',[844,3
  await page.setViewportSize({width:size[0],height:size[1]});await setup(page,{species});
  const art=page.locator('.finch-raptor-actor img');await expect(art).toBeVisible();await art.evaluate(i=>i.decode());
  const banner=page.locator('.game-panel-overlay>[data-raptor-notice]');await expect(banner).toBeVisible();await expect(banner).toHaveAttribute('data-raptor-phase',species==='osprey'?'visiting':'warning');
- if(species==='osprey'){await expect(banner).not.toContainText('事故死');await expect(page.locator('.finch-raptor-fish')).toBeVisible();}else{await expect(banner).toContainText('60');await expect(banner).toContainText('事故死');}
+ if(species==='osprey'){await expect(banner).not.toContainText('事故死');await expect(page.locator('.finch-raptor-fish')).toBeVisible();}else{await expect(banner).toContainText('60');await expect(banner).toContainText('自動で帰る');await expect(banner).not.toContainText('事故死');}
  const home=banner.locator('[data-game-raptor-home]'),hb=await home.boundingBox();expect(hb.height).toBeGreaterThanOrEqual(43.99);expect(hb.x).toBeGreaterThanOrEqual(0);expect(hb.x+hb.width).toBeLessThanOrEqual(size[0]);
  const g=await page.locator('.finch-raptor-scale-scene').evaluate(e=>{const j=e.querySelector('.finch-raptor-java').getBoundingClientRect(),a=e.querySelector('.finch-raptor-actor').getBoundingClientRect(),r=e.getBoundingClientRect(),style=e.style;return {jwidth:j.width,jfoot:j.bottom-j.height*.025,atop:a.top,aheight:a.height,awidth:a.width,aright:a.right,abottom:a.bottom,left:r.left,right:r.right,foot:Number(style.getPropertyValue('--raptor-foot-y')),ratio:Number(e.dataset.lengthRatio),axis:Number(e.dataset.lengthAxis)};});
  expect(Math.abs(g.jfoot-(g.atop+g.aheight*g.foot))).toBeLessThan(2);expect(g.left).toBeGreaterThanOrEqual(0);expect(g.right).toBeLessThanOrEqual(size[0]+1);expect(g.awidth*g.axis/g.jwidth).toBeCloseTo(g.ratio*1.0606608,1);
@@ -31,12 +31,38 @@ for(const [species,size] of [['black-kite',[390,844]],['northern-goshawk',[844,3
  await info.attach(`raptor-${species}`,{body:await page.screenshot({path:info.outputPath(`raptor-${species}.png`)}),contentType:'image/png'});
  await home.click();await expect(page.locator('[data-raptor-notice]')).toHaveCount(0);await expect(page.locator('.game-room')).toBeVisible();await page.clock.runFor(65000);const w=await saved(page);expect(w.lifecycle.birds.find(b=>b.birdId==='b1').death).toBeNull();expect(w.encounters.raptor.active).toBeNull();
 });
-test('the full minute expires once with an accident grave and saved child succession',async({page})=>{
+test('the full minute now returns the whole family safely and legacy accident saves retain their child successor',async({page})=>{
  await setup(page,{child:true});await page.clock.runFor(1000);
  // Let IndexedDB finish each observed second before moving the simulated clock.
  // Fast-forwarding while a WebKit transaction is pending correctly pauses a long gap.
  for(let i=0;i<60;i++){const before=(await saved(page)).encounters.raptor.active.remainingMs;if(before<=1000)break;await page.clock.runFor(1000);await expect.poll(async()=>(await saved(page)).encounters.raptor.active?.remainingMs).toBe(before-1000);expect((await saved(page)).lifecycle.birds.find(b=>b.birdId==='b1').death).toBeNull();}
- expect((await saved(page)).lifecycle.birds.find(b=>b.birdId==='b1').death).toBeNull();await page.clock.runFor(1000);await expect.poll(async()=>(await saved(page)).lifecycle.birds.find(b=>b.birdId==='b1').death?.cause).toBe('accident');await expect(page.locator('.game-panel-overlay')).toContainText('事故死');const w=await saved(page);expect(w.lifecycle.birds.find(b=>b.birdId==='b1').death.cause).toBe('accident');expect(w.protagonist.birdId).toBe('b3');expect(w.encounters.raptor.active).toBeNull();expect(w.events.filter(e=>e.kind==='death')).toHaveLength(1);await page.reload();expect((await saved(page)).protagonist.birdId).toBe('b3');
+ const legacy=await saved(page);
+ expect(legacy.lifecycle.birds.find(b=>b.birdId==='b1').death).toBeNull();
+ const warning=legacy.encounters.raptor.active;
+ expect(warning.remainingMs).toBe(1000);
+ await page.clock.runFor(1000);
+ await expect.poll(async()=>(await saved(page)).encounters.raptor.active).toBeNull();
+ await expect(page.locator('.game-room')).toBeVisible();
+ const w=await saved(page);
+ expect(w.lifecycle.birds.find(b=>b.birdId==='b1').death).toBeNull();
+ expect(w.protagonist.birdId).toBe('b1');
+ expect(w.field.place).toBe('home');
+ expect(w.encounters.garden.open).toBe(false);
+ expect(w.encounters.gardenFriends.attendees).toEqual([]);
+ expect(w.encounters.raptor.visits).toEqual(legacy.encounters.raptor.visits);
+ expect(w.events.filter(e=>e.kind==='death')).toHaveLength(0);
+ await page.reload();await finishIntro(page);expect((await saved(page)).protagonist.birdId).toBe('b1');
+ // A previously committed accident and succession remain valid on upgrade.
+ advanceGardenRaptor(legacy,1000,warning.lastProgressAt+1000,raptorToken(legacy));
+ expect(legacy.lifecycle.birds.find(b=>b.birdId==='b1').death.cause).toBe('accident');
+ expect(legacy.events.filter(e=>e.kind==='death')).toHaveLength(1);
+ expect(legacy.protagonist.birdId).toBe('b3');
+ expect(legacy.encounters.raptor.active).toBeNull();
+ await page.goto('');await save(page,legacy);await page.goto('game/');await finishIntro(page);
+ const restored=await saved(page);
+ expect(restored.lifecycle.birds.find(b=>b.birdId==='b1').death.cause).toBe('accident');
+ expect(restored.protagonist.birdId).toBe('b3');
+ expect(restored.events.filter(e=>e.kind==='death')).toHaveLength(1);
 });
 test('reload keeps remaining time, and notebook navigation keeps the warning visible',async({page})=>{
  await setup(page);await page.clock.runFor(11000);const before=(await saved(page)).encounters.raptor.active.remainingMs;expect(before).toBeLessThan(60000);await page.reload();await finishIntro(page);const stay=page.locator('[data-raptor-choice=stay]');if(await stay.count())await stay.click();if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await page.locator('.game-scene-controls-toggle').click();await expect(page.locator('.game-panel-overlay>[data-raptor-notice]')).toBeVisible();expect((await saved(page)).encounters.raptor.active.remainingMs).toBe(before);await page.locator('[data-encounter-back]').click();await expect(page.locator('.finch-notebook')).toBeVisible();await expect(page.locator('.game-panel-overlay>[data-raptor-notice]')).toBeVisible();await page.clock.runFor(5000);expect((await saved(page)).encounters.raptor.active.remainingMs).toBeLessThan(before);
@@ -125,7 +151,7 @@ for(const [species,size] of [['black-kite',[390,844]],['golden-eagle',[320,240]]
 test('legacy v12 targeted warning keeps its exact bird and full escape minute after migration',async({page})=>{
  const world=seed({paused:true});world.encounters.version=12;delete world.encounters.raptor.lastThreatAt;delete world.encounters.raptor.active.returnChoicePending;world.encounters.garden.visits=Object.fromEntries(OLD_GARDEN_IDS.map(id=>[id,world.encounters.garden.visits[id]??0]));world.encounters.gardenFriends.attendees=[];world.encounters.gardenFriends.companions=[];world.encounters.gardenFriends.accompany=false;
  await page.setViewportSize({width:390,height:844});await setup(page,{world});
- const banner=page.locator('.game-panel-overlay>[data-raptor-notice]');await expect(banner).toHaveAttribute('data-raptor-phase','warning');await expect(banner).toContainText(`${world.birds[0].name}をおうちへ`);await expect(banner).toContainText('事故死');await expect(banner.locator('[data-raptor-seconds]')).toHaveText('60');await expect(page.locator('.finch-raptor-java>span:last-child')).toContainText(world.birds[0].name);
+ const banner=page.locator('.game-panel-overlay>[data-raptor-notice]');await expect(banner).toHaveAttribute('data-raptor-phase','warning');await expect(banner).toContainText(`${world.birds[0].name}をおうちへ`);await expect(banner).toContainText('自動で帰る');await expect(banner).not.toContainText('事故死');await expect(banner.locator('[data-raptor-seconds]')).toHaveText('60');await expect(page.locator('.finch-raptor-java>span:last-child')).toContainText(world.birds[0].name);
  const migrated=await saved(page);expect(migrated.encounters.version).toBe(16);expect(migrated.encounters.raptor.active).toMatchObject({targetBirdId:'b1',hostile:true,remainingMs:60000});
  await banner.locator('[data-game-raptor-home]').click();await expect(page.locator('.game-room')).toBeVisible();await expect(page.locator('[data-raptor-notice]')).toHaveCount(0);expect((await saved(page)).lifecycle.birds.find(b=>b.birdId==='b1').death).toBeNull();
 });

@@ -2,6 +2,14 @@
 @import url('./garden-showcase.css');
 @import url('./game-keepsake-card.css');
 @import url('./game-keepsake-bookmark.css');
+/* An exceptional return must be acknowledged before writing any device dates. */
+body[data-world="buncho"] .game-app .game-family-clock{width:min(24rem,calc(100% - 1.5rem));max-height:calc(100% - 2rem);overflow:auto;padding:1.3rem;border:1px solid #b8c8b2;border-radius:24px;background:#fffdf5;color:#244738;font:inherit;line-height:1.65;box-shadow:0 14px 42px #17392936}
+.game-family-clock::backdrop{background:#122d2673}
+.game-family-clock h3{font-size:1.2rem;line-height:1.4;margin:0}
+.game-family-clock p{margin:.75rem 0}
+.game-family-clock-error:empty{display:none}
+body[data-world="buncho"] .game-app .game-family-clock button{width:100%;min-height:52px;padding:.6rem .9rem;border-radius:18px;background:#285641;color:#fff;font-weight:700}
+body[data-world="buncho"] .game-app .game-family-clock button:focus-visible{outline:3px solid #a85322;outline-offset:2px}
 /* The natural scene stays bounded while the full family remains accessible. */
 /* The garden shares the site's ivory / sage palette; every rule is scoped. */
 .game-app{--game-ink:#244738;--game-sage:#718b68;--game-paper:#fcf8ed;--game-rose:#cf817a;color:var(--game-ink);max-width:1200px;margin:0 auto;padding-bottom:3rem;font-family:inherit}
@@ -325,6 +333,32 @@ body[data-world="buncho"] .game-scene-toolbar .game-garden-care{right:-38px;bott
 @media(max-height:500px){.game-encounter-host .finch-garden-scenery{height:160px}.game-encounter-host .finch-garden{grid-template-rows:auto auto 160px auto}}
 .game-auto-gift{position:absolute;right:.5rem;top:4.8rem;z-index:9;border-radius:50% 50% 40% 40%;min-width:54px;min-height:54px;padding:.35rem;background:#fff4c8;border:2px solid #ddb95c;box-shadow:0 3px 0 #b4944e;color:#5e4929;font-size:1.3rem}.game-auto-gift span{display:block;font-size:.65rem}.game-auto-gift:focus-visible{outline:3px solid #316b74;outline-offset:3px}.game-wallet{gap:.4rem}.game-wallet [data-gold-balance]{color:#87651c}.game-wallet strong small{font-size:.6rem}
 .game-adoption-invitation{position:absolute;left:.5rem;top:5rem;z-index:9;max-width:65%;min-height:44px;padding:.5rem .8rem;border-radius:1.3rem 1.3rem 1.3rem .2rem;background:#fff8e8;border:2px solid #d3b783;color:#6a4932;font-size:.8rem;box-shadow:0 3px 0 #bda17b}.game-adoption-dialog .game-mini-bird{display:block;margin:auto;width:100px;height:120px}.game-adoption-settings{border:0;padding:.7rem 0;display:flex;gap:.5rem;flex-wrap:wrap}.game-adoption-settings small{flex-basis:100%}
+/* Keep reunion actions clear of the gift and the optional guide shortcut. */
+body[data-world="buncho"] .game-app .game-main>.game-reunion-button{
+  min-height:46px;max-width:min(65%,17rem);padding:.55rem .9rem;line-height:1.45;
+  font-size:.93rem;font-weight:700;color:#244936;background:#fffaf0;border:1.5px solid #629064;
+  border-radius:1.4rem 1.4rem 1.4rem .4rem;box-shadow:0 3px 0 #476e4b42;overflow-wrap:anywhere
+}
+body[data-world="buncho"] .game-app .game-main:has(.game-first-care-resume)>.game-reunion-button{
+  top:calc(118px + env(safe-area-inset-top,0px))
+}
+body[data-world="buncho"] .game-app .game-welcome .game-reunion-welcome{
+  width:100%;min-height:48px;white-space:normal;overflow-wrap:anywhere;font-weight:700
+}
+@media(max-width:600px) {
+  .game-adoption-dialog .game-consultation-letter h2{margin:0 0 .55rem}
+  .game-adoption-dialog .game-consultation-letter .game-consultation-paper{
+    display:grid;grid-template-columns:minmax(56px,29%) 1fr;column-gap:.7rem;align-items:center;
+    margin-bottom:.8rem;padding:.7rem
+  }
+  .game-adoption-dialog .game-consultation-paper .game-consultation-portrait{grid-row:span 2;padding:0}
+  .game-adoption-dialog .game-consultation-paper .game-consultation-portrait .game-mini-bird{min-height:0;height:auto;width:100%;flex:1}
+  .game-adoption-dialog .game-consultation-paper .game-consultation-message{margin:0;font-size:1.04rem;line-height:1.5}
+  .game-adoption-dialog .game-consultation-outcomes h3{margin:.55rem 0 .15rem}
+  .game-adoption-dialog .game-consultation-outcomes p{margin:0 0 .45rem;line-height:1.5}
+  .game-adoption-dialog .game-consultation-letter .game-consultation-actions{gap:.45rem;margin-top:.8rem}
+}
+
 .finch-companion-walk{position:absolute;left:8%;right:8%;bottom:3%;display:flex;justify-content:center;gap:6%;pointer-events:none}.finch-companion{width:18%;max-width:70px;text-align:center;font-size:.7rem}.finch-companion img{display:block;width:100%;height:80px;object-fit:contain}.finch-companion small{background:#fff9dfc9;padding:.1rem .25rem;border-radius:.4rem}
 body[data-world="buncho"] .game-field-bar{min-width:0;gap:.3rem}body[data-world="buncho"] .game-field-bar>div:first-child{min-width:0;flex:1}body[data-world="buncho"] .game-field-bar h3{overflow-wrap:anywhere;line-height:1.2;max-height:2.4em;overflow:hidden}.game-wallet strong{white-space:nowrap}.game-wallet-details summary{min-height:44px;display:flex;align-items:center}.game-wallet-details p{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(max-width:360px){body[data-world="buncho"] .game-field-bar .game-wallet{gap:.3rem;padding:3px 5px}body[data-world="buncho"] .game-field-bar .game-wallet strong{font-size:13px}.game-field-bar .game-wallet>span{font-size:.6rem;padding:1px}}
@@ -2349,4 +2383,90 @@ body[data-world="buncho"] .game-main .game-room[data-field="friend"][data-friend
 @media (max-height:500px) {
   .game-app .game-first-care,.game-app .game-first-care-resume { top:calc(43px + env(safe-area-inset-top,0px)); }
   .game-app .game-first-care:not(.game-first-care--sheet) { padding:5px 9px; }
+}
+
+/* The bird, the two care actions and their answer form a single reading order. */
+.game-sheet-heading .game-pet-touch { display:none; }
+body[data-world="buncho"] .game-app .game-bird-sheet {
+  --care-ink:#244c40; --care-leaf:#28614f; --care-line:#d5e0d2;
+  color:var(--care-ink); background:#fffdf6;
+}
+.game-bird-sheet .game-sheet-heading > div { gap:8px; }
+.game-bird-sheet .game-sheet-heading > div > div:first-child {
+  width:100%; min-height:46px; padding-inline-end:5.5rem; text-align:start;
+}
+.game-bird-sheet #game-sheet-title { font-size:1.3rem; line-height:1.35; }
+.game-bird-sheet .game-sheet-heading #game-sheet-title + p {
+  font-size:.82rem; line-height:1.4; margin:2px 0 0; color:#51654d;
+}
+body[data-world="buncho"] .game-app .game-bird-sheet #game-sheet-close {
+  min-height:44px; padding:6px 13px; border:1px solid var(--care-line); box-shadow:none;
+  background:#fffdf6; color:var(--care-ink); font-weight:700;
+}
+.game-bird-sheet .game-sheet-heading .game-care-petting {
+  margin:0; gap:4px; border-radius:28px; padding:4px 0 8px;
+  background:radial-gradient(ellipse at 85% 10%,#f7d98360,transparent 58%),
+             radial-gradient(ellipse at 7% 82%,#b5cfac64,transparent 55%), #f0f2e0;
+}
+.game-bird-sheet .game-care-petting #game-care-pet {
+  grid-row:1; --care-bird-height:min(clamp(210px,40dvh,390px),calc(100vw - 42px));
+  background:radial-gradient(ellipse 24% 3.5% at 52% 96%,#6953312c,transparent);
+}
+.game-bird-sheet .game-sheet-heading .game-care-pet-help {
+  padding:0 10px; margin:0; font-size:.9rem; line-height:1.45; color:var(--care-ink);
+}
+.game-bird-sheet .game-sheet-cheer { display:none; }
+.game-bird-sheet .game-care { margin:12px 0 4px; }
+.game-bird-sheet .game-care-actions { gap:10px; }
+body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions button {
+  min-height:56px; padding:7px 4px; font-size:1.05rem; display:flex;
+  gap:6px; align-items:center; justify-content:center; font-weight:700; line-height:1.4;
+}
+.game-bird-sheet .game-care-actions svg { flex:none; pointer-events:none; }
+body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions :is(#game-care-feed,#game-talk-call) {
+  color:var(--care-ink); background:#e7f0e5; border:1px solid var(--care-line); box-shadow:none;
+}
+body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions #game-care-feed:enabled,
+body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions:has(#game-care-feed:disabled) #game-talk-call:enabled {
+  color:white; background:var(--care-leaf); border-color:var(--care-leaf);
+}
+body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions button:enabled:active {
+  box-shadow:inset 0 3px 6px #142d2525;
+}
+.game-bird-sheet .game-care :is(.game-reply,.game-care-feedback) {
+  font-size:1rem; line-height:1.5; margin:10px 0 0; padding:9px 12px;
+  color:var(--care-ink); background:#fbefd1; border-radius:18px; text-align:center;
+}
+.game-bird-sheet .game-care .game-first-care--sheet {
+  padding:0; margin:12px 0 8px; border:none; background:none; color:var(--care-ink); text-align:center;
+}
+.game-bird-sheet .game-first-care--sheet strong { display:none; }
+.game-bird-sheet .game-first-care--sheet p { font-size:1rem; font-weight:700; margin:0 0 6px; text-wrap:balance; }
+.game-bird-sheet .game-first-care--sheet > div { justify-content:center; gap:12px; }
+.game-bird-sheet .game-first-care--sheet button {
+  min-height:44px; color:var(--care-ink); border:1px solid var(--care-line); border-radius:22px;
+  font-weight:600; background:transparent; padding:6px 13px;
+}
+.game-bird-sheet .game-first-care--sheet [data-first-care="finish"] {
+  color:#fff; background:var(--care-leaf); min-height:48px; padding:8px 24px; font-size:1rem; border:none;
+}
+.game-bird-sheet .game-care .game-fullness {
+  margin:12px 0 6px; padding-top:12px; border-top:1px solid var(--care-line);
+}
+.game-bird-sheet .game-care .game-care-guidance { color:#455d4e; margin:.5rem 0; }
+@media(max-width:600px), (pointer:coarse) {
+  .game-sheet-heading .game-pet-wide, .game-sheet-heading #game-care-pet-keyboard { display:none; }
+  .game-sheet-heading .game-pet-touch { display:inline; }
+}
+@media(max-width:360px) {
+  .game-bird-sheet .game-care-actions svg { width:20px; height:20px; }
+  body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions button { gap:4px; font-size:1rem; }
+}
+@media(max-height:610px) {
+  .game-bird-sheet .game-care-petting #game-care-pet { --care-bird-height:clamp(124px,34dvh,205px); }
+  .game-bird-sheet .game-sheet-heading > div { gap:4px; }
+  .game-bird-sheet .game-care { margin-top:8px; }
+}
+@media(forced-colors:active) {
+  .game-bird-sheet .game-care-actions button { outline:1px solid ButtonText; }
 }

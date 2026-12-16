@@ -1,7 +1,15 @@
 {
-  "base": "2fdb11e4f405d0fee57e4b682ead619c5901a973",
+  "base": "1dbb5ca1b7c364d1d1611b19b5c890081a6aa3bf",
   "tests": [
-    "tests/browser/friendship-movie.spec.js"
+    "tests/browser/care-frame.spec.js",
+    "tests/browser/return-family.spec.js",
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/preservation-box.spec.js",
+    "tests/browser/garden-bookmarks.spec.js",
+    "tests/browser/garden-about-booklet.spec.js",
+    "tests/browser/garden-raptors.spec.js",
+    "tests/browser/consultation-letter.spec.js",
+    "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "Zoomed 15-second wild Hooded Siskin: 99/100 gating, approved title card, NC credit, muted decode and no change to saves in Chrome/WebKit."
+  "reason": "スマホ初回のお世話を4寸法で確認し、短時間の再訪・長期間の留守・セーブの復元・相談の保留・観察の印・猛禽からの自動避難と案内表示をChromeとWebKitで検査。工房の記念カードは既存の互換試験と新しい親子6羽／成長段階のNode検査を併用。"
 }

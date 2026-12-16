@@ -75,12 +75,19 @@ export const raptorReturnChoicePending=w=>!!raptorScene(w)?.hostile&&w.encounter
 /** Internal state step. Engine wrapper resolves accident and succession in the same transaction.
  * elapsed is a continuous visible sample, not wall-clock catch-up. The wall interval
  * intersection prevents overlapping samples from two tabs from counting twice. */
-export function advanceRaptorState(w,elapsed,now,expected){
+export function advanceRaptorState(w,elapsed,now,expected,{autoReturn=false}={}){
  if(!activeCurrent(w,expected))return {changed:false,reason:'stale'};
  const s=w.encounters.raptor,a=s.active;
  if(a.targetBirdId!==null&&raptorTarget(w)?.id!==a.targetBirdId){s.active=null;bump(w);return {changed:true,ended:true};}
  if((a.hostile&&a.returnChoicePending!==false)||w.paused||!int(elapsed,1,RAPTOR_RULES.maxSampleGapMs)||!int(now,0,MAX_TIME)||now<=a.lastProgressAt)return {changed:false,reason:'inactive'};
- const used=Math.min(elapsed,now-a.lastProgressAt);a.lastProgressAt=now;a.remainingMs=Math.max(0,a.remainingMs-used);
+ const used=Math.min(elapsed,now-a.lastProgressAt);
+ // Resolve the last valid foreground sample in the same transaction as a
+ // manual escape. Never write an intermediate zero timer or create a memorial.
+ if(autoReturn&&a.hostile&&used>=a.remainingMs){
+  const result=escapeGardenRaptor(w,expected);
+  return result.changed?{...result,ended:true,autoReturned:true,remainingMs:0}:result;
+ }
+ a.lastProgressAt=now;a.remainingMs=Math.max(0,a.remainingMs-used);
  const due=a.remainingMs===0,deathBirdId=due&&a.hostile?a.targetBirdId:null;
  if(due)s.active=null;bump(w);return {changed:true,remainingMs:a.remainingMs,ended:due,deathBirdId};
 }

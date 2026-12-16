@@ -143,7 +143,8 @@ test('native tab order, scoped long text enlargement, and forced-color focus',as
  for(const row of enlargement)expect(row.after).toBeCloseTo(row.before*2,1);
  await a.locator('.garden-about-booklet__warning').scrollIntoViewIfNeeded();
  expect(await a.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
- await expect(a.locator('.garden-about-booklet__warning')).toContainText('事故で命をなくします');
+ await expect(a.locator('.garden-about-booklet__warning')).toContainText('自動で帰る');
+ await expect(a.locator('.garden-about-booklet__warning')).not.toContainText(/命をなく|事故死/);
  await page.screenshot({path:info.outputPath('text-enlargement-200-percent.png')});
  await page.emulateMedia({forcedColors:'active'});await inner.focus();
  await expect(inner).toBeFocused();expect(await inner.evaluate(e=>getComputedStyle(e).outlineStyle)).not.toBe('none');

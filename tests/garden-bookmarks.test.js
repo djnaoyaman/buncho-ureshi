@@ -6,6 +6,10 @@ import {renderFinchGarden} from '../src/encounter-ui.js';
 const ids=['grass','water','branch','song','quiet'];
 test('C bookmark preserves five exact actions and marks only the current scene without saving',()=>{
  const w=createWorld(Date.UTC(2026,10,7));
+ const initial=new Window();initial.document.body.innerHTML=renderFinchGarden(w);
+ assert.equal(initial.document.querySelectorAll('[data-garden-observe][aria-pressed=true]').length,0);
+ for(const mark of initial.document.querySelectorAll('.finch-bookmark-check'))assert.equal(mark.textContent,'');
+ w.encounters.garden.turn=1;
  for(const scene of ids){w.encounters.garden.scene=scene;const before=structuredClone(w),win=new Window();win.document.body.innerHTML=renderFinchGarden(w);const panel=win.document.querySelector('.finch-observe-menu'),buttons=[...panel.querySelectorAll('[data-garden-observe]')];
   assert.equal(panel.querySelector('.finch-bookmark-title').textContent,'庭のしおり');assert.deepEqual(buttons.map(b=>b.dataset.gardenObserve),ids);
   assert.deepEqual(buttons.filter(b=>b.querySelector('.finch-bookmark-check').textContent==='✓').map(b=>b.dataset.gardenObserve),[scene]);

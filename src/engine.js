@@ -430,15 +430,44 @@ function births(w) {
     record(w, 'egg', [egg.id, mother.id, father.id], '成鳥・信頼・気分・時間・空き場所がそろった', '巣に卵が生まれた');
   }
 }
+function arriveVisitor(w,first){
+  const single = w.birds.filter(b => b.home === 'resident' && b.stage === 'adult' && !b.partner).sort((a, b) => b.generation - a.generation)[0];
+  const v = createBird(w, { skipNameDraw:first, sex: single ? (single.sex === 'female' ? 'male' : 'female') : undefined });
+  if (first) { v.personality.sociability = 70; v.personality.caution = 25; }
+  setAction(w, v, 'visit'); record(w, 'visit', [v.id], '庭の外からやって来た', '新しい出会い');
+  return v;
+}
+// A missed first minute leaves an invitation, not an offline story roll.
+// The first guest of a new world is b2. Reuse that same bird, even from
+// the archive, without adding a second friendship list to existing saves.
+export function homeReunion(w,now=Date.now()){
+  if(w.field.place!=='home'||w.adoption.pending||homeVisitsClosed(w,now)||cageVisitorCount(w)>=LIMITS.visitors)return null;
+  const host=getProtagonistId(w);
+  if(!host||!w.birds.some(b=>b.id===host&&b.home==='resident'&&b.stage==='adult'&&isAlive(w,b)))return null;
+  if(w.nextId===2)return w.tick>=1?{id:'first',label:'はじめての 友だちを よぶ'}:null;
+  const guest=findBird(w,'b2');
+  if(!guest||guest.home!=='departed'||guest.stage!=='adult'||guest.parents.length||!isAlive(w,guest))return null;
+  if(w.encounters.homeGoodbyes?.some(g=>g.birdId===guest.id&&g.until>Math.max(now,w.lastUpdated,w.careSchedule.seenAt,w.economy.seenAt)))return null;
+  return {id:guest.id,label:guest.name+'を またよぶ'};
+}
+export function inviteHomeReunion(w,id,expectedToken,now=Date.now()){
+  if(!currentToken(w,expectedToken))return staleEconomy();
+  const offer=homeReunion(w,now);
+  if(!offer||offer.id!==id)return {changed:false,message:'おうちのようすが かわったよ。'};
+  let guest;
+  if(id==='first'){guest=arriveVisitor(w,true);bumpRevision(w);}
+  else {inviteFriend(w,id);guest=findBird(w,id);}
+  return {changed:true,birdId:guest.id,message:guest.name+'が あそびにきたよ。'};
+}
+// Keep the pending visitor and its original arrival tick until a decision
+// or explicit goodbye. Do not schedule the same expiry again every minute.
+function mayLeave(w,b){
+  return b.home==='visitor' && w.adoption.pending?.birdId!==b.id;
+}
 function visits(w, now=Date.now()) {
   if (!homeVisitsClosed(w,now) && (w.tick === 1 || w.tick % 28 === 0)) {
-    const resident = w.birds.filter(b => b.home === 'resident');
-    const visitors = w.birds.filter(b => b.home === 'visitor');
     if (cageVisitorCount(w) < LIMITS.visitors && (w.archive!==undefined || w.birds.length < LIMITS.birds)) {
-      const single = resident.filter(b => b.stage === 'adult' && !b.partner).sort((a, b) => b.generation - a.generation)[0];
-      const v = createBird(w, { skipNameDraw:w.tick === 1, sex: single ? (single.sex === 'female' ? 'male' : 'female') : undefined });
-      if (w.tick === 1) { v.personality.sociability = 70; v.personality.caution = 25; }
-      setAction(w, v, 'visit'); record(w, 'visit', [v.id], '庭の外からやって来た', '新しい出会い');
+      arriveVisitor(w,w.tick===1);
     }
     if (w.tick % 84 === 0) {
       const at=Math.max(now,w.lastUpdated,w.careSchedule.seenAt,w.economy.seenAt);
@@ -449,7 +478,7 @@ function visits(w, now=Date.now()) {
     }
   }
   // Resident independence is always a separate, explicitly accepted consultation.
-  for (const b of w.birds.filter(b => b.home === 'visitor' && w.tick - b.arrivedTick > 96)) { b.home = 'departed'; record(w, 'depart', [b.id], '外の庭にも暮らしがある', 'また会う約束をした'); }
+  for (const b of w.birds.filter(b => mayLeave(w,b) && w.tick - b.arrivedTick > 96)) { b.home = 'departed'; record(w, 'depart', [b.id], '外の庭にも暮らしがある', 'また会う約束をした'); }
 }
 /** Integer decay retains the partial interval across saves and batched absence.
  * Cleaning is the phase origin; no new save fields or story random draws. */
@@ -496,7 +525,7 @@ export function stepWorld(w, now=w.lifecycle?.seenAt??Date.now(), {observe=true}
 }
 export function advanceTicks(w, count, now=w.lifecycle?.seenAt??Date.now()) { if (!Number.isFinite(count) || count <= 0) return w; for (let i = 0; i < Math.min(Math.floor(count), 100000); i++) stepWorld(w,now); return w; }
 /** Absence advances growth and age, without replaying thousands of social visits. */
-function advanceAbsentStory(w,count,now){
+function advanceAbsentStory(w,count,now,settleCare){
  const start=w.tick,startAt=w.lastUpdated,end=start+count;
  let at=Math.max(startAt,w.lifecycle.seenAt);
  synchronizeLife(w,careTime(at),true,false);
@@ -508,13 +537,14 @@ function advanceAbsentStory(w,count,now){
    if(w.tick<end){
     if(growth)nextTick=Math.min(nextTick,Math.max(w.tick+1,b.stageTick+growth));
     if(b.stage!=='egg')nextTick=Math.min(nextTick,Math.max(w.tick+1,life.ageOriginTick+LIFE_RULES.lifespanTicks-life.initialAgeTicks));
-    if(b.home==='visitor')nextTick=Math.min(nextTick,Math.max(w.tick+1,b.arrivedTick+97));
+    if(mayLeave(w,b))nextTick=Math.min(nextTick,Math.max(w.tick+1,b.arrivedTick+97));
    }
   }
   nextTick=Math.min(nextTick,end);
   const tickAt=w.tick<end?startAt+(nextTick-start)*TICK_MS:Infinity;
   const nextAt=Math.min(now,Math.max(at,tickAt),nextLifecycleDeadline(w,at));
   const tick=Math.min(nextTick,start+Math.floor((nextAt-startAt)/TICK_MS));
+  settleCare?.(nextAt);
   const elapsed=tick-w.tick;w.tick=tick;
   soilFloor(w,tick-elapsed,careTime(nextAt),startAt+(tick-elapsed-start)*TICK_MS);
   synchronizeLife(w,careTime(nextAt),true,false);
@@ -528,13 +558,14 @@ function advanceAbsentStory(w,count,now){
 }
 /** Keep the ordinary visits/social simulation, but date every elapsed minute and
  * known real deadline before observing new illness or returning an outside heir. */
-function advanceShortStory(w,count,now){
+function advanceShortStory(w,count,now,settleCare){
  const start=w.tick,startAt=w.lastUpdated,end=start+count;
  let at=Math.max(startAt,w.lifecycle.seenAt);
  synchronizeLife(w,careTime(at),true,false);
  while(w.tick<end||at<now){
   const tickAt=w.tick<end?startAt+(w.tick+1-start)*TICK_MS:Infinity;
   const nextAt=Math.min(now,Math.max(at,tickAt),nextLifecycleDeadline(w,at));
+  settleCare?.(nextAt);
   if(tickAt<=nextAt){
    const before=w.tick;stepWorld(w,careTime(nextAt),{observe:false});
    if(w.tick===before)break; // The existing counter/date guard may refuse a tick.
@@ -545,26 +576,34 @@ function advanceShortStory(w,count,now){
  synchronizeLife(w,careTime(now));
 }
 function visitsWithoutArrivals(w){
- for(const b of w.birds.filter(b=>b.home==='visitor'&&w.tick-b.arrivedTick>96)){b.home='departed';record(w,'depart',[b.id],'留守の間にお友達が自分のおうちへ帰った','名前と関係を残して、また会える');}
+ for(const b of w.birds.filter(b=>mayLeave(w,b)&&w.tick-b.arrivedTick>96)){b.home='departed';record(w,'depart',[b.id],'留守の間にお友達が自分のおうちへ帰った','名前と関係を残して、また会える');}
  refreshAdoption(w);
 }
 export function advanceTo(w,now=Date.now(),{present=false}={}){
  if(!Number.isSafeInteger(now)||now<0||now>MAX_DATE_MS)return w;
  if(!present&&w.careRules&&protectAbsentCare(w,careTime(now)))bumpRevision(w);
  if(syncEconomy(w.economy,careTime(now)))bumpRevision(w);
- const care=syncCareSchedule(w,careTime(now));if(care.renewed)bumpRevision(w);
  const startAt=Math.max(w.lastUpdated,w.clock.originAt);
  const due=w.paused||now<startAt?0:Math.floor((now-startAt)/TICK_MS);
+ // Nestlings share food. Close that interval before grow() changes their
+ // stage, so visiting at fledging and skipping over it cost the same.
+ const growing=due>0&&now>=w.lifecycle.seenAt&&w.careRules&&w.birds.some(b=>b.home==='resident'&&(b.stage==='egg'||b.stage==='chick'));
+ let careRenewed=false;
+ const settleCare=at=>{
+  const care=syncCareSchedule(w,careTime(at));
+  if(care.renewed&&!careRenewed){careRenewed=true;bumpRevision(w);}
+ };
+ if(!growing)settleCare(now);
  if(due>4){
   if(now<w.lifecycle.seenAt)return w;
   const before={birds:allBirds(w).length,tick:w.tick};
-  w.lastUpdated=startAt;advanceAbsentStory(w,due,now);w.lastUpdated+=due*TICK_MS;
+  w.lastUpdated=startAt;advanceAbsentStory(w,due,now,growing?settleCare:null);w.lastUpdated+=due*TICK_MS;
   w.offlineSummary={ticks:due,skipped:0,newBirds:allBirds(w).length-before.birds,fromTick:before.tick,toTick:w.tick};
   return w;
  }
  if(due){
   if(now<w.lifecycle.seenAt)return w;
-  w.lastUpdated=startAt;advanceShortStory(w,due,now);w.lastUpdated+=due*TICK_MS;
+  w.lastUpdated=startAt;advanceShortStory(w,due,now,growing?settleCare:null);w.lastUpdated+=due*TICK_MS;
   return w;
  }
  synchronizeLife(w,careTime(now));
@@ -700,13 +739,14 @@ export function cleanGarden(w,now=w.lifecycle?.seenAt??Date.now()) {
   bumpRevision(w);
   return {...careResult('clean', null, true, before, 100, CARE_RULES.cleanCooldownTicks, '庭の床をきれいにしたよ。文鳥の羽の色は変わらないよ。', 'success'), gemAward, collectedDroppings:droppingCount};
 }
-export function talkToBird(w, birdId, text, now=w.lifecycle?.seenAt??Date.now(), expectedToken) {
+export function talkToBird(w, birdId, text, now=w.lifecycle?.seenAt??Date.now(), expectedToken, {callName=false}={}) {
   if(expectedToken&&!currentToken(w,expectedToken))return {...staleEconomy(),answer:"おうちが変わったよ。もう一度話しかけてね。",careChanged:false};
   const b = findBird(w, birdId); if (!b) throw new Error('文鳥を選んでね。');
   if(w.careRules&&now>w.careRules.seenAt+15000)protectAbsentCare(w,careTime(now));synchronizeLife(w,careTime(now));
   if(!isAlive(w,b))return {answer:'思い出の庭で、いっしょに過ごした日々を想おう。',gemAward:0,goldAward:0,careChanged:false};
-  const input = String(text).trim().slice(0, 100);
-  const care=applyScheduledCare(w,birdId,'talk',careTime(now),input);
+  // Calling a bird is a gesture. Its name may contain a chat keyword such as みず.
+  const input = callName?'':String(text).trim().slice(0, 100);
+  const care=applyScheduledCare(w,birdId,callName?'name':'talk',careTime(now),input);
   if(care.reason==='empty')return {answer:care.reason==='full'?`${b.name}は、元気いっぱい。またあとで遊ぼう。`:'ことばを入れてね。',topic:'hello',gemAward:0,goldAward:0,careChanged:false,nextAt:care.nextAt};
   const friend = Object.entries(b.relations).sort((a, c) => c[1].affection - a[1].affection).find(([bid]) => findBird(w, bid));
   const near = friend ? birdName(w, friend[0]) : '庭のみんな';
@@ -718,7 +758,7 @@ export function talkToBird(w, birdId, text, now=w.lifecycle?.seenAt??Date.now(),
   else if (/(ともだち|友|家族|なかよし|好き)/.test(input)) { topic = 'friend'; b.needs.play = clamp(b.needs.play - 8); answer = `${b.name}だよ。${friend ? `${near}とは「${relationshipLabel(w, b, findBird(w, friend[0]))}」。会うたび少しずつ知っていくんだ。` : 'まだ出会ったばかり。少しずつ仲良くなりたいな。'}`; }
   else if (/(あそ|遊|探検|たんけん)/.test(input)) { topic = 'play'; b.needs.play = clamp(b.needs.play - 12); b.mood = clamp(b.mood + 5); answer = `${b.name}だよ。${b.needs.energy < 35 ? 'いまは少し休みたいな。元気になったらね。' : b.personality.curiosity > 60 ? '新しい葉っぱの向こうを探検したい！' : 'いつもの枝で、ゆっくり遊ぼう。'}`; }
   else if (/(ごはん|食|おいし|たべ)/.test(input)) { topic = 'food'; answer = `${b.name}だよ。ごはんのボタンでお世話してね。食べるしぐさやおしゃべりだけでは、ごはんの期限は延びないよ。留守の間は飼育員さんにお願いできるよ。`; }
-  else if (/(今日|きょう|げんき|元気|どう|おは|こん|よん|呼)/.test(input) || input.includes(b.name)) {
+  else if (callName || /(今日|きょう|げんき|元気|どう|おは|こん|よん|呼)/.test(input) || input.includes(b.name)) {
     answer = `${b.name}だよ。いまは${b.needs.energy < 40 ? 'のんびりしたい気分' : b.mood > 75 ? 'わくわくした気分' : 'おだやかな気分'}。${last?.otherId ? `さっきは${birdName(w, last.otherId)}のことを考えていたよ。` : `${b.preference}が気になるな。`}`;
   } else { topic = 'unknown'; answer = `${b.name}だよ。そのお話はまだわからないけれど、声は届いたよ。「遊ぼう」「水浴び」「友達」「おやすみ」のお話ならできるよ。`; }
   let gemAward=0,goldAward=0;

@@ -18,7 +18,7 @@ for(const place of GARDENS)test(`${place.id}: three chapters preserve actual ide
  assert.equal(doc.querySelector('img').getAttribute('src'),vm(place).art.src);assert.equal(doc.querySelector('img').alt,place.description);
  assert.ok(doc.querySelector('figcaption').textContent.includes(place.landform));
  const warning=doc.querySelector('.garden-about-booklet__warning');assert.equal(warning.closest('details'),outer,'danger is not nested in optional rules');
- assert.ok(warning.textContent.includes('1分以内'));assert.ok(warning.textContent.includes('事故で命をなくします'));assert.equal(doc.querySelectorAll('[role=alert]').length,0,'general rules are not a live warning');
+ assert.ok(warning.textContent.includes('1分以内'));assert.ok(warning.textContent.includes('自動で帰る'));assert.doesNotMatch(warning.textContent,/命をなく|事故死/);assert.equal(doc.querySelectorAll('[role=alert]').length,0,'general rules are not a live warning');
  const rules=doc.querySelector('[data-garden-details=about-rules]');assert.equal(rules.getAttribute('name'),null);assert.equal(rules.open,false);outer.open=true;rules.open=true;outer.open=false;outer.open=true;assert.equal(rules.open,true);
  window.happyDOM.close();
 });
