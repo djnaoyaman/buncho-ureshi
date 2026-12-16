@@ -381,3 +381,37 @@ body[data-world="buncho"] .game-panel-overlay[data-scene="true"] .finch-garden .
 body[data-world="buncho"] .game-panel-overlay[data-scene="true"] .finch-garden .finch-observe-menu[open]>summary::after{
  font-size:max(15px,.95rem);line-height:1.2;
 }
+
+/* Keep a single dock row: at enlarged font size, use familiar shorter labels
+   that fit each real native hit target, rather than taking the birds' ground. */
+.finch-garden-dock details:not([open]) .finch-dock-open-label,
+.finch-garden-dock details[open] .finch-dock-closed-label{display:none}
+.finch-garden[data-garden-dock-readable] .finch-dock-wide{display:none}
+.finch-garden[data-garden-dock-readable] .finch-dock-narrow{display:inline}
+.finch-garden[data-garden-dock-readable] .finch-garden-dock details[open] .finch-dock-wide{display:inline}
+.finch-garden[data-garden-dock-readable] .finch-garden-dock details[open] .finch-dock-narrow{display:none}
+body[data-world="buncho"]:has(.finch-garden[data-garden-dock-readable]){--garden-toggle-width:clamp(44px,calc(68px - .75rem),56px)}
+body[data-world="buncho"] .game-panel-overlay[data-scene="true"] .finch-garden[data-garden-dock-readable] .finch-garden-dock,
+body[data-world="buncho"] .game-panel-overlay[data-scene="true"] .finch-garden[data-garden-dock-readable] .finch-garden-dock:has(>[data-garden-details="friends"]){
+ gap:clamp(2px,calc(8px - .1875rem),5px);
+}
+body[data-world="buncho"] .game-panel-overlay[data-scene="true"] .finch-garden[data-garden-dock-readable] .finch-garden-dock>details:not([open])>summary{
+ height:52px;min-height:52px;font-size:max(15px,.9375rem);line-height:1.05;text-align:center;white-space:nowrap;
+ padding:0 0 clamp(3px,calc(.28125rem - 1.5px),7.5px);
+}
+body[data-world="buncho"] .game-panel-overlay[data-scene="true"] .finch-garden[data-garden-dock-readable] .finch-garden-dock>details:not([open])>summary::before{
+ height:clamp(0px,calc(64px - 2rem),32px);flex-basis:clamp(0px,calc(64px - 2rem),32px);
+}
+body[data-world="buncho"] .game-panel-overlay[data-scene="true"] .finch-garden[data-garden-dock-readable] .finch-garden-dock>details:not([open])>summary::after{
+ height:min(100%,max(21px,calc(1.5625rem - 4px)));
+ background:linear-gradient(#e2ba82 0 3px,#fff6e2 3px calc(100% - 3px),#b58a56 calc(100% - 3px));
+}
+@supports (container-type:inline-size){
+ .finch-garden[data-garden-dock-readable] .finch-garden-dock>details:not([open]){container-type:inline-size}
+ .finch-garden[data-garden-dock-readable] .finch-dock-wide{display:inline}
+ .finch-garden[data-garden-dock-readable] .finch-dock-narrow{display:none}
+ @container (max-width:3rem){
+  .finch-garden[data-garden-dock-readable] .finch-garden-dock>details:not([open]) .finch-dock-wide{display:none}
+  .finch-garden[data-garden-dock-readable] .finch-garden-dock>details:not([open]) .finch-dock-narrow{display:inline}
+ }
+}

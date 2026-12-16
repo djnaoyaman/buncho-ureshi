@@ -88,9 +88,13 @@ test('compact crossing keeps same-world same-revision outdoors nodes and real ob
  }
  const observe=page.locator('details[data-garden-details="observe"]');
  const observeSummary=observe.locator(':scope > summary');
- await expect(observeSummary).toHaveText('観察する');
+ await expect(observeSummary.locator('.finch-dock-wide')).toBeVisible();
+ await expect(observeSummary.locator('.finch-dock-wide')).toHaveText('さがす');
+ await expect(observeSummary.locator('.finch-dock-open-label')).toBeHidden();
  await observeSummary.tap();
  await expect(observe).toHaveJSProperty('open',true);
+ await expect(observeSummary.locator('.finch-dock-open-label')).toBeVisible();
+ await expect(observeSummary.locator('.finch-dock-open-label')).toHaveText('観察する');
  await expect(observe.getByRole('button',{name:'草を観察する',exact:true})).toBeVisible();
  await observeSummary.tap();
  await expect(observe).toHaveJSProperty('open',false);

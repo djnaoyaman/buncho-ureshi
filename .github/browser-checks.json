@@ -1,13 +1,18 @@
 {
-  "base": "97564eb1f0d3ad590e6d2a5128796d0ab835781c",
+  "base": "d5252f610ae8505d61f647aa6a416361c11b8111",
   "tests": [
+    "tests/browser/garden-dock-readable.spec.js",
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/garden-social.spec.js",
     "tests/browser/garden-showcase.spec.js",
     "tests/browser/encounter-pet-response.spec.js",
     "tests/browser/garden-bookmarks.spec.js",
     "tests/browser/garden-panel-persistence.spec.js",
-    "tests/browser/garden-compact-rotation-identity.spec.js"
+    "tests/browser/garden-compact-rotation-identity.spec.js",
+    "tests/browser/garden-hit-targets.spec.js",
+    "tests/browser/companion-cards.spec.js",
+    "tests/browser/garden-friends-cards.spec.js",
+    "tests/browser/garden-about-booklet.spec.js"
   ],
-  "reason": "実際の庭の「観察する」でdisplay:noneだった正しい遭遇ヒントを既存しおり内へ移す。全35庭の既存5択・本来の一致行動・残り順・閉じた場面・対象の鳥を含まない個別catalogも元のしおりと5択。合成320/390px・32px文字でも最初の選択が読め、誤選択・正しい遭遇・保留の同一客・おうちの既存客に戻る動作で全セーブを従来エンジンと比較。既存庭の動作・タッチ・発表・図鑑なでる・旧しおり・パネル継続・短画面回転の全検査を維持。エンジン・報酬・時刻・乱数列・素材・閉じた庭の舞台を変更しない。 前回49920519951のWebKit320pxしおり検査で本番ゲームを起動してdocument置換した後も旧ホストのrenderイベントが独立fixtureへ届くことを確認。独立fixtureは同じ実モジュール・CSSだけを最初から読み、混線ゼロ、各選択後の開いた状態と表示を追加検査する。実ゲームの4回連続した未一致観察と全保存を従来エンジンと比較する検査を追加。製品実行コード・素材・保護ファイル履歴は不変。"
+  "reason": "実際の庭の4つの既存ドックに小学生が読める短いラベル、文字拡大時の短縮ラベルを付け、1列を維持する。320/390/430/667px・文字16/32px、最大10羽、30秒の自律動作、各44px以上のタッチ、鳥と名前が隠れないこと、全セーブ同一を新規検査。観察ヒント・既存しおり・庭の交流・発表・図鑑・パネルの保存・回転・旧9庭5画面の鳥タッチ・おとも設定・友達札・庭の本を関連検査する。旧ラベル期待と切替操作は実際の現在UIに合わせ、元の検査意図は保持する。エンジン、時計、乱数列、動作制御、素材、報酬は変更しない。"
 }

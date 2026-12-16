@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {GARDENS} from '../../src/data/gardens.js';
 async function enter(page){
  await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  await page.locator('.game-scene-controls-toggle').click();await page.locator('[data-game-panel=outdoors]').click();await expect(page.locator('.game-encounter-host')).toHaveAttribute('aria-busy','false');
@@ -10,7 +11,22 @@ async function world(page){return page.evaluate(async()=>{
 });}
 async function prepare(page,size){
  await page.setViewportSize(size);await page.addInitScript(()=>{Date.now=()=>1793923200000;Math.random=()=>.99;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));});await enter(page);
- const versions=await page.evaluate(()=>{const urls=performance.getEntriesByType('resource').map(e=>new URL(e.name));return ['encounter-controller.js','garden-companion-ui.js'].map(name=>urls.find(u=>u.pathname.endsWith('/src/'+name))?.searchParams.get('v'));});expect(versions[0]).toBeTruthy();expect(versions[1]).toBe(versions[0]);
+ const versions=await page.evaluate(async()=>{
+  const urls=[...new Set(performance.getEntriesByType('resource').map(e=>e.name))].map(name=>new URL(name));
+  // The production entry packs the controller and companion renderer into the
+  // real game graph. Check the versions of the actual fetched modules/chunks,
+  // not nonexistent legacy source requests.
+  const packed=urls.filter(u=>/\/game-fast\/src\/.*\.js$/.test(u.pathname));
+  if(packed.length){
+   const modules=await Promise.all(packed.map(async u=>({u,code:await (await fetch(u.href)).text()})));
+   return ['encounter-controller.js','garden-companion-ui.js'].map(name=>{
+    const found=modules.filter(m=>m.code.includes('// '+name+'\n'));
+    if(found.length!==1)throw Error('Expected one loaded bundled module for '+name);
+    return found[0].u.searchParams.get('v');
+   });
+  }
+  return ['encounter-controller.js','garden-companion-ui.js'].map(name=>urls.find(u=>u.pathname.endsWith('/src/'+name))?.searchParams.get('v'));
+ });expect(versions[0]).toBeTruthy();expect(versions[1]).toBe(versions[0]);
  await page.evaluate(async()=>{
   const urls=performance.getEntriesByType('resource').map(e=>e.name),find=n=>urls.find(u=>u.includes('/src/'+n+'.js'));
   const engine=await import(find('engine')),{openGameStore}=await import(find('game-store'));const store=await openGameStore();try{await store.transact(w=>{
@@ -35,7 +51,7 @@ for(const size of [{width:320,height:568},{width:390,height:844},{width:844,heig
  await toggle(page).click();await toggle(page).click();await page.locator('[data-garden-accompany="false"]').click();await toggle(page).click();await toggle(page).click();await expect(page.locator('[data-garden-accompany="true"]')).toHaveAttribute('aria-pressed','true');expect(await world(page)).toEqual(saved);
  await page.locator('[data-garden-accompany="false"]').click();await save(page);await enter(page);await toggle(page).click();await expect(page.locator('[data-garden-accompany="false"]')).toHaveAttribute('aria-pressed','true');await expect(page.locator('[data-garden-companion=b1]')).toHaveAttribute('aria-pressed','true');await expect(page.locator('[data-garden-companion=b1]')).toBeDisabled();
  await page.locator('[data-garden-accompany="true"]').click();await save(page);await toggle(page).click();await page.locator('[data-game-close-panel]').click();await expect(page.locator('.game-panel-overlay')).not.toBeVisible();await page.locator('[data-game-panel=outdoors]').click();await expect(page.locator('[data-garden-household]')).toHaveCount(4);await toggle(page).click();await expect(page.locator('.finch-companion-current')).toContainText('エド');
- await page.locator('[data-garden-accompany="false"]').click();await save(page);await expect(page.locator('[data-garden-household]')).toHaveCount(4);await toggle(page).click();await page.locator('[data-garden-select=mizukagami]').click();await expect(page.locator('[data-garden-household]')).toHaveCount(4);await toggle(page).click();
+ await page.locator('[data-garden-accompany="false"]').click();await save(page);await expect(page.locator('[data-garden-household]')).toHaveCount(4);await toggle(page).click();const center=page.locator('[data-jog-center]'),ids=GARDENS.map(g=>g.id);let index=ids.indexOf(await center.getAttribute('data-garden-select'));expect(index).toBeGreaterThanOrEqual(0);while(ids[index]!=='mizukagami'){index=(index+1)%ids.length;await page.locator('[data-garden-scroll=next]').click();await expect(center).toHaveAttribute('data-garden-select',ids[index]);await expect(page.locator('.game-encounter-host')).toHaveAttribute('aria-busy','false');}await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-garden-id','mizukagami');await expect(page.locator('[data-garden-household]')).toHaveCount(4);await toggle(page).click();
  const dimensions=await pane(page).evaluate(el=>({width:el.clientWidth,scrollWidth:el.scrollWidth,top:el.getBoundingClientRect().top,bottom:el.getBoundingClientRect().bottom,view:innerHeight}));expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width+1);expect(dimensions.top).toBeGreaterThanOrEqual(0);expect(dimensions.bottom).toBeLessThanOrEqual(dimensions.view);await hitTarget(toggle(page));
  await page.screenshot({path:info.outputPath(`companion-cards-${size.width}x${size.height}.png`)});
 });
@@ -49,7 +65,11 @@ test('landscape companion sheet stays above garden navigation and below crow saf
  await prepare(page,{width:844,height:390});await toggle(page).click();await hitTarget(toggle(page));
  const before=await world(page);
  await page.evaluate(async w=>{
-  const url=performance.getEntriesByType('resource').find(e=>e.name.includes('/src/garden-crow-ui.js')).name;
+  const urls=performance.getEntriesByType('resource').map(e=>new URL(e.name));
+  const native=urls.find(u=>u.pathname.endsWith('/src/garden-crow-ui.js'));
+  const shared=urls.find(u=>u.pathname.endsWith('/src/game-store.js'));
+  if(!shared?.searchParams.get('v'))throw Error('Versioned game store module not found');
+  const url=native||new URL('garden-crow-ui.js'+shared.search,shared);
   const {renderCrowNotice}=await import(url);
   document.querySelector('.finch-garden').insertAdjacentHTML('beforeend',renderCrowNotice(w,{warning:{id:'large-billed-crow'}}));
  },before);

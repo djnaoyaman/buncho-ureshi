@@ -1,0 +1,26 @@
+{
+  "baseCommit": "d5252f610ae8505d61f647aa6a416361c11b8111",
+  "purpose": "Make the four native garden tools readable and reachable in a single row, including enlarged text. Keep the original closed preview and full expanded panels, touch target size and bird movement space. No changes to the scene, actor controller, engine, saves, time or RNG.",
+  "changedSource": {
+    "src/encounter-ui.js": {
+      "before": "8c81d773df4419ede7328b5d97199fb4e086228dd78240803e2de81219fb5f5e",
+      "after": "5d6f81b98f511fb499dbb570dc72a0efb9949f70487dabba535b47f023ec26e4"
+    },
+    "src/encounter-ui.css": {
+      "before": "93cbaec48fcb34f65b79f673c8de5586b17a1c9b1dece736cd8dbf3f665e3b73",
+      "after": "43fa1646271edf80cba8788cce37b1e4c7d10079445b758146ee612739351c14"
+    },
+    "src/garden-friend-cards.js": {
+      "before": "885eab46b903e0f3bcd75c7ae9246791735261de1276fa45778e48b5320f308c",
+      "after": "7be2e8c1e149e0bea008e66b870da72b1945d326d82e5b802e42e8e5414462d1"
+    },
+    "src/garden-about-booklet.js": {
+      "before": "b48dbf7f39ac5f5c8b9dd007ffad732d5c2427611b157bb9f74c0f198ac54d9a",
+      "after": "bd1f281233f53986b98a3ea680a7aba27b544d7527636f57632c76d4e6e8d10e"
+    },
+    "src/garden-companion-ui.js": {
+      "before": "b6169885895aa48804da57aafbc7920dcffe64939e452b27eaef8f6eda67c6cc",
+      "after": "744076082e4f0d34c9026622fb8fac842eb988b0eac4c04001e9ae328e449eae"
+    }
+  }
+}

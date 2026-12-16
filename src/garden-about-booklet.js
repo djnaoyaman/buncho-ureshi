@@ -10,9 +10,9 @@ const duration=ms=>ms%60000===0?`${ms/60000}分`:`${ms/1000}秒`;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const localArt=src=>typeof src==='string'&&/^\/(?:[A-Za-z0-9_-]+\/)*game-art\/gardens(?:35)?\/[A-Za-z0-9_/-]+(?:\.screen)?\.(?:png|webp)(?:\?v=[a-f0-9]+)?$/.test(src)&&!src.includes('..');
 const dimension=n=>Number.isSafeInteger(n)&&n>0?n:1;
-export function renderGardenAboutBooklet({name,description,landform,art=null,themeId=null,base='/'}){
+export function renderGardenAboutBooklet({name,description,landform,art=null,themeId=null,readableDock=false,base='/'}){
  const figure=art&&localArt(art.src)?`<figure class="garden-about-booklet__figure"><img src="${esc(art.src)}" width="${dimension(art.width)}" height="${dimension(art.height)}" alt="${esc(art.alt??description)}" loading="lazy" decoding="async" draggable="false">${landform?`<figcaption>${esc(landform)}</figcaption>`:''}</figure>`:'';
- return `<details name="garden-tools" data-garden-details="about" class="garden-about-booklet"><summary>庭のこと</summary>
+ return `<details name="garden-tools" data-garden-details="about" class="garden-about-booklet"><summary>${readableDock?'<span class="finch-dock-wide">庭の本</span><span class="finch-dock-narrow">案内</span>':'庭のこと'}</summary>
  <div class="garden-about-booklet__cover"><p class="garden-about-booklet__eyebrow">おでかけの小さな本</p><h4>${esc(name)}</h4><p>庭のことを、ひとつずつ。</p></div>
  <div class="garden-about-booklet__paper">
  <section class="garden-about-booklet__chapter"><h5><span class="garden-about-booklet__number" aria-hidden="true">01</span>どんな庭？</h5>${renderGardenTrackCredit(themeId,base)}${figure}<p>${esc(description)}</p></section>

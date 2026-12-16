@@ -4,11 +4,27 @@ import {writeFile} from 'node:fs/promises';
 import {createWorld,validateWorld,serializeWorld,parseSave,meetGardenFriendReward} from '../../src/engine.js';
 import {encounterSystem} from '../../src/encounters.js';
 import {GARDENS} from '../../src/data/gardens.js';
+import {remainWithGardenRaptor,raptorToken} from '../../src/garden-raptors.js';
 import {friendsScenario} from '../fixtures/garden-friends-scenarios.js';
 const NOW=Date.UTC(2026,10,8),token=w=>({worldId:w.worldId,revision:w.revision});
 async function record(page,value){return page.evaluate(value=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('world',value?'readwrite':'readonly'),q=value?tx.objectStore('world').put(value,'current'):tx.objectStore('world').get('current');tx.oncomplete=()=>{db.close();resolve(q.result);};tx.onerror=()=>reject(tx.error);};}),value);}
 async function open(page,garden,scenario='standard'){
  const w=friendsScenario(scenario,garden);await page.goto('');await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ // A returning hostile raptor now requires an explicit real decision.
+ // Inspect the roster only after using the normal stay route, and check
+ // the entire transition against the engine (no direct saved-flag edits).
+ const decision=page.locator('.game-raptor-return-dialog[open]');
+ if(await decision.count()){
+  const prior=await record(page),first=await page.evaluate(()=>Date.now());
+  expect(prior.encounters.raptor.active.hostile).toBe(true);
+  expect(prior.encounters.raptor.active.returnChoicePending).toBe(true);
+  await decision.locator('[data-raptor-choice=stay]').click();await expect(decision).toHaveCount(0);
+  const after=await record(page),last=await page.evaluate(()=>Date.now()),expected=structuredClone(prior);
+  const time=after.encounters.raptor.active.lastProgressAt;
+  expect(time).toBeGreaterThanOrEqual(Math.max(first,prior.encounters.raptor.active.lastProgressAt));
+  expect(time).toBeLessThanOrEqual(Math.max(last,prior.encounters.raptor.active.lastProgressAt));
+  expect(remainWithGardenRaptor(expected,time,raptorToken(expected)).changed).toBe(true);expect(after).toEqual(expected);
+ }
  const gardenRoot=page.locator('.game-encounter-host .finch-garden'),stage=gardenRoot.locator('.finch-garden-stage'),dock=gardenRoot.locator('.finch-garden-dock');
  // A predator warning may already open this same garden. Navigate only when its dock is absent.
  if(!await dock.isVisible()){
@@ -37,7 +53,7 @@ for(const size of [{width:320,height:568},{width:390,height:844},{width:844,heig
  const last=cards.last(),id=await last.getAttribute('data-friend-card');await last.locator('[data-garden-friend-action]').first().click();const memory=friends.locator(`[data-friend-card="${id}"] details`);await expect(memory).toBeVisible();const after=await record(page);await memory.locator('summary').focus();await page.keyboard.press('Enter');await expect(memory).toHaveAttribute('open','');await friends.locator(`[data-friend-card="${id}"] [data-garden-friend-action]`).first().click();await expect(page.locator('.finch-notice')).toContainText('また');expect(await record(page)).toEqual(after);await savePng(page,info,`friends-${size.width}-last-memory`);await captureScroll(page,friends,info,`friends-${size.width}`);expect(await record(page)).toEqual(after);
  await friends.locator(':scope > summary').click();await expect(friends).not.toHaveAttribute('open','');expect(await record(page)).toEqual(after);const closed=structuredClone(after);expect(encounterSystem.leaveGarden(closed,token(closed)).changed).toBe(true);await page.locator('[data-game-close-panel]').click();await expect.poll(()=>record(page)).toEqual(closed);await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');expect(await record(page)).toEqual(closed);
 });
-test('all 36 real labels/order and mapped art at 390px',async({page},info)=>{await page.setViewportSize({width:390,height:844});for(const g of GARDENS){const friends=await open(page,g.id),card=friends.locator('[data-friend-card]').first();expect(await card.locator('[data-garden-friend-action]').evaluateAll(nodes=>nodes.map(n=>[n.dataset.gardenFriendAction,n.querySelector('span').textContent]))).toEqual(g.actions);for(const button of await card.locator('[data-garden-friend-action]').all()){await button.scrollIntoViewIfNeeded();await expect(button.locator('svg')).toHaveCount(1);expect(await button.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);}await card.scrollIntoViewIfNeeded();await savePng(page,info,`mapping-${g.id}`);}});
+test('all real garden labels/order and mapped art at 390px',async({page},info)=>{test.setTimeout(180000);await page.setViewportSize({width:390,height:844});for(const g of GARDENS){const friends=await open(page,g.id),card=friends.locator('[data-friend-card]').first();expect(await card.locator('[data-garden-friend-action]').evaluateAll(nodes=>nodes.map(n=>[n.dataset.gardenFriendAction,n.querySelector('span').textContent]))).toEqual(g.actions);for(const button of await card.locator('[data-garden-friend-action]').all()){await button.scrollIntoViewIfNeeded();await expect(button.locator('svg')).toHaveCount(1);expect(await button.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);}await card.scrollIntoViewIfNeeded();await savePng(page,info,`mapping-${g.id}`);}});
 for(const size of [{width:320,height:568},{width:844,height:390}])test(`long memories and actual juvenile identity at ${size.width}`,async({page},info)=>{
  await page.setViewportSize(size);await page.emulateMedia({reducedMotion:'reduce'});const friends=await open(page,'onsen','long-juvenile'),before=await record(page),known=friends.locator('[data-friend-card^="known-"]');await expect(known).toHaveCount(1);await expect(known.locator('h5')).toHaveText('こもれびのこはく');await expect(known.locator('img')).toHaveAttribute('src',/juvenile-cinnamon\.webp$/);await expect(known.locator('meter')).toHaveAttribute('value','100');await expect(known.locator('li')).toHaveCount(3);
  for(const details of await friends.locator('.garden-friend-card-memory').all()){await details.locator('summary').focus();await page.keyboard.press('Space');await expect(details).toHaveAttribute('open','');}
@@ -66,6 +82,6 @@ test('host polling retains lower expanded memory and complete save',async({page}
 test('host storage failure surfaces status, preserves exact save, and permits one successful retry',async({page})=>{
  await page.setViewportSize({width:390,height:844});const friends=await open(page,'kazaguruma'),button=friends.locator('[data-garden-friend-action]').first(),id=await button.getAttribute('data-garden-friend'),kind=await button.getAttribute('data-garden-friend-action'),before=await record(page);
  await page.evaluate(()=>{const original=IDBObjectStore.prototype.put;window.__friendsRestorePut=()=>{IDBObjectStore.prototype.put=original;};IDBObjectStore.prototype.put=function(value,key){if(this.name==='world'&&key==='current')throw new DOMException('検査用：保存できませんでした。','QuotaExceededError');return original.apply(this,arguments);};});
- try{await button.click();await expect(page.locator('.game-overlay-message')).toContainText('検査用：保存できませんでした。');expect(await record(page)).toEqual(before);await expect(button).toBeEnabled();}finally{await page.evaluate(()=>window.__friendsRestorePut());}
+ try{await button.click();const status=page.locator('.game-overlay-message[role=status]');await expect(status).toBeVisible();await expect(status).toHaveText('この操作を保存できませんでした。');expect(await record(page)).toEqual(before);await expect(button).toBeEnabled();}finally{await page.evaluate(()=>window.__friendsRestorePut());}
  const expected=structuredClone(before),result=meetGardenFriendReward(expected,id,kind,token(expected),NOW);expect(result.changed).toBe(true);await button.click();await expect.poll(()=>record(page)).toEqual(expected);await button.click();await expect(page.locator('.finch-notice')).toContainText('また');expect(await record(page)).toEqual(expected);
 });

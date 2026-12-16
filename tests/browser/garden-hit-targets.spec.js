@@ -1,4 +1,21 @@
 import { test, expect } from '@playwright/test';
+import { GARDENS } from '../../src/data/gardens.js';
+const gardenIds=GARDENS.map(g=>g.id);
+async function goToGarden(page,target){
+  const center=page.locator('[data-garden-jog] [data-jog-center]');
+  const stage=page.locator('.finch-garden-stage:visible');
+  let i=gardenIds.indexOf(await center.getAttribute('data-garden-select')),end=gardenIds.indexOf(target);
+  expect(i).toBeGreaterThanOrEqual(0);expect(end).toBeGreaterThanOrEqual(0);
+  const move=(end-i+gardenIds.length)%gardenIds.length<=gardenIds.length/2?1:-1;
+  const arrow=page.locator(`[data-garden-scroll="${move===1?'next':'previous'}"]`);
+  while(i!==end){
+    i=(i+move+gardenIds.length)%gardenIds.length;
+    await arrow.click();
+    await expect(center).toHaveAttribute('data-garden-select',gardenIds[i]);
+    await expect(stage).toHaveAttribute('data-garden-id',gardenIds[i]);
+    await expect(page.locator('.game-encounter-host')).toHaveAttribute('aria-busy','false');
+  }
+}
 const sizes = [{width:320,height:420},{width:320,height:568},{width:390,height:844},{width:844,height:390},{width:1440,height:900}];
 const gardens = ['komorebi','mizukagami','komugi','hanadokei','kazaguruma','yuyake','tsukiakari','shrine-grove','onsen'];
 for (const size of sizes) test(`garden targets remain reachable ${size.width}x${size.height}`, async ({page}, info) => {
@@ -10,11 +27,14 @@ for (const size of sizes) test(`garden targets remain reachable ${size.width}x${
   await page.locator('.game-scene-controls-toggle').click();
   await page.locator('.game-field-nav [data-game-panel=outdoors]').click();
   for (const garden of gardens) {
-    await page.locator(`[data-garden-select="${garden}"]`).click();
+    await goToGarden(page,garden);
     const stage=page.locator('.finch-garden-stage:visible');
     await expect(stage).toHaveAttribute('data-garden-id', garden);
     await expect(page.locator('.finch-garden-dock > button[data-garden-select]')).toHaveCount(0);
-    await expect(page.locator('[data-garden-details=observe] > summary')).toHaveText('観察する');
+    const summary=page.locator('[data-garden-details=observe] > summary');
+    await expect(summary.locator('.finch-dock-wide')).toBeVisible();
+    await expect(summary.locator('.finch-dock-wide')).toHaveText('さがす');
+    await expect(summary.locator('.finch-dock-open-label')).toBeHidden();
     await expect(stage.locator('.finch-garden-friend:visible').first()).toBeVisible();
     // Query and measure in one browser task: the live game's periodic refresh
     // can detach an ElementHandle between locator resolution and evaluate.
