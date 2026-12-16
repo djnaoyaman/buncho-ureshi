@@ -360,7 +360,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const suspendAtmosphere=()=>{pagePresent=false;syncCareLife();poseClock.hold();const room=root.querySelector('.game-room');if(room)room.dataset.atmosphereMotion='false';};
   const holdPoses=()=>{poseClock.hold();syncAtmosphereMotion();syncCareLife();if(document.hidden||document.body.dataset.gameViewBlocked)cancelCareEffects();};
   const observeGameView=()=>{holdPoses();if(!document.body.dataset.gameViewBlocked)updatePoses(true);};
-  const poseFor=(bird,positions,birds)=>homeResponsePose(currentHomeResponse(),bird)||homeIdlePose(world,bird,poseClock.elapsed,homeAtmosphere(world,{selectedId:selected,panel,error:!!error,memory:store.mode==='memory',ending:!!endingPlayer?.active()}).visible)||birdPose(bird,{worldId:world.worldId,elapsed:poseClock.elapsed,positions,birds});
+  const poseFor=(bird,positions,birds)=>homeResponsePose(currentHomeResponse(),bird)||homeIdlePose(world,bird,poseClock.elapsed,homeAtmosphere(world,{selectedId:selected,panel,error:!!error,memory:store.mode==='memory',ending:!!endingPlayer?.active()}).visible,{positions,birds})||birdPose(bird,{worldId:world.worldId,elapsed:poseClock.elapsed,positions,birds});
   const homeAutonomy=createHomeAutonomy(root,{
     allowed:()=>poseEnabled()&&world.field.place==='home'&&!sheetOpen&&!fieldPending&&!error&&!currentHomeResponse()&&!endingPlayer?.active()&&!root.querySelector('dialog[open]'),
     inputHeld:()=>!!homePointer||interactionActive(),

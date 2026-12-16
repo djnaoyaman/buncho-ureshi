@@ -1,9 +1,14 @@
 {
-  "base": "7750407b421992f9e8fd24b0d4bff105263b03a6",
+  "base": "f74d91aa65e2acfa142eef4cd6a0f4d1434e4cd7",
   "tests": [
-    "tests/browser/game.spec.js",
+    "tests/browser/home-idle-personality.spec.js",
+    "tests/browser/home-autonomy.spec.js",
+    "tests/browser/home-atmosphere.spec.js",
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/home-camera.spec.js",
     "tests/browser/nestling-visibility.spec.js",
-    "tests/browser/garden-showcase.spec.js"
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/save-protection.spec.js"
   ],
-  "reason": "7750407の実行コード・素材・保護716バイト一覧は一切変更しない。同一ビルドのActions 49902372904でChrome178/179、WebKit176/179。両エンジンで失敗した任意のおみせを実summaryで開く検査を追加。WebKitのtraceでは10000tick全実操作・保存照合とその後の家系/名簿/日記を同じ60秒に詰め込み通常設定直前で時間切れとなったため、同一page・同一実保存・全元の判定のまま実10000tickを60秒のfixture、後段UIを60秒のtestに分離。9幼鳥7サイズの数百のDOM往復を各全個体・全状態の一括実測に変え、元の判定/60秒/全サイズは維持。変更した3spec全件をChrome/WebKitで再検査し、前runの合格済み17specは同一の実行コードなので再実行なし。全Node、保護716、公開バイト照合必須。"
+  "reason": "保存された個体の好奇心・慎重さ・社交性を健康な居住鳥の休息中だけ短い既存ポーズに反映。合成の名前付3羽の実描画の首かしげ・羽づくろい・家族へ向く姿と静止、低減時静止、ID選択、全セーブ同一を確認。ケア応答・自律移動・カメラ・幼鳥・初回・保存の関連既存検査を維持。ゲーム時刻・世界乱数・素材は変更なし。直前mainのナビ・日記を公開確認後に適用し、全Node・全保護・Chrome/WebKit・公開バイト照合必須。"
 }

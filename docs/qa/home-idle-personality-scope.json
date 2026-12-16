@@ -1,0 +1,14 @@
+{
+  "baseCommit": "f74d91aa65e2acfa142eef4cd6a0f4d1434e4cd7",
+  "purpose": "Give actually resting healthy resident birds brief existing native poses drawn from their saved curiosity, caution and sociability. All care, travel, rest, feeding and health priorities remain; no engine, save, clock, RNG or art changes.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "b0b01be2a9cac16d63cd05582bf67051313cc05404d7d5c406b3831137450203",
+      "after": "7ef5f8a8e28c4b3399419b9f2bbbfb157a1a464eaf63b57bd357ff07000995c5"
+    },
+    "src/home-atmosphere.js": {
+      "before": "bd55e6c90f90edddccf84d98b8f215ad49603e846f20b1ab04d36049e10e0cab",
+      "after": "33d7918cb122c445a1fb58e4ff18acbdef2c87d85b0390935bd068a22554b458"
+    }
+  }
+}

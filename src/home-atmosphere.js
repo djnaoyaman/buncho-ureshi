@@ -1,6 +1,6 @@
 import {allBirds} from './world-birds.js';
 import {lifeStatus} from './life-care.js';
-import {presentationSeed} from './bird-poses.js';
+import {poseAtlas,presentationSeed} from './bird-poses.js';
 
 const level=n=>Number.isFinite(n)?Math.max(0,Math.min(100,n)):100;
 /** A disposable view of the committed world. Never a care/reward predicate.
@@ -22,12 +22,36 @@ export function homeAtmosphere(world,{selectedId=null,place=world.field?.place,p
   selectedState:!selected?'none':lifeStatus(world,selected)?.death?'memorial':lifeStatus(world,selected)?.condition?'health':['egg','chick'].includes(selected.stage)?'nest':selected.home!=='resident'?'guest':level(selected.needs.food)<60?'hungry':level(selected.needs.energy)<60?'resting':'quiet'};
 }
 
-/** Rest follows the real individual's energy, while social/action poses keep priority.
- * Only the existing active presentation clock is consumed; never game RNG/time. */
-export function homeIdlePose(world,bird,elapsed=0,visible=true){
+/** A quiet, individual rhythm only while the real bird is resting at home.
+ * Feed, social actions, health, care responses and autonomous travel retain
+ * priority. Every gesture is an existing native pose, never saved state. */
+export function homeIdlePose(world,bird,elapsed=0,visible=true,{positions=new Map(),birds=[]}={}){
  if(!visible||world.field.place!=='home'||bird.home!=='resident'||!['adult','juvenile'].includes(bird.stage)||lifeStatus(world,bird)?.death||lifeStatus(world,bird)?.condition||bird.action?.kind!=='rest'||bird.action?.target)return null;
- if(level(bird.needs.energy)<60)return 'rest';
- if(level(bird.needs.energy)<80||level(bird.needs.food)<80)return null;
+ const energy=level(bird.needs.energy),food=level(bird.needs.food);
+ if(energy<60)return 'rest';
+ if(food<60)return null;
  const seed=presentationSeed(world.worldId+':home:'+bird.id),time=Math.max(0,Number.isFinite(elapsed)?elapsed:0);
- return Math.floor((time+seed%26000)/(18000+seed%8000))%3===1?'preen':'rest';
+ const curious=bird.personality?.curiosity>60,cautious=!curious&&bird.personality?.caution>60,social=bird.personality?.sociability>65;
+ const period=(curious?10000:cautious?19000:social?13500:16000)+seed%3000+(energy<80||food<80?5000:0);
+ const phase=time+seed%period,index=Math.floor(phase/period);
+ const duration=curious?2400:cautious?2100:2300;
+ // Wide quiet intervals keep the picture calm. The per-bird phase staggers
+ // gestures without consuming the game's random sequence or time.
+ if(phase%period>=duration)return 'rest';
+ const socialTurn=social&&(!curious&&!cautious||(index+(seed%2))%2===1);
+ let toward=seed%2?'left':'right';
+ const self=(socialTurn||curious&&bird.stage==='juvenile')&&positions.get(bird.id);
+ let nearest=Infinity;
+ if(self)for(const other of birds){
+  if(other.id===bird.id||other.home!=='resident'||!['adult','juvenile'].includes(other.stage)||lifeStatus(world,other)?.death||lifeStatus(world,other)?.condition)continue;
+  const point=positions.get(other.id);
+  if(!point||point.x===self.x)continue;
+  const distance=(point.x-self.x)**2+(point.y-self.y)**2;
+  if(distance<nearest){nearest=distance;toward=point.x<self.x?'left':'right';}
+ }
+ // Sociable birds occasionally turn toward a housemate. Curious adults
+ // inspect with the native tilt; juveniles use their own available side pose.
+ const gesture=socialTurn?toward:curious?(bird.stage==='adult'?'tilt':toward):'preen';
+ const atlas=poseAtlas(bird.color,bird.stage);
+ return atlas&&Object.hasOwn(atlas.poses,gesture)?gesture:'rest';
 }
