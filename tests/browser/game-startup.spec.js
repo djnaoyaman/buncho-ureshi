@@ -100,7 +100,7 @@ test('opening the game never requests the garden pet sounds', async ({ page }) =
   expect(requests).toEqual([]);
 });
 
-test('phone requests a single stylesheet and applies it to the room', async ({ page }) => {
+test('phone requests only the shared logo and room stylesheets and applies the room layout', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const styles = [];
@@ -109,7 +109,10 @@ test('phone requests a single stylesheet and applies it to the room', async ({ p
   });
   await page.goto('game/');
   await expect(page.locator('.game-main .game-room')).toBeVisible();
-  expect(styles).toEqual([expect.stringMatching(/\/src\/game-entry\.css$/)]);
+  expect(styles.sort()).toEqual([
+    expect.stringMatching(/\/src\/game-entry\.css$/),
+    expect.stringMatching(/\/src\/style\.css$/)
+  ]);
   await expect(page.locator('.game-main .game-room')).toHaveCSS('position', 'absolute');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });

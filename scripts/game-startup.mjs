@@ -23,6 +23,8 @@ assert.ok(loader.test(html) && !html.includes('rel="modulepreload"'));
 // Keep the output beside its inputs so relative assets resolve identically.
 // Reject new import forms instead of silently losing media/layer conditions.
 const links = [...html.matchAll(/<link rel="stylesheet" href="src\/([\w-]+\.css)\?v=[a-f0-9]+">/g)];
+// Preserve the separately versioned site logo sheet and reuse its cache.
+assert.equal(links.shift()?.[1], 'style.css');
 const block = links.map(m => m[0]).join('');
 assert.ok(links.length && html.includes(block), 'Expected adjacent game styles');
 const readStyle = name => readFile(new URL('../src/' + name, file), 'utf8');
@@ -37,8 +39,7 @@ for (const [, name] of links) {
   styles.push(css);
 }
 const bundle = styles.join('\n');
-assert.doesNotMatch(bundle, /@import\b|@namespace\b/i);
-assert.doesNotMatch(bundle.slice(1), /@charset\b/i);
+assert.doesNotMatch(bundle, /@import\b|@namespace\b|@charset\b/i);
 const hash = createHash('sha256').update(bundle).digest('hex').slice(0, 12);
 await writeFile(new URL('../src/game-entry.css', file), bundle);
 const stylesheet = '<link rel="stylesheet" href="src/game-entry.css?v=' + hash + '">';

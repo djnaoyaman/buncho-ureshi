@@ -60,18 +60,21 @@ test('startup hints reuse exact static imports and limit discovery to three para
   assert.ok(after <= 3 && after < before, 'module discovery rounds ' + before + ' -> ' + after);
 });
 
-test('game styles keep the full cascade in one content-versioned file', async () => {
+test('game styles keep the full cascade in the shared logo sheet and one versioned bundle', async () => {
   const root = new URL('../dist/', import.meta.url);
   const html = await readFile(new URL('game/index.html', root), 'utf8');
   const css = await readFile(new URL('src/game-entry.css', root), 'utf8');
   const version = createHash('sha256').update(css).digest('hex').slice(0, 12);
+  const logo = await readFile(new URL('src/style.css', root));
+  const logoVersion = createHash('sha256').update(logo).digest('hex').slice(0, 12);
   assert.deepEqual(html.match(/<link rel="stylesheet"[^>]+>/g), [
+    '<link rel="stylesheet" href="src/style.css?v=' + logoVersion + '">',
     '<link rel="stylesheet" href="src/game-entry.css?v=' + version + '">'
   ]);
-  assert.ok(css.startsWith('@charset "UTF-8";'));
+  assert.doesNotMatch(logo.toString(), /@import\b/i);
   assert.doesNotMatch(css, /@import\b/i);
   // Order of the original head, with game.css's four imports in their original slots.
-  const order = ['style', 'studio', 'game-music', 'garden-story-scenes', 'garden-showcase',
+  const order = ['studio', 'game-music', 'garden-story-scenes', 'garden-showcase',
     'game-keepsake-card', 'game-keepsake-bookmark', 'game', 'preservation-box',
     'game-help-guide', 'diary-paper', 'consultation-letter', 'life-care',
     'caretaker-recruitment', 'memorial', 'encounter-ui', 'garden-about-booklet',

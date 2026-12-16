@@ -1,10 +1,10 @@
 {
-  "base": "1714a6284000af278a8244d4a5839d18bf2905aa",
+  "base": "9f561f5f1aa5b39d5eae4a197a14ed24cd2f134c",
   "tests": [
     "tests/browser/game-startup.spec.js",
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/return-family.spec.js",
     "tests/browser/garden-home-journey.spec.js"
   ],
-  "reason": "ゲーム初回のCSS取得を16件＋後続4件から1件にまとめる。Nodeで配信内容と適用順、キャッシュ識別子を照合。Chrome・WebKitで幅320pxでの取得件数と部屋の配置、読み込み待ち・再試行、初回のお世話、家族との再会、音なし・動き低減での庭と部屋の往復を確認。"
+  "reason": "前回の未公開ビルドでロゴの版検査が失敗。共通style.cssを従来どおり先頭に戻し、残る19件を1件に統合。Nodeで適用順と両ファイルの版を照合し、Chrome・WebKitで初回のCSS取得2件、320pxの部屋配置、起動と再試行、初回のお世話、家族との再会、音なし・動き低減の庭往復を再検査。"
 }
