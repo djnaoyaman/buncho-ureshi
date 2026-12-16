@@ -1,8 +1,8 @@
 import {test,expect} from '@playwright/test';
-async function setup(page,kind='normal'){
+async function setup(page,kind='normal',sound=true){
  await page.goto('');const base=new URL('./',page.url()).href;
  await page.setContent(`<link rel="stylesheet" href="${base}src/encounter-ui.css"><style>body{margin:0}#fixture{height:100vh;overflow:auto;padding:12px;box-sizing:border-box}</style><main id="fixture"></main>`);
- await page.evaluate(async({base,kind})=>{
+ await page.evaluate(async({base,kind,sound})=>{
   const Native=window.AudioContext||window.webkitAudioContext;window.petSounds=[];if(Native)window.AudioContext=class extends Native{createBufferSource(){const osc=super.createBufferSource(),start=osc.start.bind(osc),stop=osc.stop.bind(osc);const record={starts:0,stops:0,ended:false};osc.start=(...a)=>{if(osc.buffer?.length===60000&&osc.buffer?.sampleRate===48000){record.pcm=osc.buffer.getChannelData(0).slice();window.petSounds.push(record);}record.starts++;return start(...a)};osc.stop=(...a)=>{record.stops++;return stop(...a)};osc.addEventListener('ended',()=>record.ended=true);return osc;}};
   const {createWorld}=await import(base+'src/engine.js'),{encounterSystem:system}=await import(base+'src/encounters.js'),{openGameStore}=await import(base+'src/game-store.js'),{mountEncounterPanel}=await import(base+'src/encounter-controller.js'),{arriveGardenCrow}=await import(base+'src/garden-crows.js'),{arriveGardenRaptor}=await import(base+'src/garden-raptors.js');
   let w=createWorld(Date.now());w.settings.motion=true;const ids=system.catalog.slice(0,2).map(e=>e.id),token=()=>({worldId:w.worldId,revision:w.revision,gardenId:w.encounters.garden.id});
@@ -13,9 +13,9 @@ async function setup(page,kind='normal'){
   const id=kind==='normal'?ids[0]:kind==='crow'?'large-billed-crow':'black-kite';
   const points=()=> (kind==='normal'?w.encounters.friendship:kind==='crow'?w.encounters.crow.visits:w.encounters.raptor.visits).find(v=>v.id===id)?.petPoints||0;
   const panel=mountEncounterPanel(document.querySelector('#fixture'),{base,getWorld:()=>w,getSound:()=>window.petQA?.sound!==false,petNow:()=>window.petQA?.realTime?performance.now():now,transact:async fn=>{if(hold)await new Promise(r=>release=r);if(fail){const next=structuredClone(w);fn(next);throw Error('injected save failure after mutation');}w=await store.transact(fn);if(window.petQA?.holdDelivery)await new Promise(r=>release=r);return w;}});
-  window.petQA={panel,id,ids,world:()=>structuredClone(w),points,records,advance:()=>now+=1001,fail:v=>fail=v,hold:v=>hold=v,release:()=>{hold=false;window.petQA.holdDelivery=false;release?.();},waiting:()=>!!release,set:async fn=>{w=await store.transact(x=>{const result=fn(x);result.revision++;return result;});panel.refresh();}};
+  window.petQA={panel,id,ids,sound,world:()=>structuredClone(w),points,records,advance:()=>now+=1001,fail:v=>fail=v,hold:v=>hold=v,release:()=>{hold=false;window.petQA.holdDelivery=false;release?.();},waiting:()=>!!release,set:async fn=>{w=await store.transact(x=>{const result=fn(x);result.revision++;return result;});panel.refresh();}};
   if(kind==='normal')panel.entry(id);else{panel.notebook();document.querySelector('[data-crow-notebook]').click();document.querySelector(`[data-${kind==='crow'?'crow':'raptor'}-entry="${id}"]`).click();}
- },{base,kind});
+ },{base,kind,sound});
  await page.locator('[data-encounter-rub] img').evaluate(i=>i.decode());
  // A person cannot rub an image before its first painted frame. WebKit CI can
  // defer its initial rendering clock even after decoding and DOM input are ready.
@@ -88,4 +88,49 @@ for(const kind of ['normal','crow','raptor'])test(`${kind}: all four exact appro
   const exact=await page.evaluate(async i=>{const {getPetSound}=await import(new URL('src/pet-sounds.js',location.href));const expected=getPetSound(i),actual=petSounds.at(-1).pcm;return actual.length===expected.length&&actual.every((v,j)=>v===expected[j]);},i);expect(exact).toBe(true);await expect(page.locator('[data-pet-note]')).toHaveCount(3);expect(await page.locator('[data-pet-note]').allTextContents()).toEqual(['♥','♥','♥']);
  }
  const after=await page.evaluate(()=>{crypto.getRandomValues=originalPetEntropy;Math.random=originalGameplayRandom;return petQA.world();});expect(await page.evaluate(()=>petQA.points())).toBe(4);for(const key of ['seed','birds','economy','events','tick','collectionEndings'])expect(after[key]).toEqual(before[key]);
+});
+
+test('muted visits skip audio and a missing bank never blocks a saved pet',async({page})=>{
+ const requests=[],errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.route('**/src/data/pet-sound-pcm.js*',route=>{
+  requests.push(route.request().url());
+  return route.abort();
+ });
+ await setup(page,'normal',false);
+ await gain(page);
+ await expect.poll(()=>page.evaluate(()=>petQA.records.length)).toBe(1);
+ expect(await page.evaluate(()=>petQA.points())).toBe(1);
+ expect(requests).toEqual([]);
+ await page.evaluate(()=>petQA.sound=true);
+ await gain(page);
+ await expect.poll(()=>requests.length).toBe(1);
+ await expect.poll(()=>page.evaluate(()=>petQA.records.length)).toBe(2);
+ expect(await page.evaluate(()=>petQA.points())).toBe(2);
+ expect(await page.evaluate(()=>petSounds.length)).toBe(0);
+ expect(errors).toEqual([]);
+});
+
+test('leaving a bird before its sound arrives prevents a late chime',async({page})=>{
+ let release;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const requested=page.waitForRequest('**/src/data/pet-sound-pcm.js*');
+ await page.route('**/src/data/pet-sound-pcm.js*',async route=>{
+  await gate;
+  await route.continue();
+ });
+ let pcm;
+ try{
+  await setup(page);
+  pcm=(await requested).url();
+  await gain(page);
+  await expect.poll(()=>page.evaluate(()=>petQA.records.length)).toBe(1);
+  expect(await page.evaluate(()=>petQA.points())).toBe(1);
+  await page.evaluate(()=>petQA.panel.entry(petQA.ids[1]));
+ }finally{release();}
+ await page.evaluate(async url=>{
+  await import(url);
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+ },pcm);
+ expect(await page.evaluate(()=>petSounds.length)).toBe(0);
 });

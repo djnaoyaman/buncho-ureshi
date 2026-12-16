@@ -87,3 +87,15 @@ test('game opens even while the measurement loader is stalled', async ({ page })
   await page.waitForLoadState('load');
   await expect(page.locator('#game-root')).toHaveCount(1);
 });
+
+test('opening the game never requests the garden pet sounds', async ({ page }) => {
+  const requests = [];
+  await page.route(/\/src\/(?:data\/pet-sound-pcm|pet-sounds)\.js(?:\?|$)/, route => {
+    requests.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto('game/');
+  await expect(page.locator('#game-root')).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-game-startup');
+  expect(requests).toEqual([]);
+});

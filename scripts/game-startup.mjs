@@ -12,7 +12,7 @@ assert.ok(version, 'Expected a versioned game import');
 // Start the branches with the longest chains in parallel. These are all
 // mandatory static imports, never optional media or speculative next pages.
 const branches = ['game', 'encounter-controller', 'encounter-ui',
-  'garden-trail-runtime', 'encounter-pet-response', 'garden-about-booklet'];
+  'garden-trail-runtime', 'garden-about-booklet'];
 const hints = branches.map(name =>
   `<link rel="modulepreload" href="src/${name}.js?v=${version}">`
 ).join('');

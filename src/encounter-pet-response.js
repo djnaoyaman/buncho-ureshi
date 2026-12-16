@@ -1,16 +1,34 @@
 import {createCareAudio} from './care-audio.js';
-import {choosePetSound,getPetSound} from './pet-sounds.js';
 /** Committed-pet feedback only. No world writes, scoring or game RNG. */
 export function createEncounterPetResponse(root,getWorld,{getSound=()=>getWorld().settings?.careSound===true,Context=root.ownerDocument.defaultView.AudioContext||root.ownerDocument.defaultView.webkitAudioContext}={}){
  const doc=root.ownerDocument,win=doc.defaultView,reduced=win.matchMedia?.('(prefers-reduced-motion: reduce)'),audio=createCareAudio({Context});
  let alive=true,epoch=0;const animations=new Set(),notes=new Set();
  const visible=()=>alive&&root.isConnected&&!doc.hidden&&!getWorld().paused&&!doc.body.hasAttribute('data-game-view-blocked')&&!doc.body.hasAttribute('data-game-ending-active');
+ // The four sound motifs are optional. A missing sound must never
+ // prevent the game from opening or hold up a successful pet.
+ let soundBank;
+ function loadSounds(){
+  return soundBank??=import('./pet-sounds.js').catch(()=>null);
+ }
+ async function playSound(target){
+  const token=++epoch,worldId=getWorld().worldId;
+  const deadline=win.performance.now()+1200;
+  const current=()=>token===epoch&&visible()&&getSound()&&getWorld().worldId===worldId
+   &&root.contains(target)&&win.performance.now()<=deadline;
+  try{
+   const sounds=await loadSounds();
+   if(!sounds||!current())return;
+   await audio.chime(current,sounds.getPetSound(sounds.choosePetSound()));
+  }catch{ /* Visual feedback remains available without audio. */ }
+ }
  function cancelVisual(){for(const a of animations)try{a.cancel();}catch{}animations.clear();for(const n of notes)n.remove();notes.clear();}
  function cancel(){epoch++;cancelVisual();audio.cancel();}
- function gesture(){if(!visible())return;audio.setEnabled(getSound());if(getSound())void audio.unlockFromGesture();}
+ function gesture(){if(!visible())return;audio.setEnabled(getSound());if(getSound()&&typeof Context==='function'){void audio.unlockFromGesture();void loadSounds();}}
  function prepare(){
   if(!alive)return;
-  for(const target of root.querySelectorAll('[data-encounter-rub]')){
+  const targets=root.querySelectorAll('[data-encounter-rub]');
+  if(targets.length&&visible()&&getSound()&&typeof Context==='function')void loadSounds();
+  for(const target of targets){
    const img=target.querySelector('img');if(!img||target.querySelector('[data-pet-portrait]'))continue;
    const content=img.parentElement.tagName==='PICTURE'?img.parentElement:img,portrait=doc.createElement('span'),band=doc.createElement('span');
    portrait.dataset.petPortrait='';portrait.style.display='block';content.before(portrait);portrait.append(content);
@@ -21,9 +39,9 @@ export function createEncounterPetResponse(root,getWorld,{getSound=()=>getWorld(
  function play(id){
   cancelVisual();if(!visible())return;
   const target=[...root.querySelectorAll('[data-encounter-rub]')].find(e=>e.dataset.encounterRub===id);if(!target)return;
-  const token=epoch,worldId=getWorld().worldId;
-  audio.setEnabled(getSound());
-  void audio.chime(()=>visible()&&getSound()&&token===epoch&&getWorld().worldId===worldId&&target.isConnected,getSound()?getPetSound(choosePetSound()):null);
+  const sound=getSound();
+  audio.setEnabled(sound);
+  if(sound&&typeof Context==='function')void playSound(target);
   if(getWorld().settings?.motion===false||reduced?.matches)return;
   const portrait=target.querySelector('[data-pet-portrait]'),img=portrait?.querySelector('img'),band=target.querySelector('[data-pet-notes]');
   if(!portrait?.animate||!img?.complete||!img.naturalWidth)return;

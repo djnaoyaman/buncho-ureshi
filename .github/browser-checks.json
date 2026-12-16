@@ -1,9 +1,9 @@
 {
-  "base": "a71678f01c04bae54a791786fd74739090fa1bb9",
+  "base": "0124872e5f8583af70eb5b11a31919af0526e52c",
   "tests": [
     "tests/browser/game-startup.spec.js",
-    "tests/browser/analytics.spec.js",
-    "tests/browser/first-care-guide.spec.js"
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/encounter-pet-response.spec.js"
   ],
-  "reason": "ゲームの起動時だけ静的依存6件を先読みし、計測用スクリプト待ちを解消。ChromeとWebKitで計測の応答を止めた幅320pxでの起動、再読込、通信失敗からの復帰、初回のお世話と計測の停止設定を確認。Nodeで先読みURLと実際の依存の一致、読み込み段数を検査。"
+  "reason": "庭でなでた時の音源を起動時の必須読込から外す。Chrome・WebKitで起動と初回のお世話、消音時の通信なし、音源の取得失敗や遅延でもなでた記録と反応が残り移動後に鳴らないこと、通常の4音と動き低減を確認。"
 }
