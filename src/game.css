@@ -2502,7 +2502,6 @@ body[data-world="buncho"] .game-app .game-save-strip{
   margin:4px 8px;padding:5px 8px 5px 12px;border:1px solid #ab6137;border-radius:14px;
   background:#fff1dc;color:#66351d;font-size:14px;line-height:1.5;font-weight:700;
 }
-body[data-world="buncho"] .game-app .game-main>.game-save-strip,
 body[data-world="buncho"] .game-app .game-panel-overlay[data-scene=true]>.game-save-strip{
   position:absolute;top:calc(env(safe-area-inset-top,0px) + clamp(50px,10dvh,84px));left:0;right:0;
   width:min(460px,calc(100% - 16px));margin:0 auto;
@@ -2519,7 +2518,7 @@ body[data-world="buncho"] .game-app .game-save-strip [data-save-result]{grid-col
 
 /* The save strip must not cover a pending invitation when a dialog closes. */
 body[data-world="buncho"] .game-app .game-main>.game-save-strip {
- position:absolute;left:0;right:0;bottom:clamp(74px,19dvh,136px);
+ position:absolute;top:auto;left:0;right:0;bottom:clamp(74px,19dvh,136px);
  width:min(460px,calc(100% - 16px));margin:0 auto;
 }
 body[data-world="buncho"] .game-app .game-main>.game-save-strip~.game-adoption-invitation {

@@ -1,5 +1,5 @@
 {
-  "base": "c057b29cea7c4e488bad0957dd4c229d9387679f",
+  "base": "c4658e113781eb10489ce0ade34f546aeb8f34cc",
   "tests": [
     "tests/browser/care-frame.spec.js",
     "tests/browser/consultation-letter.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/home-care-response.spec.js",
     "tests/browser/return-family.spec.js"
   ],
-  "reason": "前回の300件中、未通過の5件を含む2ファイルを全件再検査。保存警告とお迎えの相談が重ならず再試行できること、2羽でのお引越しの説明、縦向きのPixel 7・iPhone 13相当のタップ、保存失敗、再訪時の表示とお世話への影響を確認。庭・抽選・計測等の前回通過部分の動作は今回変更なし。"
+  "reason": "相談と空き容量の警告に共通だった画面上端の指定を分離。失敗していたお迎え2件を含む76件をChromeとWebKitで再検査。上下の余白、相談の再開、保存エラーからの書き出し、タッチ操作、再訪時の家族を確認。"
 }
