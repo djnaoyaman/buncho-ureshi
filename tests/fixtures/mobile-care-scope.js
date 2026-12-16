@@ -23,20 +23,35 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const observationClue=JSON.parse(read('docs/qa/garden-observation-clue-scope.json'));
+assert.equal(observationClue.baseCommit,'c2d99e517bc684b5132026cc4ffd9df6bcf347e7');
+assert.deepEqual(Object.keys(observationClue.changedSource),['src/encounter-ui.js','src/encounter-ui.css']);
+for(const [file,edge] of Object.entries(observationClue.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+function afterObservationClue(file,prior){
+ const edge=observationClue.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const homeNames=JSON.parse(read('docs/qa/home-identity-labels-scope.json'));
 assert.equal(homeNames.baseCommit,'89678011c4ef7391a9ce32649e52aa1cd22f47f1');
 assert.deepEqual(Object.keys(homeNames.changedSource),['src/game.js','src/game.css']);
 for(const [file,edge] of Object.entries(homeNames.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterObservationClue(file,edge.after),file);
 }
 function afterHomeNames(file,prior){
  const edge=homeNames.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterObservationClue(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterObservationClue(file,edge.after),file);
+ return afterObservationClue(file,edge.after);
 }
 const solitaryIdle=JSON.parse(read('docs/qa/home-idle-solitary-scope.json'));
 assert.equal(solitaryIdle.baseCommit,'cb8eeb7feb5322f0c03f65b84be755257757042e');

@@ -366,3 +366,18 @@ body[data-world="buncho"] .finch-mystery-postcard .finch-page-actions>button:fir
 .finch-event .finch-page-actions>button {min-height:48px;line-height:1.45}
 .finch-event>p {max-width:27em;margin:.65em auto;font-size:clamp(1rem,4vw,1.16rem);line-height:1.8}
 @media(max-height:630px){.finch-event .finch-study .finch-media .finch-art{height:clamp(100px,26dvh,156px)}.finch-event>p{line-height:1.55}}
+
+/* The already-computed garden clue belongs to the actual observation bookmark,
+   not an invisible scene paragraph. It does not open the menu or change visits. */
+body[data-world="buncho"] .finch-garden .finch-observe-menu [data-garden-encounter-notice]{
+ margin:4px 0 12px;padding:8px 10px;background:#fffaf0;border-radius:12px;
+ color:#304f45;font-size:max(15px,.95rem);line-height:1.55;text-align:start;overflow-wrap:anywhere;
+}
+body[data-world="buncho"] .finch-garden .finch-observe-menu [data-garden-encounter-notice] button{
+ display:block;width:100%;min-width:0;min-height:44px;margin:8px 0 0;white-space:normal;
+ font-size:max(15px,.95rem);line-height:1.4;overflow-wrap:anywhere;
+}
+body[data-world="buncho"] .game-panel-overlay[data-scene="true"] .finch-garden .finch-observe-menu[open]>summary,
+body[data-world="buncho"] .game-panel-overlay[data-scene="true"] .finch-garden .finch-observe-menu[open]>summary::after{
+ font-size:max(15px,.95rem);line-height:1.2;
+}

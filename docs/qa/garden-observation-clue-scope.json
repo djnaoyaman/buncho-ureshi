@@ -1,0 +1,14 @@
+{
+  "baseCommit": "c2d99e517bc684b5132026cc4ffd9df6bcf347e7",
+  "purpose": "Make the previously hidden native encounter clue readable inside the existing observation bookmark for a real outing. The matching native action comes first, with all others available in their original relative order, and an existing pending or home-visitor route is reachable. Closed previews and deliberately scoped catalogs without that native retain the original bookmark. No new observation, encounter, time, reward or world data rules.",
+  "changedSource": {
+    "src/encounter-ui.js": {
+      "before": "b904b693d2fe2e291b850940adf8a31f8fbcaa5a88e85a958cf1c034c9f75b98",
+      "after": "8c81d773df4419ede7328b5d97199fb4e086228dd78240803e2de81219fb5f5e"
+    },
+    "src/encounter-ui.css": {
+      "before": "9d94d92703717f861fd643e98510e765214a3072a2710d6ca2aa5e15bf464111",
+      "after": "93cbaec48fcb34f65b79f673c8de5586b17a1c9b1dece736cd8dbf3f665e3b73"
+    }
+  }
+}

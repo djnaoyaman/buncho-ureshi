@@ -1,0 +1,84 @@
+import {test,expect} from '@playwright/test';
+import {setup} from '../fixtures/garden-terrain-browser.js';
+import {encounterSystem,getGardenEncounterAvailability} from '../../src/encounters.js';
+import {syncCollectionEndings} from '../../src/collection-endings.js';
+import {travelTo,validateWorld} from '../../src/engine.js';
+test.use({hasTouch:true});
+const current=page=>page.evaluate(()=>new Promise((resolve,reject)=>{
+ const q=indexedDB.open('buncho-ureshi-garden-v1',1);
+ q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result,t=db.transaction('world','readonly'),r=t.objectStore('world').get('current');t.oncomplete=()=>{db.close();resolve(r.result)};t.onerror=()=>reject(t.error)};
+}));
+const menu=page=>page.locator('[data-garden-details=observe]');
+const notice=page=>menu(page).locator('[data-garden-encounter-notice]');
+async function showMenu(page){await menu(page).locator(':scope>summary').tap();await expect(menu(page)).toHaveJSProperty('open',true);await expect(notice(page)).toBeVisible();}
+async function actionMatches(page,before,scene){
+ const next=structuredClone(before),result=encounterSystem.observeGarden(next,scene,{worldId:next.worldId,revision:next.revision});expect(result.changed).toBe(true);
+ syncCollectionEndings(next);validateWorld(next);
+ await expect.poll(async()=>(await current(page)).revision).toBe(next.revision);
+ expect(await current(page)).toEqual(next);
+ return {next,result};
+}
+for(const [id,width,root,scene,phrase] of [
+ ['komorebi',320,16,'quiet','ひとやすみ'],
+ ['mizukagami',390,16,'water','水の そば'],
+ ['bird-diamond-firetail',320,32,'grass','草の あいだ']
+])test(`the bookmark gives a usable clue and keeps every observation choice: ${id} at ${width}px, text ${root}px`,async({page},info)=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await setup(page,id,width,false,false,{nativeSource:true,quietPredators:true,height:width===320?568:844,prepareWorld:w=>{w.paused=true}});
+ if(root!==16)await page.evaluate(px=>document.documentElement.style.fontSize=px+'px',root);
+ const before=await current(page);expect(getGardenEncounterAvailability(before).scene).toBe(scene);
+ await expect(notice(page)).toBeHidden();
+ await showMenu(page);await expect(notice(page)).toHaveAttribute('data-garden-encounter-notice','ready');await expect(notice(page)).toContainText(phrase);
+ expect(await current(page)).toEqual(before);
+ const font=await notice(page).evaluate(n=>parseFloat(getComputedStyle(n).fontSize));expect(font).toBeGreaterThanOrEqual(root===32?30:15);
+ const summary=await menu(page).locator(':scope>summary').evaluate(n=>({label:parseFloat(getComputedStyle(n).fontSize),close:parseFloat(getComputedStyle(n,'::after').fontSize),rect:n.getBoundingClientRect().toJSON()}));
+ expect(summary.label).toBeGreaterThanOrEqual(root===32?30:15);expect(summary.close).toBeGreaterThanOrEqual(root===32?30:15);
+ expect(summary.rect.width).toBeGreaterThanOrEqual(44);expect(summary.rect.height).toBeGreaterThanOrEqual(44);
+ await expect(menu(page).locator('[data-garden-observe]')).toHaveCount(5);
+ const first=menu(page).locator('[data-garden-observe]').first();
+ await expect(first).toHaveAttribute('data-garden-observe',scene);
+ await expect(first).toBeInViewport({ratio:.95});
+ expect(await menu(page).locator('[data-garden-observe]').evaluateAll(buttons=>buttons.every(b=>!b.disabled&&b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().width>=44))).toBe(true);
+ await notice(page).scrollIntoViewIfNeeded();await expect(notice(page)).toBeInViewport();
+ await page.screenshot({path:info.outputPath('clue.png')});
+ // The other routes stay available and carry exactly the old engine result.
+ const other=scene==='quiet'?'grass':'quiet';await menu(page).locator(`[data-garden-observe=${other}]`).tap();
+ const wrong=await actionMatches(page,before,other);expect(wrong.result.arrived).toBe(false);
+ await expect(menu(page)).toHaveJSProperty('open',true);await expect(notice(page)).toContainText(phrase);
+ await menu(page).locator(`[data-garden-observe=${scene}]`).tap();
+ const correct=await actionMatches(page,wrong.next,scene);expect(correct.result.arrived).toBe(true);
+ await expect(menu(page)).toHaveJSProperty('open',false);
+ const guest=correct.next.encounters.queue[0];await expect(page.locator(`.finch-garden-visitor[data-encounter-open="${guest}"]`)).toBeVisible();
+ // Reopening the same menu now offers a working way to continue, not five unexplained disabled actions.
+ await showMenu(page);await expect(notice(page)).toHaveAttribute('data-garden-encounter-notice','pending-here');
+ await expect(menu(page).locator('[data-garden-observe]:disabled')).toHaveCount(5);
+ expect(await current(page)).toEqual(correct.next);
+ await notice(page).locator(`[data-encounter-open="${guest}"]`).tap();
+ await expect(page.locator('.finch-event')).toBeVisible();
+ const opened=structuredClone(correct.next);expect(encounterSystem.open(opened,guest,{worldId:opened.worldId,revision:opened.revision}).changed).toBe(true);syncCollectionEndings(opened);validateWorld(opened);
+ await expect.poll(async()=>(await current(page)).revision).toBe(opened.revision);expect(await current(page)).toEqual(opened);
+});
+
+test('a known guest at home is reachable directly from the observation bookmark',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await setup(page,'komorebi',320,false,false,{nativeSource:true,quietPredators:true,height:568,prepareWorld:w=>{
+  w.paused=true;
+  const token=()=>({worldId:w.worldId,revision:w.revision}),entry=getGardenEncounterAvailability(w).bird,id=entry.id;
+  expect(encounterSystem.observeGarden(w,entry.gardenEvent.scene,token()).arrived).toBe(true);
+  expect(encounterSystem.open(w,id,token()).changed).toBe(true);
+  for(const step of entry.steps)expect(encounterSystem.act(w,w.encounters.active.instanceId,step.action,token()).changed).toBe(true);
+  for(let i=0;i<12;i++)expect(encounterSystem.pet(w,id,8,token()).changed).toBe(true);
+  expect(encounterSystem.inviteCage(w,id,token()).changed).toBe(true);
+ }});
+ const before=await current(page),guest=getGardenEncounterAvailability(before).bird;
+ expect(getGardenEncounterAvailability(before).reason).toBe('at-home');
+ await showMenu(page);await expect(notice(page)).toHaveAttribute('data-garden-encounter-notice','at-home');
+ await expect(notice(page)).toContainText(guest.name);
+ expect(await current(page)).toEqual(before);
+ const destination=structuredClone(before);travelTo(destination,'home');
+ encounterSystem.leaveGarden(destination,{worldId:destination.worldId,revision:destination.revision});syncCollectionEndings(destination);validateWorld(destination);
+ await notice(page).locator('[data-finch-go-home]').tap();
+ await expect(page.locator('.game-main .game-room[data-field=home]')).toBeVisible();
+ await expect(page.locator(`[data-cage-guest="${guest.id}"]`)).toBeVisible();
+ await expect.poll(async()=>(await current(page)).revision).toBe(destination.revision);expect(await current(page)).toEqual(destination);
+});

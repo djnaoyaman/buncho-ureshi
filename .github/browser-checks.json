@@ -1,15 +1,13 @@
 {
-  "base": "b31d0f580c15f18cb2868bd620de7ed060a88485",
+  "base": "c2d99e517bc684b5132026cc4ffd9df6bcf347e7",
   "tests": [
-    "tests/browser/home-identity-labels.spec.js",
-    "tests/browser/home-camera.spec.js",
-    "tests/browser/compact-room-controls.spec.js",
-    "tests/browser/family-successor.spec.js",
-    "tests/browser/nestling-visibility.spec.js",
-    "tests/browser/home-autonomy.spec.js",
-    "tests/browser/game.spec.js",
-    "tests/browser/mobile-readable.spec.js",
-    "tests/browser/home-idle-personality.spec.js"
+    "tests/browser/garden-observation-clue.spec.js",
+    "tests/browser/garden-social.spec.js",
+    "tests/browser/garden-showcase.spec.js",
+    "tests/browser/encounter-pet-response.spec.js",
+    "tests/browser/garden-bookmarks.spec.js",
+    "tests/browser/garden-panel-persistence.spec.js",
+    "tests/browser/garden-compact-rotation-identity.spec.js"
   ],
-  "reason": "前mainの家族札変更はNodeの旧表示「家族」固定条件で止まった。自分の個体ID・改名・家族判別・aria・選択・保存・再読込の旧確認をすべて保持し、家族札の現在の実名と再読込を追加して強化。ゲーム実行コード・全保護バイトは前mainのまま。未実行の前回9specをChrome/WebKit両方で全検査し、実配信784ファイルも行う。"
+  "reason": "実際の庭の「観察する」でdisplay:noneだった正しい遭遇ヒントを既存しおり内へ移す。全35庭の既存5択・本来の一致行動・残り順・閉じた場面・対象の鳥を含まない個別catalogも元のしおりと5択。合成320/390px・32px文字でも最初の選択が読め、誤選択・正しい遭遇・保留の同一客・おうちの既存客に戻る動作で全セーブを従来エンジンと比較。既存庭の動作・タッチ・発表・図鑑なでる・旧しおり・パネル継続・短画面回転の全検査を維持。エンジン・報酬・時刻・乱数列・素材・閉じた庭の舞台を変更しない。"
 }
