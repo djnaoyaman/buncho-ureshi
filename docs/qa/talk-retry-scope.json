@@ -1,0 +1,18 @@
+{
+  "baseCommit": "5f5d28b5643deff93a0df2ee18c9646e749c3622",
+  "changedSource": {
+    "src/game.js": {
+      "before": "116d4b50c7baa2159beead6ab442f579bb7ea0cf9a0dbbbfb9aa271afab9bc34",
+      "after": "d3635ef7d5350ec2b5c6ba718dfddc8227d0bb8d63dbaedbd276644aa6b3ce00"
+    },
+    "src/preservation-box.js": {
+      "before": "cc6b8b996d786e336868dd81ebc40be20c190d238fb7e877722f873fc62ca815",
+      "after": "8d76e899c99f291271f6c8869c65c705930aebc72427cfb6d0e9c4fc8fcae071"
+    },
+    "src/game.css": {
+      "before": "688bb672b50ef02f05c23bc896852b931988bfd958846661b924fed7c470b44e",
+      "after": "dd269434c82a1ac7410188b6824bd64e5813d9f3440d66499289e0864f9094bd"
+    }
+  },
+  "cssInsert": "/* Keep a child's words and the bird's reply together, including at 320px. */\nbody[data-world=\"buncho\"] .game-bird-sheet .game-sheet-talk .game-input-row {\n display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch;\n}\nbody[data-world=\"buncho\"] .game-bird-sheet .game-sheet-talk #game-words {\n min-width:0;min-height:46px;font-size:max(1rem,16px);padding:8px 10px;\n color:var(--care-ink);background:#fff;border:1px solid #81998a;border-radius:14px;\n}\nbody[data-world=\"buncho\"] .game-bird-sheet .game-sheet-talk #game-talk-send {\n width:auto;min-width:60px;min-height:46px;font-size:1rem;padding:6px 12px;\n color:white;background:var(--care-leaf);border:1px solid var(--care-leaf);border-radius:16px;\n}\nbody[data-world=\"buncho\"] .game-app .game-bird-sheet .game-sheet-talk .game-talk-choices button {\n min-height:44px;min-width:0;padding:6px 3px;font-size:1rem;line-height:1.4;\n color:var(--care-ink);background:#e7f0e5;border:1px solid var(--care-line);border-radius:16px;box-shadow:none;\n}\nbody[data-world=\"buncho\"] .game-bird-sheet .game-sheet-talk .game-reply {\n margin:14px 0 0;padding:12px 14px;font-size:1rem;line-height:1.6;overflow-wrap:anywhere;\n color:var(--care-ink);background:#fbefd1;border:none;border-radius:18px;\n}\nbody[data-world=\"buncho\"] .game-bird-sheet .game-sheet-talk .game-reply::before {\n background:#fbefd1;border:none;top:-6px;left:24px;width:14px;height:14px;\n}\n"
+}

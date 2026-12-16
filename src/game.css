@@ -948,6 +948,29 @@ body[data-world="buncho"] .game-app .game-main :is(.game-welcome button,#game-aw
 }
 body[data-world="buncho"] .game-main:has(.game-secondary-menu[open]) > :is(.game-first-care,.game-first-care-resume) { visibility:hidden; }
 
+/* Keep a child's words and the bird's reply together, including at 320px. */
+body[data-world="buncho"] .game-bird-sheet .game-sheet-talk .game-input-row {
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch;
+}
+body[data-world="buncho"] .game-bird-sheet .game-sheet-talk #game-words {
+ min-width:0;min-height:46px;font-size:max(1rem,16px);padding:8px 10px;
+ color:var(--care-ink);background:#fff;border:1px solid #81998a;border-radius:14px;
+}
+body[data-world="buncho"] .game-bird-sheet .game-sheet-talk #game-talk-send {
+ width:auto;min-width:60px;min-height:46px;font-size:1rem;padding:6px 12px;
+ color:white;background:var(--care-leaf);border:1px solid var(--care-leaf);border-radius:16px;
+}
+body[data-world="buncho"] .game-app .game-bird-sheet .game-sheet-talk .game-talk-choices button {
+ min-height:44px;min-width:0;padding:6px 3px;font-size:1rem;line-height:1.4;
+ color:var(--care-ink);background:#e7f0e5;border:1px solid var(--care-line);border-radius:16px;box-shadow:none;
+}
+body[data-world="buncho"] .game-bird-sheet .game-sheet-talk .game-reply {
+ margin:14px 0 0;padding:12px 14px;font-size:1rem;line-height:1.6;overflow-wrap:anywhere;
+ color:var(--care-ink);background:#fbefd1;border:none;border-radius:18px;
+}
+body[data-world="buncho"] .game-bird-sheet .game-sheet-talk .game-reply::before {
+ background:#fbefd1;border:none;top:-6px;left:24px;width:14px;height:14px;
+}
 /* COLOR PLAY — UI presentation only. A unified curved shell, bold color
    surfaces and a clear primary/secondary control hierarchy. The gameplay,
    living artwork, actor sizes, saved data and action handlers stay unchanged. */

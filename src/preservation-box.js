@@ -14,7 +14,7 @@ export function saveProblemText(kind){
 export function saveWarning(kind,temporary=false){
   if(!kind)return '';
   const recovered=kind==='recovered';
-  const copy=recovered?'保存できるようになりました。失敗した操作はもう一度試してね。':
+  const copy=recovered?'また保存できるよ。まだできていないことだけ、もう一度ためしてね。':
     saveProblemText(kind)+(temporary?'このタブを閉じると消えます。':'最後に保存できた庭を残せます。');
   return `<aside class="game-save-strip" data-save-state="${recovered?'recovered':temporary?'temporary':'failed'}"><span role="${recovered?'status':'alert'}">${copy}</span><button type="button" data-game-action="${recovered?'save-ack':'save-download'}">${recovered?'とじる':'書き出す'}</button><span data-save-result role="status"></span></aside>`;
 }

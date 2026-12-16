@@ -377,3 +377,40 @@ test('a failed save and untreated illness never claim a completed saved-care bre
  const sick=f.read();sick.lifecycle.birds[0].condition={kind:'injury',sinceAt:sick.lifecycle.seenAt,deadlineAt:sick.lifecycle.seenAt+86400000};f.write(sick);await f.poll();
  f.clickCare('pet');await f.settle();assert.equal(f.root.querySelector('[data-care-receipt]'),null);assert.match(f.root.querySelector('[data-care-guidance]').textContent,/病院/);
 });
+
+function enterTalk(f,words){
+ f.root.querySelector('.game-sheet-talk').open=true;
+ const input=f.root.querySelector('#game-words');input.value=words;
+ input.dispatchEvent(new f.window.Event('input',{bubbles:true}));
+ f.root.querySelector('[data-game-form="talk"]').dispatchEvent(new f.window.Event('submit',{bubbles:true,cancelable:true}));
+}
+
+test('another tab changing the same garden keeps the rejected words on the right bird until a manual retry',async t=>{
+ const f=await fixture(t,{sound:true});await f.mount();
+ const words='いっしょに水浴びしよう',gate=f.hold();
+ enterTalk(f,words);
+ const peer=f.read();peer.birds[0].needs.energy=40;bumpRevision(peer);f.write(peer);
+ gate.resolve();await f.settle();
+ assert.deepEqual(f.read(),peer);
+ assert.equal(f.rig.starts,0);
+ assert.match(f.root.querySelector('.game-sheet-talk .game-reply').textContent,/おうちが変わった/);
+ assert.equal(f.root.querySelector('#game-words').value,words);
+ f.select(peer.birds[1].id);assert.equal(f.root.querySelector('#game-words').value,'');
+ f.select('b1');assert.equal(f.root.querySelector('#game-words').value,words);
+ enterTalk(f,words);await f.settle();
+ assert.equal(f.root.querySelector('#game-words').value,'');
+ assert.equal(f.read().birds[0].memories.at(-1).kind,'user-bath');
+ assert.equal(f.root.querySelectorAll('.game-reply').length,1);
+});
+
+test('failed care clears the preceding answer and reward while preserving unsent words and the last save',async t=>{
+ const f=await fixture(t,{sound:true});await f.mount();
+ f.root.querySelector('#game-talk-call').click();await f.settle();
+ assert(f.root.querySelector('.game-care .game-reply'));
+ const before=f.read(),sounds=f.rig.starts;
+ f.failNext();enterTalk(f,'おやすみ');await f.settle();
+ assert.equal(f.root.querySelector('#game-words').value,'おやすみ');
+ assert.equal(f.root.querySelector('.game-reply,.game-gem-reward,.game-sheet-cheer,.game-care-feedback,[data-care-receipt]'),null);
+ assert.match(f.root.querySelector('.game-bird-sheet .game-warning').textContent,/test save failure/);
+ assert.deepEqual(f.read(),before);assert.equal(f.rig.starts,sounds);
+});

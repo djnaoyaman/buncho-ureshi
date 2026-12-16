@@ -7,19 +7,32 @@ const scope=JSON.parse(read('docs/qa/mobile-care-scope.json'));
 assert.equal(scope.baseCommit,'1dbb5ca1b7c364d1d1611b19b5c890081a6aa3bf');
 const letter=JSON.parse(read('docs/qa/home-letter-scope.json'));
 assert.equal(letter.baseCommit,'809ea54971d744ff6e43917a40bb19cdcc7630fb');
+const retry=JSON.parse(read('docs/qa/talk-retry-scope.json'));
+assert.equal(retry.baseCommit,'5f5d28b5643deff93a0df2ee18c9646e749c3622');
+function afterRetry(file,prior){
+ const edge=retry.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ return edge.after;
+}
+for(const [file,edge] of Object.entries(retry.changedSource)){
+ assert.match(file,/^src\/[a-z0-9-]+\.(js|css)$/);
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
 const choices=JSON.parse(read('docs/qa/play-choices-scope.json'));
 assert.equal(choices.baseCommit,'c713a44dcae97ba133d4894a0dd32c511bfb5965');
 function afterChoices(file,prior){
  const edge=choices.changedSource[file];
- if(!edge)return prior;
- assert.equal(edge.before,prior,file);
- return edge.after;
+ if(edge)assert.equal(edge.before,prior,file);
+ return afterRetry(file,edge?.after??prior);
 }
 for(const [file,edge] of Object.entries(choices.changedSource)){
  assert.match(file,/^src\/[a-z0-9-]+\.(js|css)$/);
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterRetry(file,edge.after),file);
 }
 const voice=JSON.parse(read('docs/qa/bird-voice-scope.json'));
 assert.equal(voice.baseCommit,'c262cab2ede52768695f51954a17be4dcb37de90');
@@ -73,6 +86,9 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),retry.changedSource[file].after);
+ assert.equal(source.split(retry.cssInsert).length,2);
+ source=source.replace(retry.cssInsert,'');
  assert.equal(sha(source),guide.changedSource[file].after);
  assert.equal(source.split(guide.cssInsert).length,2);
  source=source.replace(guide.cssInsert,'');

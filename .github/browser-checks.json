@@ -1,9 +1,9 @@
 {
-  "base": "c713a44dcae97ba133d4894a0dd32c511bfb5965",
+  "base": "5f5d28b5643deff93a0df2ee18c9646e749c3622",
   "tests": [
-    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/home-care-response.spec.js",
     "tests/browser/care-frame.spec.js",
-    "tests/browser/scene-mode-icons.spec.js"
+    "tests/browser/save-protection.spec.js"
   ],
-  "reason": "初回のお世話の完了後に「あそびを えらぶ」を押すと、既存の移動先と下の操作ボタンが現れる。Chrome・WebKitで小画面の押しやすさ、タッチでの庭への移動、案内の再生とスキップ、開閉状態、再訪、消音・動きを抑える設定と保存内容の不変を確認する。"
+  "reason": "「もっと話す」の返事を入力欄の下に移し、保存拒否や同じ庭の更新競合で未送信の言葉を消さない。Chrome・WebKitで小画面の入力と返事、容量エラー時の表示、再送前後の保存内容、最後の保存の書き出しと通常のお世話を確認。別タブとの競合と個体ごとの下書きはNodeでも検査。"
 }

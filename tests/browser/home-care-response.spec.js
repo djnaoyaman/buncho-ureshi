@@ -28,6 +28,12 @@ for(const width of [320,375,402])test(`care responds after commit and settles wi
    await expect(caption).toBeVisible();
    expect(await caption.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   }
+  if(kind==='talk'){
+   const reply=page.locator('.game-sheet-talk .game-reply');
+   await expect(reply).toBeInViewport({ratio:.95});
+   await expect(reply).toHaveText(r.answer);
+   await expect(page.locator('#game-words')).toHaveValue('');
+  }
   const finger=page.locator('#game-care-pet .game-finger-perch');
   if(kind==='pet'){
    await expect(finger).toBeVisible();
@@ -139,4 +145,39 @@ test('a muted name call remembers one meal, then answers in character without ex
   else await expect(caption).not.toContainText('ごちそうさま！');
   await expect.poll(()=>record(page)).toEqual(expected);
  }
+});
+
+test('small-screen talk keeps unsent words and discards stale success on quota failure',async({page})=>{
+ const w=colorPlayWorld();w.birds[0].needs.energy=40;
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await start(page,w,320);
+ await page.locator('#game-open-bird').click();
+ await page.locator('#game-talk-call').click();
+ await expect(page.locator('.game-care .game-reply')).toBeVisible();
+ const before=await record(page),words='いっしょに水浴びしよう';
+ await page.locator('.game-sheet-talk>summary').click();
+ const input=page.locator('#game-words'),send=page.locator('#game-talk-send');
+ await input.fill(words);
+ const a=await input.boundingBox(),b=await send.boundingBox();
+ expect(Math.abs(a.y-b.y)).toBeLessThan(2);expect(a.width).toBeGreaterThan(120);
+ expect(b.height).toBeGreaterThanOrEqual(44);
+ expect(await input.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+ await page.evaluate(()=>{window.__realPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw new DOMException('test quota','QuotaExceededError');};});
+ await send.click();
+ await expect(page.locator('.game-bird-sheet .game-warning')).toBeInViewport({ratio:.95});
+ await expect(page.locator('.game-bird-sheet .game-save-strip')).toHaveAttribute('data-save-state','failed');
+ await expect(page.locator('.game-bird-sheet .game-reply,.game-gem-reward,[data-care-receipt]')).toHaveCount(0);
+ await expect(input).toHaveValue(words);
+ expect(await record(page)).toEqual(before);
+ await page.evaluate(()=>{IDBObjectStore.prototype.put=window.__realPut;});
+ const expected=structuredClone(before);
+ const answer=talkToBird(expected,'b1',words,NOW,economyToken(expected));
+ await send.click();
+ const reply=page.locator('.game-sheet-talk .game-reply');
+ await expect(reply).toHaveText(answer.answer);
+ await expect(reply).toBeInViewport({ratio:.95});
+ await expect(input).toHaveValue('');
+ await expect(page.locator('.game-bird-sheet .game-warning')).toHaveCount(0);
+ await expect(page.locator('.game-bird-sheet .game-save-strip')).toHaveAttribute('data-save-state','recovered');
+ expect(await record(page)).toEqual(expected);
 });
