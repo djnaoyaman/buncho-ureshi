@@ -23,7 +23,9 @@ test('full garden styles reset legacy offsets and selected-button decoration; ta
  assert.equal(buttonStyle.top, '50%');
  assert.equal(buttonStyle.left, '0px');
  assert.equal(buttonStyle.width, '100%');
- assert.equal(buttonStyle.minHeight, '0');
+ // The native current-garden button now reserves the same 44px target as its arrows.
+ assert.equal(buttonStyle.minHeight, '44px');
+ assert.equal(buttonStyle.height, '44px');
  let captures = 0;
  face.setPointerCapture = () => captures++;
  const arrivals = [];let current='a';
