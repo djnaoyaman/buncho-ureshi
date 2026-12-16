@@ -1,5 +1,5 @@
 {
-  "source": "5f5d28b5643deff93a0df2ee18c9646e749c3622 + preserve unsent words and show replies beside the input",
+  "source": "a71678f01c04bae54a791786fd74739090fa1bb9 + parallel game startup (game/index.html only)",
   "files": {
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "apple-touch-icon.png": "54aceebdade1893630e0e42528c1f7a122f38c1a20814be558ef624f60311bc0",
@@ -483,7 +483,7 @@
     "game-icons/icon-maskable-512-v1.png": "43ba91d1638f613dd799f83cad72eab22e1dbebc1303cab78842f74ee16dd2c2",
     "game-ogp-v1.png": "86f30cf4c458cca369b3dedafd80d014f9659485aead4820b99d1021a60cb21c",
     "game.webmanifest": "6c4da5e23f3c1b30fd11413c790f4d10e84055afee1602cfc8712a5f5a308232",
-    "game/index.html": "1fd180bdc8240db871689a64a1a1283e80210337de04157b180aea0c0a863b56",
+    "game/index.html": "02a1a5f5df6f10a05e3f41cd07ced2be09764ce082c3bf62e5ad65ff68330cb2",
     "icon-192.png": "b0027c76a8bf237fd00c18ba07478171140e05d5365dbf45719bc92540186578",
     "icon-512.png": "681457c9616c111ee5bd5a4b4ffcd1d1e323eb6cb5465feff310d3434fa819ef",
     "icon-maskable-512.png": "b745b491b93873a74ceb27ff4360263362ba81d0145bbedae717b01324eceb97",
@@ -720,5 +720,15 @@
       "src/metadata.js",
       "src/studio.js"
     ]
-  }
+  },
+  "startupHistory": [
+    {
+      "base": "a71678f01c04bae54a791786fd74739090fa1bb9",
+      "previousSource": "5f5d28b5643deff93a0df2ee18c9646e749c3622 + preserve unsent words and show replies beside the input",
+      "path": "game/index.html",
+      "before": "1fd180bdc8240db871689a64a1a1283e80210337de04157b180aea0c0a863b56",
+      "after": "02a1a5f5df6f10a05e3f41cd07ced2be09764ce082c3bf62e5ad65ff68330cb2",
+      "reason": "Load six required module branches early and keep analytics off the game startup path."
+    }
+  ]
 }

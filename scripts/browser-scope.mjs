@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 export const browserComparisonBase=event=>event.pull_request?.base?.sha||event.before;
 export function selectBrowserChecks({changed,base,review,full=false,exists=existsSync}){
- const relevant=changed.some(p=>/^(src\/|public\/|tests\/browser\/|playwright.*\.config\.js$|scripts\/build\.mjs$)/.test(p));
+ const relevant=changed.some(p=>/^(src\/|public\/|tests\/browser\/|playwright.*\.config\.js$|scripts\/(?:build|game-startup)\.mjs$)/.test(p));
  if(!review||!Array.isArray(review.tests)||typeof review.reason!=='string'||!review.reason.trim()||review.reason.length>500)throw Error('ブラウザ検査の要否と理由を.github/browser-checks.jsonへ記録してください。');
  if(relevant&&(review.base!==base||!changed.includes('.github/browser-checks.json')))throw Error('実行コード・画面変更について、この変更のブラウザ検査範囲を確認してください。');
  if(new Set(review.tests).size!==review.tests.length||review.tests.some(p=>!/^tests\/browser\/[a-z0-9.-]+\.spec\.js$/.test(p)||!exists(p)))throw Error('ブラウザ検査ファイルの指定が不正です。');

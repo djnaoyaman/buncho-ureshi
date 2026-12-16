@@ -66,3 +66,24 @@ test('no JavaScript still explains how to open the game; site stays readable', a
   await expect(page.locator('.site-header')).toBeVisible();
   await context.close();
 });
+
+test('game opens even while the measurement loader is stalled', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const loader = page.waitForRequest('**/src/analytics-loader.js*');
+  await page.route('**/src/analytics-loader.js*', async route => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto('game/', { waitUntil: 'commit' });
+    await loader;
+    await expect(page.locator('#game-root')).toBeVisible();
+    await expect(page.locator('html')).not.toHaveAttribute('data-game-startup');
+  } finally {
+    release();
+  }
+  await page.waitForLoadState('load');
+  await expect(page.locator('#game-root')).toHaveCount(1);
+});

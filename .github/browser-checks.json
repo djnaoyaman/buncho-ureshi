@@ -1,9 +1,9 @@
 {
-  "base": "5f5d28b5643deff93a0df2ee18c9646e749c3622",
+  "base": "a71678f01c04bae54a791786fd74739090fa1bb9",
   "tests": [
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/care-frame.spec.js",
-    "tests/browser/save-protection.spec.js"
+    "tests/browser/game-startup.spec.js",
+    "tests/browser/analytics.spec.js",
+    "tests/browser/first-care-guide.spec.js"
   ],
-  "reason": "「もっと話す」の返事を入力欄の下に移し、保存拒否や同じ庭の更新競合で未送信の言葉を消さない。Chrome・WebKitで小画面の入力と返事、容量エラー時の表示、再送前後の保存内容、最後の保存の書き出しと通常のお世話を確認。別タブとの競合と個体ごとの下書きはNodeでも検査。"
+  "reason": "ゲームの起動時だけ静的依存6件を先読みし、計測用スクリプト待ちを解消。ChromeとWebKitで計測の応答を止めた幅320pxでの起動、再読込、通信失敗からの復帰、初回のお世話と計測の停止設定を確認。Nodeで先読みURLと実際の依存の一致、読み込み段数を検査。"
 }
