@@ -170,12 +170,25 @@ test('the startup shell and room use one full-resolution lightweight title URL',
     const path = new URL(req.url()).pathname;
     if (/\/game-art\/game-title[^/]*\.(?:png|webp)$/.test(path)) requested.push(req.url());
   });
-  await page.goto('game/');
+  const release = await holdApp(page);
+  let startupURL;
+  try {
+    await page.goto('game/', {waitUntil:'commit'});
+    await checkPending(page);
+    const startupLogo = page.locator('.game-startup h1 img');
+    await expect(startupLogo).toHaveJSProperty('naturalWidth', 2172);
+    await expect(startupLogo).toHaveJSProperty('naturalHeight', 724);
+    startupURL = await startupLogo.evaluate(img => img.currentSrc);
+    expect(startupURL).toMatch(/\\/game-art\\/game-title-[0-9a-f]{12}\\.webp$/);
+  } finally {
+    release();
+  }
   await expect(page.locator('.game-main .game-room')).toBeVisible();
   const logo = page.locator('.game-brand-logo');
   await expect(logo).toHaveJSProperty('naturalWidth', 2172);
   await expect(logo).toHaveJSProperty('naturalHeight', 724);
   const loaded = await logo.evaluate(img => img.currentSrc);
   expect(loaded).toMatch(/\/game-art\/game-title-[0-9a-f]{12}\.webp$/);
+  expect(loaded).toBe(startupURL);
   expect([...new Set(requested)]).toEqual([loaded]);
 });
