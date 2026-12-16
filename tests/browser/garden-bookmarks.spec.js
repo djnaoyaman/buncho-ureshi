@@ -1,11 +1,17 @@
 import {test,expect} from '@playwright/test';
-for(const size of [[320,568],[390,844],[844,390]])test(`C garden bookmark keeps five readable rows and the scene ${size.join('x')}`,async({page},info)=>{
- await page.setViewportSize({width:size[0],height:size[1]});await page.goto('game/');const base=new URL('../',page.url()).href;
- await page.setContent(`<link rel="stylesheet" href="${base}src/style.css"><link rel="stylesheet" href="${base}src/game.css"><link rel="stylesheet" href="${base}src/encounter-ui.css"><style>body{margin:0}#fixture{height:100dvh;width:100%;position:relative}</style><body data-world="buncho"><div id="fixture"></div></body>`);
- await page.evaluate(async base=>{const [{createWorld},{createEncounterSystem},{mountEncounterPanel}]=await Promise.all([import(base+'src/engine.js'),import(base+'src/encounters.js'),import(base+'src/encounter-controller.js')]);const w=createWorld(Date.now());w.paused=true;w.encounters.garden.open=true;window.__bookmarkFixture={w,before:JSON.stringify(w.birds)};window.__bookmarkFixture.panel=mountEncounterPanel(document.querySelector('#fixture'),{base,system:createEncounterSystem([]),getWorld:()=>w,transact:async fn=>fn(w),initialMode:'garden'});},base);
- const menu=page.locator('.finch-observe-menu');await menu.locator(':scope>summary').click();await expect(menu.locator('.finch-bookmark-title')).toHaveText('庭のしおり');
+for(const size of [[320,568],[390,844],[844,390]])test(`C garden bookmark keeps five readable rows and the scene ${size.join('x')}`,async({page,baseURL},info)=>{
+ await page.setViewportSize({width:size[0],height:size[1]});const base=new URL('./',baseURL).href;
+ // Mount just this isolated native controller. Loading the game first and
+ // replacing its document leaves its asynchronous host-render work alive in
+ // WebKit: it can send a stale disclosure snapshot into the fixture.
+ const fixtureURL=new URL('game/?qa-bookmark-standalone',base).href;
+ await page.route(fixtureURL,route=>route.fulfill({contentType:'text/html',body:`<!doctype html><link rel="stylesheet" href="${base}src/style.css"><link rel="stylesheet" href="${base}src/game.css"><link rel="stylesheet" href="${base}src/encounter-ui.css"><style>body{margin:0}#fixture{height:100dvh;width:100%;position:relative}</style><body data-world="buncho"><div id="fixture"></div></body>`}));
+ await page.goto(fixtureURL);
+ expect(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.includes('/game-fast/src/')))).toBe(false);
+ await page.evaluate(async base=>{const [{createWorld},{createEncounterSystem},{mountEncounterPanel}]=await Promise.all([import(base+'src/engine.js'),import(base+'src/encounters.js'),import(base+'src/encounter-controller.js')]);const w=createWorld(Date.now(),42);w.paused=true;w.encounters.garden.open=true;window.__bookmarkFixture={w,before:JSON.stringify(w.birds),hostEvents:0};document.addEventListener('buncho-game-will-render',()=>window.__bookmarkFixture.hostEvents++);window.__bookmarkFixture.panel=mountEncounterPanel(document.querySelector('#fixture'),{base,system:createEncounterSystem([]),getWorld:()=>w,transact:async fn=>fn(w),initialMode:'garden'});},base);
+ const menu=page.locator('.finch-observe-menu');await menu.locator(':scope>summary').click();await expect(menu).toHaveJSProperty('open',true);await expect(menu.locator('.finch-bookmark-title')).toBeVisible();await expect(menu.locator('.finch-bookmark-title')).toHaveText('庭のしおり');
  for(const id of ['grass','water','branch','song','quiet']){
-  const button=menu.locator(`[data-garden-observe=${id}]`);await button.scrollIntoViewIfNeeded();await button.click();await expect(button).toHaveAttribute('aria-pressed','true');await expect(button.locator('.finch-bookmark-check')).toHaveText('✓');await expect(button).toHaveCSS('background-color','rgb(247, 220, 141)');
+  const button=menu.locator(`[data-garden-observe=${id}]`);await button.scrollIntoViewIfNeeded();await button.click();await expect(button).toHaveAttribute('aria-pressed','true');await expect(menu).toHaveJSProperty('open',true);await expect(button).toBeVisible();await expect(button.locator('.finch-bookmark-check')).toHaveText('✓');await expect(button).toHaveCSS('background-color','rgb(247, 220, 141)');
   expect(await button.evaluate(el=>{const b=el.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(el);return b.height>=44&&b.width>=44&&[...r.getClientRects()].every(t=>t.left>=b.left-1&&t.right<=b.right+1);})).toBe(true);
  }
  const boxes=await menu.locator('[data-garden-observe]').evaluateAll(es=>es.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,bottom:r.bottom,top:r.top};}));for(let i=1;i<boxes.length;i++){expect(boxes[i].x).toBe(boxes[0].x);expect(boxes[i].top-boxes[i-1].bottom).toBeGreaterThanOrEqual(7.9);}
@@ -13,7 +19,7 @@ for(const size of [[320,568],[390,844],[844,390]])test(`C garden bookmark keeps 
  const scroll=await menu.evaluate(el=>el.scrollTop);await page.evaluate(()=>window.__bookmarkFixture.panel.refresh());await expect(menu).toHaveAttribute('open','');expect(await menu.evaluate(el=>el.scrollTop)).toBeCloseTo(scroll,0);
  const keyButton=menu.locator('[data-garden-observe=water]');await keyButton.focus();await page.keyboard.press('Enter');await expect(keyButton).toHaveAttribute('aria-pressed','true');
  await menu.locator(':scope>summary').focus();await page.keyboard.press('Space');await expect(menu).not.toHaveAttribute('open','');await expect(page.locator('.finch-garden-stage')).toBeVisible();
- expect(await page.evaluate(()=>JSON.stringify(window.__bookmarkFixture.w.birds)===window.__bookmarkFixture.before)).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ expect(await page.evaluate(()=>window.__bookmarkFixture.hostEvents)).toBe(0);expect(await page.evaluate(()=>JSON.stringify(window.__bookmarkFixture.w.birds)===window.__bookmarkFixture.before)).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
 import {createWorld,validateWorld} from '../../src/engine.js';

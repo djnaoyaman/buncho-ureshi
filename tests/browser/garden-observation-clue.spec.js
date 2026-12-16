@@ -82,3 +82,23 @@ test('a known guest at home is reachable directly from the observation bookmark'
  await expect(page.locator(`[data-cage-guest="${guest.id}"]`)).toBeVisible();
  await expect.poll(async()=>(await current(page)).revision).toBe(destination.revision);expect(await current(page)).toEqual(destination);
 });
+
+// Repeated non-matching observations are ordinary exploration. A real game
+// host must keep the open bookmark reachable after every saved action, while
+// the standalone fixture runs with no unrelated game host.
+test('small real garden keeps the open bookmark through four saved observations',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await setup(page,'komorebi',320,false,false,{nativeSource:true,quietPredators:true,height:568,prepareWorld:w=>{w.paused=true}});
+ let expected=await current(page),scene=getGardenEncounterAvailability(expected).scene;
+ expect(scene).toBe('quiet');await showMenu(page);
+ for(const other of ['grass','water','branch','song']){
+  const button=menu(page).locator(`[data-garden-observe=${other}]`);
+  await button.scrollIntoViewIfNeeded();await expect(button).toBeVisible();
+  await button.tap();const next=await actionMatches(page,expected,other);
+  expect(next.result.arrived).toBe(false);expected=next.next;
+  await expect(menu(page)).toHaveJSProperty('open',true);
+  await expect(button).toHaveAttribute('aria-pressed','true');await expect(button).toBeVisible();
+ }
+ await menu(page).locator(':scope>summary').tap();await expect(menu(page)).toHaveJSProperty('open',false);
+ expect(await current(page)).toEqual(expected);
+});
