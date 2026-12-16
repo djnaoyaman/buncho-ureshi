@@ -44,9 +44,23 @@ async function setup(t,kind){
     remount:async()=>{dispose();dispose=await mountGame(root,options);open();}};
 }
 function one(root,selector){const nodes=root.querySelectorAll(selector);assert.equal(nodes.length,1,selector);return nodes[0];}
+function expandNativeFullDiary(root,w){
+ const full=one(root,FULL);
+ assert.equal(full.open,false);
+ assert.equal(root.querySelectorAll('.diary-paper-all > .diary-paper-entry').length,0);
+ one(root,'.diary-paper-all[data-diary-deferred]');
+ // happy-dom does not reliably dispatch the browser's queued native toggle.
+ // Exercise the mounted game's real delegated toggle handler synchronously.
+ full.open=true;
+ full.dispatchEvent(new root.ownerDocument.defaultView.Event('toggle'));
+ assert.equal(full.open,true);
+ assert.equal(root.querySelectorAll('.diary-paper-all[data-diary-deferred]').length,0);
+ assert.equal(root.querySelectorAll('.diary-paper-all > .diary-paper-entry').length,expectedDiary(w).all.length);
+}
 function preflight(root,w){
  const {all,important}=expectedDiary(w);
  one(root,'.diary-paper');one(root,'.diary-paper-heading h3');one(root,FULL);one(root,`${FULL} > summary`);
+ expandNativeFullDiary(root,w);
  assert.equal(root.querySelectorAll('.diary-paper-pages > .diary-paper-entry').length,important.length);
  assert.equal(root.querySelectorAll('.diary-paper-all > .diary-paper-entry').length,all.length);
  for(const [scope,events] of [['milestone',important],['all',all]])for(const e of events){
@@ -66,9 +80,10 @@ for(const kind of ['mixed','historical','manual-omochi','deceased','empty'])test
 });
 test('native disclosures survive a peer rerender and card route forwards the exact event identity without changing save',async t=>{
  const f=await setup(t,'mixed'),{important}=expectedDiary(f.initial),e=important.find(e=>CARD.has(e.kind));
- const d=one(f.root,detailSelector('milestone',e.id));d.open=true;one(f.root,FULL).open=true;
+ const d=one(f.root,detailSelector('milestone',e.id));d.open=true;expandNativeFullDiary(f.root,f.initial);
  const peer=await f.read();bumpRevision(peer);validated(peer);await f.write(peer);await f.poll();
  assert.equal(one(f.root,detailSelector('milestone',e.id)).open,true);assert.equal(one(f.root,FULL).open,true);
+ assert.equal(f.root.querySelectorAll('.diary-paper-all > .diary-paper-entry').length,expectedDiary(peer).all.length);
  one(f.root,`.diary-paper-pages [data-game-event-art="${e.id}"]`).click();
  assert.equal(f.art.length,1);assert.equal(f.art[0].title,eventText(peer,e));assert.equal(f.art[0].birds[0].id,e.ids[0]);
  assert.deepEqual(await f.read(),peer);
