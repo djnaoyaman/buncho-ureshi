@@ -2795,3 +2795,52 @@ body[data-world="buncho"][data-scene-controls="open"] .game-app .game-main > .ga
   font-size:1rem; font-weight:700; border-radius:19px; box-shadow:0 2px 0 #d8c9a9,0 4px 10px #46331614;
 }
 body[data-world="buncho"][data-scene-controls="open"] .game-app .game-main > [data-guide-no-space] { visibility:hidden; }
+
+/* On short home views without cage guests or young, keep the adult and its
+   identity in the middle. The existing picker and cleaning action occupy the
+   left and right edges instead of lying across the bird's body. */
+@media(min-height:300px) and (max-height:500px) and (min-width:320px) and (max-width:900px) and (orientation:landscape){
+ body[data-world="buncho"] .game-main .game-panel:has(>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"])>.game-scene-toolbar{
+  --compact-left:calc(68px + env(safe-area-inset-left,0px));
+  --compact-right:calc(12px + env(safe-area-inset-right,0px));
+  left:var(--compact-left);right:auto;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:none;
+  width:clamp(104px,calc(50vw - var(--compact-left) - 48px),210px);
+ }
+ body[data-world="buncho"] .game-main .game-panel:has(>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"])>.game-scene-toolbar .game-bird-carousel{width:100%}
+ body[data-world="buncho"] .game-main .game-panel:has(>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"])>.game-scene-toolbar .game-garden-care{
+  left:calc(100vw - var(--compact-left) - var(--compact-right) - 64px);right:auto;bottom:0;
+ }
+}
+@media(min-height:300px) and (max-height:340px) and (min-width:320px) and (max-width:900px) and (orientation:landscape){
+ body[data-world="buncho"] .game-main .game-panel:has(>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"])>.game-scene-toolbar{--compact-left:calc(12px + env(safe-area-inset-left,0px))}
+}
+@media(min-height:300px) and (max-height:340px) and (max-width:350px) and (orientation:landscape){
+ body[data-world="buncho"] .game-main .game-panel:has(>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"])>.game-scene-toolbar .game-bird-carousel-face{visibility:hidden}
+}
+@media(min-height:300px) and (max-height:500px) and (min-width:320px) and (max-width:900px) and (orientation:landscape){
+ body[data-world="buncho"] .game-main .game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"] .game-room-bird>.game-home-role{top:100%}
+}
+
+
+/* Read the four main destinations before decoding the little illustrations.
+   Keep the same dock footprint and shorten only the decoration destination
+   label. Larger user text naturally trades picture height for label space. */
+@media (max-width:600px) and (min-height:501px) {
+ body[data-world="buncho"] .game-bottom-dock[data-home-dock="true"] > button {
+  --dock-label: max(32px, calc(2.5rem - 8px));
+  --dock-art: clamp(0px, calc(72px - var(--dock-label)), 40px);
+  padding-bottom:clamp(0px,calc(6px - .125rem),4px)!important;
+ }
+ body[data-world="buncho"] .game-bottom-dock[data-home-dock="true"] > button::before {
+  height:var(--dock-art);flex-basis:var(--dock-art);
+ }
+ body[data-world="buncho"] .game-bottom-dock[data-home-dock="true"] > button::after {
+  height:min(76px, calc(var(--dock-label) + 6px));
+  background:linear-gradient(#e2ba82 0 3px,#fbf5e5 3px calc(100% - 4px),#b58a56 calc(100% - 4px));
+ }
+ body[data-world="buncho"] .game-bottom-dock[data-home-dock="true"] > button > span {
+  width:100%;min-height:var(--dock-label);font-size:max(15px,.9375rem);line-height:1.04;
+  white-space:normal;overflow-wrap:anywhere;text-align:center;
+ }
+ body[data-world="buncho"] .game-app .game-bottom-dock[data-home-dock="true"] #game-open-bird span {white-space:normal}
+}

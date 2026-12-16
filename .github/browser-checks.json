@@ -1,6 +1,8 @@
 {
-  "base": "d6bcbd401130622e5e02089e7cfc0b677abf27b7",
+  "base": "c6f44b2d1b74fda202ca4b8c6dc50dbe8d63981f",
   "tests": [
+    "tests/browser/dock-readable.spec.js",
+    "tests/browser/compact-room-controls.spec.js",
     "tests/browser/diary-deferred.spec.js",
     "tests/browser/family-successor.spec.js",
     "tests/browser/first-care-guide.spec.js",
@@ -17,5 +19,5 @@
     "tests/browser/mobile-readable.spec.js",
     "tests/browser/game-tablet-layout.spec.js"
   ],
-  "reason": "d6bcbd40の検査49891759988で旧Node統合5ケースが未展開の全件を初回から生成する前提だった。既存全5合成世界の初回・再表示・再マウントで未展開0行と実統合toggle後の全件、個体・日時・詳細・カード・保存一致を同じ条件で検査し、既存の再描画・カード検査も同じ全件を確認。未公開の案内・日記速度改修を引き継ぐため前回15ブラウザ仕様を維持し、WebKit 60秒の10000時間UI検査、全Node・保護716・公開全バイト照合を再実行。実行コード・保存・保護履歴変更なし。"
+  "reason": "小学生が320〜430pxのスマホで既存4行先を迷わず読めるよう、表記を短くし通常文字15px、拡大時30pxを確保。4実機プロファイル縦画面で44px・文字はみ出しなし・実タップ・既存装飾/家族/メニューと保存一致。短いPC画面8寸法と左右ノッチでは既存操作を中央の文鳥から離す。Chromeは実タップ、デスクトップWebKitは実クリック、両エンジンで別の縦向き実タップも確認。既存の案内・端末・家庭・庭・日記全件・保存検査を維持し、全保護と配信バイト照合必須。"
 }
