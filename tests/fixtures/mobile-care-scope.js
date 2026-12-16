@@ -19,13 +19,29 @@ assert.deepEqual(Object.keys(startup.changedSource),['src/app.js']);
 const titleWebp=JSON.parse(read('docs/qa/title-webp-scope.json'));
 assert.equal(titleWebp.baseCommit,'969a6a3d069546d3860b1445901a8542134d355a');
 assert.deepEqual(Object.keys(titleWebp.changedSource),['src/app.js','src/game-chrome.js']);
-function afterTitleWebp(file,prior){
- const edge=titleWebp.changedSource[file];
- if(!edge)return prior;
- assert.equal(edge.before,prior,file);
+const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
+assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
+assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
+assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+for(const [file,edge] of Object.entries(placement.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
  assert.equal(sha(read(file)),edge.after,file);
+}
+function afterPlacement(file,prior){
+ const edge=placement.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
  return edge.after;
+}
+function afterTitleWebp(file,prior){
+ const edge=titleWebp.changedSource[file];
+ if(!edge)return afterPlacement(file,prior);
+ assert.equal(edge.before,prior,file);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),afterPlacement(file,edge.after),file);
+ return afterPlacement(file,edge.after);
 }
 function afterStartup(file,prior){
  const edge=startup.changedSource[file];

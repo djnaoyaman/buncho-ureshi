@@ -1,0 +1,14 @@
+{
+  "baseCommit": "0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d",
+  "sourceCommit": "6a57624091281d34e57b85d7d50e04070205a25e",
+  "changedSource": {
+    "src/game.js": {
+      "before": "d3635ef7d5350ec2b5c6ba718dfddc8227d0bb8d63dbaedbd276644aa6b3ce00",
+      "after": "6bc23c454003e5384d5fb2bde71fa1d8a8ca72ef42e3649e8849150fa47ffd17"
+    },
+    "src/garden-actor-motion.js": {
+      "before": "87f147bdbccfa10bb50c1ceb371a8d0d86c5763c83421c601dbf404cc5082517",
+      "after": "62455bf1429bf19d5c8d0babdee5f4fa6b2ba9559731f62a2b47d186ed484132"
+    }
+  }
+}
