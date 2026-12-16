@@ -23,20 +23,35 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const diaryDeferred=JSON.parse(read('docs/qa/diary-deferred-scope.json'));
+assert.equal(diaryDeferred.baseCommit,'69f35c35382c6d9e1eb2f9bd76c9f16cdab1b416');
+assert.deepEqual(Object.keys(diaryDeferred.changedSource),['src/game.js','src/diary-paper.js']);
+for(const [file,edge] of Object.entries(diaryDeferred.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+function afterDiaryDeferred(file,prior){
+ const edge=diaryDeferred.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const guidePlacement=JSON.parse(read('docs/qa/first-care-placement-scope.json'));
 assert.equal(guidePlacement.baseCommit,'6647621c70e7f01d0ee9bbede5bc8de260c4dd19');
 assert.deepEqual(Object.keys(guidePlacement.changedSource),['src/first-care-guide.js','src/game.js','src/game-chrome.js','src/game.css']);
 for(const [file,edge] of Object.entries(guidePlacement.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterDiaryDeferred(file,edge.after),file);
 }
 function afterGuidePlacement(file,prior){
  const edge=guidePlacement.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterDiaryDeferred(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterDiaryDeferred(file,edge.after),file);
+ return afterDiaryDeferred(file,edge.after);
 }
 const gathering=JSON.parse(read('docs/qa/garden-gathering-touch-scope.json'));
 assert.equal(gathering.baseCommit,'01cdba3acb248606144fe10529dfccd6bfddca8a');

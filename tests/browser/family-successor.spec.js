@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {createWorld,createBird,validateWorld} from '../../src/engine.js';
+import {createWorld,createBird,validateWorld,advanceTo} from '../../src/engine.js';
 import {lifeStatus} from '../../src/life-care.js';
 
 const NOW=Date.UTC(2026,10,4),DAY=86400000;
@@ -25,7 +25,7 @@ async function record(page,value){
 async function start(page,w,{size=SIZES[0],at=NOW+DAY}={}){
  await page.setViewportSize(size);
  await page.addInitScript(at=>{window.__successionNow=at;Date.now=()=>window.__successionNow;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},at);
- await page.goto('');await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await page.goto('');advanceTo(w,at,{present:true});await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
 }
 async function controls(page){const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();}
 async function panel(page,id){
@@ -87,7 +87,7 @@ for(const [index,size] of SIZES.entries())test(`family choice preserves the stor
 test('confirmation rechecks a live care deadline without silently choosing another family member',async({page})=>{
  const {w,resident,returning}=seed();lifeStatus(w,'b1').condition={kind:'injury',sinceAt:NOW-1000,deadlineAt:NOW+DAY-1000};lifeStatus(w,resident.id).condition={kind:'respiratory',sinceAt:NOW,deadlineAt:NOW+DAY};validateWorld(w);
  await start(page,w,{size:SIZES[1],at:NOW+DAY-1000});await panel(page,'health');await page.locator(`[data-successor-open="${resident.id}"]`).click();const dialog=page.locator('.game-successor-dialog'),before=await record(page);
- await page.evaluate(at=>{window.__successionNow=at;},NOW+DAY+1000);await page.waitForTimeout(3200);await expect(dialog).toBeVisible();expect(await record(page)).toEqual(before);
+ const at=before.careRules.birds.find(b=>b.birdId===resident.id).healthGraceUntil+1000;expect(at).toBeGreaterThan(NOW+DAY);await page.evaluate(at=>{window.__successionNow=at;},at);await page.waitForTimeout(3200);await expect(dialog).toBeVisible();expect(await record(page)).toEqual({...before,away:{...before.away,seenAt:at}});
  await dialog.locator('[data-successor-accept]').click();await expect(dialog).not.toBeVisible();await expect(page.locator('.game-panel-overlay')).toContainText('今はこの家族を選べません');
  const saved=await record(page);expect(saved.lifecycle.birds.find(b=>b.birdId===resident.id).death.cause).toBe('illness');expect(saved.protagonist).toEqual(before.protagonist);expect(saved.events.filter(e=>e.kind==='succession')).toHaveLength(0);expect(saved.economy.gold).toBe(before.economy.gold);expect(saved.decor).toEqual(before.decor);expect(saved.seed).toBe(before.seed);await expect(page.locator(`[data-successor-open="${resident.id}"]`)).toHaveCount(0);await expect(page.locator(`[data-successor-open="${returning.id}"]`)).toBeEnabled();
 });
@@ -101,7 +101,7 @@ test('a peer save invalidates captured consent and restores the updated candidat
 
 test('an empty family keeps memorial, settings, navigation and ordinary visitors usable',async({page},info)=>{
  const {w,visitor}=seed({empty:true});await start(page,w,{size:SIZES[0]});const before=await record(page);await expect(page.locator('[data-home-role=self]')).toHaveCount(0);await expect(page.locator(`[data-bird-id="${visitor.id}"] [data-home-role=friend]`)).toHaveCount(1);
- await panel(page,'memorial');await expect(page.locator('.life-protagonist')).toContainText('選べる家族もいません');await expect(page.locator('.life-protagonist')).toContainText('家系・思い出・お墓・持ち物は残ります');await expect(page.locator('[data-successor-open]')).toHaveCount(0);await expect(page.locator('.life-grave h4')).toHaveText('エド');await noOverflow(page);await screenshot(page,info,'family-successor-empty-family');
+ await panel(page,'memorial');await expect(page.locator('.life-protagonist')).toContainText('選べる家族もいません');await expect(page.locator('.life-protagonist')).toContainText('家族のつながり・思い出・お墓・持ち物は残ります');await expect(page.locator('[data-successor-open]')).toHaveCount(0);await expect(page.locator('.life-grave h4')).toHaveText('エド');await noOverflow(page);await screenshot(page,info,'family-successor-empty-family');
  await reachable(page.locator('[data-game-close-panel]'),SIZES[0]);await page.locator('[data-game-close-panel]').click();await expect(page.locator('.game-panel-overlay')).not.toBeVisible();
  await panel(page,'settings');await expect(page.locator('#game-settings-title')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('.game-panel-overlay')).not.toBeVisible();
  await panel(page,'family');await expect(page.locator('[data-successor-open]')).toHaveCount(0);await page.locator('[data-game-close-panel]').click();await controls(page);await page.locator('.game-field-nav [data-game-panel=friends]').click();await expect(page.locator('.game-panel-overlay')).toBeVisible();await page.locator('[data-game-close-panel]').click();
@@ -119,7 +119,7 @@ test('a full home explains a returning family member and a family egg cannot yet
  const {w,returning}=seed();const egg=createBird(w,{home:'resident',stage:'egg',name:'家族の卵'});
  for(let i=0;i<4;i++)createBird(w,{home:'resident',name:`同居の家族${i+1}`,sex:i%2?'female':'male'});
  validateWorld(w);await start(page,w,{size:SIZES[1]});await panel(page,'memorial');const before=await record(page);expect(before.birds.filter(b=>b.home==='resident')).toHaveLength(6);
- const absent=page.locator(`[data-successor-open="${returning.id}"]`),unhatched=page.locator(`[data-successor-open="${egg.id}"]`);await expect(absent).toBeDisabled();await expect(absent.locator('..')).toContainText('帰宅には家族の空きが必要です');await expect(absent.locator('..')).toContainText('誰かを追い出すことはありません');await expect(unhatched).toBeDisabled();await expect(unhatched.locator('..')).toContainText('卵がかえってから選べます');await expect(unhatched.locator('..')).toContainText('自動では交代しません');
+ const absent=page.locator(`[data-successor-open="${returning.id}"]`),unhatched=page.locator(`[data-successor-open="${egg.id}"]`);await expect(absent).toBeDisabled();await expect(absent.locator('..')).toContainText('帰るには、おうちに空きが必要です');await expect(absent.locator('..')).toContainText('誰かを追い出すことはありません');await expect(unhatched).toBeDisabled();await expect(unhatched.locator('..')).toContainText('卵がかえってから選べます');await expect(unhatched.locator('..')).toContainText('自動では交代しません');
  await absent.evaluate(button=>button.click());await unhatched.evaluate(button=>button.click());await expect(page.locator('.game-successor-dialog')).not.toBeVisible();expect(await record(page)).toEqual(before);
  await page.locator('.life-protagonist [data-game-panel=family]').click();await expect(page.locator('.game-family-tree')).toBeVisible();await expect(page.locator('.game-independence')).toBeVisible();await noOverflow(page);expect(await record(page)).toEqual(before);
 });

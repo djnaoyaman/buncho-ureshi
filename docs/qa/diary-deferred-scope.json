@@ -1,0 +1,14 @@
+{
+  "baseCommit": "69f35c35382c6d9e1eb2f9bd76c9f16cdab1b416",
+  "purpose": "Delay only the unopened full diary DOM. Preserve every retained record, chronological order, existing cards, current bird names, date labels, focus, scroll and native disclosure. Reuse a read-only lookup and locale formatter; no engine, clock, random, save or asset changes.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "119360e2ef65460de3ef25e95640cf7f94893ba7d3793ffcbdaa26775a0d699a",
+      "after": "86df11b59474b8f297a5c58b944636de1993811f6008213247873ec6bd3744a2"
+    },
+    "src/diary-paper.js": {
+      "before": "c2a8a57089400f16ab0a3e8e5175c04e45ee8cc62280a9f6516288a4397f48a1",
+      "after": "e2b521aa702e509b26c51ae46d2d46df11f7187da1dfdb1836eec83c378b786a"
+    }
+  }
+}
