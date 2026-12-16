@@ -1,0 +1,18 @@
+{
+  "baseCommit": "877d564362e64b0ab5cba1aba671fd3cf7d11175",
+  "purpose": "Show the artwork immediately with four reachable editing jumps and a single compact heading. Music is opt-in in its existing controls, now below the canvas. Fragment jumps retain both existing and new artwork undo history. Do not change art rendering, photos/credit/export, transfer format, engine, saves, time or RNG.",
+  "changedSource": {
+    "src/app.js": {
+      "before": "438eb820f7182f09ebef09950e7509f700ec37a8c1a97dc542588a5ca44efaac",
+      "after": "f1ee7e8da2eba631771380987ab7606063f712f842aa8abc21173d6849113fdf"
+    },
+    "src/studio.js": {
+      "before": "4d33c51595576a5e66209868f39a12c1052fc1a4b1d91263f0ea4f5c5b921f5b",
+      "after": "b556f00cdac6a4fc5949a3cd86231e7a88faa7a6ddc161069222856416ca649a"
+    },
+    "src/studio.css": {
+      "before": "2d204aaeb49fc49320a7a8c9d5fa7aa58e8b01e62eb7b53ca97d05ce07bebf82",
+      "after": "eb0e53cdc947c8e474f4892e92f8ac4e2acad8a05c344b956bf399cec2ed0e56"
+    }
+  }
+}

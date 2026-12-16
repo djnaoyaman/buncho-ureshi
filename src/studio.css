@@ -3,10 +3,6 @@
 .studio { --studio-ink:#214d40; --studio-paper:#f8f3e8; --studio-line:#bccbbd; color:var(--studio-ink); }
 .studio * { box-sizing:border-box; }
 .studio [hidden] { display:none !important; }
-.studio-intro { max-width:850px; margin:0 auto 24px; text-align:center; }
-.studio-kicker { font-size:.72rem; letter-spacing:.2em; margin:0 0 12px; }
-.studio-intro h2 { font-family:"Noto Serif JP","Yu Mincho",serif; font-size:clamp(1.8rem,4vw,3rem); font-weight:500; margin:0 0 14px; }
-.studio-intro p { line-height:1.9; }
 .studio-steps { display:flex; justify-content:center; flex-wrap:wrap; gap:10px 24px; margin:24px 0 32px; padding:16px 0; border-block:1px solid var(--studio-line); }
 .studio-steps a { color:var(--studio-ink); text-underline-offset:5px; font-size:.9rem; min-height:44px; display:inline-flex; align-items:center; }
 .studio-layout { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(280px,1fr); gap:clamp(24px,4vw,64px); align-items:start; }
@@ -84,9 +80,25 @@
 
 .studio-art-backgrounds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 18px}.studio-art-backgrounds button{padding:4px;border:2px solid transparent;border-radius:12px;background:#fff;min-height:44px;color:inherit}.studio-art-backgrounds button[aria-pressed=true]{border-color:#365c43;background:#f1f5de}.studio-art-backgrounds img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:8px}.studio-art-backgrounds span{display:block;font-size:.76rem;line-height:1.4;margin:8px 2px;overflow-wrap:anywhere}
 
-/* Music is an optional introduction to making art, not a separate atelier. */
-.studio-music-intro { display:grid; grid-template-columns:1fr 1fr; gap:24px; padding:24px; margin:24px 0; border:1px solid var(--studio-line); border-radius:18px; background:#f2f4ec; }
-.studio-music-intro h3 { margin-top:0; }
-.studio-music-intro p { margin:8px 0; }
-.studio-music-controls { min-width:0; }
-@media(max-width:680px) { .studio-music-intro { grid-template-columns:1fr; gap:12px; padding:20px; } }
+.studio-music-controls{min-width:0}
+
+/* Put the work itself before app instructions and optional sound. */
+.studio-page-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin:0 0 10px}
+.studio-page-heading h1{font-size:clamp(1.25rem,3vw,2rem);line-height:1.4;margin:0;overflow-wrap:anywhere}
+.studio-page-heading a,.studio-back-to-work{display:inline-flex;min-height:44px;align-items:center;font-size:max(14px,.875rem);color:var(--studio-ink,#214d40);text-underline-offset:4px;overflow-wrap:anywhere}
+.studio .studio-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,3.65em),1fr));justify-content:stretch;gap:6px;margin:0 0 12px;padding:0;border:0;font-size:1rem}
+.studio .studio-steps a{justify-content:center;text-align:center;min-height:44px;min-width:0;padding:8px 1px;font-size:1em;line-height:1.3;border:1px solid var(--studio-line);border-radius:6px;background:var(--studio-paper);text-decoration:none;overflow-wrap:anywhere}
+.studio .studio-steps a:first-child{background:#e8eee0;font-weight:600}
+.studio .studio-steps a:hover,.studio .studio-steps a:focus-visible{border-color:var(--studio-ink)}
+.studio-section-heading{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:12px}
+.studio-section-heading h3{margin:0;overflow-wrap:anywhere}
+.studio :is(#studio-work,#studio-tools,#studio-save,#studio-templates,#studio-materials){scroll-margin-top:100px}
+.studio-sound{border-block:1px solid var(--studio-line);margin:12px 0}
+.studio-sound summary{font-size:1rem}
+.studio-sound .studio-music-controls{padding:0 0 16px}
+@media(max-width:760px){
+ .studio-page-heading{margin-bottom:6px}
+ .studio-page-heading h1{font-size:max(20px,1rem)}
+ .studio .studio-steps{gap:5px;margin-bottom:8px}
+ .studio-canvas-hint{font-size:max(14px,.875rem);margin:8px 0}
+}

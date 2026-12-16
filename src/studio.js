@@ -158,27 +158,26 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  selected=state.items.at(-1)?.id??null;
  const abort=new AbortController(),signal=abort.signal;
  root.innerHTML='<section class="studio" aria-label="文鳥アート工房">'
- +'<div class="studio-intro"><p class="studio-kicker">BUNCHO BOTANICAL ATELIER</p><h2>文鳥アート工房</h2><p>かたちをえらんで、動かして。世界にひとつの文鳥の庭をつくろう。</p></div>'
- +'<section class="studio-audio studio-music-intro" aria-labelledby="studio-music-heading"><div><h3 id="studio-music-heading">作る前に、音楽をえらぼう</h3><p>好きな音楽をえらんで、聴きながらつくってね。音なしでもつくれます。</p><p class="studio-small">工房のためのオリジナル合成音です。文鳥の本物の鳴き声ではありません。</p></div><div class="studio-music-controls"><label>音楽<select data-studio="music"><option value="0">花のワルツ</option><option value="1">朝のしずく</option><option value="2">月の温室</option></select></label><div class="studio-edit-row"><button type="button" data-action="play">音楽を再生</button><button type="button" data-action="stop">音楽をオフ</button></div>'
- +'<label>音量<input type="range" min="0" max="100" value="25" data-studio="volume"></label><div class="studio-edit-row"><button type="button" data-action="mute" aria-pressed="false">ミュート</button><button type="button" data-action="sfx" aria-pressed="false">操作音をつける</button></div><p class="studio-small" data-studio="audio-status" role="status">再生を押すまで音は出ません。</p></div></section>'
- +'<nav class="studio-steps" aria-label="工房の目次"><a href="#studio-templates">① お手本</a><a href="#studio-materials">② そざい</a><a href="#studio-tools">③ 動かす</a><a href="#studio-save">④ 保存</a></nav>'
+ +'<nav class="studio-steps" id="studio-work" tabindex="-1" aria-label="作品づくり"><a href="#studio-materials" aria-label="素材をふやす">そざい</a><a href="#studio-tools" aria-label="素材をうごかす">うごかす</a><a href="#studio-templates" aria-label="お手本をえらぶ">みほん</a><a href="#studio-save" aria-label="作品を保存する">ほぞん</a></nav>'
  +'<div class="studio-layout"><div class="studio-preview"><div class="studio-canvas-wrap"><canvas width="1000" height="1000" data-studio="canvas" tabindex="0" aria-label="作品。矢印キーで選んだ素材を移動、Deleteで削除。Tabで素材一覧へ。"></canvas></div>'
- +'<p class="studio-canvas-hint">動かすときは作品の上をドラッグ。ページをめくるときは作品の外をなぞってね。</p>'
+ +'<p class="studio-canvas-hint">作品の上の素材を、指でうごかせるよ。</p>'
  +'<div class="studio-history"><button type="button" data-action="undo">↶ もどす</button><button type="button" data-action="redo">↷ やりなおす</button><button type="button" data-action="reset">作り直す</button></div>'
  +'<p class="studio-status" role="status" aria-live="polite" data-studio="status">お手本から、すぐにつくれます。</p>'
- +'<section id="studio-tools" class="studio-tools"><h3>③ えらんだものを動かす</h3><label>素材をえらぶ<select data-studio="layers" aria-label="作品内の素材"></select></label><p data-studio="selected" class="studio-selected"></p>'
+ +'<details class="studio-audio studio-sound"><summary>音楽・操作音</summary><div class="studio-music-controls"><p class="studio-small">音なしでもつくれます。工房のための合成音で、本物の鳴き声ではありません。</p><label>音楽<select data-studio="music"><option value="0">花のワルツ</option><option value="1">朝のしずく</option><option value="2">月の温室</option></select></label><div class="studio-edit-row"><button type="button" data-action="play">音楽を再生</button><button type="button" data-action="stop">音楽をオフ</button></div>'
+ +'<label>音量<input type="range" min="0" max="100" value="25" data-studio="volume"></label><div class="studio-edit-row"><button type="button" data-action="mute" aria-pressed="false">ミュート</button><button type="button" data-action="sfx" aria-pressed="false">操作音をつける</button></div><p class="studio-small" data-studio="audio-status" role="status">再生を押すまで音は出ません。</p></div></details>'
+ +'<section id="studio-tools" class="studio-tools" tabindex="-1"><div class="studio-section-heading"><h3>えらんだものをうごかす</h3><a class="studio-back-to-work" href="#studio-work">作品へ</a></div><label>素材をえらぶ<select data-studio="layers" aria-label="作品内の素材"></select></label><p data-studio="selected" class="studio-selected"></p>'
  +'<div class="studio-move"><button type="button" data-action="left" aria-label="左へ移動">← 左</button><button type="button" data-action="up" aria-label="上へ移動">↑ 上</button><button type="button" data-action="down" aria-label="下へ移動">↓ 下</button><button type="button" data-action="right" aria-label="右へ移動">右 →</button></div>'
  +'<label>大きさ<input type="range" min="60" max="900" step="10" data-studio="size"><output data-studio="size-value"></output></label><label>回転<input type="range" min="-180" max="180" step="5" data-studio="rotation"><output data-studio="rotation-value"></output></label>'
  +'<div class="studio-edit-row"><button type="button" data-action="smaller">小さく</button><button type="button" data-action="larger">大きく</button><button type="button" data-action="rotate-left">左回り</button><button type="button" data-action="rotate-right">右回り</button></div>'
  +'<label>素材の色<input type="color" data-studio="color" value="#739681"></label><label>写真の色を重ねる<input type="range" min="0" max="0.8" step="0.1" data-studio="tint"><output data-studio="tint-value"></output></label><label>写真の切り抜き<select data-studio="clip"><option value="rectangle">四角い写真</option><option value="oval">まるい切り抜き</option><option value="leaf">葉っぱの切り抜き</option></select></label>'
  +'<div class="studio-edit-row"><button type="button" data-action="back">ひとつ後ろ</button><button type="button" data-action="front">ひとつ前</button><button type="button" data-action="duplicate">コピー</button><button type="button" data-action="delete">消す</button></div>'
  +'<p class="studio-small">写真の色を変えた作品はアートです。図鑑の羽色とは区別してね。</p></section>'
- +'<section id="studio-save" class="studio-save"><h3>④ 作品を保存しよう</h3><label>かたち<select data-studio="format"><option value="square">正方形（1400 × 1400）</option><option value="portrait">縦長（1400 × 1750）</option></select></label><button type="button" class="studio-primary" data-action="export">画像をつくる・保存</button>'
+ +'<section id="studio-save" class="studio-save" tabindex="-1"><div class="studio-section-heading"><h3>作品をほぞん</h3><a class="studio-back-to-work" href="#studio-work">作品へ</a></div><label>かたち<select data-studio="format"><option value="square">正方形（1400 × 1400）</option><option value="portrait">縦長（1400 × 1750）</option></select></label><button type="button" class="studio-primary" data-action="export">画像をつくる・保存</button>'
  +'<p class="studio-small">画像には作品名・ロゴ・写真のクレジットも入ります。音楽は入りません。</p><div data-studio="export-panel" hidden><img data-studio="export-preview" alt="保存する完成作品"><a data-studio="download" download="buncho-art.png">PNG画像を保存</a><button type="button" data-action="share">画像を共有</button><p data-studio="share-help" class="studio-small"></p></div></section>'
  +'</div><aside class="studio-options" aria-label="作品の材料と設定">'
- +'<section id="studio-templates"><h3>① お手本をえらぶ</h3><div data-studio="templates" class="studio-template-grid"></div></section>'
+ +'<section id="studio-templates" tabindex="-1"><div class="studio-section-heading"><h3>お手本をえらぶ</h3><a class="studio-back-to-work" href="#studio-work">作品へ</a></div><div data-studio="templates" class="studio-template-grid"></div></section>'
  +'<section><h3>背景といろ</h3><div class="studio-art-backgrounds" data-studio="art-backgrounds" role="group" aria-label="3つのアート背景"></div><label>すべての背景<select data-studio="background"></select></label><div class="studio-palettes" data-studio="palettes" aria-label="配色"></div><p class="studio-small" data-studio="palette-name"></p><label>作品のタイトル<input type="text" data-studio="title" maxlength="36" autocomplete="off"></label><button type="button" data-action="title">タイトルを入れる</button></section>'
- +'<section id="studio-materials"><h3>② そざいをふやす</h3><p class="studio-small">写真は一般の文鳥です。実在のおもち本人の写真ではありません。</p><div class="studio-material-grid" data-studio="shapes"></div><details class="studio-photo-details"><summary>文鳥の写真をえらぶ</summary><div class="studio-photo-grid" data-studio="photos"></div></details>'
+ +'<section id="studio-materials" tabindex="-1"><div class="studio-section-heading"><h3>そざいをふやす</h3><a class="studio-back-to-work" href="#studio-work">作品へ</a></div><p class="studio-small">写真は一般の文鳥です。実在のおもち本人の写真ではありません。</p><div class="studio-material-grid" data-studio="shapes"></div><details class="studio-photo-details"><summary>文鳥の写真をえらぶ</summary><div class="studio-photo-grid" data-studio="photos"></div></details>'
  +'<label>短いことば<input type="text" data-studio="text" maxlength="48" placeholder="おたんじょうび おめでとう" autocomplete="off"></label><button type="button" data-action="text">ことばを追加</button><button type="button" data-action="apply-text">選んだことばを変更</button><p class="studio-small">素材は36個、写真は6種類まで。一部の素材は自由に色を変えられます。</p></section>'
 
  +'<details class="studio-help"><summary>あそび方・保存と写真のきまり</summary><p>お手本を選んだあと、素材をさわって動かします。下のボタンでも同じことができます。素材一覧で選び、矢印キーでも動かせます。もどす・やりなおすは50回まで。作り直す操作も「もどす」で取り消せます。</p>'
@@ -186,7 +185,19 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  +'<p>図鑑写真の作者と利用条件を完成画像の下に入れます。共有するときも切り取らずに残してください。工房にはCC BYまたはCC0の写真だけを使っています。作者・元写真・ライセンスのリンクを残して共有してください。写真の出典・条件は素材台帳でも読めます。</p></details>'
  +'</aside></div></section>';
  const q=s=>root.querySelector(s),el=n=>q('[data-studio="'+n+'"]'),btn=n=>q('[data-action="'+n+'"]'),on=(target,type,fn)=>target.addEventListener(type,fn,{signal});
- root.querySelectorAll('.studio-steps a').forEach(a=>a.setAttribute('href',location.pathname+location.search+a.getAttribute('href')));
+ // Jump between editing sections without remounting the studio or adding
+ // dozens of fragment-only history entries (which would discard the undo stack).
+ function bindStudioJump(a){
+  const hash=a.getAttribute('href');a.setAttribute('href',location.pathname+location.search+hash);
+  on(a,'click',event=>{
+   if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+   const target=root.querySelector(hash);if(!target)return;
+   event.preventDefault();history.replaceState(history.state,'',location.pathname+location.search+hash);
+   target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'instant'});
+  });
+ }
+ root.querySelectorAll('.studio-steps a').forEach(bindStudioJump);
+ root.querySelectorAll('.studio-back-to-work').forEach(bindStudioJump);
  const canvas=el('canvas'),ctx=canvas.getContext('2d');
  if(!ctx){root.textContent='この環境では画像を描く機能が使えません。別のブラウザで工房を開いてください。';return()=>{};}
  trackEvent('studio_open',{site_area:'studio',source:seed?'game':'direct'});

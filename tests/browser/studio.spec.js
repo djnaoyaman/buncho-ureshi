@@ -107,7 +107,7 @@ test('six templates, eleven backgrounds and eight palettes, and local table of c
     expect((await saved(page)).palette).toBe(i);
     await expect(control(page, 'palettes').locator('button').nth(i)).toHaveAttribute('aria-pressed', 'true');
   }
-  await page.locator('.studio-steps a').filter({ hasText: '③' }).click();
+  await page.getByRole('navigation',{name:'作品づくり'}).getByRole('link',{name:'素材をうごかす'}).click();
   await expect(page).toHaveURL(/\/studio\/#studio-tools$/);
   await expect(page.locator('#studio-tools')).toBeInViewport();
   await expect(control(page, 'canvas')).toHaveCount(1);
@@ -312,6 +312,8 @@ test('audio is opt-in; user playback, mute, volume, stop and SFX controls affect
   await page.locator('[data-template="1"]').click();
   expect((await page.evaluate(() => window.__studioAudit)).audioCreated).toBe(0);
   await expect(control(page, 'audio-status')).toHaveText('再生を押すまで音は出ません。');
+  await expect(page.locator('.studio-sound')).not.toHaveAttribute('open','');
+  await page.locator('.studio-sound summary').click();
   await action(page, 'play').click();
   await expect(control(page, 'audio-status')).toContainText('再生中');
   await expect.poll(() => page.evaluate(() => window.__studioAudit.starts)).toBeGreaterThan(0);
@@ -350,6 +352,7 @@ test('interrupted export and rapid navigation clean up audio and retain the late
   await addPhoto(page);
   await control(page, 'title').fill('もどってくる作品');
   await action(page, 'title').click();
+  await page.locator('.studio-sound summary').click();
   await action(page, 'play').click();
   await action(page, 'export').click();
   await page.locator('.desktop-nav [data-nav="encyclopedia/"]').click();
@@ -410,15 +413,19 @@ test('three requested art backgrounds are selectable, persist and appear in expo
 });
 
 for (const width of [390,1280]) {
- test(`music introduction lets users choose before creating art at ${width}px`,async({page},testInfo)=>{
+ test(`music disclosure keeps the artwork first and tracks available at ${width}px`,async({page},testInfo)=>{
   await page.setViewportSize({width,height:900});await openStudio(page);
-  const intro=page.locator('.studio-music-intro');await expect(intro).toHaveCount(1);
-  await expect(intro).toContainText('作る前に、音楽をえらぼう');
+  const intro=page.locator('.studio-sound');await expect(intro).toHaveCount(1);
+  await expect(intro.locator('summary')).toHaveText('音楽・操作音');
+  await expect(intro).not.toHaveAttribute('open','');
+  await expect(control(page,'music')).toBeHidden();
+  await expect(control(page,'canvas')).toBeInViewport();
   await expect(page.getByRole('heading',{name:'音のアトリエ'})).toHaveCount(0);
   const before=await saved(page);
-  expect(await intro.evaluate(node=>!!(node.compareDocumentPosition(document.querySelector('.studio-steps'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  expect(await intro.evaluate(node=>!!(document.querySelector('[data-studio="canvas"]').compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   expect((await page.evaluate(()=>window.__studioAudit)).audioCreated).toBe(0);
-  await testInfo.attach(`studio-music-intro-${width}`,{body:await intro.screenshot(),contentType:'image/png'});
+  await intro.locator('summary').click();
+  await testInfo.attach(`studio-music-controls-${width}`,{body:await intro.screenshot(),contentType:'image/png'});
   for(const track of ['0','1','2']){
    await control(page,'music').selectOption(track);
    await expect(control(page,'audio-status')).toContainText('再生を押すと始まります');

@@ -1,18 +1,13 @@
 {
-  "base": "d5252f610ae8505d61f647aa6a416361c11b8111",
+  "base": "877d564362e64b0ab5cba1aba671fd3cf7d11175",
   "tests": [
-    "tests/browser/garden-dock-readable.spec.js",
-    "tests/browser/garden-observation-clue.spec.js",
-    "tests/browser/garden-social.spec.js",
-    "tests/browser/garden-showcase.spec.js",
-    "tests/browser/encounter-pet-response.spec.js",
-    "tests/browser/garden-bookmarks.spec.js",
-    "tests/browser/garden-panel-persistence.spec.js",
-    "tests/browser/garden-compact-rotation-identity.spec.js",
-    "tests/browser/garden-hit-targets.spec.js",
-    "tests/browser/companion-cards.spec.js",
-    "tests/browser/garden-friends-cards.spec.js",
-    "tests/browser/garden-about-booklet.spec.js"
+    "tests/browser/studio-first-work.spec.js",
+    "tests/browser/studio.spec.js",
+    "tests/browser/diary-paper.spec.js",
+    "tests/browser/diary-deferred.spec.js",
+    "tests/browser/mobile-readable.spec.js",
+    "tests/browser/site-renewal.spec.js",
+    "tests/browser/game-startup.spec.js"
   ],
-  "reason": "実際の庭の4つの既存ドックに小学生が読める短いラベル、文字拡大時の短縮ラベルを付け、1列を維持する。320/390/430/667px・文字16/32px、最大10羽、30秒の自律動作、各44px以上のタッチ、鳥と名前が隠れないこと、全セーブ同一を新規検査。観察ヒント・既存しおり・庭の交流・発表・図鑑・パネルの保存・回転・旧9庭5画面の鳥タッチ・おとも設定・友達札・庭の本を関連検査する。旧ラベル期待と切替操作は実際の現在UIに合わせ、元の検査意図は保持する。エンジン、時計、乱数列、動作制御、素材、報酬は変更しない。"
+  "reason": "工房の重複見出しと制作前の音楽を整理し、320/390px・文字16/32pxの初画面に作品と4つの44px以上の編集入口を置く。実ゲームからの家族カード、以前の作品・カード・編集の2段階undo、無音、全保存同一、ゲームへの復帰を新規検査。音楽の旧導入順の仕様は作品優先と任意の開閉を検査する形へ更新し、既存の3曲、音量、停止、操作音、PNG、写真・著者・クレジット、編集、再読み込みの機能検査を維持。日記から工房への実遷移、拡大文字、サイト境界、ゲーム起動を関連検査する。エンジン、記念品、保存形式、作品の描画、音処理、素材、時刻や乱数列は変更しない。"
 }

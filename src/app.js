@@ -497,12 +497,7 @@ function render(route) {
     view = challenge();
   } else if (route === "studio/") {
     title = "文鳥アート工房";
-    view =
-      heading(
-        "文鳥アート工房",
-        "鳥と花で、わたしだけの一枚。",
-        "見本をえらんで、うごかして。写真の色あそびはアートの表現です。",
-      ) + '<div id="studio-root"></div>';
+    view = `<header class="studio-page-heading"><h1>文鳥アート工房</h1><a href="${url("game/")}">文鳥ぐらしへ</a></header><div id="studio-root"></div>`;
   } else if (route === "game/") {
     title = "おもちの文鳥ぐらし";
     view = `<header class="game-world-title" data-game-title-slot><h1 class="game-wordmark"><img class="game-brand-logo" src="${url('game-art/game-title-c943fd309d38.webp')}" alt="おもちの文鳥ぐらし" width="2172" height="724" decoding="async"></h1></header><div id="game-root"></div>`;
