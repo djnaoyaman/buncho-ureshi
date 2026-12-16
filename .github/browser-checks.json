@@ -1,18 +1,11 @@
 {
-  "base": "4a9a241bd79b0349d9e6f37b9cddb286cabbd099",
+  "base": "c057b29cea7c4e488bad0957dd4c229d9387679f",
   "tests": [
     "tests/browser/care-frame.spec.js",
-    "tests/browser/return-family.spec.js",
-    "tests/browser/first-care-guide.spec.js",
-    "tests/browser/preservation-box.spec.js",
-    "tests/browser/garden-bookmarks.spec.js",
-    "tests/browser/garden-about-booklet.spec.js",
-    "tests/browser/garden-raptors.spec.js",
     "tests/browser/consultation-letter.spec.js",
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/analytics.spec.js",
     "tests/browser/save-protection.spec.js",
-    "tests/browser/gacha-machines.spec.js"
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/return-family.spec.js"
   ],
-  "reason": "スマホ初回画面とタッチ、なでた後の足元、見送り、再会、留守後の家族、庭の観察と自動避難、保管箱の照合と保存失敗、利用状況の計測を停止した後の送信、台と請求額の表示をChromeとWebKitで確認。家族写真と確定時の最安料金はNodeの追加試験でも検査。"
+  "reason": "前回の300件中、未通過の5件を含む2ファイルを全件再検査。保存警告とお迎えの相談が重ならず再試行できること、2羽でのお引越しの説明、縦向きのPixel 7・iPhone 13相当のタップ、保存失敗、再訪時の表示とお世話への影響を確認。庭・抽選・計測等の前回通過部分の動作は今回変更なし。"
 }

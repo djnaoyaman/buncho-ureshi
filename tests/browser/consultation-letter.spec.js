@@ -94,7 +94,7 @@ for(const size of SIZES)for(const kind of ['adoption','independence','successor'
 for(const [kind,options] of [['adoption',{long:true}],['independence',{pair:true,long:true}],['successor',{returning:true,long:true}]])test(`consultation A ${kind} long names, paired identity or same-bird return`,async({page},info)=>{
  const f=consultationFixture(kind,options);await start(page,f,SIZES[0]);const c=controls(page,f),before=await record(page);await open(c);await structure(page,f,c);
  if(kind==='successor')await expect(c.dialog).toContainText('同じ文鳥が、おうちに帰ってきます。');
- if(kind==='independence'){await expect(c.dialog).toContainText('2羽が家族の枠');expect(f.ids).toEqual(['b3','b4']);}
+ if(kind==='independence'){await expect(c.dialog).toContainText('2羽が別のおうちでくらします。その分、新しい家族をむかえられるようになります。');await expect(c.dialog).toContainText('親子のつながり・カップルの相手・日記・持ち物は消えません。');expect(f.ids).toEqual(['b3','b4']);}
  await capture(page,info,'long-name-upper',c.dialog.locator('h2'));await info.attach('full-portraits',{body:await c.dialog.locator('.game-consultation-portrait').screenshot(),contentType:'image/png'});await capture(page,info,'long-name-bottom',c.accept);
  await commit(page,f,c,before,kind==='adoption'?'later':'accept');
 });
@@ -103,6 +103,14 @@ for(const kind of ['adoption','independence','successor'])test(`consultation A $
  await page.evaluate(()=>{window.__originalConsultPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw new DOMException('Consultation persistence test','QuotaExceededError');};});
  await c.accept.click();await expect(c.dialog.locator('[role=status]')).not.toBeEmpty();for(const b of await c.dialog.locator('button').all())await expect(b).toBeEnabled();
  expect(await record(page)).toEqual(before);await page.evaluate(()=>{IDBObjectStore.prototype.put=window.__originalConsultPut;});await c.cancel.click();await expect(c.dialog).not.toBeVisible();expect(await record(page)).toEqual(before);
+ if(kind==='adoption'){
+  const strip=page.locator('.game-main > .game-save-strip');
+  await expect(strip).toContainText('空き容量が足りません');
+  await expect(strip.locator('[data-game-action=save-download]')).toBeVisible();
+  await expect(c.ask).toBeInViewport();
+  const a=await c.ask.boundingBox(),b=await strip.boundingBox();
+  expect(a.y+a.height<=b.y||b.y+b.height<=a.y).toBe(true);
+ }
  await open(c);await commit(page,f,c,before);
 });
 for(const kind of ['independence','successor'])test(`consultation A ${kind} detached stale consent cannot commit after peer update`,async({page,context})=>{

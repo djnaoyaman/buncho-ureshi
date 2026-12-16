@@ -2516,3 +2516,15 @@ body[data-world="buncho"] .game-app .game-save-strip[data-save-state=recovered]{
 }
 body[data-world="buncho"] .game-app .game-save-strip [data-save-result]{grid-column:1/-1;font-weight:400;}
 
+
+/* The save strip must not cover a pending invitation when a dialog closes. */
+body[data-world="buncho"] .game-app .game-main>.game-save-strip {
+ position:absolute;left:0;right:0;bottom:clamp(74px,19dvh,136px);
+ width:min(460px,calc(100% - 16px));margin:0 auto;
+}
+body[data-world="buncho"] .game-app .game-main>.game-save-strip~.game-adoption-invitation {
+ z-index:65;
+}
+@media(max-height:440px){
+ body[data-world="buncho"] .game-app .game-main>.game-save-strip {bottom:6px;max-height:32dvh;}
+}
