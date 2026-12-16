@@ -4,12 +4,18 @@ import {terrainFor,inside} from '../../src/garden-terrain-plan.js';
 import {actorTerrainFor} from '../../src/data/garden-actor-terrain.js';
 import {trailTerrainFor} from '../../src/data/garden-trail-terrain.js';
 const ids=['java-rice','bird-diamond-firetail','bird-zebra-finch','kazaguruma'];
-const expectedMotion=(id,legacy,{survey=false}={})=>trailTerrainFor(id)
- ?['data-actor-motion',survey?'trail-active':/^trail-(active|held|standing)$/]
- :actorTerrainFor(id)?['data-actor-motion','active']:['data-terrain-motion',legacy];
+// Since #278 (ff05b8f9) the seven former trails use the surveyed Type I
+// ground instead. The legacy trail data remains for history and its own
+// model tests, not the active browser presentation.
+const usesTrail=id=>!actorTerrainFor(id)&&!!trailTerrainFor(id);
+const surfaceFor=id=>actorTerrainFor(id)?.surface||trailTerrainFor(id)?.surface||terrainFor(id).surfaces[terrainFor(id).primary];
+const expectedMotion=(id,legacy,{survey=false}={})=>actorTerrainFor(id)
+ ?['data-actor-motion','active']
+ :usesTrail(id)?['data-actor-motion',survey?'trail-active':/^trail-(active|held|standing)$/]:['data-terrain-motion',legacy];
 async function expectGardenPresentation(page,id,legacy,options){
  const stage=page.locator('.finch-garden-stage');
- if(trailTerrainFor(id))await expect(stage).toHaveAttribute('data-garden-trail','true');
+ if(usesTrail(id))await expect(stage).toHaveAttribute('data-garden-trail','true');
+ else if(actorTerrainFor(id))await expect(stage).not.toHaveAttribute('data-garden-trail','true');
  await expect(stage).toHaveAttribute(...expectedMotion(id,legacy,options));
 }
 // Model feet are checked in floating point before rendering. Reading a
@@ -25,7 +31,7 @@ function insidePaintedFoot(b,polygon){
    if((dx||dy)&&inside([x+dx,y+dy],polygon))return true;
  return false;
 }
-function verifyTrailRoster(sample,before,id){
+function verifyGroundRoster(sample,before,id){
  expect(sample).toHaveLength(before.length);
  expect(sample.map(b=>b.id)).toEqual(before.map(b=>b.id));
  expect(new Set(sample.map(b=>b.id)).size).toBe(before.length);
@@ -35,7 +41,7 @@ function verifyTrailRoster(sample,before,id){
   expect(b.width+0.01).toBeGreaterThanOrEqual(44);
   expect(b.height+0.01).toBeGreaterThanOrEqual(44);
   expect(b.filter).toBe('none');
-  expect(insidePaintedFoot(b,trailTerrainFor(id).surface),JSON.stringify(b)).toBe(true);
+  expect(insidePaintedFoot(b,surfaceFor(id)),JSON.stringify(b)).toBe(true);
  }
 }
 
@@ -72,7 +78,7 @@ for(const id of ids)for(const width of [320,375,390,402,430])test(`surveyed moti
   for(const b of await measureReady(page)){
    expect(b.motion).toBe(expectedMotion(id,'grounded',{survey:true})[1]);expect(b.hit,JSON.stringify(b)).toBe(true);expect(b.filter).toBe('none');expect(b.src).toBe(before[0].src);
    expect(Math.round(b.width*1000)/1000).toBeGreaterThanOrEqual(44);
-   expect(inside(b.point,trailTerrainFor(id)?.surface||actorTerrainFor(id)?.surface||terrainFor(id).surfaces[terrainFor(id).primary])).toBe(true);
+   expect(inside(b.point,surfaceFor(id)),JSON.stringify(b)).toBe(true);
    positions.add(b.point.join(','));
   }
  }
@@ -97,10 +103,10 @@ for(const id of ids)for(const density of [false,'dense'])test(`safe roster ${id}
  const checkCssRoundtrip=id==='bird-zebra-finch'&&density==='dense';
  const before=await measure(page,checkCssRoundtrip);expect(before).toHaveLength(density?8:5);
  if(trailTerrainFor(id)){
-  verifyTrailRoster(before,before,id);
+  verifyGroundRoster(before,before,id);
   for(let elapsed=0;elapsed<30000;elapsed+=1500){
    await page.clock.runFor(1500);
-   verifyTrailRoster(await measureReady(page,checkCssRoundtrip),before,id);
+   verifyGroundRoster(await measureReady(page,checkCssRoundtrip),before,id);
   }
   expect(await page.locator('[data-actor-state]').count()).toBe(before.length);
  }else{
@@ -113,10 +119,10 @@ for(const id of ids)for(const density of [false,'dense'])test(`safe roster ${id}
 });
 for(const id of ids)test(`ground holds and resumes ${id}`,async({page},info)=>{
  await setup(page,id,390,true,true);
- await setReducedMotion(page,true,{checkProduct:id==='java-rice'});
+ await setReducedMotion(page,true,{checkProduct:!!actorTerrainFor(id)});
  await page.clock.runFor(1000);
  const held=await measure(page);await page.clock.runFor(7000);expect(await measure(page)).toEqual(held);
- await setReducedMotion(page,false,{checkProduct:id==='java-rice'});
+ await setReducedMotion(page,false,{checkProduct:!!actorTerrainFor(id)});
  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
  const hidden=await measure(page);await page.clock.runFor(6000);expect(await measure(page)).toEqual(hidden);
  await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});

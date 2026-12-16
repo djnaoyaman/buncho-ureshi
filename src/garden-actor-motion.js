@@ -141,6 +141,7 @@ export function createGardenActorMotion(root){
  const samePoint=(a,b)=>a?.length===2&&b?.length===2&&a.every((x,i)=>Math.abs(x-b[i])<1e-8);
  let trailRuntime=null,nextTrail=0,trailRetry=false,trailMeasurement=null,trailPads=[];
  const bindings=new Map(),routeCache=new WeakMap();let model=null,key='',canonicalRetryKey=null,pinnedTrail=null,geometryKey='',rosterKey='',footholds=[],layoutWidth=64,standingOnly=false,geometry=null,terrain=null,overlayStyle=null,rejected=null,paintedWideCrop=null;
+ let gatheringPocketLayout=null,gatheringPockets=[];
  const routeSamples=a=>{
   let samples=routeCache.get(a.route);
   if(!samples){samples=model.sampleRoute(a);routeCache.set(a.route,samples);}
@@ -166,13 +167,19 @@ export function createGardenActorMotion(root){
   return r.left-pad>=c.left+2&&r.right+pad<=c.right-2&&artTop>=c.top+2&&r.bottom+20<=c.bottom-2
    &&!geometry.obstacles.some(o=>overlap({...r,left:r.left-pad,right:r.right+pad,bottom:r.bottom+20},o));
  }
+ // For the two beginner gathering gardens, preserve the established full
+ // touch-box separation on common portrait phones, too. The existing 44px
+ // fallback may be used; do not hide birds, enlarge the terrain, or change
+ // contact rules for the other gardens or dense gatherings.
+ function fullTouchClearance(){
+  const width=geometry.clip.right-geometry.clip.left;
+  return geometry.actorCount<=6&&(width<=340||
+   (width<=430&&geometry.portrait&&['komorebi','mizukagami'].includes(geometry.gardenId)));
+ }
  // Footprint ownership is separate from image overlap. Keep an exposed central
- // tap area; full art rectangles may overlap across depth layers.
+ // tap area; full art rectangles may overlap across other depth layers.
  function separated(p,q,width,height){
-  // On 320px-class phones with a small group, keep each complete native
-  // touch rectangle clear of its neighbors. Allow the existing 44px layout
-  // fallback rather than losing a bird behind a larger foreground button.
-  const sparseSmall=geometry.actorCount<=6&&geometry.clip.right-geometry.clip.left<=340;
+  const sparseSmall=fullTouchClearance();
   return Math.abs((p[0]-q[0])*geometry.plane.width)>=(sparseSmall?width+1:width*.76)||Math.abs((p[1]-q[1])*geometry.plane.height)>=(sparseSmall?height+1:height*.64);
  }
  function safeRoute(actor,node,kind,actors){
@@ -261,7 +268,7 @@ export function createGardenActorMotion(root){
   const ids=new Set(definitions.map(d=>d.id));
   const nextRosterKey=[...ids].sort().join('|'),populationChanged=nextRosterKey!==rosterKey;
   const p=rect(plane),s=rect(slide),r=rect(stage),win=root.ownerDocument.defaultView;
-  geometry={actorCount:definitions.length,plane:p,clip:{left:Math.max(0,s.left,r.left),right:Math.min(win.innerWidth,s.right,r.right),top:Math.max(0,s.top,r.top),bottom:Math.min(win.innerHeight,s.bottom,r.bottom)},
+  geometry={gardenId:stage.dataset.gardenId,portrait:win.innerHeight>=win.innerWidth,actorCount:definitions.length,plane:p,clip:{left:Math.max(0,s.left,r.left),right:Math.min(win.innerWidth,s.right,r.right),top:Math.max(0,s.top,r.top),bottom:Math.min(win.innerHeight,s.bottom,r.bottom)},
    obstacles:[...root.querySelectorAll('.finch-garden > header,.finch-garden-selector-wrap,.garden-jog-cylinder > button[data-jog-center],.finch-garden-dock,.finch-garden-family,.finch-garden > details > summary,.leaf-gift > summary')].map(rect)};
   if(trailRuntime){
    // Controls outside the encounter root and expanded dock panels can sit
@@ -381,7 +388,7 @@ export function createGardenActorMotion(root){
     const width=44,height=width*1000/850,capacity=definitions.length;
     // Compact standing-only recovery: Project a few staggered screen grids
     // onto this surveyed surface; never grow the polygon to manufacture room.
-    const sparseSmall=geometry.actorCount<=6&&geometry.clip.right-geometry.clip.left<=340;
+    const sparseSmall=fullTouchClearance();
     const dx=Math.ceil(width*(sparseSmall?1:.76))+2,dy=Math.ceil(height*(sparseSmall?1:.64))+2,c=geometry.clip;
     const vertices=actorSupports(terrain).flatMap(s=>s.surface);
     const minX=Math.max(c.left, p.left+Math.min(...vertices.map(n=>n[0]))*p.width);
@@ -826,8 +833,15 @@ export function createGardenActorMotion(root){
    const seat=held.seats.get(a.id);
    return !!seat&&seat.node===bindings.get(a.id)?.node&&seat.site===a.node&&seat.p===a.p;
   };
+  const gatheringStrict=!trailRuntime&&fullTouchClearance()&&['komorebi','mizukagami'].includes(geometry.gardenId);
+  const gatheringSeparated=()=>{
+   if(!gatheringStrict)return true;
+   const actors=[...model.actors.values()];
+   return actors.every((a,i)=>actors.slice(i+1).every(b=>separated(
+    [a.p[0],a.p[1]-a.height],[b.p[0],b.p[1]-b.height],layoutWidth,layoutWidth*1000/850)));
+  };
   const fitsNow=()=>model.actors.size===roster.length&&[...model.actors.values()].every(a=>
-   heldIdleFits(a)||pointFits(a,a.p,a.height));
+   heldIdleFits(a)||pointFits(a,a.p,a.height))&&gatheringSeparated();
   // Do not preserve a partially applicable flight generation. The selected
   // footholds are already pairwise-separated. In this fallback standing
   // positions cannot depend on old airborne reservations.
@@ -1018,6 +1032,25 @@ export function createGardenActorMotion(root){
        {minDistance:7.99,maxDistance:36.01,pocket:true,paintable:routeFits});
       trailRetry=!started&&!trailRetry;nextTrail=elapsed+(started&&!started.ingress&&started.action!=='wait'?9000:1600);
      }
+    }else if(gatheringStrict&&footholds.length===roster.length){
+     // Five valid seats can be fully occupied despite real small free
+     // corridors beside them. Offer only short, measured local destinations;
+     // the existing route admission checks every actual hop against all peers.
+     if(gatheringPocketLayout!==footholds){
+      gatheringPocketLayout=footholds;gatheringPockets=[];
+      const width=layoutWidth,height=width*1000/850;
+      for(const seat of footholds){
+       let count=0;
+       for(const [dx,dy]of [[0,-12],[0,12],[12,0],[-12,0],[0,-18],[0,18],[18,0],[-18,0],[12,12],[-12,12],[12,-12],[-12,-12]]){
+        const q=[seat.p[0]+dx/p.width,seat.p[1]+dy/p.height];
+        if(!safePoint(q,width,height)||!footholds.every(n=>n===seat||separated(q,n.p,width,height)))continue;
+        gatheringPockets.push({id:'gathering-pocket:'+q.join(':'),p:q});
+        if(++count===2)break;
+       }
+      }
+     }
+     model.advance(elapsed,[...footholds,...gatheringPockets],{...environment,safe:(a,n,kind,actors)=>
+      (!n.id.startsWith('gathering-pocket:')||(kind==='hop'&&Math.hypot((a.p[0]-n.p[0])*p.width,(a.p[1]-n.p[1])*p.height)<=28))&&safeRoute(a,n,kind,actors)});
     }else model.advance(elapsed,footholds,environment);
    }else model.clearReactions();
   }

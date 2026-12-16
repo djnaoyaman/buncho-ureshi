@@ -11,7 +11,14 @@ for(const id of gardens)for(const width of [375,402])test(`individual actors ${i
  const samples=[];for(let i=0;i<15;i++){
   await page.clock.runFor(500);
   const s=await snapshotGarden(page);samples.push(s);
-  for(const b of s.birds){expect(b.rect.width).toBeGreaterThanOrEqual(44);expect(b.centerInViewport,JSON.stringify(b)).toBe(true);expect(b.hit,JSON.stringify(b)).toBe(true);}
+  for(const b of s.birds){
+   // A native 44px button translated by a fractional coordinate can report
+   // 43.99999237060547px. Require the exact authored width in that case as
+   // well as the transformed hit and viewport; no actual smaller target passes.
+   expect(b.rect.width,JSON.stringify(b)).toBeGreaterThanOrEqual(44-0.0001);
+   if(b.rect.width<44)expect(b.actorStyle).toMatch(/(?:^|;)\s*width:\s*44px(?:;|$)/);
+   expect(b.centerInViewport,JSON.stringify(b)).toBe(true);expect(b.hit,JSON.stringify(b)).toBe(true);
+  }
  }
  await info.attach('atomic-hit-samples',{body:JSON.stringify(samples),contentType:'application/json'});
  await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-actor-motion','active');

@@ -42,13 +42,18 @@ test('restoration shell rejects another source SHA and a modified sealed tar',t=
  assert.equal(run('abc'),0);assert.notEqual(run('different'),0);writeFileSync(join(dir,'.verified-build/dist.tar'),'corrupt');assert.notEqual(run('abc'),0);
 });
 
-test('the two reviewed matrix lanes each retain the exact selected tests and their distinct evidence',()=>{
+test('the reviewed matrix lanes retain all exact planned tests, actual report counts and distinct evidence',()=>{
  const s=readFileSync('.github/workflows/pages.yml','utf8'),focused=s.split('  focused_browser:\n')[1].split('  browser:\n')[0];
- assert.match(focused,/fail-fast: false\n      matrix:\n        project: \[chrome, webkit\]/);
+ assert.match(focused,/fail-fast: false\n      matrix: \$\{\{ fromJSON\(needs.build.outputs.browser_matrix\) \}\}/);
+ assert.match(s,/browser_matrix: \$\{\{ steps.browser_matrix.outputs.matrix \}\}/);
+ assert.match(s,/run: node scripts\/run-reviewed-browsers.mjs --plan/);
  assert.match(focused,/BROWSER_PROJECT: \$\{\{ matrix.project \}\}/);
+ assert.match(focused,/BROWSER_SHARD: \$\{\{ matrix.shard \}\}/);
+ assert.match(focused,/BROWSER_EXPECTED_CASES: \$\{\{ matrix.cases \}\}/);
+ assert.match(focused,/BROWSER_EXPECTED_FINGERPRINT: \$\{\{ matrix.fingerprint \}\}/);
  assert.match(focused,/BROWSER_TESTS_JSON: \$\{\{ needs.build.outputs.browser_tests \}\}/);
  assert.match(focused,/run: node scripts\/run-reviewed-browsers.mjs/);
- assert.match(focused,/name: browser-evidence-focused-\$\{\{ matrix.project \}\}-\$\{\{ github.sha \}\}/);
+ assert.match(focused,/name: browser-evidence-focused-\$\{\{ matrix.project \}\}-\$\{\{ matrix.lane \}\}-\$\{\{ github.sha \}\}/);
  assert.match(s,/FOCUSED_RESULT: \$\{\{ needs.focused_browser.result \}\}/);
  assert.match(s,/test "\$FOCUSED_RESULT" = success/);
 });

@@ -20,6 +20,7 @@ jobs:
       verify_live: ${{ steps.live_scope.outputs.enabled }}
       browser_tests: ${{ steps.browser_scope.outputs.tests }}
       browser_reason: ${{ steps.browser_scope.outputs.reason }}
+      browser_matrix: ${{ steps.browser_matrix.outputs.matrix }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +41,11 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+      - name: Verify that all selected browser tests partition exactly
+        id: browser_matrix
+        env:
+          BROWSER_TESTS_JSON: ${{ steps.browser_scope.outputs.tests }}
+        run: node scripts/run-reviewed-browsers.mjs --plan
       - name: Seal the tested build with its source identity
         run: |
           mkdir .verified-build
@@ -55,13 +61,12 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   focused_browser:
-    name: reviewed-chrome-and-webkit (${{ matrix.project }})
+    name: reviewed-chrome-and-webkit (${{ matrix.project }}, ${{ matrix.lane }})
     needs: build
     if: needs.build.outputs.browser_tests != '[]'
     strategy:
       fail-fast: false
-      matrix:
-        project: [chrome, webkit]
+      matrix: ${{ fromJSON(needs.build.outputs.browser_matrix) }}
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -114,13 +119,16 @@ jobs:
       - name: Run the selected checks on Chrome and Safari-compatible WebKit
         env:
           BROWSER_PROJECT: ${{ matrix.project }}
+          BROWSER_SHARD: ${{ matrix.shard }}
+          BROWSER_EXPECTED_CASES: ${{ matrix.cases }}
+          BROWSER_EXPECTED_FINGERPRINT: ${{ matrix.fingerprint }}
           BROWSER_TESTS_JSON: ${{ needs.build.outputs.browser_tests }}
           BROWSER_REASON: ${{ needs.build.outputs.browser_reason }}
         run: node scripts/run-reviewed-browsers.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-evidence-focused-${{ matrix.project }}-${{ github.sha }}
+          name: browser-evidence-focused-${{ matrix.project }}-${{ matrix.lane }}-${{ github.sha }}
           path: |
             focused-test-results/
             playwright-report/

@@ -1,0 +1,10 @@
+{
+  "baseCommit": "01cdba3acb248606144fe10529dfccd6bfddca8a",
+  "purpose": "Keep complete native touch rectangles separated on portrait phones in komorebi and mizukagami, while admitting real short hops through the existing measured route safety. Presentation only; no saves, world clock, game RNG or identities touched.",
+  "changedSource": {
+    "src/garden-actor-motion.js": {
+      "before": "62455bf1429bf19d5c8d0babdee5f4fa6b2ba9559731f62a2b47d186ed484132",
+      "after": "40ac0ee3e10a73c638ac483fdb74754714a0cf4d799469ada34d569e0b883495"
+    }
+  }
+}

@@ -440,17 +440,81 @@ test('rapid navigation and Back clean up a pending async game mount without orph
     await page.locator('.desktop-nav [data-nav="game/"]').click();
     // Real browser Back immediately abandons the game route, including a mount
     // that may still be awaiting IndexedDB; no hidden background link is forced.
-    await page.goBack();
+    // The game and site are separate documents. WebKit can cancel the old
+    // document's load event during native history navigation; require the
+    // actual history entries to commit, then check the real destination DOM.
+    await expect(page).toHaveURL(/\/game\/$/);
+    await page.goBack({waitUntil:'commit'});
+    await expect(page).toHaveURL(/\/encyclopedia\/$/);
+    await expect(page.locator('.desktop-nav [data-nav="game/"]')).toBeVisible();
     await expect(page.locator('#game-root')).toHaveCount(0);
     await expect.poll(async () => page.evaluate(() => [...window.__gameTestIntervals.values()].filter(delay => delay === 3000).length)).toBe(0);
   }
-  await page.goForward();
+  await page.goForward({waitUntil:'commit'});
+  await expect(page).toHaveURL(/\/game\/$/);
   await expect(page.locator('#game-root .game-app')).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
   await expect.poll(async () => page.evaluate(() => [...window.__gameTestIntervals.values()].filter(delay => delay === 3000).length)).toBe(1);
   await page.locator('.game-world-exit').click();
+  await expect(page).toHaveURL(/\/encyclopedia\/$/);
+  await expect(page.locator('#game-root')).toHaveCount(0);
   await expect.poll(async () => page.evaluate(() => [...window.__gameTestIntervals.values()].filter(delay => delay === 3000).length)).toBe(0);
   expect(errors).toEqual([]);
+});
+
+
+test('controlled native Back while real IndexedDB game open is pending, then Forward',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{
+  window.__gameTestIntervals=new Map();
+  const set=window.setInterval.bind(window),clear=window.clearInterval.bind(window);
+  window.setInterval=(fn,delay,...args)=>{const id=set(fn,delay,...args);window.__gameTestIntervals.set(id,delay);return id;};
+  window.clearInterval=id=>{window.__gameTestIntervals.delete(id);return clear(id);};
+  if(!location.pathname.endsWith('/game/')||sessionStorage.getItem('qa-hold-game-open')!=='yes')return;
+  const original=indexedDB.open.bind(indexedDB);
+  indexedDB.open=(name,...args)=>{
+   const req=original(name,...args);
+   if(name!=='buncho-ureshi-garden-v1')return req;
+   Object.defineProperty(req,'onsuccess',{configurable:true,set(fn){
+    req.addEventListener('success',ev=>{
+     if(sessionStorage.getItem('qa-hold-game-open')!=='yes'){fn.call(req,ev);return;}
+     window.__gameOpenPending=true;
+     const release=()=>{if(!window.__gameOpenPending)return;window.__gameOpenPending=false;fn.call(req,ev);};
+     window.addEventListener('pageshow',()=>{if(sessionStorage.getItem('qa-hold-game-open')!=='yes')release();});
+    },{once:true});
+   }});
+   return req;
+  };
+ });
+ const activePolls=()=>page.evaluate(()=>[...window.__gameTestIntervals.values()].filter(delay=>delay===3000).length);
+ await page.goto('encyclopedia/');
+ await expect(page.locator('.desktop-nav [data-nav="game/"]')).toBeVisible();
+ for(let i=0;i<4;i++){
+  await page.evaluate(()=>sessionStorage.setItem('qa-hold-game-open','yes'));
+  await page.locator('.desktop-nav [data-nav="game/"]').click();
+  await expect(page).toHaveURL(/\/game\/$/);
+  await expect(page.locator('.game-loading')).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>window.__gameOpenPending===true)).toBe(true);
+  await expect.poll(activePolls).toBe(0);
+  // Native Back is deliberately issued only after the real pending mount has
+  // been witnessed, rather than before the cross-document navigation commits.
+  await page.goBack({waitUntil:'commit'});
+  await expect(page).toHaveURL(/\/encyclopedia\/$/);
+  await expect(page.locator('.desktop-nav [data-nav="game/"]')).toBeVisible();
+  await expect(page.locator('#game-root')).toHaveCount(0);
+  await expect.poll(activePolls).toBe(0);
+ }
+ await page.evaluate(()=>sessionStorage.removeItem('qa-hold-game-open'));
+ await page.goForward({waitUntil:'commit'});
+ await expect(page).toHaveURL(/\/game\/$/);
+ await expect(page.locator('#game-root .game-app')).toBeVisible();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await expect.poll(activePolls).toBe(1);
+ await page.locator('.game-world-exit').click();
+ await expect(page).toHaveURL(/\/encyclopedia\/$/);
+ await expect(page.locator('#game-root')).toHaveCount(0);
+ await expect.poll(activePolls).toBe(0);
+ expect(errors).toEqual([]);
 });
 
 

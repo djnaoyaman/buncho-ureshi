@@ -5,7 +5,18 @@ const targets=['garden','outdoors','friends'];
 const names=['おうちへ','おにわへ遊びに行く','友だちのおうちへ'];
 async function snapshot(page){return page.evaluate(async()=>{const {openGameStore}=await import(new URL('src/game-store.js',document.baseURI));const s=await openGameStore();try{return JSON.parse(await s.exportSnapshot());}finally{s.close();}});}
 async function seed(page){await page.goto('credits/');await page.evaluate(async now=>{const base=new URL('.',document.baseURI);const [{createWorld},{openGameStore}]=await Promise.all([import(new URL('src/engine.js',base)),import(new URL('src/game-store.js',base))]);const w=createWorld(now);w.settings.motion=false;const s=await openGameStore();await s.transact(()=>w);s.close();localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.analytics.disabled','1');},now);}
-async function closePanel(page){if(await page.locator('.game-panel-overlay').isVisible())await page.locator('[data-game-close-panel]').click();}
+async function closePanel(page){
+ const overlay=page.locator('.game-panel-overlay');
+ if(await overlay.isVisible()){
+  await page.locator('[data-game-close-panel]').click();
+  // Returning from the garden commits a native save transaction before the
+  // main scene stops being inert. Wait for the real completion, not a delay
+  // or a retry of a failed keyboard assertion.
+  await expect(overlay).not.toBeVisible();
+  await expect(page.locator('.game-app')).toHaveAttribute('data-panel','garden');
+  await expect.poll(()=>page.locator('.game-main').evaluate(e=>e.inert)).toBe(false);
+ }
+}
 async function geometry(page){return page.locator(nav+' button').evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),s=getComputedStyle(b);return {x:r.x,y:r.y,w:r.width,h:r.height,label:b.getAttribute('aria-label'),pressed:b.getAttribute('aria-pressed'),underline:s.textDecorationLine,offset:s.textUnderlineOffset,color:s.color};}));}
 for(const width of [320,375,390,430])test(`small-world actual navigation, baseline geometry and saved state ${width}px`,async({page,browser,baseURL},info)=>{
  const cleanState=await page.context().storageState();

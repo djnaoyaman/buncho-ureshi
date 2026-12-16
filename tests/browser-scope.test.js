@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {reviewedBrowserArgs} from '../scripts/run-reviewed-browsers.mjs';
+import {reviewedBrowserArgs,planReviewedBrowserMatrix,requireCompletedShard} from '../scripts/run-reviewed-browsers.mjs';
 import {selectBrowserChecks,browserComparisonBase} from '../scripts/browser-scope.mjs';
 const base='abc',path='tests/browser/game.spec.js',review={base,tests:[path],reason:'保存と画面の連携が変わるため対象ケースだけ確認'};
 test('docs and CI-only changes do not start unrelated browsers',()=>assert.deepEqual(selectBrowserChecks({changed:['docs/plan.md','.github/workflows/pages.yml'],base,review}).tests,[]));
@@ -44,4 +44,51 @@ test('two independent browser lanes cover the exact same selected files without 
  for(const project of ['chrome','webkit'])assert.deepEqual(reviewedBrowserArgs(files,project,has),[...common,'--project='+project,...opts]);
  for(const project of ['chromium','firefox','chrome --grep smoke'])assert.throws(()=>reviewedBrowserArgs(files,project,has));
  assert.throws(()=>reviewedBrowserArgs([path,path],'chrome',has));
+});
+
+test('a reviewed shard cannot inject flags, omit its engine or leave the allowed range',()=>{
+ const files=[path],has=p=>files.includes(p);
+ assert.deepEqual(reviewedBrowserArgs(files,'chrome',has,'1/1'),reviewedBrowserArgs(files,'chrome',has));
+ assert.deepEqual(reviewedBrowserArgs(files,'webkit',has,'3/4').slice(-2),['--fully-parallel','--shard=3/4']);
+ for(const shard of ['0/1','5/4','1/5','2/1','1/2 --grep x','01/02'])assert.throws(()=>reviewedBrowserArgs(files,'chrome',has,shard));
+ assert.throws(()=>reviewedBrowserArgs(files,'',has,'1/2'));
+});
+test('browser matrix plans exact ID unions for both engines, rejects duplicate and missing cases',()=>{
+ const files=[path],make=project=>Array.from({length:411},(_,i)=>project+'-'+i);
+ const list=(f,project,shard)=>{assert.deepEqual(f,files);const ids=make(project);if(!shard)return ids;const [n,d]=shard.split('/').map(Number);return ids.filter((_,i)=>i%d===n-1);};
+ const out=planReviewedBrowserMatrix(files,list);
+ assert.equal(out.include.length,8);
+ for(const project of ['chrome','webkit']){
+  const lanes=out.include.filter(p=>p.project===project);
+  assert.deepEqual(lanes.map(p=>p.shard),['1/4','2/4','3/4','4/4']);
+  assert.equal(lanes.reduce((n,p)=>n+p.cases,0),411);
+  assert.ok(lanes.every(p=>/^[0-9a-f]{64}$/.test(p.fingerprint)));
+ }
+ for(const abnormal of ['duplicate','missing','empty','substitute']){
+  assert.throws(()=>planReviewedBrowserMatrix(files,(f,p,shard)=>{
+   const ids=list(f,p,shard);
+   if(shard!=='2/4')return ids;
+   if(abnormal==='duplicate')return [...ids,ids[0]];
+   if(abnormal==='missing')return ids.slice(1);
+   if(abnormal==='empty')return [];
+   return ['unrelated',...ids.slice(1)];
+  }));
+ }
+ assert.deepEqual(planReviewedBrowserMatrix([],()=>{throw Error('no list for empty review')}),{include:[]});
+ assert.equal(planReviewedBrowserMatrix(files,(_,project)=>[project+'-only']).include.length,2);
+});
+test('actual shard must pass all planned IDs; skips, unexpected, flaky, replacement or wrong engine fail closed',()=>{
+ const make=project=>['case1','case2'].map(id=>id+':'+project);
+ const p=planReviewedBrowserMatrix([path],(_,project)=>make(project)).include[0];
+ const report={stats:{expected:2,unexpected:0,flaky:0,skipped:0},suites:[{suites:[{specs:['case1','case2'].map(id=>({id,tests:[{projectName:'chrome',expectedStatus:'passed',status:'expected',results:[{status:'passed',retry:0}]}]}))}]}]};
+ assert.doesNotThrow(()=>requireCompletedShard(report,p.project,p.cases,p.fingerprint));
+ for(const key of ['expected','unexpected','flaky','skipped']){
+  const altered=structuredClone(report);altered.stats[key]=key==='expected'?1:1;
+  assert.throws(()=>requireCompletedShard(altered,p.project,p.cases,p.fingerprint));
+ }
+ for(const type of ['missing','different','wrong-engine','expected-failure','retry','actual-failure']){
+  const altered=structuredClone(report),specs=altered.suites[0].suites[0].specs;
+  if(type==='missing')specs.pop();else if(type==='different')specs[0].id='case3';else if(type==='wrong-engine')specs[0].tests[0].projectName='webkit';else if(type==='expected-failure')specs[0].tests[0].expectedStatus='failed';else if(type==='retry')specs[0].tests[0].results[0].retry=1;else specs[0].tests[0].results[0].status='failed';
+  assert.throws(()=>requireCompletedShard(altered,p.project,p.cases,p.fingerprint));
+ }
 });
