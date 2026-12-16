@@ -251,34 +251,38 @@ test('a resumed guide with two named birds never blocks room navigation on a nar
  expect(await saveWorld(page)).toEqual(before);
 });
 
-test.describe('short touch desktop preview',()=>{
+test.describe('short desktop preview',()=>{
  // A landscape phone is intentionally blocked by the real device policy.
- // Exercise the compact fallback after the explicit desktop continue choice,
- // using native touch events rather than bypassing the orientation dialog.
+ // Exercise the compact fallback after the explicit desktop continue choice.
+ // Chromium desktop supports touch emulation; desktop WebKit exposes no
+ // touch points even with hasTouch. Use its native desktop pointer here.
+ // Both engines independently exercise real phone taps and rotation below.
  test.use({hasTouch:true,viewport:{width:568,height:320},screen:{width:568,height:320},isMobile:false});
- test('compact guide can reveal care or leave the actual garden route open',async({page})=>{
+ test('compact guide can reveal care or leave the actual garden route open',async({page,browserName})=>{
   await setup(page,568,320);await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('game/');await ready(page);
   await expect(page.locator('body')).toHaveAttribute('data-game-device','other');
   await expect(page.locator('.game-environment-notice')).not.toBeVisible();
-  expect(await page.evaluate(()=>navigator.maxTouchPoints)).toBeGreaterThan(0);
+  const touch=browserName==='chromium';
+  if(touch)expect(await page.evaluate(()=>navigator.maxTouchPoints)).toBeGreaterThan(0);
+  const activate=locator=>touch?locator.tap():locator.click();
   const guide=page.locator('.game-main>.game-first-care'),toggle=page.locator('.game-scene-controls-toggle');
   const before=await saveWorld(page);
-  await toggle.tap();
+  await activate(toggle);
   const compact=guide.locator('.game-first-care-focus');
   await expect(compact).toBeVisible();await expect(compact).toBeInViewport({ratio:1});
   expect((await compact.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  await compact.tap();await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await activate(compact);await expect(toggle).toHaveAttribute('aria-expanded','false');
   await expect(guide.locator('[data-first-care=begin]')).toBeFocused();
-  await guide.locator('[data-first-care=begin]').tap();await guide.locator('[data-first-care=hide]').tap();
+  await activate(guide.locator('[data-first-care=begin]'));await activate(guide.locator('[data-first-care=hide]'));
   expect(await saveWorld(page)).toEqual(before);
   const hiddenState=await state(page);
-  await toggle.tap();await page.locator('.game-main .game-field-nav [data-game-panel=outdoors]').tap();
+  await activate(toggle);await activate(page.locator('.game-main .game-field-nav [data-game-panel=outdoors]'));
   await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-scene-state','ready');
-  await page.locator('[data-game-close-panel]').tap();
+  await activate(page.locator('[data-game-close-panel]'));
   await expect(page.locator('.game-panel-overlay')).not.toBeVisible();
   expect(await state(page)).toEqual(hiddenState);
-  await page.locator('.game-main>.game-first-care-resume').tap();
+  await activate(page.locator('.game-main>.game-first-care-resume'));
   await expect(guide.locator('[data-first-care=meet]')).toBeVisible();
   const after=await saveWorld(page);
   expect(after.worldId).toBe(before.worldId);expect(after.birds.map(b=>[b.id,b.name])).toEqual(before.birds.map(b=>[b.id,b.name]));
