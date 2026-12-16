@@ -1,5 +1,5 @@
 {
-  "base": "4bc9f000867879e7e5838cbd4283b53bf959447e",
+  "base": "d54549890c014af9b6fa9ca916c005542c88fa32",
   "tests": [
     "tests/browser/dock-readable.spec.js",
     "tests/browser/compact-room-controls.spec.js",
@@ -17,7 +17,10 @@
     "tests/browser/home-autonomy.spec.js",
     "tests/browser/garden-social.spec.js",
     "tests/browser/mobile-readable.spec.js",
-    "tests/browser/game-tablet-layout.spec.js"
+    "tests/browser/game-tablet-layout.spec.js",
+    "tests/browser/diary-paper.spec.js",
+    "tests/browser/friendship-movie.spec.js",
+    "tests/browser/garden-showcase.spec.js"
   ],
-  "reason": "直前4bc9fの未公開の部屋・4行先改善を引継ぐ。既存miniature-navigation Node検査が末尾の:has()を禁止するため、同じ既存のroom属性と後続toolbarを~で5箇所選択。値と対象・検査を変えず、直前の17ブラウザ対象を全てChrome/WebKitで再検査する。全保護と配信バイト照合必須。"
+  "reason": "d545の未公開ナビ・部屋を最優先で引継ぐ。WebKit実traceで10000tickの各保存tick確認に大型セーブ全体を毎回ブラウザ通信で取得していたため、同じIndexedDBのtickだけを返し、10回のtick・最終全保存/血縁/ID/RNG・60秒・最後の通常設定入り等は維持。実際の日記入口も12枚の節目や5種の補助記録より前に置き、320/390px初画面、32pxの文字拡大・44px以上、既存の全件/日付/名前/段階/記念カード・フォーカス・スクロール・全セーブと実庭遷移を検査。未公開の17specを全て引き継ぎ、従来の日記証跡、記念映像・庭発表を追加し、Chrome/WebKit全対象・全Node・全保護・公開バイト照合を必須とする。"
 }

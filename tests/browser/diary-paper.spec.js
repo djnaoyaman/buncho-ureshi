@@ -57,7 +57,15 @@ async function fits(page){
 async function content(page,w){
  const {all,important}=expectedDiary(w);
  await expect(page.locator('.diary-paper-pages > .diary-paper-entry')).toHaveCount(important.length);
- await expect(page.locator('.diary-paper-all > .diary-paper-entry')).toHaveCount(all.length);
+ const full=page.locator(FULL),fullSummary=page.locator(`${FULL} > summary`);
+ const rows=page.locator('.diary-paper-all > .diary-paper-entry');
+ // Each fresh visit starts closed. The archive is immediately reachable and
+ // every original row is checked after the real native disclosure opens.
+ await expect(full).not.toHaveAttribute('open','');
+ await expect(rows).toHaveCount(0);
+ await expect(full.locator('[data-diary-deferred]')).toHaveCount(1);
+ await fullSummary.click();await expect(full).toHaveAttribute('open','');
+ await expect(rows).toHaveCount(all.length);
  // Batch reading keeps 240 exact entry checks cheap in both Chrome and WebKit.
  for(const [scope,events,selector] of [['milestone',important,'.diary-paper-pages'],['all',all,'.diary-paper-all']]){
   const actual=await page.locator(`${selector} > .diary-paper-entry`).evaluateAll(rows=>rows.map(row=>({
@@ -68,6 +76,10 @@ async function content(page,w){
   expect(actual).toEqual(events.map(e=>({key:`diary-${scope}-${e.id}`,text:eventText(w,e),at:new Date(e.at).toISOString(),
    date:new Date(e.at).toLocaleString('ja-JP',{timeZone:'UTC'}),card:CARD.has(e.kind)?e.id:null,name:scope==='milestone'?w.birds.find(b=>b.id===e.ids[0]).name:null})));
  }
+ await fullSummary.click();await expect(full).not.toHaveAttribute('open','');
+ await expect(rows).toHaveCount(all.length);
+ // Return to the same initial focus before the original keyboard test.
+ await page.locator('.diary-paper-heading h3').focus();
 }
 for(const size of [{width:320,height:740},{width:390,height:844},{width:844,height:390},{width:1440,height:1000}])test(`diary C actual app, 12 + 240, native disclosure and navigation ${size.width}x${size.height}`,async({page},info)=>{
  const w=diaryFixture(),{important,all}=expectedDiary(w);await start(page,w,size);await openDiary(page);await content(page,w);await fits(page);

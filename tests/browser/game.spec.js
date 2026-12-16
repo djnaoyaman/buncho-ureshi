@@ -37,18 +37,18 @@ async function decodeScene(page) {
 
 // These helpers inspect only this application's own IndexedDB record.
 // Game input, naming, menus, downloads, imports and handoffs remain real UI operations.
-async function readWorld(page) {
-  return page.evaluate(dbName => new Promise((resolve, reject) => {
+async function readWorld(page, {tickOnly=false} = {}) {
+  return page.evaluate(({dbName,tickOnly}) => new Promise((resolve, reject) => {
     const open = indexedDB.open(dbName, 1);
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result, tx = db.transaction('world', 'readonly');
       const get = tx.objectStore('world').get('current');
-      get.onsuccess = () => resolve(get.result);
+      get.onsuccess = () => resolve(tickOnly?get.result?.tick:get.result);
       get.onerror = () => reject(get.error);
       tx.oncomplete = () => db.close();
     };
-  }), DB_NAME);
+  }), {dbName:DB_NAME,tickOnly});
 }
 
 async function seedWorld(page, world, lastUpdated = fixedNow) {
@@ -182,7 +182,10 @@ historyTest('verification control matches autonomous engine generations, bounded
   // Only the explicitly gated QA UI advances time. Each step still runs the actual engine.
   for (let i = 0; i < 10; i++) {
     await page.locator('[data-game-action="qa-step"]').click();
-    await expect.poll(async () => (await readWorld(page)).tick).toBe((i + 1) * 1000);
+    // Read the actual persisted tick without copying the entire growing archive
+    // through the browser protocol on every poll. The full world is still
+    // read and validated once below, with all original lineage/RNG checks.
+    await expect.poll(async () => await readWorld(page,{tickOnly:true})).toBe((i + 1) * 1000);
     if (i < 9) {
       const qaSummary = page.locator('summary').filter({ hasText: '検証用' });
       if (!(await qaSummary.evaluate(el => el.parentElement.open))) await qaSummary.click();

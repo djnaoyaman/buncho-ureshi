@@ -1,0 +1,18 @@
+{
+  "baseCommit": "d54549890c014af9b6fa9ca916c005542c88fa32",
+  "purpose": "Put the existing complete diary disclosure above the garden and movie memories and twelve tall highlights. The original disclosure and all saved content stay intact; no engine, save, clock or RNG changes.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "a1505bb8ea467cf561a3fda244bf9c39916d1b18e5ec2b62aaf3917261825497",
+      "after": "b0b01be2a9cac16d63cd05582bf67051313cc05404d7d5c406b3831137450203"
+    },
+    "src/diary-paper.js": {
+      "before": "e2b521aa702e509b26c51ae46d2d46df11f7187da1dfdb1836eec83c378b786a",
+      "after": "f7d273a6cbbbcf0b1f5ccab01e9212ed7b52b7886455ce9d918773c9c10a0a31"
+    },
+    "src/diary-paper.css": {
+      "before": "6b5f85997af46c983348d3cc78a199f48a740ab33bef42bad81d7c81bbf7586f",
+      "after": "a5f40d546ef7137ff3869f1d24490cd01da0f4f67041fb4e909d925b19509f4a"
+    }
+  }
+}

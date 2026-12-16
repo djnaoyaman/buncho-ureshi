@@ -85,10 +85,11 @@ function diaryRows(world, portrait = () => '') {
 
 /** Every retained entry stays in the native full-diary disclosure, in its
  * original order. The live screen may defer these rows until the child opens
- * it; the default full markup is also useful for static consumers. */
-export function renderDiaryPaper(world, {portrait = () => '', deferFull = false} = {}) {
+ * it; the default full markup is also useful for static consumers.
+ * otherMemories is trusted application-rendered HTML, never saved HTML. */
+export function renderDiaryPaper(world, {portrait = () => '', deferFull = false, otherMemories = ''} = {}) {
   const {all, important, row} = diaryRows(world, portrait);
-  return `<section class="diary-paper"><header class="diary-paper-heading"><h3>文鳥たちの日記</h3><p>大切なできごと</p></header><ol class="game-diary diary-paper-pages">${important.map(e => row(e, 'milestone')).join('') || '<li class="diary-paper-empty">家族の節目が、ここに残ります。</li>'}</ol><details class="game-full-diary" data-game-details="full-diary"><summary>すべての日記 · ${all.length}件</summary><ol class="game-diary diary-paper-all"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e => row(e, 'all')).join('')}</ol><p class="game-small">日常は新しい240件、大切な出来事はずっと保存します。名前と家系は名簿にも残ります。</p></details></section>`;
+  return `<section class="diary-paper"><header class="diary-paper-heading"><h3>文鳥たちの日記</h3></header><details class="game-full-diary" data-game-details="full-diary"><summary>すべての日記 · ${all.length}件</summary><ol class="game-diary diary-paper-all"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e => row(e, 'all')).join('')}</ol><p class="game-small">日常は新しい240件、大切な出来事はずっと保存します。名前と家系は名簿にも残ります。</p></details>${otherMemories}<h4 class="diary-paper-milestone-heading">大切なできごと</h4><ol class="game-diary diary-paper-pages">${important.map(e => row(e, 'milestone')).join('') || '<li class="diary-paper-empty">家族の節目が、ここに残ります。</li>'}</ol></section>`;
 }
 
 export function populateFullDiary(details, world) {

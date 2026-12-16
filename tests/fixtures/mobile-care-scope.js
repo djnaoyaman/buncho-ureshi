@@ -23,20 +23,35 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const diaryAccess=JSON.parse(read('docs/qa/diary-access-scope.json'));
+assert.equal(diaryAccess.baseCommit,'d54549890c014af9b6fa9ca916c005542c88fa32');
+assert.deepEqual(Object.keys(diaryAccess.changedSource),['src/game.js','src/diary-paper.js','src/diary-paper.css']);
+for(const [file,edge] of Object.entries(diaryAccess.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+function afterDiaryAccess(file,prior){
+ const edge=diaryAccess.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const compactSibling=JSON.parse(read('docs/qa/compact-room-sibling-scope.json'));
 assert.equal(compactSibling.baseCommit,'4bc9f000867879e7e5838cbd4283b53bf959447e');
 assert.deepEqual(Object.keys(compactSibling.changedSource),['src/game.css']);
 for(const [file,edge] of Object.entries(compactSibling.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterDiaryAccess(file,edge.after),file);
 }
 function afterCompactSibling(file,prior){
  const edge=compactSibling.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterDiaryAccess(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterDiaryAccess(file,edge.after),file);
+ return afterDiaryAccess(file,edge.after);
 }
 const navigationReading=JSON.parse(read('docs/qa/home-navigation-reading-scope.json'));
 assert.equal(navigationReading.baseCommit,'c6f44b2d1b74fda202ca4b8c6dc50dbe8d63981f');

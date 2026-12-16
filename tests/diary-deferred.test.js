@@ -17,6 +17,8 @@ test('a fresh notebook builds only milestones; native full disclosure restores e
  document.body.innerHTML=renderDiaryPaper(world,{portrait,deferFull:true});
  const full=document.querySelector('.game-full-diary');
  assert.equal(full.querySelector('summary').textContent,'すべての日記 · '+records.length+'件');
+ assert.equal(full.nextElementSibling.className,'diary-paper-milestone-heading');
+ assert.equal(full.nextElementSibling.nextElementSibling.className,'game-diary diary-paper-pages');
  assert.equal(full.querySelectorAll('li').length,0);
  assert.ok(document.querySelectorAll('.diary-paper-pages .diary-paper-entry').length<=12);
  assert.equal(populateFullDiary(full,world),false,'closed disclosure stays deferred');
