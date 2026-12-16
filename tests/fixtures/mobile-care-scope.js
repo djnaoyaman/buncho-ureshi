@@ -23,20 +23,35 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const homeNames=JSON.parse(read('docs/qa/home-identity-labels-scope.json'));
+assert.equal(homeNames.baseCommit,'89678011c4ef7391a9ce32649e52aa1cd22f47f1');
+assert.deepEqual(Object.keys(homeNames.changedSource),['src/game.js','src/game.css']);
+for(const [file,edge] of Object.entries(homeNames.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+function afterHomeNames(file,prior){
+ const edge=homeNames.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const solitaryIdle=JSON.parse(read('docs/qa/home-idle-solitary-scope.json'));
 assert.equal(solitaryIdle.baseCommit,'cb8eeb7feb5322f0c03f65b84be755257757042e');
 assert.deepEqual(Object.keys(solitaryIdle.changedSource),['src/home-atmosphere.js']);
 for(const [file,edge] of Object.entries(solitaryIdle.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterHomeNames(file,edge.after),file);
 }
 function afterSolitaryIdle(file,prior){
  const edge=solitaryIdle.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterHomeNames(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterHomeNames(file,edge.after),file);
+ return afterHomeNames(file,edge.after);
 }
 const personalityIdle=JSON.parse(read('docs/qa/home-idle-personality-scope.json'));
 assert.equal(personalityIdle.baseCommit,'f74d91aa65e2acfa142eef4cd6a0f4d1434e4cd7');
@@ -255,6 +270,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),homeNames.changedSource[file].after);
+ assert.ok(homeNames.cssAppend.length&&source.endsWith(homeNames.cssAppend));
+ source=source.slice(0,-homeNames.cssAppend.length);
+ assert.equal(sha(source),homeNames.changedSource[file].before);
  assert.equal(sha(source),compactSibling.changedSource[file].after);
  assert.equal(source.split(compactSibling.selector.after).length,compactSibling.selector.count+1);
  source=source.replaceAll(compactSibling.selector.after,compactSibling.selector.before);

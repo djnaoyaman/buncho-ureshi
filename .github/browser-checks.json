@@ -1,14 +1,15 @@
 {
-  "base": "cb8eeb7feb5322f0c03f65b84be755257757042e",
+  "base": "89678011c4ef7391a9ce32649e52aa1cd22f47f1",
   "tests": [
-    "tests/browser/home-idle-personality.spec.js",
-    "tests/browser/home-autonomy.spec.js",
-    "tests/browser/home-atmosphere.spec.js",
-    "tests/browser/home-care-response.spec.js",
+    "tests/browser/home-identity-labels.spec.js",
     "tests/browser/home-camera.spec.js",
+    "tests/browser/compact-room-controls.spec.js",
+    "tests/browser/family-successor.spec.js",
     "tests/browser/nestling-visibility.spec.js",
-    "tests/browser/first-care-guide.spec.js",
-    "tests/browser/save-protection.spec.js"
+    "tests/browser/home-autonomy.spec.js",
+    "tests/browser/game.spec.js",
+    "tests/browser/mobile-readable.spec.js",
+    "tests/browser/home-idle-personality.spec.js"
   ],
-  "reason": "直前cb8のNodeで単独のエドの羽づくろい検査が失敗。実際の健康な家族が見える範囲にいない場合、社交ターンは既存preenへ。旧Node検査を一切変更せず復元し、個性・単独・不調の家族・全セーブ同一の検査を追加。未公開の先行8specを全てChrome/WebKitで実行。全Node・全保護・公開バイト一致を必須。"
+  "reason": "部屋で家族の繰り返し札を既存の個体名へ変え、同じネイティブ選択・自分/友達の手がかりを保持。合成6・10羽の320/390/430px、文字32px、短画面で名前、44px操作、重なり、全名アクセスと全保存比較。カメラ・短画面・引継ぎ・幼鳥・自律行動・広範な家族役割・可読性・直前の個性動作の既存検査を維持。庭の役割、セーブ・時刻・乱数列は変更なし。全Node・全保護・Chrome/WebKit・公開バイト照合必須。"
 }

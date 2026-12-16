@@ -1,0 +1,15 @@
+{
+  "baseCommit": "89678011c4ef7391a9ce32649e52aa1cd22f47f1",
+  "purpose": "Name each actual resident in the existing home role badge while retaining the native full-name selection, self and visitor cues and save identity. No garden, clock, RNG or world data change.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "7ef5f8a8e28c4b3399419b9f2bbbfb157a1a464eaf63b57bd357ff07000995c5",
+      "after": "3aa11b48d6343618e9f133a5b72f0fa98b948223625bc668e15068d00e7d01ad"
+    },
+    "src/game.css": {
+      "before": "f0f680b8602c2fdabeb87a928e8adaba097fccbb2c1ff4ab027f3411984b836f",
+      "after": "beb72da0253dffb65200b270432cedac312509a7000b7d1e944124e72b273d57"
+    }
+  },
+  "cssAppend": "\n/* In the room, the green household badge names the individual instead of\n   repeating \"family\". Keep the same role and native select button, and leave\n   the self star and visitor leaf distinct. Full names remain on the button. */\n.game-app .game-room[data-field=\"home\"] .game-room-bird>.game-home-role[data-home-name]{\n box-sizing:border-box;max-width:min(104px,100%);font-size:max(12px,.75rem);\n padding:2px 2px;gap:2px;line-height:1.2;\n}\n.game-app .game-room[data-field=\"home\"] .game-room-bird>.game-home-role[data-home-name][data-home-role=\"family\"] svg{display:none}\n.game-app .game-room[data-field=\"home\"][data-home-crowded=\"false\"] .game-room-bird>.game-home-role[data-home-name][data-home-role=\"family\"]{\n max-width:min(104px,max(54px,calc(100% + 3px)));\n}\n.game-app .game-room[data-field=\"home\"] .game-room-bird>.game-home-role[data-home-name] svg{width:10px;height:10px}\n@media(max-height:500px){\n .game-app .game-room[data-field=\"home\"] .game-room-bird>.game-home-role[data-home-name]{font-size:11px;line-height:1.05;padding:1px 2px}\n}\n"
+}

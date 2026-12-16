@@ -2844,3 +2844,19 @@ body[data-world="buncho"][data-scene-controls="open"] .game-app .game-main > [da
  }
  body[data-world="buncho"] .game-app .game-bottom-dock[data-home-dock="true"] #game-open-bird span {white-space:normal}
 }
+
+/* In the room, the green household badge names the individual instead of
+   repeating "family". Keep the same role and native select button, and leave
+   the self star and visitor leaf distinct. Full names remain on the button. */
+.game-app .game-room[data-field="home"] .game-room-bird>.game-home-role[data-home-name]{
+ box-sizing:border-box;max-width:min(104px,100%);font-size:max(12px,.75rem);
+ padding:2px 2px;gap:2px;line-height:1.2;
+}
+.game-app .game-room[data-field="home"] .game-room-bird>.game-home-role[data-home-name][data-home-role="family"] svg{display:none}
+.game-app .game-room[data-field="home"][data-home-crowded="false"] .game-room-bird>.game-home-role[data-home-name][data-home-role="family"]{
+ max-width:min(104px,max(54px,calc(100% + 3px)));
+}
+.game-app .game-room[data-field="home"] .game-room-bird>.game-home-role[data-home-name] svg{width:10px;height:10px}
+@media(max-height:500px){
+ .game-app .game-room[data-field="home"] .game-room-bird>.game-home-role[data-home-name]{font-size:11px;line-height:1.05;padding:1px 2px}
+}
