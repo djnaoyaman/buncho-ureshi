@@ -1,10 +1,11 @@
+import { allBirds } from '../../src/world-birds.js';
 import { manualNaming } from '../../src/bird-names.js';
 import { test, expect } from '@playwright/test';
 import { fieldPositions } from '../../src/field-visuals.js';
 import { GAME_SPRITE_ASSETS, gameSpriteGeometry } from '../../src/game.js';
 import { POSE_ATLASES } from '../../src/bird-poses.js';
 const ALL_SPRITE_ASSETS={...GAME_SPRITE_ASSETS,...Object.fromEntries(Object.values(POSE_ATLASES).map(a=>[a.asset.replace(/\.webp$/,''),a]))};
-import { createWorld, createBird, advanceTicks, advanceTo, validateWorld, fieldBirds, TICK_MS, LIMITS, STAGES } from '../../src/engine.js';
+import { createWorld, createBird, advanceTicks, advanceTo, validateWorld, fieldBirds, TICK_MS, LIMITS, STAGES, SAVE_VERSION } from '../../src/engine.js';
 
 const DB_NAME = 'buncho-ureshi-garden-v1';
 const fixedNow = Date.UTC(2026, 10, 2, 12, 0, 0);
@@ -68,14 +69,22 @@ async function seedWorld(page, world, lastUpdated = fixedNow) {
   }), { dbName: DB_NAME, value: world, lastUpdated });
 }
 
+async function openSceneControls(page) {
+  const offer=page.locator('[data-first-care-step=offer]');
+  if(await offer.isVisible())await offer.getByRole('button',{name:'いまは しない'}).click();
+  const toggle=page.locator('.game-scene-controls-toggle');
+  if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+}
 async function openGame(page, query = '') {
   await page.goto(`game/${query}`);
   await expect(page.locator('#game-root .game-app')).toBeVisible();
   await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+  await openSceneControls(page);
 }
 
 async function closeBird(page) { if(await page.locator('.game-bird-sheet').isVisible())await page.locator('[data-game-close-bird]').click(); }
-async function openBird(page) { const profile=page.locator('.game-panel-overlay[open] .game-profile [data-game-open-bird]');if(await profile.count())await profile.click();else await page.locator('.game-bottom-dock [data-game-open-bird]').click();await expect(page.locator('.game-bird-sheet')).toBeVisible(); }
+async function openBird(page) { const profile=page.locator('.game-panel-overlay[open] .game-profile [data-game-open-bird]');if(await profile.count())await profile.click();else {await openSceneControls(page);await page.locator('.game-bottom-dock [data-game-open-bird]').click();}await expect(page.locator('.game-bird-sheet')).toBeVisible(); }
 async function openTalk(page) { await openBird(page);const d=page.locator('[data-game-details="sheet-talk"]');if(!await d.evaluate(e=>e.open))await d.locator('summary').click(); }
 async function chooseBird(page,id){
   const face=page.locator('.game-bird-carousel-face');
@@ -89,6 +98,7 @@ async function chooseBird(page,id){
 async function tab(page, name) {
   if(await page.locator('.game-bird-sheet').isVisible())await page.locator('[data-game-close-bird]').click();
   if(await page.locator('.game-panel-overlay').isVisible())await page.locator('[data-game-close-panel]').click();
+  await openSceneControls(page);
   const direct = name==='garden' ? '.game-field-nav [data-field-travel="home"]'
     : ['decorate','family'].includes(name) ? `.game-bottom-dock [data-game-panel="${name}"]`
     : ['friends','outdoors'].includes(name) ? `.game-field-nav [data-game-panel="${name}"]` : null;
@@ -130,9 +140,13 @@ test('game starts with Ed, then names and welcomes the unrelated male visitor', 
   await expect(page.locator('.game-profile-subtitle')).toHaveText(profileMetadata(world.birds[0]));
   expect(world.birds).toHaveLength(1);expect(world.settings.adoptionMode).toBe('ask');
   expect(world.birds[0]).toMatchObject({ id: 'b1', name: 'エド', sex: 'female', color: 'white' });
-  await seedWorld(page, world, fixedNow - TICK_MS);
+  // Set up a real engine-created visitor; changing only lastUpdated no longer advances the origin clock.
+  advanceTicks(world,1);
+  expect(world.birds.find(b=>b.id==='b2')).toMatchObject({sex:'male',home:'visitor',parents:[]});
+  await seedWorld(page, world);
   await openGame(page);
-  await page.locator('[data-game-scene-select][data-bird-id="b2"]').click();
+  await chooseBird(page,'b2');
+  await openBird(page);
   await page.locator('.game-bird-sheet [data-game-panel="profile"]').click();
   await expect(page.locator('.game-profile-subtitle')).toBeVisible();
   await expect(page.locator('.game-profile-subtitle')).toHaveText(profileMetadata((await readWorld(page)).birds.find(b=>b.id==='b2')));
@@ -149,7 +163,7 @@ test('game starts with Ed, then names and welcomes the unrelated male visitor', 
   await expect(page.locator('.game-roster [data-game-select="b2"]')).toContainText('こめ');
 });
 
-test('verification control produces autonomous generations, bounded roster, and a family tree', async ({ page }, testInfo) => {
+test('verification control matches autonomous engine generations, bounded roster, and archived family history', async ({ page }, testInfo) => {
   test.setTimeout(60000);
   await openGame(page, '?qa=1');
   await tab(page, 'settings');
@@ -165,8 +179,18 @@ test('verification control produces autonomous generations, bounded roster, and 
     }
   }
   const world = validateWorld(await readWorld(page));
-  expect(world.birds.length).toBe(LIMITS.birds);
-  expect(Math.max(...world.birds.map(b => b.generation))).toBeGreaterThanOrEqual(3);
+  // The current engine archives detached identities instead of forcing every
+  // active slot full. Compare the actual complete lineage to today's engine,
+  // rather than the old hard-coded active roster/generation counts.
+  const expected=createWorld(fixedNow);expected.settings.adoptionMode='auto';advanceTicks(expected,10000);
+  expect(world.birds.length).toBe(expected.birds.length);
+  expect(world.birds.length).toBeLessThanOrEqual(LIMITS.birds);
+  const lineage=w=>allBirds(w).map(b=>({id:b.id,name:b.name,parents:b.parents,generation:b.generation}));
+  expect(lineage(world)).toEqual(lineage(expected));
+  expect(world.seed).toBe(expected.seed);
+  expect(Math.max(...allBirds(world).map(b=>b.generation))).toBeGreaterThanOrEqual(1);
+  expect(world.archive.length).toBe(expected.archive.length);
+  expect(world.archive.length).toBeGreaterThan(0);
   expect(world.birds.filter(b => b.home === 'resident').length).toBeLessThanOrEqual(LIMITS.residents);
   expect(world.birds.filter(b => b.home === 'visitor').length).toBeLessThanOrEqual(LIMITS.visitors);
   expect(world.events.length).toBeLessThanOrEqual(LIMITS.events);
@@ -174,12 +198,12 @@ test('verification control produces autonomous generations, bounded roster, and 
   await expect(page.locator('.game-family-node.is-focus')).toHaveCount(1);
   await expect(page.locator('.game-family-legend')).toContainText('親子');
   await page.locator('[data-game-details="family-text"] > summary').click();
-  await expect(page.locator('[data-game-details="family-text"] li')).toHaveCount(world.birds.length);
-  for(const b of world.birds)await expect(page.locator(`[data-game-details="family-text"] [data-family-focus="${b.id}"]`)).toHaveText(b.name);
+  await expect(page.locator('[data-game-details="family-text"] li')).toHaveCount(allBirds(world).length);
+  expect(await page.locator('[data-game-details="family-text"] [data-family-focus]').evaluateAll(es=>es.map(e=>[e.dataset.familyFocus,e.textContent]))).toEqual(allBirds(world).map(b=>[b.id,b.name]));
   await tab(page, 'roster');
-  await expect(page.locator('.game-roster [data-game-select]')).toHaveCount(world.birds.length);
+  await expect(page.locator('.game-roster [data-game-select]')).toHaveCount(allBirds(world).length);
   await tab(page, 'diary');
-  await page.locator('.game-full-diary > summary').click();await expect(page.locator('.game-full-diary .game-diary li')).toHaveCount(world.events.length);
+  await page.locator('.game-full-diary > summary').click();await expect(page.locator('.game-full-diary .game-diary > li')).toHaveCount(new Set([...world.journal,...world.events].map(e=>e.id)).size);
   if (testInfo.project.name === 'chrome') {
     await tab(page, 'garden');
     for (const width of [375, 768, 1440]) {
@@ -226,7 +250,7 @@ test('rename persists and conversations use needs, personality and memory', asyn
   expect(restored.birds[0].name).toBe('しらたま');
 });
 
-test('rapid repeated conversations stay attached to the originally selected bird', async ({ page }) => {
+test('rapid repeated conversations commit once and stay attached to the originally selected bird', async ({ page }) => {
   const seeded = createWorld(fixedNow);
   seeded.birds[0].needs.energy=60;
   advanceTicks(seeded, 10);
@@ -234,13 +258,13 @@ test('rapid repeated conversations stay attached to the originally selected bird
   await seedWorld(page, seeded);
   await openGame(page);
   await openTalk(page);
-  // Exercise repeated activation only on the visible control. Subsequent modal
+  // Two activations before the first durable write must not double-award care. Subsequent modal
   // dismissal and navigation use real user actions, never hidden/forced clicks.
   await page.locator('[data-game-talk="あそぼう"]').evaluate(play=>{play.click();play.click();});
   await closeBird(page);await tab(page,'roster');
   await page.locator('.game-roster [data-game-select="b2"]').click();
   await openTalk(page);await page.locator('[data-game-talk="おやすみ"]').click();
-  await expect.poll(async () => (await readWorld(page)).birds[0].memories.filter(m => m.kind === 'user-play').length).toBe(2);
+  await expect.poll(async () => (await readWorld(page)).birds[0].memories.filter(m => m.kind === 'user-play').length).toBe(1);
   await expect.poll(async () => (await readWorld(page)).birds.find(b => b.id === 'b2').memories.at(-1).kind).toBe('user-rest');
   const world = validateWorld(await readWorld(page));
   expect(world.birds[0].memories.at(-1).kind).toBe('user-play');
@@ -258,7 +282,7 @@ test('save download imports back exactly; malformed files do not replace the cur
   const exportedText = await readDownload(await downloaded);
   const exported = validateWorld(JSON.parse(exportedText));
   expect(exported.tick).toBe(300);
-  expect(exported.version).toBe(15);
+  expect(exported.version).toBe(SAVE_VERSION);
   await tab(page, 'profile');
   await page.locator('#game-name').fill('あとから変えた名前');
   await page.locator('[data-game-form="rename"] button[type="submit"]').click();
@@ -303,7 +327,7 @@ test('simultaneous tabs serialize catch-up, hatch once, and preserve both users 
   let actual = validateWorld(await readWorld(page));
   expect(actual.birds).toEqual(expected.birds);
   expect(actual.events.filter(e => e.kind === 'hatch' && e.ids[0] === egg.id)).toHaveLength(1);
-  await Promise.all([page.locator('.game-scene-controls-toggle').click(),other.locator('.game-scene-controls-toggle').click()]);
+  await Promise.all([openSceneControls(page),openSceneControls(other)]);
   await Promise.all([tab(page, 'profile'), tab(other, 'roster')]);
   await other.locator('.game-roster [data-game-select="b2"]').click();
   await page.locator('#game-name').fill('一つ目のタブ');
@@ -452,13 +476,16 @@ function gardenVisualFixture(count) {
 for (const residents of [1, 10]) test(`${residents === 1 ? 'initial one-bird' : 'populated ten-bird'} illustrated cage field is bounded, proportional and accessible`, async ({ page }, testInfo) => {
   test.setTimeout(180000);
   const seeded = gardenVisualFixture(residents);
+  // Test the resting layout, not an autonomous movement at a random frame.
+  seeded.paused=true;
   await seedWorld(page, seeded);
   await openGame(page);
   await expect(page.locator('.game-room-bird')).toHaveCount(residents);
   await expect(page.locator('.game-scene-caption')).toHaveCount(1);
   await expect(page.locator('#game-scene-resident')).toHaveCount(0);
   for(const b of seeded.birds){await chooseBird(page,b.id);await expect(page.locator('.game-bird-carousel-face')).toContainText(b.name);await expect(page.locator('.game-bird-carousel-face')).toContainText(`${{white:'白文鳥',sakura:'桜文鳥',silver:'シルバー',cinnamon:'シナモン'}[b.color]}・成鳥`);}
-  await expect(page.locator('.game-room-bird .game-bubble, .game-room-bird .game-bird-label, .game-room-bird svg')).toHaveCount(0);
+  await expect(page.locator('.game-room-bird .game-bubble, .game-room-bird .game-bird-label, .game-room-bird .game-sprite svg')).toHaveCount(0);
+  await expect(page.locator('.game-room-bird > .game-home-role > svg')).toHaveCount(residents);
   await expect(page.locator('.game-furnishing')).toHaveCount(9);
   for (const width of [320, 375, 390, 768, 1440]) for (const orientation of ['portrait', 'landscape']) {
     const height = orientation === 'portrait' ? Math.max(800, Math.round(width * 1.25)) : Math.max(240, Math.round(width * .65));
@@ -471,9 +498,10 @@ for (const residents of [1, 10]) test(`${residents === 1 ? 'initial one-bird' : 
     const assertGeometry=async()=>{await expect.poll(() => page.evaluate(({ residents, viewportWidth, compact, expectedPositions, assetGeometry }) => {
       const roomElement=document.querySelector('.game-room'),room=roomElement.getBoundingClientRect(),errors=[];
       const tall=viewportWidth<=600,ratio=tall?.75:1.6,stage=document.querySelector('.game-main').getBoundingClientRect(),dock=document.querySelector('.game-bottom-dock').getBoundingClientRect();
-      if(room.height<=0||room.top<stage.top+(compact?0:35)||room.bottom>dock.top+1)errors.push('scene exceeds available viewport above dock');
+      if(room.height<=0||room.top>stage.top+1||room.bottom<stage.bottom-1)errors.push('full-bleed habitat does not cover stage height');
       if(Math.abs(room.width/room.height-ratio)>.01)errors.push('habitat aspect ratio changed');
-      if(room.width>stage.width+1||room.left<stage.left-1||room.right>stage.right+1)errors.push('scene exceeds available stage width');
+      if(room.left>stage.left+1||room.right<stage.right-1)errors.push('full-bleed habitat does not cover stage width');
+      if(getComputedStyle(document.querySelector('.game-main')).overflow!=='hidden')errors.push('background crop not contained by stage');
       const inside=r=>r.left>=room.left-1&&r.right<=room.right+1&&r.top>=room.top-1&&r.bottom<=room.bottom+1;
       const birds=[...roomElement.querySelectorAll('.game-room-bird')],planes=[];
       if(compact&&(birds.length!==1||birds[0]?.dataset.birdId!==document.querySelector('.game-bird-carousel-face').dataset.birdId))errors.push('short-height scene must show the selected bird only');
@@ -481,13 +509,16 @@ for (const residents of [1, 10]) test(`${residents === 1 ? 'initial one-bird' : 
         const r=bird.getBoundingClientRect(),sprite=bird.querySelector('.game-sprite'),plane=sprite?.getBoundingClientRect(),img=sprite?.querySelector('img');
         if(bird.tagName!=='BUTTON'||r.width<44||r.height<44)errors.push(`${bird.dataset.birdId} adult target below 44px: ${r.width} × ${r.height}`);
         if(!inside(r)||!plane||!inside(plane))errors.push(`${bird.dataset.birdId} contact plane outside scene`);
+        if(r.left<stage.left-1||r.right>stage.right+1||r.top<stage.top-1||r.bottom>stage.bottom+1)errors.push(`${bird.dataset.birdId} target outside visible stage`);
         if(plane&&(plane.width<(compact||residents===1?64:44)||Math.abs(plane.width/plane.height-.85)>.01))errors.push(`${bird.dataset.birdId} contact plane too small or stretched: ${plane.width} × ${plane.height}`);
         if(!img?.complete||!img.naturalWidth)errors.push(`${bird.dataset.birdId} image not decoded`);
         else {const drawn=img.getBoundingClientRect();if(Math.abs(drawn.width/drawn.height-img.naturalWidth/img.naturalHeight)>.01)errors.push(`${bird.dataset.birdId} image is stretched`);}
         if(plane){
           const crop=sprite.querySelector('.game-pose-window');if(crop){const v=crop.getBoundingClientRect();if(getComputedStyle(crop).overflow!=='hidden'||v.left<room.left-1||v.right>room.right+1||v.top<room.top-1||v.bottom>room.bottom+1)errors.push(`${bird.dataset.birdId} visible pose window exceeds habitat room`);}
           const expected=expectedPositions[bird.dataset.birdId],foot={x:plane.left+plane.width*.54,y:plane.top+plane.height*.975};
-          const anchor={x:room.left+1+(room.width-2)*expected.x,y:room.top+1+(room.height-2)*expected.y};
+          // The source art fills and is cropped by the fixed stage. The horizontal
+          // adult contact is placed in the visible stage; its y remains on the art.
+          const anchor={x:stage.left+stage.width*expected.x,y:room.top+room.height*expected.y};
           if(Math.abs(foot.x-anchor.x)>2||Math.abs(foot.y-anchor.y)>2)errors.push(`${bird.dataset.birdId} feet miss its reviewed habitat anchor`);
           if(img?.naturalWidth){const drawn=img.getBoundingClientRect(),source=assetGeometry[sprite.dataset.asset],sourceFoot=sprite.dataset.pose?source.poses[sprite.dataset.pose].foot:[source.footX,source.footY];
             const imageFoot={x:drawn.left+sourceFoot[0]/source.width*drawn.width,y:drawn.top+sourceFoot[1]/source.height*drawn.height};
@@ -501,7 +532,9 @@ for (const residents of [1, 10]) test(`${residents === 1 ? 'initial one-bird' : 
         if(x>1&&y>1)errors.push(`${a.id} overlaps ${b.id}`);
       }
       const habitat=roomElement.querySelector('.game-habitat img');
-      if(getComputedStyle(habitat).objectFit!=='cover')errors.push('background is not proportional cover');
+      const art=habitat.getBoundingClientRect();
+      if(Math.abs(art.width/art.height-habitat.naturalWidth/habitat.naturalHeight)>.01)errors.push('background image is stretched');
+      if(art.left>stage.left+1||art.right<stage.right-1||art.top>stage.top+1||art.bottom<stage.bottom-1)errors.push('background does not cover visible stage');
       if(!habitat.currentSrc.endsWith(tall?'field-home-tall.webp':'field-home-wide.webp'))errors.push('wrong responsive habitat asset');
       if(getComputedStyle(roomElement).display==='grid')errors.push('rejected grid returned');
       if(document.documentElement.scrollWidth>innerWidth+1)errors.push('document overflow');
@@ -552,7 +585,7 @@ test('all color stages decode and nest-bound young remain reachable through the 
   const expected=world.birds.map(b=>gameSpriteGeometry(b.color,b.stage).asset);
   expect(await page.locator('.game-room-bird .game-sprite').evaluateAll(nodes=>nodes.map(n=>n.dataset.asset))).toEqual(expected);
   const sources=await page.locator('.game-room-bird img').evaluateAll(nodes=>nodes.map(n=>new URL(n.currentSrc).pathname.split('/').at(-1)));
-  expect(sources).toEqual(expected.map(asset=>`${asset}.${asset==='egg'?'svg':'webp'}`));
+  expect(sources).toEqual(expected.map(asset=>`${asset==='chick'?'home-chick-dehalo-v1':asset}.${asset==='egg'?'svg':'webp'}`));
   const dimensions=await page.locator('.game-room-bird img').evaluateAll(nodes=>nodes.map(n=>[n.naturalWidth,n.naturalHeight]));
   expect(dimensions).toEqual(expected.map(asset=>[ALL_SPRITE_ASSETS[asset].width,ALL_SPRITE_ASSETS[asset].height]));
   for(const b of world.birds){
@@ -562,8 +595,8 @@ test('all color stages decode and nest-bound young remain reachable through the 
     if(['egg','chick'].includes(b.stage)){await expect(page.locator('[data-game-care="feed"]')).toBeDisabled();await expect(page.locator('[data-game-care="pet"]')).toBeDisabled();}
     await closeBird(page);
   }
-  for(const width of [375,1440]){
-    await page.setViewportSize({width,height:1000});
+  for(const [width,height] of [[320,568],[375,667],[375,1000],[430,880],[1440,1000]]){
+    await page.setViewportSize({width,height});
     await decodeScene(page);
     await expect.poll(()=>page.locator('.game-habitat img').evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);
     const errors=await page.locator('.game-room').evaluate((roomElement,assets)=>{
@@ -577,7 +610,7 @@ test('all color stages decode and nest-bound young remain reachable through the 
         if(bird.classList.contains('game-nestling')&&(!bird.dataset.anchor.startsWith('nest-')||bird.tagName!=='SPAN'))errors.push('nestling leaves nest or becomes inaccessible tiny button');
         planes.push({id:bird.dataset.birdId,r});
       }
-      for(let i=0;i<planes.length;i++)for(let j=i+1;j<planes.length;j++){const a=planes[i],b=planes[j];if(Math.min(a.r.right,b.r.right)-Math.max(a.r.left,b.r.left)>1&&Math.min(a.r.bottom,b.r.bottom)-Math.max(a.r.top,b.r.top)>1)errors.push(`${a.id} overlaps ${b.id}`);}
+      for(let i=0;i<planes.length;i++)for(let j=i+1;j<planes.length;j++){const a=planes[i],b=planes[j];if(Math.min(a.r.right,b.r.right)-Math.max(a.r.left,b.r.left)>1&&Math.min(a.r.bottom,b.r.bottom)-Math.max(a.r.top,b.r.top)>1)errors.push(`${a.id} overlaps ${b.id} at ${innerWidth}px: ${JSON.stringify([a.r.toJSON(),b.r.toJSON()])}`);}
       return errors;
     },ALL_SPRITE_ASSETS);
     expect(errors).toEqual([]);
@@ -598,8 +631,8 @@ test('active social partners meet on nearby real anchors and mobile keeps one re
     await expect(page.locator('.game-scene-caption .game-bubble')).toBeVisible();
     await expect(page.locator('.game-scene-caption .game-bubble')).toHaveText('いっしょに♪');
     const geometry=await page.locator('.game-room').evaluate((room,pairIds)=>{
-      const box=room.getBoundingClientRect(),point=id=>{const r=room.querySelector(`[data-bird-id="${id}"] .game-sprite`).getBoundingClientRect();return{x:r.left+r.width*.54,y:r.top+r.height*.975};},a=point(pairIds[0]),b=point(pairIds[1]),caption=room.querySelector('.game-scene-caption').getBoundingClientRect();
-      return{distance:Math.hypot(a.x-b.x,a.y-b.y)/box.width,captionInside:caption.left>=box.left&&caption.right<=box.right&&caption.bottom<=box.bottom,captionHeight:caption.height};
+      const box=room.getBoundingClientRect(),point=id=>{const r=room.querySelector(`[data-bird-id="${id}"] .game-sprite`).getBoundingClientRect();return{x:r.left+r.width*.54,y:r.top+r.height*.975};},a=point(pairIds[0]),b=point(pairIds[1]),caption=room.closest('.game-main').querySelector(':scope > .game-scene-caption').getBoundingClientRect();
+      return{distance:Math.hypot(a.x-b.x,a.y-b.y)/box.width,captionInside:caption.left>=0&&caption.top>=0&&caption.right<=innerWidth&&caption.bottom<=innerHeight,captionHeight:caption.height};
     },pairIds);
     expect(geometry.distance).toBeLessThan(.35);expect(geometry.captionInside).toBe(true);expect(geometry.captionHeight).toBeLessThan(60);
     if(info.project.name==='chrome'&&width!==320)await info.attach(`game-field-social-${width}`,{body:await page.locator('.game-room').screenshot({animations:'disabled'}),contentType:'image/png'});
@@ -611,7 +644,7 @@ test('natural poses vary asynchronously while stable controls, drafts and save s
   const world=gardenVisualFixture(10);world.birds.forEach(b=>{b.color='white';b.action={kind:'rest',target:null,startedTick:world.tick};});world.paused=false;world.settings.motion=true;
   await seedWorld(page,world);await page.setViewportSize({width:375,height:900});await openGame(page);await decodeScene(page);
   const poses=()=>page.locator('.game-room-bird .game-sprite').evaluateAll(nodes=>nodes.map(n=>n.dataset.pose));
-  const before=await poses();expect(new Set(before).size).toBeGreaterThanOrEqual(3);await expect(page.locator('.game-room-bird .game-sprite[data-color="white"]')).toHaveCount(10);
+  await expect.poll(async()=>new Set(await poses()).size,{timeout:14000,message:'ten independent natural poses eventually show three distinct frames'}).toBeGreaterThanOrEqual(3);const before=await poses();await expect(page.locator('.game-room-bird .game-sprite[data-color="white"]')).toHaveCount(10);
   const saveBefore=await readWorld(page);
   await openTalk(page);
   await page.locator('#game-words').fill('まだ書いているところ');

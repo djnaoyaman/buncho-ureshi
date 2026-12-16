@@ -994,7 +994,31 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function visibleFieldPositions(birds,kind,place,forCamera=false){
     if(place==='friend'){const cage=friendCage(world,world.field.hostId);if(cage)return friendCagePositions(birds,cage);}
     const g=roomGeometry(kind,forCamera),fraction=g.width/g.planeWidth,positions=fieldPositions(birds,kind,place,fraction);
-    return new Map([...positions].map(([id,p])=>[id,p.interactive?{...p,x:g.left/g.planeWidth+p.x*fraction,width:p.width*fraction}:p]));
+    const projected=new Map([...positions].map(([id,p])=>[id,p.interactive?{...p,x:g.left/g.planeWidth+p.x*fraction,width:p.width*fraction}:p]));
+    // Keep a narrow nest camera's chicks/eggs clear of a neighboring perch.
+    // Slide a whole horizontal perch row, never the calibrated nest contact or
+    // a saved position. Keep its spacing, height and every other contact.
+    if(place==='home'&&kind==='tall'&&!compactLayout?.matches&&birds.some(b=>['egg','chick'].includes(b.stage))){
+      const box=p=>{
+        const w=p.interactive?Math.max(44,p.width*g.planeWidth):p.width*g.planeWidth,h=w/.85;
+        return {left:p.x*g.planeWidth-w*.54,right:p.x*g.planeWidth+w*.46,top:p.y*g.planeHeight-h*.975,bottom:p.y*g.planeHeight+h*.025};
+      };
+      const overlap=(a,b)=>Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top);
+      const young=[...projected.values()].filter(p=>!p.interactive).map(box),rows=new Map();
+      for(const [id,p] of projected)if(p.interactive)rows.set(p.y,[...(rows.get(p.y)||[]),{id,p}]);
+      for(const row of rows.values()){
+        const rects=row.map(({p})=>box(p));
+        let shift=0;
+        for(const a of rects)for(const b of young)if(overlap(a,b))shift=Math.max(shift,a.right-b.left+2);
+        if(!shift)continue;
+        const moved=row.map(({id,p})=>({id,p:{...p,x:p.x-shift/g.planeWidth}}));
+        const others=[...projected.entries()].filter(([id])=>!row.some(r=>r.id===id)).map(([,p])=>box(p));
+        if(moved.every(({p})=>{const a=box(p);return a.left>=g.left+2&&a.right<=g.left+g.width-2&&!others.some(b=>overlap(a,b));})){
+          for(const {id,p} of moved)projected.set(id,p);
+        }
+      }
+    }
+    return projected;
   }
   // Keep the caption in a free viewport band, including crowded perch rows.
   function placeSceneCaption(){

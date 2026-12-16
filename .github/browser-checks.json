@@ -1,5 +1,5 @@
 {
-  "base": "0ccd9d3c4da199cdfb3256b1ff2df3dc67a7b821",
+  "base": "0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d",
   "tests": [
     "tests/browser/game-startup.spec.js",
     "tests/browser/first-care-guide.spec.js",
@@ -9,7 +9,13 @@
     "tests/browser/garden-social.spec.js",
     "tests/browser/encounter-pet-response.spec.js",
     "tests/browser/game.spec.js",
-    "tests/browser/save-protection.spec.js"
+    "tests/browser/save-protection.spec.js",
+    "tests/browser/nestling-visibility.spec.js",
+    "tests/browser/home-camera.spec.js",
+    "tests/browser/home-autonomy.spec.js",
+    "tests/browser/garden-actors.spec.js",
+    "tests/browser/garden-actors-natural.spec.js",
+    "tests/browser/garden-ground-motion.spec.js"
   ],
-  "reason": "前回の未公開パックはNodeの旧入口ロゴ版検査1件で停止。実配信の新入口にも従来のブランド・ゲーム・サイト版を明示し、パック内容版と連結。ロゴ検査を新しい実配信経路に合わせて強化。前回未実施の初回・再訪・合成セーブ新旧一致・容量不足の保護・片手移動・庭・音声・工房連携をすべてChromeとWebKitで確認する。保護出力716件の照合と全Nodeも必須。"
+  "reason": "前回未公開の高速入口は、旧案内・保存形式・庭選択・画面設計を前提とする広域検査で停止。全9仕様を継続し、現行操作と合成セーブ・血縁・乱数・動き抑制の厳密照合を行う。320px小集団の重複タップとひなに重なる横止まり木を実配置で修正。家族・孵化・カメラ・室内自律・庭の自然な動きと接触の追加6仕様をChrome/WebKitで実行。全Nodeと保護出力の照合、成功したビルドのみの公開を必須とする。"
 }

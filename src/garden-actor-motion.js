@@ -169,7 +169,11 @@ export function createGardenActorMotion(root){
  // Footprint ownership is separate from image overlap. Keep an exposed central
  // tap area; full art rectangles may overlap across depth layers.
  function separated(p,q,width,height){
-  return Math.abs((p[0]-q[0])*geometry.plane.width)>=width*.76||Math.abs((p[1]-q[1])*geometry.plane.height)>=height*.64;
+  // On 320px-class phones with a small group, keep each complete native
+  // touch rectangle clear of its neighbors. Allow the existing 44px layout
+  // fallback rather than losing a bird behind a larger foreground button.
+  const sparseSmall=geometry.actorCount<=6&&geometry.clip.right-geometry.clip.left<=340;
+  return Math.abs((p[0]-q[0])*geometry.plane.width)>=(sparseSmall?width+1:width*.76)||Math.abs((p[1]-q[1])*geometry.plane.height)>=(sparseSmall?height+1:height*.64);
  }
  function safeRoute(actor,node,kind,actors){
   const b=bindings.get(actor.id);if(!b)return false;
@@ -257,7 +261,7 @@ export function createGardenActorMotion(root){
   const ids=new Set(definitions.map(d=>d.id));
   const nextRosterKey=[...ids].sort().join('|'),populationChanged=nextRosterKey!==rosterKey;
   const p=rect(plane),s=rect(slide),r=rect(stage),win=root.ownerDocument.defaultView;
-  geometry={plane:p,clip:{left:Math.max(0,s.left,r.left),right:Math.min(win.innerWidth,s.right,r.right),top:Math.max(0,s.top,r.top),bottom:Math.min(win.innerHeight,s.bottom,r.bottom)},
+  geometry={actorCount:definitions.length,plane:p,clip:{left:Math.max(0,s.left,r.left),right:Math.min(win.innerWidth,s.right,r.right),top:Math.max(0,s.top,r.top),bottom:Math.min(win.innerHeight,s.bottom,r.bottom)},
    obstacles:[...root.querySelectorAll('.finch-garden > header,.finch-garden-selector-wrap,.garden-jog-cylinder > button[data-jog-center],.finch-garden-dock,.finch-garden-family,.finch-garden > details > summary,.leaf-gift > summary')].map(rect)};
   if(trailRuntime){
    // Controls outside the encounter root and expanded dock panels can sit
@@ -377,7 +381,8 @@ export function createGardenActorMotion(root){
     const width=44,height=width*1000/850,capacity=definitions.length;
     // Compact standing-only recovery: Project a few staggered screen grids
     // onto this surveyed surface; never grow the polygon to manufacture room.
-    const dx=Math.ceil(width*.76)+2,dy=Math.ceil(height*.64)+2,c=geometry.clip;
+    const sparseSmall=geometry.actorCount<=6&&geometry.clip.right-geometry.clip.left<=340;
+    const dx=Math.ceil(width*(sparseSmall?1:.76))+2,dy=Math.ceil(height*(sparseSmall?1:.64))+2,c=geometry.clip;
     const vertices=actorSupports(terrain).flatMap(s=>s.surface);
     const minX=Math.max(c.left, p.left+Math.min(...vertices.map(n=>n[0]))*p.width);
     const maxX=Math.min(c.right, p.left+Math.max(...vertices.map(n=>n[0]))*p.width);
