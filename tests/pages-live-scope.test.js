@@ -26,7 +26,9 @@ test('same-run post-deploy verifier adds no write permissions or bypass of gates
  assert.match(job,/permissions:\n      contents: read/);assert.doesNotMatch(job,/pages: write|id-token: write|continue-on-error|run-id:|upload-artifact|workflow_run/);
  assert.match(job,/name: verified-build-\$\{\{ github.sha \}\}/);assert.match(job,/sha256sum --check SHA256SUMS/);assert.match(job,/test "\$\(cat SOURCE_SHA\)" = "\$GITHUB_SHA"/);
  assert.match(s,/test "\$BUILD_RESULT" = success/);assert.match(s,/test "\$FOCUSED_RESULT" = success/);assert.match(s,/test "\$BROWSER_RESULT" = success/);
- assert.match(s,/deploy:\n    if: always\(\) && needs.verify.result == 'success'/);
+ assert.match(s,/deploy:\n    if: \$\{\{ !cancelled\(\) && needs.verify.result == 'success'/);
+ assert.match(s,/verify:\n    if: \$\{\{ !cancelled\(\) \}\}/);
+ assert.doesNotMatch(s.split('  deploy:\n')[1].split('  verify_live:\n')[0],/if: always\(\)/);
 });
 test('ordinary PR build includes the verifier tests in the mandatory Node command',()=>{
  const pkg=JSON.parse(readFileSync('package.json','utf8'));assert.match(pkg.scripts.test,/tests\/\*\.test\.js/);
@@ -38,4 +40,15 @@ test('restoration shell rejects another source SHA and a modified sealed tar',t=
  const s=readFileSync('.github/workflows/pages.yml','utf8');const block=s.split("- name: Verify and restore this run's sealed build")[1].split('- name: Compare every')[0].split('run: |\n')[1].split('\n').filter(l=>l.trim()).map(l=>l.trimStart()).join('\n');
  const run=sha=>spawnSync('bash',['-e','-c',block],{cwd:dir,env:{...process.env,GITHUB_SHA:sha},stdio:'pipe'}).status;
  assert.equal(run('abc'),0);assert.notEqual(run('different'),0);writeFileSync(join(dir,'.verified-build/dist.tar'),'corrupt');assert.notEqual(run('abc'),0);
+});
+
+test('the two reviewed matrix lanes each retain the exact selected tests and their distinct evidence',()=>{
+ const s=readFileSync('.github/workflows/pages.yml','utf8'),focused=s.split('  focused_browser:\n')[1].split('  browser:\n')[0];
+ assert.match(focused,/fail-fast: false\n      matrix:\n        project: \[chrome, webkit\]/);
+ assert.match(focused,/BROWSER_PROJECT: \$\{\{ matrix.project \}\}/);
+ assert.match(focused,/BROWSER_TESTS_JSON: \$\{\{ needs.build.outputs.browser_tests \}\}/);
+ assert.match(focused,/run: node scripts\/run-reviewed-browsers.mjs/);
+ assert.match(focused,/name: browser-evidence-focused-\$\{\{ matrix.project \}\}-\$\{\{ github.sha \}\}/);
+ assert.match(s,/FOCUSED_RESULT: \$\{\{ needs.focused_browser.result \}\}/);
+ assert.match(s,/test "\$FOCUSED_RESULT" = success/);
 });

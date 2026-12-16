@@ -1,5 +1,5 @@
 {
-  "base": "6a57624091281d34e57b85d7d50e04070205a25e",
+  "base": "5632038833c7cdf1d97656faca39344007c6bfcb",
   "tests": [
     "tests/browser/game-startup.spec.js",
     "tests/browser/first-care-guide.spec.js",
@@ -17,5 +17,5 @@
     "tests/browser/garden-actors-natural.spec.js",
     "tests/browser/garden-ground-motion.spec.js"
   ],
-  "reason": "直前の未公開更新で実配置を変更した2ソースの既存保護履歴を正確に接続。実行コードと生成物は一切変更せず、先行リリースの広域15仕様を一つも外さずChrome/WebKitで再検査する。全Node・保存保護・配信ゲートを維持する。"
+  "reason": "前回の保護履歴だけの再試行で明示済み15仕様が空選択となり、WebKit検査前に配信されたため旧合格成果物へ復帰済み。明示レビューと検査用fixture・選択/実行スクリプト変更を確実に判定し、取り消し後の配信を停止。15仕様を削らずChromeとWebKitの独立ジョブで全実行し、全Node・旧履歴・公開ファイルを厳密照合する。"
 }

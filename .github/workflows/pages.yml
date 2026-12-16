@@ -55,9 +55,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   focused_browser:
-    name: reviewed-chrome-and-webkit
+    name: reviewed-chrome-and-webkit (${{ matrix.project }})
     needs: build
     if: needs.build.outputs.browser_tests != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chrome, webkit]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -83,6 +87,7 @@ jobs:
       - name: Require the browser image and installed Playwright versions to match
         run: node -e "if(require('@playwright/test/package.json').version !== '1.64.1') throw Error('Update the official browser image to match Playwright');"
       - name: Install actual Google Chrome using the prepared browser dependencies
+        if: matrix.project == 'chrome'
         timeout-minutes: 5
         run: |
           curl --fail --location --retry 2 --max-time 120 https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb --output /tmp/google-chrome.deb
@@ -108,13 +113,14 @@ jobs:
           pactl info
       - name: Run the selected checks on Chrome and Safari-compatible WebKit
         env:
+          BROWSER_PROJECT: ${{ matrix.project }}
           BROWSER_TESTS_JSON: ${{ needs.build.outputs.browser_tests }}
           BROWSER_REASON: ${{ needs.build.outputs.browser_reason }}
         run: node scripts/run-reviewed-browsers.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-evidence-focused-${{ github.sha }}
+          name: browser-evidence-focused-${{ matrix.project }}-${{ github.sha }}
           path: |
             focused-test-results/
             playwright-report/
@@ -427,7 +433,7 @@ jobs:
             consultation-test-results/**/*.json
           retention-days: 14
   verify:
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [build, focused_browser, browser]
     runs-on: ubuntu-24.04
     steps:
@@ -479,7 +485,7 @@ jobs:
         with:
           path: dist
   deploy:
-    if: always() && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: ${{ !cancelled() && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     needs: verify
     runs-on: ubuntu-24.04
     permissions:
