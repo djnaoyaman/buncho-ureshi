@@ -23,20 +23,35 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const lifeMenuFirst=JSON.parse(read('docs/qa/life-menu-memory-first-scope.json'));
+assert.equal(lifeMenuFirst.baseCommit,'61e21975360d5f328604711a198b38d63128eb9f');
+assert.deepEqual(Object.keys(lifeMenuFirst.changedSource),['src/game.js', 'src/game.css', 'src/life-menu-icons.js']);
+for(const [file,edge] of Object.entries(lifeMenuFirst.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+function afterLifeMenuFirst(file,prior){
+ const edge=lifeMenuFirst.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const studioFirstWork=JSON.parse(read('docs/qa/studio-first-work-scope.json'));
 assert.equal(studioFirstWork.baseCommit,'877d564362e64b0ab5cba1aba671fd3cf7d11175');
 assert.deepEqual(Object.keys(studioFirstWork.changedSource),['src/app.js', 'src/studio.js', 'src/studio.css']);
 for(const [file,edge] of Object.entries(studioFirstWork.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterLifeMenuFirst(file,edge.after),file);
 }
 function afterStudioFirstWork(file,prior){
  const edge=studioFirstWork.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterLifeMenuFirst(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterLifeMenuFirst(file,edge.after),file);
+ return afterLifeMenuFirst(file,edge.after);
 }
 const gardenDock=JSON.parse(read('docs/qa/garden-dock-readable-scope.json'));
 assert.equal(gardenDock.baseCommit,'d5252f610ae8505d61f647aa6a416361c11b8111');
@@ -315,6 +330,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),lifeMenuFirst.changedSource[file].after);
+ assert.ok(lifeMenuFirst.cssAppend.length&&source.endsWith(lifeMenuFirst.cssAppend));
+ source=source.slice(0,-lifeMenuFirst.cssAppend.length);
+ assert.equal(sha(source),lifeMenuFirst.changedSource[file].before);
  assert.equal(sha(source),homeNames.changedSource[file].after);
  assert.ok(homeNames.cssAppend.length&&source.endsWith(homeNames.cssAppend));
  source=source.slice(0,-homeNames.cssAppend.length);

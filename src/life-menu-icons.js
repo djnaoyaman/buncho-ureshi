@@ -1,6 +1,6 @@
 /**
  * Standalone, hand-drawn vector icon set for 暮らしのメニュー.
- * No application source or route behaviour is changed by this module.
+ * The destination order puts memories first; icons and route IDs stay unchanged.
  * 32-unit grid · 1.65-unit rounded strokes · no external assets or IDs.
  */
 const PAPER = 'var(--menu-icon-paper, #fffaf1)';
@@ -9,13 +9,13 @@ const SAGE = 'var(--menu-icon-sage, #b5cbb3)';
 const INK = 'currentColor';
 
 export const LIFE_MENU_ITEMS = Object.freeze([
+  ['family', '家系図'],
+  ['diary', '日記'],
   ['health', '健康・お留守番'],
   ['profile', '文鳥の紹介'],
   ['relations', '関係図'],
-  ['family', '家系図'],
   ['roster', '名簿'],
   ['notebook', '庭の鳥図鑑'],
-  ['diary', '日記'],
   ['memorial', '思い出の庭'],
   ['settings', '保存・設定'],
   ['help', 'あそびかた'],

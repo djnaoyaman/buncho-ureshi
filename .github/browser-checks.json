@@ -1,13 +1,25 @@
 {
-  "base": "877d564362e64b0ab5cba1aba671fd3cf7d11175",
+  "base": "61e21975360d5f328604711a198b38d63128eb9f",
   "tests": [
-    "tests/browser/studio-first-work.spec.js",
-    "tests/browser/studio.spec.js",
-    "tests/browser/diary-paper.spec.js",
+    "tests/browser/life-menu-memory-first.spec.js",
+    "tests/browser/life-menu-icons.spec.js",
+    "tests/browser/household-income.spec.js",
+    "tests/browser/family-care.spec.js",
+    "tests/browser/care-approved.spec.js",
+    "tests/browser/trial-smoke.spec.js",
+    "tests/browser/color-play.spec.js",
+    "tests/browser/game-tablet-layout.spec.js",
+    "tests/browser/reading-scroll.spec.js",
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/dock-readable.spec.js",
     "tests/browser/diary-deferred.spec.js",
-    "tests/browser/mobile-readable.spec.js",
-    "tests/browser/site-renewal.spec.js",
-    "tests/browser/game-startup.spec.js"
+    "tests/browser/return-family.spec.js",
+    "tests/browser/garden-jog-touch.spec.js",
+    "tests/browser/garden-hit-targets.spec.js",
+    "tests/browser/garden-compact-rotation-identity.spec.js",
+    "tests/browser/garden-dock-readable.spec.js",
+    "tests/browser/garden-social.spec.js",
+    "tests/browser/garden-story-controls.spec.js"
   ],
-  "reason": "工房の重複見出しと制作前の音楽を整理し、320/390px・文字16/32pxの初画面に作品と4つの44px以上の編集入口を置く。実ゲームからの家族カード、以前の作品・カード・編集の2段階undo、無音、全保存同一、ゲームへの復帰を新規検査。音楽の旧導入順の仕様は作品優先と任意の開閉を検査する形へ更新し、既存の3曲、音量、停止、操作音、PNG、写真・著者・クレジット、編集、再読み込みの機能検査を維持。日記から工房への実遷移、拡大文字、サイト境界、ゲーム起動を関連検査する。エンジン、記念品、保存形式、作品の描画、音処理、素材、時刻や乱数列は変更しない。"
+  "reason": "暮らしメニュー10入口を通貨説明より先に、家系図・日記を最初にし、家族ケアは直接、受取のみ任意開閉へ。320/390px・16/32px・回転復帰・初画面タップ・全保存同一・Gems/Goldの実エンジン比較を検査。既存広範検査の古い配色・CSS個別読込・庭12/鳥32・旧2列・旧translate等を現行の実bundle、承認済み画像、35庭/35鳥の現行数と移動、可視文字、実座標と保存比較へ対応し、元の検査意図を保持。そこで確認した庭ジョグ中央30pxを44px、極小横窓の絵/文字を縦積みとし、回転・鳥の全タッチ/動作・物語3入口（既存2＋発表会、隔離fixture）・ドックを確認。エンジン/セーブ/時計/乱数/報酬計算は変更しない。"
 }

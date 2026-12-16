@@ -112,7 +112,7 @@ async function fixture(t, { corrupt = false } = {}) {
   };
 }
 
-const lifeMenuItems = [['health','健康・お留守番'],['profile','文鳥の紹介'],['relations','関係図'],['family','家系図'],['roster','名簿'],['notebook','庭の鳥図鑑'],['diary','日記'],['memorial','思い出の庭'],['settings','保存・設定'],['help','あそびかた']];
+const lifeMenuItems = [['family','家系図'],['diary','日記'],['health','健康・お留守番'],['profile','文鳥の紹介'],['relations','関係図'],['roster','名簿'],['notebook','庭の鳥図鑑'],['memorial','思い出の庭'],['settings','保存・設定'],['help','あそびかた']];
 for (const [id,label] of lifeMenuItems) test(`approved life menu ${id} preserves its target, label, dismissal and saved world`, async t => {
   const f = await fixture(t); await f.mount();
   const before = await rawWorld(f.indexedDB);

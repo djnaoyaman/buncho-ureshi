@@ -2860,3 +2860,61 @@ body[data-world="buncho"][data-scene-controls="open"] .game-app .game-main > [da
 @media(max-height:500px){
  .game-app .game-room[data-field="home"] .game-room-bird>.game-home-role[data-home-name]{font-size:11px;line-height:1.05;padding:1px 2px}
 }
+
+/* The menu opens on the bird's life, not on currency. Native optional
+   rewards follow the same navigation and family care; no new economy rule. */
+body[data-world="buncho"] .game-secondary-menu .game-menu-heading {
+ font-size:max(18px,1.125rem);line-height:1.25;min-width:0;
+}
+body[data-world="buncho"] .game-secondary-menu .game-menu-heading strong {min-width:0;overflow-wrap:anywhere}
+body[data-world="buncho"] .game-secondary-menu .game-menu-heading .game-menu-close {
+ font-size:max(16px,1rem);height:auto;min-height:44px;padding:8px 12px;white-space:normal;
+}
+body[data-world="buncho"] .game-secondary-menu .game-tabs button[data-game-panel] {
+ font-size:max(16px,1rem);line-height:1.35;overflow-wrap:anywhere;min-width:0;
+}
+body[data-world="buncho"] .game-secondary-menu .game-tabs button > span {min-width:0;overflow-wrap:anywhere}
+body[data-world="buncho"] .game-secondary-menu .game-household-care {
+ display:flex;flex-wrap:wrap;gap:8px;margin-block:16px 8px;padding:12px;
+ border:1px solid #d9dfcf;border-radius:16px;background:#fffdf5;color:#4c5746;
+}
+body[data-world="buncho"] .game-secondary-menu .game-household-care button,
+body[data-world="buncho"] .game-secondary-menu .game-household-income button {
+ font-size:max(16px,1rem);min-height:48px;white-space:normal;overflow-wrap:anywhere;
+}
+body[data-world="buncho"] .game-secondary-menu .game-household-care button {flex:1 1 7rem;padding-inline:8px;min-width:0}
+body[data-world="buncho"] .game-secondary-menu .game-household-care small {font-size:.875rem;overflow-wrap:anywhere}
+body[data-world="buncho"] .game-secondary-menu .game-menu-rewards {
+ margin-block:12px;border-block:1px solid #d9dfcf;color:var(--play-ink);
+}
+body[data-world="buncho"] .game-secondary-menu .game-menu-rewards > summary {
+ cursor:pointer;min-height:44px;padding:12px 4px;font-size:max(16px,1rem);line-height:1.4;overflow-wrap:anywhere;
+}
+body[data-world="buncho"] .game-secondary-menu .game-menu-rewards .game-household-income {margin:0 0 12px}
+@media(max-width:600px) {
+ body[data-world="buncho"] .game-secondary-menu .game-tabs {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,7.35rem),1fr));gap:8px;
+ }
+ body[data-world="buncho"] .game-secondary-menu .game-tabs button[data-game-panel] {
+  flex-direction:row;justify-content:flex-start;gap:6px;padding:8px 10px;min-height:58px;
+ }
+ body[data-world="buncho"] .game-secondary-menu .game-tabs svg {width:28px;height:28px;flex-basis:28px}
+}
+
+/* Match the other native destinations: the current garden is an actual
+   44px control, while the neighbors remain unclickable hints. The cylinder
+   and its reserved story/bird lanes keep exactly their existing geometry. */
+body[data-world="buncho"] .finch-garden-selector-wrap .finch-garden-selector[data-garden-jog] button[data-jog-center] {
+ height:44px;min-height:44px;
+}
+/* In a very short, narrow desktop window the three destinations have less
+   horizontal room than the icon and label side by side. Stack, don't shrink
+   the touch area or clip the label. Portrait mobile keeps its current row. */
+@media(max-width:360px) and (max-height:400px) {
+ body[data-world="buncho"] .game-app[data-panel="garden"] .game-field-nav button {
+  flex-direction:column;gap:1px;padding:2px;
+ }
+ body[data-world="buncho"] .game-field-nav .game-nav-miniature {
+  width:20px;height:20px;flex-basis:20px;
+ }
+}

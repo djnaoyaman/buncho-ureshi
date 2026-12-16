@@ -10,7 +10,9 @@ async function openHousehold(page){
   if(!await page.locator('[data-game-open-menu]').isVisible())await page.locator('.game-scene-controls-toggle').click();
   await page.locator('[data-game-open-menu]').click();
  }
- await expect(page.locator('[data-household-income]')).toBeVisible();
+ const receipt=menu.locator('[data-game-details=household-rewards]');
+ if(!await receipt.evaluate(el=>el.open))await receipt.locator(':scope > summary').click();
+ const claim=page.locator('[data-household-income]');await claim.scrollIntoViewIfNeeded();await expect(claim).toBeVisible();
 }
 async function setup(page,w=ready()){
  await page.context().addInitScript(at=>{Date.now=()=>Number(sessionStorage.getItem('household-test-now')??at);localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));},now);

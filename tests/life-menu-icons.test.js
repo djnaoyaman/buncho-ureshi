@@ -6,13 +6,13 @@ import sharp from 'sharp';
 import { LIFE_MENU_ITEMS, renderLifeMenuIcon } from '../src/life-menu-icons.js';
 
 const approved = JSON.parse(await readFile(new URL('./fixtures/life-menu-icons-approved.json', import.meta.url), 'utf8'));
-const expected = ['health','profile','relations','family','roster','notebook','diary','memorial','settings','help'];
+const expected = ['family','diary','health','profile','relations','roster','notebook','memorial','settings','help'];
 function resolvedSvg(svg) {
   return svg.replaceAll('var(--menu-icon-paper, #fffaf1)', '#fffaf1').replaceAll('var(--menu-icon-apricot, #e8b69f)', '#e8b69f').replaceAll('var(--menu-icon-sage, #b5cbb3)', '#b5cbb3').replaceAll('currentColor', '#705b49');
 }
-test('the approved ten IDs, labels and order remain frozen', () => {
+test('the approved ten IDs and labels stay frozen in the new memory-first order', () => {
   assert.deepEqual(LIFE_MENU_ITEMS.map(([id]) => id), expected);
-  assert.deepEqual(LIFE_MENU_ITEMS.map(([,label]) => label), ['健康・お留守番','文鳥の紹介','関係図','家系図','名簿','庭の鳥図鑑','日記','思い出の庭','保存・設定','あそびかた']);
+  assert.deepEqual(LIFE_MENU_ITEMS.map(([,label]) => label), ['家系図','日記','健康・お留守番','文鳥の紹介','関係図','名簿','庭の鳥図鑑','思い出の庭','保存・設定','あそびかた']);
   assert.ok(Object.isFrozen(LIFE_MENU_ITEMS));
   assert.ok(LIFE_MENU_ITEMS.every(Object.isFrozen));
 });

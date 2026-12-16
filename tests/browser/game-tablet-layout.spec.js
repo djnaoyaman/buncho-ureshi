@@ -78,3 +78,4 @@ for (const size of sizes) test(`portrait tablet workspaces and enlarged text ${s
     expect(await savedWorld(page)).toEqual(before);
   } finally { await context.close(); }
 });
+
