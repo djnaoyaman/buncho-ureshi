@@ -1,5 +1,5 @@
 {
-  "base": "969a6a3d069546d3860b1445901a8542134d355a",
+  "base": "43a111fbaf3c7309c5c30f9531187bc11d8203e4",
   "tests": [
     "tests/browser/game-startup.spec.js",
     "tests/browser/first-care-guide.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/game-device-policy.spec.js",
     "tests/browser/nav-small-world.spec.js"
   ],
-  "reason": "起動画像のPNGを全解像度・透過を維持した軽量WebPに置換し、起動画面とゲーム内で同じURLを使用。Chrome・WebKitで新画像の取得・デコード・起動、初回のお世話、再訪、端末案内とサイトへの移動を検査。元PNG・寸法・アルファ・画質差・容量と保護ファイルをNodeで検査する。"
+  "reason": "起動画像のPNGを全解像度・透過を維持した軽量WebPに置換し、起動画面とゲーム内で同じURLを使用。Chrome・WebKitで新画像の取得・デコード・起動、初回のお世話、再訪、端末案内とサイトへの移動を検査。元PNG・寸法・アルファ・画質差・容量と保護ファイルをNodeで検査する。 直前のCIで旧PNGの固定URLを期待する命名保護検査1件が失敗したため、同じタイトル・altを新しい固定URLに対して厳密に確認する。配信は未実施のため同一のブラウザ検査をすべて再実行。"
 }

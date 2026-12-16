@@ -38,7 +38,7 @@ test('game title remains Omochi while reset labels describe the new founder',()=
  const shell=readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
  const gameRoute=shell.split('} else if (route === "game/") {')[1].split('} else if (')[0];
  assert.ok(gameRoute.includes('title = "おもちの文鳥ぐらし";'));
- assert.match(gameRoute,/<h1 class="game-wordmark"><img [^>]*game-art\/game-title\.png[^>]*alt="おもちの文鳥ぐらし"/);
+ assert.match(gameRoute,/<h1 class="game-wordmark"><img [^>]*game-art\/game-title-c943fd309d38\.webp[^>]*alt="おもちの文鳥ぐらし"/);
  assert.ok(ui.includes('data-reset-kind="all">エド1羽から、最初から</button>'));
  assert.ok(ui.includes('エド1羽から、最初から始めますか？'));
  assert.ok(ui.includes('エド1羽の新しい庭になります。続けますか？'));
