@@ -1,28 +1,43 @@
 import { trackContentView } from "./analytics.js";
 import { mountGameEnvironment } from "./game-environment.js";
-import { bindEditorialParallax } from "./editorial-parallax.js";
 import { mountGameMusic } from "./game-music-ui.js";
 import { renderHome } from "./home.js";
 import { createWorldChrome } from "./game-chrome.js";
 import { articles } from "./data/articles.js";
-import { photos, birdVideo } from "./data/photos.js";
-import { quizzes } from "./data/quizzes.js";
 import { SITE_NAME, esc, birdSvg, birdPhotoCredit, logoSvg, flourish } from "./visuals.js";
 import { readLocal, writeLocal } from "./storage.js";
 import { mountGame, gameBirdSvg } from "./game.js";
-import { mountStudio } from "./studio.js";
 import { stageStudioTransfer, takeStudioTransfer } from "./studio-transfer.js?v=25eb37ab8acc";
-import { routeMetadata } from "./metadata.js";
-import { morphAtlas } from "./data/morphs.js";
-import { morphPhotos, newMorphPhotos } from "./data/morph-photos.js";
-import { prepareMorphAtlas, renderMorphOverview, renderMorphProfile, renderMorphPhoto, buildMorphSearchIndex, bindMorphAtlas } from "./morph-ui.js";
 const BASE = document.querySelector("base").getAttribute("href");
 const url = (route = "") => BASE + route.replace(/^\//, "");
 // WebKit caches install manifests per document. Keep game/site install identities
 // on separate documents, even after a cancelled Home Screen add operation.
 const documentGameInstallation = location.pathname === url("game/");
-const atlasData = prepareMorphAtlas(morphAtlas, morphPhotos);
-const atlasSearch = buildMorphSearchIndex(atlasData, { base: BASE });
+// A direct game visit has its own document and already ships its metadata.
+// A search at /game/?q=... still needs the site index and search metadata.
+const gameOnly = target => target.pathname === url("game/") && !target.searchParams.has("q");
+const roomDocument = gameOnly(new URL(location.href));
+const [
+  { bindEditorialParallax } = {},
+  { photos, birdVideo } = {},
+  { quizzes } = {},
+  { mountStudio } = {},
+  { routeMetadata } = {},
+  { morphAtlas } = {},
+  { morphPhotos, newMorphPhotos } = {},
+  { prepareMorphAtlas, renderMorphOverview, renderMorphProfile, renderMorphPhoto, buildMorphSearchIndex, bindMorphAtlas } = {},
+] = roomDocument ? [] : await Promise.all([
+  import("./editorial-parallax.js"),
+  import("./data/photos.js"),
+  import("./data/quizzes.js"),
+  import("./studio.js"),
+  import("./metadata.js"),
+  import("./data/morphs.js"),
+  import("./data/morph-photos.js"),
+  import("./morph-ui.js"),
+]);
+const atlasData = roomDocument ? null : prepareMorphAtlas(morphAtlas, morphPhotos);
+const atlasSearch = roomDocument ? [] : buildMorphSearchIndex(atlasData, { base: BASE });
 const secureLicenseUrl = value => value?.replace(/^http:\/\/creativecommons\.org\//, "https://creativecommons.org/");
 const photoUrl = (p) => url(p.src.replace(/^\//, ""));
 const image = (id, cls = "", eager = false) => {
@@ -143,7 +158,7 @@ function mountPageTools() {
 }
 function navigate(route, replace = false) {
   const target = new URL(url(route), location.origin);
-  if ((target.pathname === url("game/")) !== documentGameInstallation) {
+  if ((target.pathname === url("game/")) !== documentGameInstallation || gameOnly(target) !== roomDocument) {
     location[replace ? "replace" : "assign"](target.href);
     return;
   }
@@ -385,6 +400,55 @@ function analyticsChoice(){
 function help() {
   return `${heading("遊び方と設定", "いつでも、戻ってこられる場所。")}<div class="help-layout"><nav class="article-toc"><a href="#help-reading">読む</a><a href="#help-studio">つくる</a><a href="#help-game">暮らす</a><a href="#help-storage">保存</a><a href="#help-access">また来る・共有</a></nav><div class="prose"><section id="help-reading"><h2>写真から、じっくり読むまで</h2><p>図鑑は「まず見る」「基本を知る」「もっと調べる」の三段階。ふりがなはいつも表示されます。「解説をきく」は端末の読み上げ機能を使います。声が入っていない端末でも本文はそのまま読めます。</p><p>♡でつけたお気に入りは図鑑の絞り込みから見つけられます。メニューのサイト内検索は、図鑑の本文だけでなくアート工房・ゲーム・保存の手引きなども調べます。図鑑内の検索では記事を絞り込めます。</p></section><section id="help-studio"><h2>文鳥アート工房</h2><p>まずは見本を選びましょう。写真や鳥、花を加えて、指やマウスで動かせます。動かすボタン・大きさ・回転でも調整できます。重なり順を変え、タイトルを入れたら、正方形か縦長で保存。写真のクレジットも一緒に入ります。</p><p>音は再生ボタンを押したときだけ始まります。BGMも操作音も、サイト用に作った合成音です。本物の文鳥の鳴き声や既存の曲ではありません。共有非対応の端末では画像を保存して共有できます。</p></section><section id="help-game"><h2>おもちの文鳥ぐらし</h2><p>文鳥たちは性格、気分、欲求、相手との関係と記憶から行動を選びます。名前を呼んだり、水浴びに誘ったりして、暮らしを見守ってください。会話は話題と状態に応じたルールで作るもので、何でも理解できるAIではありません。</p><p>おもちの性格・会話・家族・日記はゲームだけの創作です。現実のおもちの観察記録ではありません。成長・つがい・繁殖は簡略化した表現で、現実の飼育手順ではありません。</p><p>閉じている間は動作せず、次に開いたときに経過時間をまとめて計算します。寿命はゲーム内10年（実時間60日20時間）です。留守中に家族の寿命が来る長さの時間が過ぎたときは、日付を確かめるまで物語を止めます。遊んでいる間は、実時間3日ごはんが届かない場合や、病気・けがを発症から実時間24時間治療しない場合は亡くなります。留守中にごはんや治療の期限を過ぎても、戻ってから少なくとも24時間はお世話ができます。お墓ではお線香やお祈りができ、名前・家族・思い出は残ります。病院は12 Gold、留守中の飼育員は全員で実時間1日24 Goldです。一時停止中も実時間の期限は進みます。これらはゲームのルールで、現実の飼育目安ではありません。詳しい時間と上限はゲームの「設定・遊び方」に表示します。</p></section><section id="help-storage"><h2>端末内の保存について</h2><p>このブラウザに保存するものと、<a href="#help-analytics">利用状況の計測</a>は別々に管理しています。</p><p>会員登録やログインは不要。ゲーム、作品、動きの設定、お気に入り、観察ノートはこのブラウザの端末内保存です。端末間の自動同期はなく、閲覧データの消去やプライベートブラウズ終了で失われる場合があります。大切なゲームは設定から定期的に書き出してください。</p><p>読み込むのは、自分が保存したゲーム用JSONファイルだけにしましょう。形式を確認し、不正なデータは現在の世界を置き換えません。複数タブでは一度に一つの更新だけを受け付けます。</p></section><section id="help-access"><h2>また来る・ページを共有する</h2><p>ゲームを直接開くアイコンは、<a href="${url("game/")}">文鳥ぐらしのページ</a>を開いてからホーム画面に追加してください。サイトのトップから追加するとトップを開くアイコンになります。以前追加したアイコンの起動先は自動では切り替わらない場合があります。追加し直す前に、今のゲームの「設定・遊び方」から保存用JSONを書き出して保管してください。新しいアイコンで保存を戻せたと確認するまで、前のアイコンは残しておきましょう。</p><p>好きなページはブラウザのブックマークに登録できます。パソコンではブラウザのメニューから「ブックマークに追加」などを選びます。スマートフォンでは、次の方法でホーム画面から開きやすくできます。表示名や手順は端末・ブラウザの版によって異なります。</p><ul><li><b>iPhone・iPadのSafari：</b>ブラウザの「共有」メニューから「ホーム画面に追加」を選び、内容を確認して追加します。<a href="https://support.apple.com/ja-jp/guide/iphone/iphea86e5236/ios" target="_blank" rel="noopener noreferrer">Appleの手順</a></li><li><b>AndroidのChrome：</b>ブラウザのメニューから「ホーム画面に追加」を選びます。「ショートカットを作成」などが表示されたら、案内に従って追加してください。<a href="https://support.google.com/chrome/answer/15085120?hl=ja&amp;co=GENIE.Platform%3DAndroid" target="_blank" rel="noopener noreferrer">Chromeの手順</a></li></ul><p><b>このサイトを開くにはインターネット接続が必要です。オフラインでの利用には対応していません。</b>ホーム画面への追加は、ゲームや作品のバックアップ・端末間同期ではありません。ブラウザとは別の保存領域になる場合もあるため、大切なゲームは追加前にJSONを書き出し、作品はPNGで保存してください。</p><p>ページ下の「このページを共有」は端末の共有画面を開きます。「URLをコピー」はページのアドレスだけをコピーします。機能が使えない場合は、表示されたURLを選んで手動でコピーできます。実行や送信先は自分で選び、このサイトが勝手に投稿することはありません。検索語・URLの追加パラメーターや、観察ノート・作品・ゲームの保存データは共有URLには入りません。アート作品の画像共有は、工房内の共有ボタンを使ってください。</p></section><section><h2>読みやすさ</h2><label class="setting-line"><input id="motion-toggle" type="checkbox" ${settings.motion ? "checked" : ""}> 小さな動きを表示する</label><p>動きを減らす端末設定にも対応。どのボタンもキーボードのTabとEnterで操作できます。</p></section><section id="help-analytics"><h2>アクセス解析について</h2><p>使いやすさを改善するため、Google Analyticsでページ閲覧やゲーム・工房の操作状況を計測しています。Cookie等を利用します。独自イベントには、鳥の名前、観察ノート、入力した文章、作品画像、ゲームの保存データを含めません。</p>${analyticsChoice()}<p><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Googleのプライバシーポリシー</a></p></section><section><h2>鳥との暮らしで困ったら</h2><p>体調や飼育の判断は鳥を診療する獣医師へ。サイトやゲームは診断・治療の代わりにはなりません。いつもとの違いが気になるときは、大人と一緒に相談してください。</p></section></div></div>`;
 }
+function updatePageMetadata(metadata) {
+  document.title = metadata.title;
+  const setMeta = (attribute, name, content) => {
+    let tag = document.querySelector(`meta[${attribute}="${name}"]`);
+    if (!tag) {
+      tag = document.createElement("meta");
+      tag.setAttribute(attribute, name);
+      document.head.append(tag);
+    }
+    tag.content = content;
+  };
+  setMeta("name", "description", metadata.description);
+  setMeta("name", "robots", metadata.robots);
+  // Keep Home Screen metadata in sync after SPA navigation and Back/Forward.
+  setMeta("name", "application-name", metadata.installName);
+  setMeta("name", "apple-mobile-web-app-title", metadata.installName);
+  const installIconLink = document.querySelector('link[rel="apple-touch-icon"]');
+  if (installIconLink && installIconLink.getAttribute("href") !== metadata.installIcon) {
+    installIconLink.setAttribute("href", metadata.installIcon);
+  }
+  for (const link of document.querySelectorAll("link[data-brand-icon]")) {
+    link.setAttribute("href", metadata.faviconPrefix + link.dataset.brandIcon);
+  }
+  const manifestLink = document.querySelector('link[rel="manifest"]');
+  if (manifestLink.getAttribute("href") !== metadata.installManifest) {
+    manifestLink.setAttribute("href", metadata.installManifest);
+  }
+  for (const [name, content] of Object.entries({
+    "og:title": metadata.title, "og:description": metadata.description,
+    "og:url": metadata.canonical, "og:type": metadata.ogType,
+    "og:image": metadata.imageURL, "og:image:alt": metadata.imageAlt,
+    "og:site_name": SITE_NAME,
+  })) setMeta("property", name, content);
+  for (const [name, content] of Object.entries({
+    "twitter:card": "summary_large_image", "twitter:title": metadata.title,
+    "twitter:description": metadata.description, "twitter:image": metadata.imageURL,
+    "twitter:image:alt": metadata.imageAlt,
+  })) setMeta("name", name, content);
+  document.querySelector('link[rel="canonical"]').href = metadata.canonical;
+  let schema = document.querySelector("#site-jsonld");
+  if (!schema) {
+    schema = document.createElement("script");
+    schema.id = "site-jsonld";
+    schema.type = "application/ld+json";
+    document.head.append(schema);
+  }
+  schema.textContent = JSON.stringify(metadata.structuredData).replace(/</g, "\\u003c");
+}
+
 function render(route) {
   worldChrome?.set(route === "game/" && !new URLSearchParams(location.search).has("q"));
   resetPageTools();
@@ -459,54 +523,8 @@ function render(route) {
   // The initial game-only shell is replaced synchronously, never exposing the
   // general site introduction while the module graph is still loading.
   document.documentElement.removeAttribute("data-game-startup");
-  const metadata = routeMetadata(route, { query, notFound });
-  document.title = metadata.title;
+  if (!roomDocument) updatePageMetadata(routeMetadata(route, { query, notFound }));
   trackContentView(route);
-  const setMeta = (attribute, name, content) => {
-    let tag = document.querySelector(`meta[${attribute}="${name}"]`);
-    if (!tag) {
-      tag = document.createElement("meta");
-      tag.setAttribute(attribute, name);
-      document.head.append(tag);
-    }
-    tag.content = content;
-  };
-  setMeta("name", "description", metadata.description);
-  setMeta("name", "robots", metadata.robots);
-  // Keep Home Screen metadata in sync after SPA navigation and Back/Forward.
-  setMeta("name", "application-name", metadata.installName);
-  setMeta("name", "apple-mobile-web-app-title", metadata.installName);
-  const installIconLink = document.querySelector('link[rel="apple-touch-icon"]');
-  if (installIconLink && installIconLink.getAttribute("href") !== metadata.installIcon) {
-    installIconLink.setAttribute("href", metadata.installIcon);
-  }
-  for (const link of document.querySelectorAll("link[data-brand-icon]")) {
-    link.setAttribute("href", metadata.faviconPrefix + link.dataset.brandIcon);
-  }
-  const manifestLink = document.querySelector('link[rel="manifest"]');
-  if (manifestLink.getAttribute("href") !== metadata.installManifest) {
-    manifestLink.setAttribute("href", metadata.installManifest);
-  }
-  for (const [name, content] of Object.entries({
-    "og:title": metadata.title, "og:description": metadata.description,
-    "og:url": metadata.canonical, "og:type": metadata.ogType,
-    "og:image": metadata.imageURL, "og:image:alt": metadata.imageAlt,
-    "og:site_name": SITE_NAME,
-  })) setMeta("property", name, content);
-  for (const [name, content] of Object.entries({
-    "twitter:card": "summary_large_image", "twitter:title": metadata.title,
-    "twitter:description": metadata.description, "twitter:image": metadata.imageURL,
-    "twitter:image:alt": metadata.imageAlt,
-  })) setMeta("name", name, content);
-  document.querySelector('link[rel="canonical"]').href = metadata.canonical;
-  let schema = document.querySelector("#site-jsonld");
-  if (!schema) {
-    schema = document.createElement("script");
-    schema.id = "site-jsonld";
-    schema.type = "application/ld+json";
-    document.head.append(schema);
-  }
-  schema.textContent = JSON.stringify(metadata.structuredData).replace(/</g, "\\u003c");
   main
     .querySelectorAll('a[href^="#"]')
     .forEach((a) =>
@@ -731,7 +749,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("popstate", () => {
-  if ((location.pathname === url("game/")) !== documentGameInstallation) {
+  if ((location.pathname === url("game/")) !== documentGameInstallation || gameOnly(new URL(location.href)) !== roomDocument) {
     location.reload();
     return;
   }

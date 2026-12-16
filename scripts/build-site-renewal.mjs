@@ -21,6 +21,11 @@ const versionAssets=html=>html.replace(/site\/(hero\.webp|feather\.svg|brush\.sv
 const css=await readFile('site/renewal.css'),home=await readFile('site/home.js');
 const version=hash(Buffer.concat([css,home,await readFile('site/hero.webp')])).slice(0,12);
 let app=await readFile('dist/src/app.js','utf8');
+// Keep the non-game document's site dependencies in its static graph so
+// loading the game graph never delays the start of these requests.
+const siteImports = [...app.matchAll(/^  import\("([^"]+)"\),$/gm)];
+if (siteImports.length !== 8) throw Error('Review the site dependency list');
+app = siteImports.map(([,path]) => `import "${path}";\n`).join('') + app;
 const articleVersion=hash(await readFile('site/articles.js')).slice(0,12);
 const originalArticlesVersion=hash(await readFile('dist/src/data/articles.js')).slice(0,12);
 await writeFile('dist/site/articles.js',(await readFile('site/articles.js','utf8')).replace('../src/data/articles.js',`../src/data/articles.js?v=${originalArticlesVersion}`));

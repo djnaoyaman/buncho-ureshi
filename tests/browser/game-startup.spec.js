@@ -116,3 +116,36 @@ test('phone requests only the shared logo and room stylesheets and applies the r
   await expect(page.locator('.game-main .game-room')).toHaveCSS('position', 'absolute');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
+
+test('first care works without the site atlas, quizzes or art editor', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    localStorage.setItem('buncho.music.v1', '{"enabled":false}');
+    localStorage.setItem('buncho.care-sound-choice.v1', '{"explicit":true,"enabled":false}');
+  });
+  const requests = [];
+  await page.route(/\/src\/(?:studio|metadata|editorial-parallax|editorial-photo-focus|morph-ui|data\/(?:morphs|morph-photos|photos|quizzes))\.js(?:\?|$)/, route => {
+    requests.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto('game/');
+  await page.locator('[data-first-care-step=offer]').getByRole('button', {name:'はじめる'}).click();
+  await page.locator('button[data-game-scene-select][data-bird-id=b1]').click();
+  await page.locator('.game-bird-sheet #game-talk-call').click();
+  await expect(page.locator('[data-first-care-step=done]')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.game-main .game-room')).toBeVisible();
+  expect(requests).toEqual([]);
+});
+
+test('a search at the game URL still loads the site index and can open the game', async ({ page }) => {
+  await page.goto('game/?q=' + encodeURIComponent('文鳥'));
+  await expect(page.locator('#search-results-form')).toBeVisible();
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex, follow');
+  await page.locator('main a[href="/buncho-ureshi/game/"]').first().click();
+  await expect(page.locator('.game-main .game-room')).toBeVisible();
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', /game-ogp-v1\.png$/);
+  await page.goBack();
+  await expect(page.locator('#search-results-form')).toBeVisible();
+});

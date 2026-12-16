@@ -54,6 +54,10 @@ test('startup hints reuse exact static imports and limit discovery to three para
   for (const url of graph.keys()) {
     assert.doesNotMatch(new URL(url).pathname, /\/(?:pet-sounds|pet-sound-pcm)\.js$/);
   }
+  // A stalled editor or species atlas must never block the room.
+  for (const url of graph.keys()) {
+    assert.doesNotMatch(new URL(url).pathname, /\/(?:studio|metadata|editorial-parallax|editorial-photo-focus|morph-ui|morphs|morph-photos|quizzes|photos)\.js$/);
+  }
   const urls = hints.map(h => new URL(h, root).href);
   for (const url of urls) assert.ok(graph.has(url), 'not a static dependency: ' + url);
   const after = await depth([first, ...urls]);

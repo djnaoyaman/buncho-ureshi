@@ -1,10 +1,13 @@
 {
-  "base": "9f561f5f1aa5b39d5eae4a197a14ed24cd2f134c",
+  "base": "ed69001b15eccbdb00eb6e953ccada98654d45f8",
   "tests": [
     "tests/browser/game-startup.spec.js",
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/return-family.spec.js",
-    "tests/browser/garden-home-journey.spec.js"
+    "tests/browser/game-install.spec.js",
+    "tests/browser/game-sharing.spec.js",
+    "tests/browser/site-search.spec.js",
+    "tests/browser/studio.spec.js"
   ],
-  "reason": "前回の未公開ビルドでロゴの版検査が失敗。共通style.cssを従来どおり先頭に戻し、残る19件を1件に統合。Nodeで適用順と両ファイルの版を照合し、Chrome・WebKitで初回のCSS取得2件、320pxの部屋配置、起動と再試行、初回のお世話、家族との再会、音なし・動き低減の庭往復を再検査。"
+  "reason": "ゲームに入るときだけ、工房・羽色図鑑・クイズ等の9モジュールと検索索引作成を省く。Chrome・WebKitで対象通信を遮断しても初回の名前呼びと再訪ができること、検索URLからの入室と戻る操作、共有情報とホーム画面用情報、工房への家族カード受け渡しを確認。"
 }
