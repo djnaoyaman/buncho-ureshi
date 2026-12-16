@@ -1477,9 +1477,16 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       if(action==='begin')firstGuide.begin();
       else if(action==='resume')firstGuide.resume();
       else if(action==='hide')firstGuide.hide();
-      else if(action==='skip'||action==='finish'){
+      else if(action==='skip')firstGuide.dismiss();
+      else if(action==='finish'){
+        if(firstGuide.step!=='done'||panel!=='garden'||world.field.place!=='home')return;
         firstGuide.dismiss();
-        if(action==='finish'&&sheetOpen){closeBirdSheet();return;}
+        if(sheetOpen)closeBirdSheet(false);else render();
+        if(!welcomeViewKey()&&!document.body.dataset.gameViewBlocked){
+          document.dispatchEvent(new document.defaultView.CustomEvent('buncho-show-play-choices'));
+          root.querySelector('.game-field-nav [data-game-panel="outdoors"]')?.focus({preventScroll:true});
+        }
+        return;
       }
       else if(action==='replay'&&panel==='help'&&world.field.place==='home'){
         fieldViewRequest++;cancelCareEffects();selected=getProtagonistId(world);sheetOpen=false;panel='garden';if(firstGuide.canResume)firstGuide.resume();else if(!firstGuide.step)firstGuide.replay();

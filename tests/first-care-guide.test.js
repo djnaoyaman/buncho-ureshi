@@ -52,3 +52,12 @@ test('only the two home prompts show one named route to care, with an escaped na
   }
  }
 });
+
+test('only completed care offers a choice of games, inside the sheet or back in the room',()=>{
+ for(const sheetOpen of [true,false]){
+  for(const step of ['offer','look','care','done','skip']){
+   const markup=firstCareGuideMarkup({step,sheetOpen,name:'エド'});
+   assert.equal(markup.includes('data-first-care="finish">あそびを えらぶ</button>'),step==='done');
+  }
+ }
+});

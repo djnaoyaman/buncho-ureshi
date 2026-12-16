@@ -1,0 +1,17 @@
+{
+  "baseCommit": "c713a44dcae97ba133d4894a0dd32c511bfb5965",
+  "changedSource": {
+    "src/game-chrome.js": {
+      "before": "2591fa58cb1fca0e2720bff9e5fce2fbce31714f3d42962434d9add42071b53e",
+      "after": "43068b92e1425ca56f0b2cd17cec6dd2a850881be0cbaf257191440ed506382b"
+    },
+    "src/game.js": {
+      "before": "9e70cf858edf2b80c6980953d670df3d50f2e5170b0c960c6ea48906f383429b",
+      "after": "116d4b50c7baa2159beead6ab442f579bb7ea0cf9a0dbbbfb9aa271afab9bc34"
+    },
+    "src/first-care-guide.js": {
+      "before": "7694c3cf81066bdb0750f076a756f6077802f7de54d0fe5cfc7b5dc6c036047d",
+      "after": "58f2baf4a23dd10fef492ac94cd02127d09806b91d7fc39ca555a505233e0501"
+    }
+  }
+}

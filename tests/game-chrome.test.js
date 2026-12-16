@@ -78,3 +78,19 @@ test('dynamic layout height does not freeze rotation; keyboard inset, zoom and r
  viewport.scale=2;viewport.dispatchEvent(new window.Event('resize'));assert.equal(doc.body.style.getPropertyValue('--game-viewport-height'),'100dvh');assert.equal(doc.body.style.getPropertyValue('--game-viewport-top'),'0px');
  chrome.set(false);assert.equal(doc.body.style.getPropertyValue('--game-viewport-height'),'');chrome.dispose();await window.happyDOM.close();
 });
+
+test('choosing play reveals controls once without affecting later visits or other routes',async()=>{
+ const {window,doc}=fixture(),chrome=createWorldChrome(doc);
+ const show=()=>doc.dispatchEvent(new window.CustomEvent('buncho-show-play-choices'));
+ const toggle=doc.querySelector('.game-scene-controls-toggle');
+ try{
+  show();assert.equal(doc.body.hasAttribute('data-scene-controls'),false);
+  chrome.set(true);show();show();
+  assert.equal(doc.body.dataset.sceneControls,'open');
+  assert.equal(toggle.getAttribute('aria-expanded'),'true');
+  assert.equal(toggle.querySelector('svg').dataset.sceneModeIcon,'watch');
+  toggle.click();assert.equal(doc.body.dataset.sceneControls,'closed');
+  show();chrome.set(false);show();assert.equal(doc.body.hasAttribute('data-scene-controls'),false);
+  chrome.set(true);assert.equal(toggle.getAttribute('aria-expanded'),'false');
+ }finally{chrome.dispose();await window.happyDOM.close();}
+});

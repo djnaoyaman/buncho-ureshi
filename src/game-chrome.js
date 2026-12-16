@@ -23,6 +23,10 @@ export function createWorldChrome(doc) {
   const sceneToggle=doc.createElement('button');sceneToggle.type='button';sceneToggle.className='game-scene-controls-toggle';sceneToggle.hidden=true;sceneToggle.setAttribute('data-game-world-control','');body.append(sceneToggle);
   const priorSceneControls=body.getAttribute('data-scene-controls');
   function sceneControls(open){body.dataset.sceneControls=open?'open':'closed';sceneToggle.setAttribute('aria-expanded',String(open));sceneToggle.setAttribute('aria-label',open?'よく見る · 操作をたたんで景色を見る':'ふれ合う · 操作メニューを開く');sceneToggle.innerHTML=sceneModeIcon(open);sceneToggle.title=open?'よく見る':'ふれ合う';}
+  // Explicitly choosing play after care reveals the same controls as the hand.
+  // A child who already opened them must not toggle them closed.
+  const showPlayChoices=()=>{if(active&&body.dataset.sceneControls!=='open')sceneControls(true);};
+  doc.addEventListener('buncho-show-play-choices',showPlayChoices);
   const toggleSceneControls=()=>{if(!active)return;sceneControls(body.dataset.sceneControls!=='open');sceneToggle.focus({preventScroll:true});};
   sceneToggle.addEventListener('click',toggleSceneControls);
   const original={label:toggle.getAttribute('aria-label'),html:toggle.innerHTML,href:brand.getAttribute('href'),brandLabel:brand.getAttribute('aria-label')};
@@ -60,5 +64,5 @@ export function createWorldChrome(doc) {
       brand.setAttribute('href',original.href);brand.setAttribute('aria-label',original.brandLabel);
       for(const move of moves)move.marker.after(move.node);extras.hidden=true;about.open=false;footer.hidden=false;
     }
-  },close,dispose(){viewport?.removeEventListener('resize',updateViewport);viewport?.removeEventListener('scroll',updateViewport);doc.defaultView.removeEventListener('resize',updateViewport);clearIntro();this.set(false);menu.removeEventListener('keydown',escape);extras.removeEventListener('click',worldAction);doc.removeEventListener('buncho-game-ready',gameReady);extras.remove();exit.remove();sceneToggle.removeEventListener('click',toggleSceneControls);sceneToggle.remove();for(const entry of siteMenuNodes)entry.marker.remove();for(const move of moves)move.marker.remove();}};
+  },close,dispose(){viewport?.removeEventListener('resize',updateViewport);viewport?.removeEventListener('scroll',updateViewport);doc.defaultView.removeEventListener('resize',updateViewport);clearIntro();this.set(false);menu.removeEventListener('keydown',escape);extras.removeEventListener('click',worldAction);doc.removeEventListener('buncho-game-ready',gameReady);doc.removeEventListener('buncho-show-play-choices',showPlayChoices);extras.remove();exit.remove();sceneToggle.removeEventListener('click',toggleSceneControls);sceneToggle.remove();for(const entry of siteMenuNodes)entry.marker.remove();for(const move of moves)move.marker.remove();}};
 }

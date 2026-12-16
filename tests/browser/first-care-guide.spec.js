@@ -36,9 +36,21 @@ for(const [width,height] of [[320,568],[430,880]])test(`real new save starts wit
  const afterCare=await saveWorld(page);
  expect(afterCare.worldId).toEqual(before.worldId);
  expect(afterCare.birds[0].name).toEqual('エド');
+ const toggle=page.locator('.game-scene-controls-toggle');
+ await expect(toggle).toHaveAttribute('aria-expanded','false');
+ await expect(sheet.locator('[data-first-care=finish]')).toHaveAccessibleName('あそびを えらぶ');
  await sheet.locator('[data-first-care=finish]').click();
+ await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await expect(page.locator('.game-main .game-field-nav [data-game-panel=outdoors]')).toBeFocused();
+ for(const destination of ['.game-field-nav [data-game-panel=outdoors]','.game-bottom-dock [data-game-panel=family]','#game-open-bird','#game-nav-open']){
+  const button=page.locator('.game-main '+destination);
+  await expect(button).toBeInViewport({ratio:.99});
+  await button.click({trial:true});
+ }
  expect(await saveWorld(page)).toEqual(afterCare);
+ await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','false');
  await page.reload();await ready(page);
+ await expect(toggle).toHaveAttribute('aria-expanded','false');
  await expect(page.locator('[data-first-care-step]')).toHaveCount(0);
 });
 test('a populated save is never interrupted; Help can replay without renaming or writing progress',async({page})=>{
@@ -117,5 +129,30 @@ test.describe('first care by touch',()=>{
   await expect(page.locator('[data-first-care-step=done]')).toBeVisible();
   await page.locator('[data-first-care=finish]').tap();
   await expect(page.locator('.game-bird-sheet[open]')).toHaveCount(0);
+  const garden=page.locator('.game-main .game-field-nav [data-game-panel=outdoors]');
+  await expect(garden).toBeVisible();
+  await garden.tap();
+  await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-scene-state','ready');
  });
+});
+
+test('finishing with controls already visible keeps them open, skipping leaves a quiet room',async({page})=>{
+ await setup(page,375,667);await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('game/');await ready(page);
+ const toggle=page.locator('.game-scene-controls-toggle');
+ await page.locator('[data-first-care=skip]').click();
+ await expect(toggle).toHaveAttribute('aria-expanded','false');
+ await toggle.click();
+ await page.locator('[data-game-open-menu]').click();await page.locator('[data-game-panel=help]').click();
+ await page.locator('[data-first-care=replay]').click();
+ await page.locator('[data-first-care=meet]').click();
+ await page.locator('#game-talk-call').click();
+ await expect(page.locator('[data-first-care=finish]')).toBeVisible();
+ const before=await saveWorld(page);
+ await page.locator('#game-sheet-close').click();
+ await page.locator('.game-main [data-first-care=finish]').click();
+ await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await expect(page.locator('.game-main .game-bottom-dock [data-game-panel=family]')).toBeVisible();
+ expect(await saveWorld(page)).toEqual(before);
+ expect((await state(page)).step).toBe('skip');
 });

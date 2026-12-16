@@ -1,9 +1,9 @@
 {
-  "base": "c262cab2ede52768695f51954a17be4dcb37de90",
+  "base": "c713a44dcae97ba133d4894a0dd32c511bfb5965",
   "tests": [
-    "tests/browser/home-care-response.spec.js",
+    "tests/browser/first-care-guide.spec.js",
     "tests/browser/care-frame.spec.js",
-    "tests/browser/first-care-guide.spec.js"
+    "tests/browser/scene-mode-icons.spec.js"
   ],
-  "reason": "おうちで名前を呼んだときに、保存できた直前のごはんや指乗りにその子が一度だけ返事をする。Chrome・WebKitで消音、動きを抑える設定、狭い画面の文字と操作、初回案内、保存内容の完全一致を確認する。合成音の長さと停止はNodeで検査。"
+  "reason": "初回のお世話の完了後に「あそびを えらぶ」を押すと、既存の移動先と下の操作ボタンが現れる。Chrome・WebKitで小画面の押しやすさ、タッチでの庭への移動、案内の再生とスキップ、開閉状態、再訪、消音・動きを抑える設定と保存内容の不変を確認する。"
 }
