@@ -23,20 +23,35 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const compactSibling=JSON.parse(read('docs/qa/compact-room-sibling-scope.json'));
+assert.equal(compactSibling.baseCommit,'4bc9f000867879e7e5838cbd4283b53bf959447e');
+assert.deepEqual(Object.keys(compactSibling.changedSource),['src/game.css']);
+for(const [file,edge] of Object.entries(compactSibling.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+function afterCompactSibling(file,prior){
+ const edge=compactSibling.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const navigationReading=JSON.parse(read('docs/qa/home-navigation-reading-scope.json'));
 assert.equal(navigationReading.baseCommit,'c6f44b2d1b74fda202ca4b8c6dc50dbe8d63981f');
 assert.deepEqual(Object.keys(navigationReading.changedSource),['src/game.js','src/game.css']);
 for(const [file,edge] of Object.entries(navigationReading.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterCompactSibling(file,edge.after),file);
 }
 function afterNavigationReading(file,prior){
  const edge=navigationReading.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterCompactSibling(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterCompactSibling(file,edge.after),file);
+ return afterCompactSibling(file,edge.after);
 }
 const diaryDeferred=JSON.parse(read('docs/qa/diary-deferred-scope.json'));
 assert.equal(diaryDeferred.baseCommit,'69f35c35382c6d9e1eb2f9bd76c9f16cdab1b416');
@@ -195,6 +210,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),compactSibling.changedSource[file].after);
+ assert.equal(source.split(compactSibling.selector.after).length,compactSibling.selector.count+1);
+ source=source.replaceAll(compactSibling.selector.after,compactSibling.selector.before);
+ assert.equal(sha(source),compactSibling.changedSource[file].before);
  assert.equal(sha(source),navigationReading.changedSource[file].after);
  assert.ok(navigationReading.cssAppend.length&&source.endsWith(navigationReading.cssAppend));
  source=source.slice(0,-navigationReading.cssAppend.length);

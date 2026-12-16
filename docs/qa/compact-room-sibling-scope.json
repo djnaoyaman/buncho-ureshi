@@ -1,0 +1,15 @@
+{
+  "baseCommit": "4bc9f000867879e7e5838cbd4283b53bf959447e",
+  "purpose": "Use the existing room sibling instead of relational :has() for compact home toolbar rules; retain the original miniature navigation CSS isolation check unchanged.",
+  "changedSource": {
+    "src/game.css": {
+      "before": "b398f1b1d22e4bd26bee5f9cb26ffc76b6bc28a47830e87cdd1e18b5e965a52e",
+      "after": "f0f680b8602c2fdabeb87a928e8adaba097fccbb2c1ff4ab027f3411984b836f"
+    }
+  },
+  "selector": {
+    "before": ".game-panel:has(>.game-room[data-field=\"home\"][data-compact=\"true\"][data-home-crowded=\"false\"][data-has-nestlings=\"false\"])>.game-scene-toolbar",
+    "after": ".game-panel>.game-room[data-field=\"home\"][data-compact=\"true\"][data-home-crowded=\"false\"][data-has-nestlings=\"false\"]~.game-scene-toolbar",
+    "count": 5
+  }
+}

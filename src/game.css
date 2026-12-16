@@ -2800,22 +2800,22 @@ body[data-world="buncho"][data-scene-controls="open"] .game-app .game-main > [da
    identity in the middle. The existing picker and cleaning action occupy the
    left and right edges instead of lying across the bird's body. */
 @media(min-height:300px) and (max-height:500px) and (min-width:320px) and (max-width:900px) and (orientation:landscape){
- body[data-world="buncho"] .game-main .game-panel:has(>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"])>.game-scene-toolbar{
+ body[data-world="buncho"] .game-main .game-panel>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"]~.game-scene-toolbar{
   --compact-left:calc(68px + env(safe-area-inset-left,0px));
   --compact-right:calc(12px + env(safe-area-inset-right,0px));
   left:var(--compact-left);right:auto;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:none;
   width:clamp(104px,calc(50vw - var(--compact-left) - 48px),210px);
  }
- body[data-world="buncho"] .game-main .game-panel:has(>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"])>.game-scene-toolbar .game-bird-carousel{width:100%}
- body[data-world="buncho"] .game-main .game-panel:has(>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"])>.game-scene-toolbar .game-garden-care{
+ body[data-world="buncho"] .game-main .game-panel>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"]~.game-scene-toolbar .game-bird-carousel{width:100%}
+ body[data-world="buncho"] .game-main .game-panel>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"]~.game-scene-toolbar .game-garden-care{
   left:calc(100vw - var(--compact-left) - var(--compact-right) - 64px);right:auto;bottom:0;
  }
 }
 @media(min-height:300px) and (max-height:340px) and (min-width:320px) and (max-width:900px) and (orientation:landscape){
- body[data-world="buncho"] .game-main .game-panel:has(>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"])>.game-scene-toolbar{--compact-left:calc(12px + env(safe-area-inset-left,0px))}
+ body[data-world="buncho"] .game-main .game-panel>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"]~.game-scene-toolbar{--compact-left:calc(12px + env(safe-area-inset-left,0px))}
 }
 @media(min-height:300px) and (max-height:340px) and (max-width:350px) and (orientation:landscape){
- body[data-world="buncho"] .game-main .game-panel:has(>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"])>.game-scene-toolbar .game-bird-carousel-face{visibility:hidden}
+ body[data-world="buncho"] .game-main .game-panel>.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"]~.game-scene-toolbar .game-bird-carousel-face{visibility:hidden}
 }
 @media(min-height:300px) and (max-height:500px) and (min-width:320px) and (max-width:900px) and (orientation:landscape){
  body[data-world="buncho"] .game-main .game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"] .game-room-bird>.game-home-role{top:100%}
