@@ -1,5 +1,19 @@
 {
-  "base": "9e68448131dbbbb3087533ea173c6491dda7eef2",
-  "tests": [],
-  "reason": "9e68448のActions 49874355997でChrome/WebKit各412件全合格、Node2647合格・保護716一致、Pages配信成功を確認。任意ブラウザジョブのskipにより配信後の全バイト照合もskipされたため、検証ジョブの条件のみ修正し、取消なし・実build/verify/deploy成功・同一mainを明示して照合を再実行する。実行コード・画面・テストケース・ビルド内容は一切変更しないので再ブラウザ不要。全Node・保護照合・同一ビルド配信・全公開バイト照合は必須。"
+  "base": "6647621c70e7f01d0ee9bbede5bc8de260c4dd19",
+  "tests": [
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/game-startup.spec.js",
+    "tests/browser/return-family.spec.js",
+    "tests/browser/game-device-policy.spec.js",
+    "tests/browser/nav-small-world.spec.js",
+    "tests/browser/game.spec.js",
+    "tests/browser/save-protection.spec.js",
+    "tests/browser/nestling-visibility.spec.js",
+    "tests/browser/home-camera.spec.js",
+    "tests/browser/home-autonomy.spec.js",
+    "tests/browser/garden-social.spec.js",
+    "tests/browser/mobile-readable.spec.js",
+    "tests/browser/game-tablet-layout.spec.js"
+  ],
+  "reason": "初回・再訪の任意ガイドが実際の文鳥・ナビ・操作ボタンを覆わない配置、5画面の実ヒット・再開・短い画面で44pxのガイド復帰・画面変更・セーフエリアを確認。初回のお世話と起動、再訪、操作・保存、巣と室内の文鳥、庭への遷移、文字拡大とタブレットに関わる13仕様をChrome/WebKitで再検査。関連図鑑・観察室・工房の入力文字が固定16pxで拡大に追従しない既存不具合を修正し、全6画面の保存済み入力・フォーカス・32px拡大検査を維持。通常16pxを下回らない。保護された全状態・既存検査は維持し、庭の動作実装自体は変更しない。"
 }

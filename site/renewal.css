@@ -104,7 +104,7 @@ html[data-site-renewal] .page-heading .lede{max-width:46em;font-size:15px;line-h
 html[data-site-renewal] .breadcrumb{font-size:12px;line-height:1.8;margin-bottom:22px}
 html[data-site-renewal] .encyclopedia-tools{grid-template-columns:minmax(0,1fr);gap:20px;padding-block:0 24px}
 html[data-site-renewal] .encyclopedia-tools>*{min-width:0;max-width:100%}
-html[data-site-renewal] .search-field input{font-size:16px;min-height:46px;border:1px solid var(--renewal-line);background:#fffdf8;border-radius:3px}
+html[data-site-renewal] .search-field input{font-size:max(16px,1rem);min-height:46px;border:1px solid var(--renewal-line);background:#fffdf8;border-radius:3px}
 html[data-site-renewal] .filter-chips{gap:8px}
 html[data-site-renewal] .chip{min-height:44px;border:1px solid var(--renewal-line);border-radius:3px;padding:9px 14px;background:transparent;color:var(--renewal-ink)}
 html[data-site-renewal] .chip.active{background:#455b3d;color:#fff;border-color:#455b3d}
@@ -151,7 +151,7 @@ html[data-site-renewal] .omochi-profile h2{font-size:36px;line-height:1.8}
 html[data-site-renewal] .profile-list>div{padding-block:16px;border-color:var(--renewal-line)}
 html[data-site-renewal] .learning-steps{border-color:var(--renewal-line);padding-block:28px}
 html[data-site-renewal] .observation-notebook{padding:32px;background:#f5f4ec;border:1px solid var(--renewal-line);border-radius:3px}
-html[data-site-renewal] #observation-form :is(input,textarea){font-size:16px;max-width:100%;min-width:0;background:#fffdf8;border-color:var(--renewal-line);border-radius:3px}
+html[data-site-renewal] #observation-form :is(input,textarea){font-size:max(16px,1rem);max-width:100%;min-width:0;background:#fffdf8;border-color:var(--renewal-line);border-radius:3px}
 html[data-site-renewal] #observation-form button{min-height:44px}
 html[data-site-renewal] .observation{border-color:var(--renewal-line);padding-block:20px}
 @media(max-width:900px){
@@ -205,7 +205,7 @@ html[data-site-renewal] .studio-options>section,html[data-site-renewal] .studio-
 html[data-site-renewal] .studio-status{background:#f1f1e7;border-left:2px solid var(--renewal-gold);padding:16px 18px}
 html[data-site-renewal] .studio-music-intro{padding:24px;background:transparent;border:1px solid var(--renewal-line);border-radius:3px}
 html[data-site-renewal] .studio button.studio-primary{background:#455b3d;border-color:#455b3d;color:#fffdf8}
-html[data-site-renewal] .studio :is(input[type=text],select){font-size:16px;background:#fffdf8;border-color:var(--renewal-line);border-radius:3px}
+html[data-site-renewal] .studio :is(input[type=text],select){font-size:max(16px,1rem);background:#fffdf8;border-color:var(--renewal-line);border-radius:3px}
 html[data-site-renewal] .help-layout{max-width:800px;margin:32px auto}
 html[data-site-renewal] .help-layout .prose{max-width:none;font-size:16px;line-height:2}
 html[data-site-renewal] .help-layout section{padding-block:28px;border-top:1px solid var(--renewal-line);margin-block:20px}

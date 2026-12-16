@@ -41,6 +41,33 @@ export function createFirstCareGuide({storage,worldId,newSave=false}){
  };
 }
 
+/** Find a stable viewport position without obscuring any active controls.
+ * No game state, clock, storage or random values enter this calculation. */
+export function firstCarePlacement(frame,preferred,obstacles,{margin=8,clearance=6}={}){
+ const {width,height}=preferred;
+ const left=frame.left+margin,right=frame.right-margin-width;
+ const top=frame.top+margin,bottom=frame.bottom-margin;
+ if(!(width>0&&height>0)||right<left||bottom-top<height)return null;
+ const blocks=obstacles.filter(b=>b.right>b.left&&b.bottom>b.top);
+ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+ const xs=[preferred.left,left,right,...blocks.flatMap(b=>[b.left-width-clearance,b.right+clearance])].map(x=>clamp(x,left,right));
+ let best=null;
+ for(const x of new Set(xs)){
+  let gaps=[[top,bottom]];
+  for(const b of blocks){
+   if(b.right+clearance<=x||b.left-clearance>=x+width)continue;
+   const lo=b.top-clearance,hi=b.bottom+clearance;
+   gaps=gaps.flatMap(([a,z])=>hi<=a||lo>=z?[[a,z]]:[[a,Math.max(a,lo)],[Math.min(z,hi),z]]);
+  }
+  for(const [a,z] of gaps){
+   if(z-a<height)continue;
+   const y=clamp(preferred.top,a,z-height),distance=(x-preferred.left)**2+(y-preferred.top)**2;
+   if(!best||distance<best.distance)best={left:x,top:y,distance};
+  }
+ }
+ return best&&{left:best.left,top:best.top};
+}
+
 export function firstCareGuideMarkup({step,name,sheetOpen=false,food=false,portrait=()=>''}){
  if(!step||step==='skip'||(sheetOpen&&(step==='offer'||step==='look')))return '';
  const heading={offer:'はじめまして。',look:'この子を タップしてね',care:sheetOpen?'ひとつ おせわ':'おせわの つづき',done:'これから、いっしょに。'}[step];
@@ -55,5 +82,5 @@ export function firstCareGuideMarkup({step,name,sheetOpen=false,food=false,portr
  const buttons=step==='offer'?'<button type="button" data-first-care="begin">はじめる</button><button type="button" data-first-care="skip">いまは しない</button>':
   step==='done'?'<button type="button" data-first-care="finish">あそびを えらぶ</button>':
   '<button type="button" data-first-care="hide">あとで つづける</button><button type="button" data-first-care="skip">おわる</button>';
- return `<section class="game-first-care${sheetOpen?' game-first-care--sheet':''}" data-first-care-step="${step}" aria-label="さいしょの おせわ"><strong>${heading}</strong>${prompt}<div>${buttons}</div></section>`;
+ return `<section class="game-first-care${sheetOpen?' game-first-care--sheet':''}" data-first-care-step="${step}" aria-label="さいしょの おせわ"><strong>${heading}</strong>${prompt}<div>${buttons}</div>${sheetOpen?'':'<button class="game-first-care-focus" type="button" data-first-care="focus">おせわの あんない</button>'}</section>`;
 }

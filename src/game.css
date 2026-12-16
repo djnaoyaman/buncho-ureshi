@@ -2778,3 +2778,20 @@ body[data-world="buncho"] .game-app .game-main>.game-save-strip~.game-adoption-i
 @media(max-height:440px){
  body[data-world="buncho"] .game-app .game-main>.game-save-strip {bottom:6px;max-height:32dvh;}
 }
+
+/* The same optional guide, compact only if the open controls leave no room. */
+.game-app .game-main > :is(.game-first-care,.game-first-care-resume) {
+  --guide-safe-left:env(safe-area-inset-left,0px); --guide-safe-right:env(safe-area-inset-right,0px);
+  --guide-safe-top:env(safe-area-inset-top,0px); --guide-safe-bottom:env(safe-area-inset-bottom,0px);
+}
+.game-app .game-first-care > .game-first-care-focus { display:none; }
+body[data-world="buncho"][data-scene-controls="open"] .game-app .game-main > .game-first-care[data-guide-compact] {
+  inline-size:max-content; max-width:calc(100% - 16px); border:0; padding:0;
+  background:transparent; box-shadow:none; overflow:visible; max-height:none;
+}
+.game-app .game-first-care[data-guide-compact] > :not(.game-first-care-focus) { display:none; }
+.game-app .game-first-care[data-guide-compact] > .game-first-care-focus {
+  display:block; padding:8px 12px; min-height:44px; background:#fffaf0; color:#244c40; border:1px solid #d9c7a6;
+  font-size:1rem; font-weight:700; border-radius:19px; box-shadow:0 2px 0 #d8c9a9,0 4px 10px #46331614;
+}
+body[data-world="buncho"][data-scene-controls="open"] .game-app .game-main > [data-guide-no-space] { visibility:hidden; }

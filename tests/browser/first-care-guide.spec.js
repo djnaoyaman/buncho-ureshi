@@ -191,3 +191,124 @@ test('a slow title cannot interrupt the first care or replay after reload',async
  expect(await page.evaluate(()=>window.introOverlays)).toBe(0);
  expect((await saveWorld(page)).worldId).toBe(before.worldId);
 });
+
+for(const [width,height] of [[320,568],[375,667],[430,880],[568,320],[667,375]])test(`optional guide leaves every navigation button available at ${width}x${height}`,async({page})=>{
+ await setup(page,width,height);await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('game/');await ready(page);
+ const guide=page.locator('.game-main>.game-first-care');
+ const toggle=page.locator('.game-scene-controls-toggle');
+ const before=await saveWorld(page);
+ await toggle.click();
+ await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await expect(guide).toBeVisible();
+ await expect.poll(async()=>guide.evaluate(el=>{
+  const guide=el.getBoundingClientRect();
+  const targets=[...document.querySelectorAll('.game-main .game-field-nav button,.game-main .game-scene-toolbar button,.game-main .game-bottom-dock button,.game-main .game-room-bird,.game-scene-controls-toggle')].filter(b=>b.getClientRects().length&&getComputedStyle(b).visibility!=='hidden');
+  return targets.filter(b=>{const r=b.getBoundingClientRect();return r.left<guide.right&&r.right>guide.left&&r.top<guide.bottom&&r.bottom>guide.top;}).map(b=>b.outerHTML.slice(0,200));
+ })).toEqual([]);
+ const garden=page.locator('.game-main .game-field-nav [data-game-panel=outdoors]');
+ await expect(garden).toBeInViewport({ratio:.99});await garden.click({trial:true});
+ for(const selector of ['.game-bottom-dock [data-game-panel=family]','#game-open-bird','#game-nav-open']){
+  const target=page.locator('.game-main '+selector);await expect(target).toBeInViewport({ratio:.99});await target.click({trial:true});
+ }
+ const compact=guide.locator('.game-first-care-focus');
+ if(await compact.isVisible()){
+  expect((await compact.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await compact.click();await expect(toggle).toHaveAttribute('aria-expanded','false');
+ }else await toggle.click();
+ await expect(guide.locator('[data-first-care=begin]')).toBeVisible();
+ expect(await saveWorld(page)).toEqual(before);
+ await guide.locator('[data-first-care=begin]').click();
+ await expect(guide.locator('[data-first-care=meet]')).toBeVisible();
+ await guide.locator('[data-first-care=hide]').click();
+ const resume=page.locator('.game-main>.game-first-care-resume');
+ await toggle.click();
+ await expect(resume).toBeVisible();await garden.click({trial:true});await resume.click();
+ await expect(guide.locator('[data-first-care=meet]')).toBeVisible();
+ expect(await saveWorld(page)).toEqual(before);
+});
+
+test('a resumed guide with two named birds never blocks room navigation on a narrow phone',async({page})=>{
+ await setup(page,320,568);await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('');
+ const w=colorPlayWorld();renameBird(w,'b1','こゆきと<あずき>のなかま');
+ createBird(w,{home:'resident',stage:'adult',name:'ふう'});validateWorld(w);
+ await saveWorld(page,w);
+ await page.evaluate(({key,worldId})=>localStorage.setItem(key,JSON.stringify({worldId,step:'look',shown:true})),{key:GUIDE_KEY,worldId:w.worldId});
+ await page.goto('game/');await ready(page);
+ const before=await saveWorld(page);
+ const toggle=page.locator('.game-scene-controls-toggle');
+ const guide=page.locator('.game-main>.game-first-care');
+ await toggle.click();
+ await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await expect(guide).toBeVisible();
+ const garden=page.locator('.game-main .game-field-nav [data-game-panel=outdoors]');
+ await garden.click({trial:true});
+ const compact=guide.locator('.game-first-care-focus');
+ if(await compact.isVisible()){await compact.click();await expect(toggle).toHaveAttribute('aria-expanded','false');}
+ else await toggle.click();
+ await expect(guide.locator('[data-first-care=meet]')).toBeVisible();
+ expect(await saveWorld(page)).toEqual(before);
+});
+
+test.describe('short screen with touch',()=>{
+ test.use({hasTouch:true,viewport:{width:568,height:320},screen:{width:568,height:320},isMobile:true});
+ test('compact guide can reveal care or leave the actual garden route open',async({page})=>{
+  await setup(page,568,320);await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('game/');await ready(page);
+  const guide=page.locator('.game-main>.game-first-care'),toggle=page.locator('.game-scene-controls-toggle');
+  const before=await saveWorld(page);
+  await toggle.tap();
+  const compact=guide.locator('.game-first-care-focus');
+  await expect(compact).toBeVisible();await expect(compact).toBeInViewport({ratio:1});
+  expect((await compact.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await compact.tap();await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect(guide.locator('[data-first-care=begin]')).toBeFocused();
+  await guide.locator('[data-first-care=begin]').tap();await guide.locator('[data-first-care=hide]').tap();
+  expect(await saveWorld(page)).toEqual(before);
+  const hiddenState=await state(page);
+  await toggle.tap();await page.locator('.game-main .game-field-nav [data-game-panel=outdoors]').tap();
+  await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-scene-state','ready');
+  await page.locator('[data-game-close-panel]').tap();
+  await expect(page.locator('.game-panel-overlay')).not.toBeVisible();
+  expect(await state(page)).toEqual(hiddenState);
+  await page.locator('.game-main>.game-first-care-resume').tap();
+  await expect(guide.locator('[data-first-care=meet]')).toBeVisible();
+  const after=await saveWorld(page);
+  expect(after.worldId).toBe(before.worldId);expect(after.birds.map(b=>[b.id,b.name])).toEqual(before.birds.map(b=>[b.id,b.name]));
+ });
+});
+
+test('resizing an open guide keeps its native navigation and guide action reachable',async({page})=>{
+ await setup(page,375,667);await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('game/');await ready(page);
+ const before=await saveWorld(page),toggle=page.locator('.game-scene-controls-toggle');
+ const guide=page.locator('.game-main>.game-first-care');
+ await toggle.click();const garden=page.locator('.game-main .game-field-nav [data-game-panel=outdoors]');
+ for(const [width,height] of [[568,320],[430,880],[667,375],[320,568],[375,667]]){
+  await page.setViewportSize({width,height});
+  await expect(guide).toBeVisible();
+  await expect.poll(async()=>guide.evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   return [...document.querySelectorAll('.game-field-nav button,.game-scene-toolbar button,.game-bottom-dock button,.game-room-bird,.game-scene-controls-toggle')].filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden').every(n=>{const b=n.getBoundingClientRect();return b.right<=r.left||b.left>=r.right||b.bottom<=r.top||b.top>=r.bottom;});
+  })).toBe(true);
+  await garden.click({trial:true});
+  const compact=guide.locator('.game-first-care-focus');
+  if(await compact.isVisible())await compact.click({trial:true});
+  else await guide.locator('[data-first-care=begin]').click({trial:true});
+  expect(await saveWorld(page)).toEqual(before);
+ }
+ await toggle.click();await expect(guide.locator('[data-first-care=begin]')).toBeVisible();
+});
+
+test('guide respects additional landscape screen safe-area reservations',async({page})=>{
+ await setup(page,667,375);await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('game/');await ready(page);
+ await page.addStyleTag({content:'.game-app .game-main > :is(.game-first-care,.game-first-care-resume){--guide-safe-left:44px;--guide-safe-right:44px;--guide-safe-top:12px;--guide-safe-bottom:12px;}'});
+ const guide=page.locator('.game-main>.game-first-care');
+ await page.locator('.game-scene-controls-toggle').click();await expect(guide).toBeVisible();
+ await expect.poll(()=>guide.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=52&&r.right<=innerWidth-52&&r.top>=20&&r.bottom<=innerHeight-20;})).toBe(true);
+ const compact=guide.locator('.game-first-care-focus');
+ if(await compact.isVisible())await compact.click({trial:true});
+ else await guide.locator('[data-first-care=begin]').click({trial:true});
+});

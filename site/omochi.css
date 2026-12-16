@@ -34,7 +34,7 @@ html[data-site-renewal] .omochi-notebook {background:#eceee2;border:0;border-rad
 html[data-site-renewal] .omochi-notebook .omochi-note-intro {font-size:13px;margin:0 0 22px}
 html[data-site-renewal] .omochi-notebook #observation-form {display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin:0}
 html[data-site-renewal] .omochi-notebook #observation-form label {display:grid;gap:6px;min-width:0;font-size:13px}
-html[data-site-renewal] .omochi-notebook :is(input,textarea) {display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;border:1px solid #969e8d;border-radius:2px;background:#fcfbf7;color:#27382e;padding:12px;font:16px/1.7 sans-serif;min-height:48px}
+html[data-site-renewal] .omochi-notebook :is(input,textarea) {display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;border:1px solid #969e8d;border-radius:2px;background:#fcfbf7;color:#27382e;padding:12px;font:16px/1.7 sans-serif;font-size:max(16px,1rem);min-height:48px}
 html[data-site-renewal] .omochi-notebook input {max-width:240px}
 html[data-site-renewal] .omochi-notebook textarea {resize:vertical;min-height:110px}
 html[data-site-renewal] .omochi-notebook #observation-form .button {justify-self:end;background:transparent;color:var(--omochi-coral);border:0;border-bottom:1px solid currentColor;border-radius:0;box-shadow:none;padding:8px 0;min-height:48px;font-size:15px;letter-spacing:.04em;white-space:normal}

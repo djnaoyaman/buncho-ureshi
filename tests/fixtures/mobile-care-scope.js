@@ -23,6 +23,21 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const guidePlacement=JSON.parse(read('docs/qa/first-care-placement-scope.json'));
+assert.equal(guidePlacement.baseCommit,'6647621c70e7f01d0ee9bbede5bc8de260c4dd19');
+assert.deepEqual(Object.keys(guidePlacement.changedSource),['src/first-care-guide.js','src/game.js','src/game-chrome.js','src/game.css']);
+for(const [file,edge] of Object.entries(guidePlacement.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+function afterGuidePlacement(file,prior){
+ const edge=guidePlacement.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const gathering=JSON.parse(read('docs/qa/garden-gathering-touch-scope.json'));
 assert.equal(gathering.baseCommit,'01cdba3acb248606144fe10529dfccd6bfddca8a');
 assert.deepEqual(Object.keys(gathering.changedSource),['src/garden-actor-motion.js']);
@@ -33,10 +48,10 @@ for(const [file,edge] of Object.entries(gathering.changedSource)){
 }
 function afterGathering(file,prior){
  const edge=gathering.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterGuidePlacement(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterGuidePlacement(file,edge.after),file);
+ return afterGuidePlacement(file,edge.after);
 }
 for(const [file,edge] of Object.entries(placement.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
@@ -150,6 +165,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),guidePlacement.changedSource[file].after);
+ assert.ok(guidePlacement.cssAppend.length&&source.endsWith(guidePlacement.cssAppend));
+ source=source.slice(0,-guidePlacement.cssAppend.length);
+ assert.equal(sha(source),guidePlacement.changedSource[file].before);
  assert.equal(sha(source),retry.changedSource[file].after);
  assert.equal(source.split(retry.cssInsert).length,2);
  source=source.replace(retry.cssInsert,'');

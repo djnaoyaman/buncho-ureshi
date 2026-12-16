@@ -1,0 +1,23 @@
+{
+  "baseCommit": "6647621c70e7f01d0ee9bbede5bc8de260c4dd19",
+  "purpose": "Optional first-care guide never covers navigation, with a 44px compact control only on short screens. No game or guide state/schema changes.",
+  "changedSource": {
+    "src/first-care-guide.js": {
+      "before": "58f2baf4a23dd10fef492ac94cd02127d09806b91d7fc39ca555a505233e0501",
+      "after": "158c7ea178a1ec673719f102a499557c6c4d1c4d919c6f6e00367e6b2afa8bb3"
+    },
+    "src/game.js": {
+      "before": "6bc23c454003e5384d5fb2bde71fa1d8a8ca72ef42e3649e8849150fa47ffd17",
+      "after": "119360e2ef65460de3ef25e95640cf7f94893ba7d3793ffcbdaa26775a0d699a"
+    },
+    "src/game-chrome.js": {
+      "before": "9b17fbc0bdb6f2ef8f2b94b4539975c62b8cc7c7645f8c346feeee663540d06d",
+      "after": "9b771c4d967195c9357dfe5114e756d3ec10b708e3112eb04c046dbf6f388795"
+    },
+    "src/game.css": {
+      "before": "dd269434c82a1ac7410188b6824bd64e5813d9f3440d66499289e0864f9094bd",
+      "after": "df95f772a1f376fac4e5ecf453b99fc524c9bbdbf1fe13bff24a6c7566a76292"
+    }
+  },
+  "cssAppend": "\n/* The same optional guide, compact only if the open controls leave no room. */\n.game-app .game-main > :is(.game-first-care,.game-first-care-resume) {\n  --guide-safe-left:env(safe-area-inset-left,0px); --guide-safe-right:env(safe-area-inset-right,0px);\n  --guide-safe-top:env(safe-area-inset-top,0px); --guide-safe-bottom:env(safe-area-inset-bottom,0px);\n}\n.game-app .game-first-care > .game-first-care-focus { display:none; }\nbody[data-world=\"buncho\"][data-scene-controls=\"open\"] .game-app .game-main > .game-first-care[data-guide-compact] {\n  inline-size:max-content; max-width:calc(100% - 16px); border:0; padding:0;\n  background:transparent; box-shadow:none; overflow:visible; max-height:none;\n}\n.game-app .game-first-care[data-guide-compact] > :not(.game-first-care-focus) { display:none; }\n.game-app .game-first-care[data-guide-compact] > .game-first-care-focus {\n  display:block; padding:8px 12px; min-height:44px; background:#fffaf0; color:#244c40; border:1px solid #d9c7a6;\n  font-size:1rem; font-weight:700; border-radius:19px; box-shadow:0 2px 0 #d8c9a9,0 4px 10px #46331614;\n}\nbody[data-world=\"buncho\"][data-scene-controls=\"open\"] .game-app .game-main > [data-guide-no-space] { visibility:hidden; }\n"
+}

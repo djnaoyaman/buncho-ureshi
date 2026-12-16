@@ -29,7 +29,7 @@ import {renderConsultationLetter} from './consultation-letter.js';
 import { renderDiaryPaper, gameCardSeed } from './diary-paper.js';
 import { LIFE_MENU_ITEMS, renderLifeMenuIcon } from './life-menu-icons.js';
 import {nextCarePractice,renderCarePractice,renderGameHelp} from './game-help.js';
-import {createFirstCareGuide,firstCareGuideMarkup} from './first-care-guide.js';
+import {createFirstCareGuide,firstCareGuideMarkup,firstCarePlacement} from './first-care-guide.js';
 import { createFeedbackTimer } from './game-feedback.js';
 import {mountGardenRaptors} from './garden-raptor-controller.js';
 import {renderRaptorNotice,updateRaptorNotice} from './garden-raptor-ui.js';
@@ -1020,10 +1020,43 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
     return projected;
   }
+  // An optional guide must not sit on top of navigation or another bird.
+  // Keep its usual place when the hand menu is closed; reposition only during
+  // the open controls. A small guide button is the fallback in short viewports.
+  function placeFirstCareGuide(main){
+    const guide=main?.querySelector(':scope > :is(.game-first-care,.game-first-care-resume)');
+    if(!guide)return;
+    const focused=guide.contains(document.activeElement),oldCompact=guide.hasAttribute('data-guide-compact');
+    for(const key of ['top','bottom','left','right'])guide.style[key]='';
+    guide.removeAttribute('data-guide-compact');guide.removeAttribute('data-guide-no-space');
+    if(document.body.dataset.sceneControls!=='open'){
+      if(focused&&oldCompact)guide.querySelector('button:not(.game-first-care-focus)')?.focus({preventScroll:true});
+      return;
+    }
+    const frame=main.getBoundingClientRect(),style=getComputedStyle(guide);
+    const inset=side=>Math.max(0,parseFloat(style.getPropertyValue('--guide-safe-'+side))||0);
+    const safeFrame={left:frame.left+inset('left'),right:frame.right-inset('right'),top:frame.top+inset('top'),bottom:frame.bottom-inset('bottom')};
+    const nodes=[...root.querySelectorAll('.game-room-bird,.game-home-role,.finch-cage-guest>span,.game-scene-toolbar,.game-bottom-dock,.game-field-nav,.game-field-bar,.game-main>.game-heading,.game-auto-gift,.game-adoption-invitation,.game-pair-invitation,.game-reunion-button'),document.querySelector('.game-scene-controls-toggle'),document.querySelector('.game-world-title')].filter(Boolean);
+    const obstacles=nodes.filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden').map(el=>el.getBoundingClientRect());
+    let position=firstCarePlacement(safeFrame,guide.getBoundingClientRect(),obstacles);
+    if(!position&&guide.classList.contains('game-first-care')){
+      guide.setAttribute('data-guide-compact','');
+      position=firstCarePlacement(safeFrame,guide.getBoundingClientRect(),obstacles);
+    }
+    if(!position){guide.setAttribute('data-guide-no-space','');if(focused)document.querySelector('.game-scene-controls-toggle')?.focus({preventScroll:true});return;}
+    guide.style.left=`${position.left-frame.left}px`;guide.style.top=`${position.top-frame.top}px`;guide.style.right=guide.style.bottom='auto';
+    if(focused&&guide.hasAttribute('data-guide-compact')&&!oldCompact)guide.querySelector('.game-first-care-focus')?.focus({preventScroll:true});
+  }
+  function focusFirstCareGuide(){
+    document.dispatchEvent(new document.defaultView.CustomEvent('buncho-hide-play-choices'));
+    placeSceneCaption();
+    root.querySelector('.game-main > .game-first-care button:not(.game-first-care-focus)')?.focus({preventScroll:true});
+  }
   // Keep the caption in a free viewport band, including crowded perch rows.
   function placeSceneCaption(){
     if(!alive||panel!=='garden')return;
     const caption=root.querySelector('.game-main>.game-scene-caption'),main=root.querySelector('.game-main');
+    placeFirstCareGuide(main);
     const note=main?.querySelector(':scope > .game-welcome');
     if(note){
       const frame=main.getBoundingClientRect(),room=main.querySelector('.game-room[data-field="home"]');
@@ -1045,10 +1078,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     caption.style.top='';caption.style.bottom='';
     const box=caption.getBoundingClientRect(),frame=main.getBoundingClientRect();
     if(!box.width||!box.height||!frame.height)return;
-    const obstacles=[...root.querySelectorAll('.game-room-bird,.game-home-role,.finch-cage-guest>span,.game-scene-toolbar,.game-bottom-dock,.game-field-nav,.game-field-bar,.game-main>.game-heading,.game-auto-gift,.game-adoption-invitation'),document.querySelector('.game-scene-controls-toggle'),document.querySelector('.game-world-title')].filter(Boolean);
+    const obstacles=[...root.querySelectorAll('.game-room-bird,.game-home-role,.finch-cage-guest>span,.game-scene-toolbar,.game-bottom-dock,.game-field-nav,.game-field-bar,.game-main>.game-heading,.game-auto-gift,.game-adoption-invitation,.game-main>.game-first-care,.game-main>.game-first-care-resume'),document.querySelector('.game-scene-controls-toggle'),document.querySelector('.game-world-title')].filter(Boolean);
     let gaps=[[frame.top+8,frame.bottom-8]];
     for(const node of obstacles){
-      if(!node.getClientRects().length)continue;
+      if(!node.getClientRects().length||getComputedStyle(node).visibility==='hidden')continue;
       const r=node.getBoundingClientRect();if(r.right<=box.left||r.left>=box.right)continue;
       const top=r.top-4,bottom=r.bottom+4;
       gaps=gaps.flatMap(([a,b])=>bottom<=a||top>=b?[[a,b]]:[[a,Math.max(a,top)],[Math.min(b,bottom),b]]);
@@ -1524,6 +1557,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
     if(button.dataset.firstCare){
       const action=button.dataset.firstCare;
+      if(action==='focus'){focusFirstCareGuide();return;}
       if(action==='meet'){
         const bird=getProtagonistBird(world);
         if(panel==='garden'&&world.field.place==='home'&&!sheetOpen&&!welcomeViewKey()&&
@@ -1548,6 +1582,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         fieldViewRequest++;cancelCareEffects();selected=getProtagonistId(world);sheetOpen=false;panel='garden';if(firstGuide.canResume)firstGuide.resume();else if(!firstGuide.step)firstGuide.replay();
       }
       render();
+      if(['begin','resume','replay'].includes(action)&&root.querySelector('.game-main>.game-first-care:is([data-guide-compact],[data-guide-no-space])')){focusFirstCareGuide();return;}
       const target=sheetOpen?root.querySelector('#game-sheet-close'):root.querySelector(`button[data-game-scene-select][data-bird-id="${getProtagonistId(world)}"]`);
       target?.focus({preventScroll:true});return;
     }
@@ -1817,6 +1852,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   root.ownerDocument.defaultView.addEventListener('pageshow',observePageShow);
   const captionObserver=new document.defaultView.MutationObserver(placeSceneCaption);
   captionObserver.observe(document.body,{attributes:true,attributeFilter:['data-scene-controls']});
+  const guideViewport=root.ownerDocument.defaultView;guideViewport.addEventListener('resize',placeSceneCaption);guideViewport.visualViewport?.addEventListener('resize',placeSceneCaption);
   raptorReturnPrompt=mountRaptorReturnPrompt(root,{getWorld:()=>world,onHome:returnRaptorHome,onStay:async(expected,current)=>{
     let result;
     const committed=await mutate(w=>{result=remainWithGardenRaptor(w,Date.now(),{...expected,revision:w.revision});return w;},'もう少し見よう。時間になったら、いっしょにおうちに帰るよ。',current,{bump:false,advanceCurrent:false});
@@ -1858,6 +1894,6 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const poseTimer=setInterval(updatePoses,600);
   root.ownerDocument.defaultView.addEventListener('resize',resizeFamily);
   document.addEventListener('visibilitychange',holdPoses);document.addEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.addEventListener?.('change',holdPoses);poseLayout?.addEventListener?.('change',reframePoses);compactLayout?.addEventListener?.('change',reframeCompact);
-  return ()=>{cancelResetTouch();for(const [type,handler] of resetTouchBindings)root.removeEventListener(type,handler);homeAutonomy.destroy();endingPlayer?.destroy();document.removeEventListener('visibilitychange',observeVisibility);root.ownerDocument.defaultView.removeEventListener('pagehide',rememberPresence);root.ownerDocument.defaultView.removeEventListener('pageshow',observePageShow);pendingGachaAudio?.close()?.catch(()=>{});drawMotion?.destroy();feedbackTimer.destroy();raptorController.destroy();raptorReturnPrompt.destroy();captionObserver.disconnect();const resultDialog=root.querySelector('.game-draw-result');if(resultDialog?.open)resultDialog.close();resultDialog?.remove();closeAdoptionDialog(false);closeIndependenceDialog(false);closeSuccessorDialog(false);encounterController?.destroy();encounterController=null;encounterRoot=null;document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:null,worldId:world.worldId}}));closeResetDialog(false);document.removeEventListener('buncho-world-action',worldAction);disposeRelations();root.ownerDocument.defaultView.removeEventListener('storage',syncCarePreference);document.removeEventListener('click',unlockCareCapture,true);root.ownerDocument.defaultView.removeEventListener('pagehide',cancelCareEffects);root.ownerDocument.defaultView.removeEventListener('pagehide',suspendAtmosphere);alive=false;importRequest++;soundRequest++;cancelCareEffects();audio.close();clearInterval(timer);clearInterval(poseTimer);root.ownerDocument.defaultView.removeEventListener('resize',resizeFamily);document.removeEventListener('visibilitychange',holdPoses);document.removeEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.removeEventListener?.('change',holdPoses);poseLayout?.removeEventListener?.('change',reframePoses);compactLayout?.removeEventListener?.('change',reframeCompact);channel?.close();store.close();root.querySelector('.game-bird-sheet')?.close();for(const type of ['click','keydown','input'])root.removeEventListener(type,noteInteraction,true);root.removeEventListener('cancel',sheetCancel,true);root.removeEventListener('keydown',menuKeydown);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);root.removeEventListener('input',rememberDraft);root.removeEventListener('pointerdown',pointerStart);root.removeEventListener('dragstart',preventHomeNativeDrag,true);root.removeEventListener('keydown',careRubKey);root.removeEventListener('lostpointercapture',lostCareRub);root.removeEventListener('load',careArtLoaded,true);root.ownerDocument.defaultView.removeEventListener('blur',blurCareRub);document.removeEventListener('pointermove',moveCareRub);document.removeEventListener('pointermove',moveHomeCamera);document.removeEventListener('pointerup',pointerEnd);document.removeEventListener('pointercancel',pointerEnd);clearTimeout(releaseTimer);pressedPointers.clear();drafts.clear();};
+  return ()=>{cancelResetTouch();for(const [type,handler] of resetTouchBindings)root.removeEventListener(type,handler);homeAutonomy.destroy();endingPlayer?.destroy();document.removeEventListener('visibilitychange',observeVisibility);root.ownerDocument.defaultView.removeEventListener('pagehide',rememberPresence);root.ownerDocument.defaultView.removeEventListener('pageshow',observePageShow);pendingGachaAudio?.close()?.catch(()=>{});drawMotion?.destroy();feedbackTimer.destroy();raptorController.destroy();raptorReturnPrompt.destroy();captionObserver.disconnect();guideViewport.removeEventListener('resize',placeSceneCaption);guideViewport.visualViewport?.removeEventListener('resize',placeSceneCaption);const resultDialog=root.querySelector('.game-draw-result');if(resultDialog?.open)resultDialog.close();resultDialog?.remove();closeAdoptionDialog(false);closeIndependenceDialog(false);closeSuccessorDialog(false);encounterController?.destroy();encounterController=null;encounterRoot=null;document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:null,worldId:world.worldId}}));closeResetDialog(false);document.removeEventListener('buncho-world-action',worldAction);disposeRelations();root.ownerDocument.defaultView.removeEventListener('storage',syncCarePreference);document.removeEventListener('click',unlockCareCapture,true);root.ownerDocument.defaultView.removeEventListener('pagehide',cancelCareEffects);root.ownerDocument.defaultView.removeEventListener('pagehide',suspendAtmosphere);alive=false;importRequest++;soundRequest++;cancelCareEffects();audio.close();clearInterval(timer);clearInterval(poseTimer);root.ownerDocument.defaultView.removeEventListener('resize',resizeFamily);document.removeEventListener('visibilitychange',holdPoses);document.removeEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.removeEventListener?.('change',holdPoses);poseLayout?.removeEventListener?.('change',reframePoses);compactLayout?.removeEventListener?.('change',reframeCompact);channel?.close();store.close();root.querySelector('.game-bird-sheet')?.close();for(const type of ['click','keydown','input'])root.removeEventListener(type,noteInteraction,true);root.removeEventListener('cancel',sheetCancel,true);root.removeEventListener('keydown',menuKeydown);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);root.removeEventListener('input',rememberDraft);root.removeEventListener('pointerdown',pointerStart);root.removeEventListener('dragstart',preventHomeNativeDrag,true);root.removeEventListener('keydown',careRubKey);root.removeEventListener('lostpointercapture',lostCareRub);root.removeEventListener('load',careArtLoaded,true);root.ownerDocument.defaultView.removeEventListener('blur',blurCareRub);document.removeEventListener('pointermove',moveCareRub);document.removeEventListener('pointermove',moveHomeCamera);document.removeEventListener('pointerup',pointerEnd);document.removeEventListener('pointercancel',pointerEnd);clearTimeout(releaseTimer);pressedPointers.clear();drafts.clear();};
 }
 

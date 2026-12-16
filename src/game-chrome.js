@@ -27,6 +27,8 @@ export function createWorldChrome(doc) {
   // A child who already opened them must not toggle them closed.
   const showPlayChoices=()=>{if(active&&body.dataset.sceneControls!=='open')sceneControls(true);};
   doc.addEventListener('buncho-show-play-choices',showPlayChoices);
+  const hidePlayChoices=()=>{if(active&&body.dataset.sceneControls==='open')sceneControls(false);};
+  doc.addEventListener('buncho-hide-play-choices',hidePlayChoices);
   const toggleSceneControls=()=>{if(!active)return;sceneControls(body.dataset.sceneControls!=='open');sceneToggle.focus({preventScroll:true});};
   sceneToggle.addEventListener('click',toggleSceneControls);
   const original={label:toggle.getAttribute('aria-label'),html:toggle.innerHTML,href:brand.getAttribute('href'),brandLabel:brand.getAttribute('aria-label')};
@@ -73,5 +75,5 @@ export function createWorldChrome(doc) {
       brand.setAttribute('href',original.href);brand.setAttribute('aria-label',original.brandLabel);
       for(const move of moves)move.marker.after(move.node);extras.hidden=true;about.open=false;footer.hidden=false;
     }
-  },close,dispose(){viewport?.removeEventListener('resize',updateViewport);viewport?.removeEventListener('scroll',updateViewport);doc.defaultView.removeEventListener('resize',updateViewport);clearIntro();this.set(false);menu.removeEventListener('keydown',escape);extras.removeEventListener('click',worldAction);doc.removeEventListener('buncho-game-ready',gameReady);doc.removeEventListener('buncho-show-play-choices',showPlayChoices);extras.remove();exit.remove();sceneToggle.removeEventListener('click',toggleSceneControls);sceneToggle.remove();for(const entry of siteMenuNodes)entry.marker.remove();for(const move of moves)move.marker.remove();}};
+  },close,dispose(){viewport?.removeEventListener('resize',updateViewport);viewport?.removeEventListener('scroll',updateViewport);doc.defaultView.removeEventListener('resize',updateViewport);clearIntro();this.set(false);menu.removeEventListener('keydown',escape);extras.removeEventListener('click',worldAction);doc.removeEventListener('buncho-game-ready',gameReady);doc.removeEventListener('buncho-show-play-choices',showPlayChoices);doc.removeEventListener('buncho-hide-play-choices',hidePlayChoices);extras.remove();exit.remove();sceneToggle.removeEventListener('click',toggleSceneControls);sceneToggle.remove();for(const entry of siteMenuNodes)entry.marker.remove();for(const move of moves)move.marker.remove();}};
 }
