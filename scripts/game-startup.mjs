@@ -48,6 +48,13 @@ const retryVersion = createHash('sha256').update(retry).digest('hex').slice(0, 1
 const retryScript = '<script async src="src/game-startup-retry.js?v=' + retryVersion + '"></script>';
 const entry = '<script type="module" src="src/app.js?';
 assert.ok(html.indexOf('class="game-startup"') < html.indexOf(entry));
-const ready = html.replace(entry, retryScript + entry).replace(block, stylesheet).replace(loader, tag => tag.slice(0, -1) + ' async>')
+// Reuse the exact same content-addressed title image in the static shell and
+// mounted room. Keep the full-resolution PNG for the original site artwork.
+const titleImage = 'game-title-c943fd309d38.webp';
+const titleBytes = await readFile(new URL('../game-art/' + titleImage, file));
+assert.ok(titleImage.includes(createHash('sha256').update(titleBytes).digest('hex').slice(0, 12)));
+assert.ok(app.includes('game-art/' + titleImage));
+assert.equal(html.split('game-art/game-title.png').length, 2);
+const ready = html.replace('game-art/game-title.png', 'game-art/' + titleImage).replace(entry, retryScript + entry).replace(block, stylesheet).replace(loader, tag => tag.slice(0, -1) + ' async>')
   .replace('</head>', hints + '</head>');
 await writeFile(file, ready);

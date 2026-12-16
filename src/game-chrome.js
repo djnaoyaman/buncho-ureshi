@@ -59,7 +59,7 @@ export function createWorldChrome(doc) {
       body.dataset.gameIntro='shown';intro=doc.createElement('div');intro.className='game-logo-intro';intro.setAttribute('role','status');intro.setAttribute('aria-label','おもちの文鳥ぐらし、はじまるよ');intro.append(image);body.append(intro);
       introTimer=doc.defaultView.setTimeout(()=>{if(generation===introGeneration){intro?.remove();intro=null;body.dataset.gameIntro='done';}},2000);
     };
-    image.onerror=()=>{if(generation===introGeneration)body.dataset.gameIntro='done';};image.src=doc.querySelector('base').getAttribute('href')+'game-art/game-title.png';
+    image.onerror=()=>{if(generation===introGeneration)body.dataset.gameIntro='done';};image.src=doc.querySelector('base').getAttribute('href')+'game-art/game-title-c943fd309d38.webp';
   }
 
   return {set(next){

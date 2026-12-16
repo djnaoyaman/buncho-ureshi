@@ -1,0 +1,13 @@
+{
+  "baseCommit": "969a6a3d069546d3860b1445901a8542134d355a",
+  "changedSource": {
+    "src/app.js": {
+      "before": "0c14b08da3d9590196327d183893a4f05c19a51b2a6f61ff17ecead5c70963b9",
+      "after": "438eb820f7182f09ebef09950e7509f700ec37a8c1a97dc542588a5ca44efaac"
+    },
+    "src/game-chrome.js": {
+      "before": "c7605a99b1c908ee9d0e918fee20ada860191717bb352eb159e61f439cfbef20",
+      "after": "9b17fbc0bdb6f2ef8f2b94b4539975c62b8cc7c7645f8c346feeee663540d06d"
+    }
+  }
+}

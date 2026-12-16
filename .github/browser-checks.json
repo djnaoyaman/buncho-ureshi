@@ -1,10 +1,11 @@
 {
-  "base": "b7380bfda06c5d2e585f7a6f65c3c3bba428663d",
+  "base": "969a6a3d069546d3860b1445901a8542134d355a",
   "tests": [
     "tests/browser/game-startup.spec.js",
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/return-family.spec.js",
-    "tests/browser/game-device-policy.spec.js"
+    "tests/browser/game-device-policy.spec.js",
+    "tests/browser/nav-small-world.spec.js"
   ],
-  "reason": "公開版の起動画面で一分を超える待ちを再確認。表示中の初回ナビゲーションでスクリプト取得が12秒進まず起動前の場合だけ1度再読み込み。Chrome・WebKitで初回app.js通信失敗からの自動復帰、手動再試行、URL保持、初回お世話・再訪・端末案内を検査。非表示、オフライン、戻る、再読込、起動完了の除外をNodeで検査。"
+  "reason": "起動画像のPNGを全解像度・透過を維持した軽量WebPに置換し、起動画面とゲーム内で同じURLを使用。Chrome・WebKitで新画像の取得・デコード・起動、初回のお世話、再訪、端末案内とサイトへの移動を検査。元PNG・寸法・アルファ・画質差・容量と保護ファイルをNodeで検査する。"
 }

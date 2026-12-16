@@ -16,20 +16,30 @@ const startup=JSON.parse(read('docs/qa/room-startup-scope.json'));
 assert.equal(startup.baseCommit,'ed69001b15eccbdb00eb6e953ccada98654d45f8');
 assert.equal(startup.sourceCommit,'1e903cbbc31d2f76d89108a33a8b83e04f52d07c');
 assert.deepEqual(Object.keys(startup.changedSource),['src/app.js']);
-function afterStartup(file,prior){
- const edge=startup.changedSource[file];
+const titleWebp=JSON.parse(read('docs/qa/title-webp-scope.json'));
+assert.equal(titleWebp.baseCommit,'969a6a3d069546d3860b1445901a8542134d355a');
+assert.deepEqual(Object.keys(titleWebp.changedSource),['src/app.js','src/game-chrome.js']);
+function afterTitleWebp(file,prior){
+ const edge=titleWebp.changedSource[file];
  if(!edge)return prior;
  assert.equal(edge.before,prior,file);
  assert.notEqual(edge.before,edge.after,file);
  assert.equal(sha(read(file)),edge.after,file);
  return edge.after;
 }
+function afterStartup(file,prior){
+ const edge=startup.changedSource[file];
+ if(!edge)return afterTitleWebp(file,prior);
+ assert.equal(edge.before,prior,file);
+ assert.notEqual(edge.before,edge.after,file);
+ return afterTitleWebp(file,edge.after);
+}
 function afterTitle(file,prior){
  const edge=title.changedSource[file];
  if(edge){
   assert.equal(edge.before,prior,file);
   assert.notEqual(edge.before,edge.after,file);
-  assert.equal(sha(read(file)),edge.after,file);
+  assert.equal(sha(read(file)),afterTitleWebp(file,edge.after),file);
  }
  return afterStartup(file,edge?.after??prior);
 }

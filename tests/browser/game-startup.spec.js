@@ -161,3 +161,21 @@ test('a lost first app download recovers once without tapping or changing the UR
   await expect(page).toHaveURL(/\/game\/\?qa=retry$/);
   expect(attempts).toBe(2);
 });
+
+test('the startup shell and room use one full-resolution lightweight title URL', async ({ page }) => {
+  await page.setViewportSize({width:375, height:667});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const requested = [];
+  page.on('request', req => {
+    const path = new URL(req.url()).pathname;
+    if (/\/game-art\/game-title[^/]*\.(?:png|webp)$/.test(path)) requested.push(req.url());
+  });
+  await page.goto('game/');
+  await expect(page.locator('.game-main .game-room')).toBeVisible();
+  const logo = page.locator('.game-brand-logo');
+  await expect(logo).toHaveJSProperty('naturalWidth', 2172);
+  await expect(logo).toHaveJSProperty('naturalHeight', 724);
+  const loaded = await logo.evaluate(img => img.currentSrc);
+  expect(loaded).toMatch(/\/game-art\/game-title-[0-9a-f]{12}\.webp$/);
+  expect([...new Set(requested)]).toEqual([loaded]);
+});
