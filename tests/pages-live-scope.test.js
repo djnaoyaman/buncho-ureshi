@@ -22,7 +22,7 @@ test('scope CLI compares actual previous commit, rejects unknown base, and skips
 });
 test('same-run post-deploy verifier adds no write permissions or bypass of gates',()=>{
  const s=readFileSync('.github/workflows/pages.yml','utf8'),job=s.split('  verify_live:\n')[1];
- assert.ok(job);assert.match(job,/needs: \[build, verify, deploy\]/);assert.match(job,/needs.build.outputs.verify_live == 'true'/);assert.match(job,/needs.verify.result == 'success' && needs.deploy.result == 'success'/);assert.match(job,/github.ref == 'refs\/heads\/main'/);assert.match(job,/github.event_name != 'pull_request'/);
+ assert.ok(job);assert.match(job,/needs: \[build, verify, deploy\]/);assert.match(job,/if: \$\{\{ !cancelled\(\) && needs.build.result == 'success'/);assert.match(job,/needs.build.outputs.verify_live == 'true'/);assert.match(job,/needs.verify.result == 'success' && needs.deploy.result == 'success'/);assert.match(job,/github.ref == 'refs\/heads\/main'/);assert.match(job,/github.event_name != 'pull_request'/);
  assert.match(job,/permissions:\n      contents: read/);assert.doesNotMatch(job,/pages: write|id-token: write|continue-on-error|run-id:|upload-artifact|workflow_run/);
  assert.match(job,/name: verified-build-\$\{\{ github.sha \}\}/);assert.match(job,/sha256sum --check SHA256SUMS/);assert.match(job,/test "\$\(cat SOURCE_SHA\)" = "\$GITHUB_SHA"/);
  assert.match(s,/test "\$BUILD_RESULT" = success/);assert.match(s,/test "\$FOCUSED_RESULT" = success/);assert.match(s,/test "\$BROWSER_RESULT" = success/);

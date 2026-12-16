@@ -511,7 +511,9 @@ jobs:
   verify_live:
     name: verify-published-bytes
     needs: [build, verify, deploy]
-    if: needs.build.outputs.verify_live == 'true' && needs.verify.result == 'success' && needs.deploy.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # A skipped optional browser job is a transitive dependency. Do not let
+    # the implicit success() skip this read-only check after a valid deploy.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.verify_live == 'true' && needs.verify.result == 'success' && needs.deploy.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

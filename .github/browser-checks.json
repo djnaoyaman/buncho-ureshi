@@ -1,21 +1,5 @@
 {
-  "base": "01cdba3acb248606144fe10529dfccd6bfddca8a",
-  "tests": [
-    "tests/browser/game-startup.spec.js",
-    "tests/browser/first-care-guide.spec.js",
-    "tests/browser/return-family.spec.js",
-    "tests/browser/game-device-policy.spec.js",
-    "tests/browser/nav-small-world.spec.js",
-    "tests/browser/garden-social.spec.js",
-    "tests/browser/encounter-pet-response.spec.js",
-    "tests/browser/game.spec.js",
-    "tests/browser/save-protection.spec.js",
-    "tests/browser/nestling-visibility.spec.js",
-    "tests/browser/home-camera.spec.js",
-    "tests/browser/home-autonomy.spec.js",
-    "tests/browser/garden-actors.spec.js",
-    "tests/browser/garden-actors-natural.spec.js",
-    "tests/browser/garden-ground-motion.spec.js"
-  ],
-  "reason": "前回Chrome/WebKit各397件・13失敗の全ログを確認。承認済み#07 Type Iの地形・動き、44pxの丸めと原寸・実ヒット、庭終了の実遷移を正確に検査。庭2か所の重なりを実配置・経路で修正し、5幅での5羽の実移動10件・全セーブ一致2件・来訪6羽2件を追加。WebKitのBackで旧文書load待機が中断されたため履歴commitと実画面を待ち、実IndexedDB保留中のBack/Forward・余分なタイマーなしを1件追加。従来15仕様を全維持（各412件）。最大4分割/エンジンで全IDの重複・欠落なしと実結果全件合格を照合し、Node・保護履歴・本番バイトを厳密確認。"
+  "base": "9e68448131dbbbb3087533ea173c6491dda7eef2",
+  "tests": [],
+  "reason": "9e68448のActions 49874355997でChrome/WebKit各412件全合格、Node2647合格・保護716一致、Pages配信成功を確認。任意ブラウザジョブのskipにより配信後の全バイト照合もskipされたため、検証ジョブの条件のみ修正し、取消なし・実build/verify/deploy成功・同一mainを明示して照合を再実行する。実行コード・画面・テストケース・ビルド内容は一切変更しないので再ブラウザ不要。全Node・保護照合・同一ビルド配信・全公開バイト照合は必須。"
 }
