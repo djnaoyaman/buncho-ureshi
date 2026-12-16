@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -88,4 +89,42 @@ test('game styles keep the full cascade in the shared logo sheet and one version
     return name === 'game' ? source.split('\n').slice(4).join('\n') : source;
   }));
   assert.ok(css === parts.join('\n'), 'Game rules changed or were reordered');
+});
+
+test('only an idle foreground game entry can automatically retry, never a reload or a mounted room', async () => {
+  const root = new URL('../dist/', import.meta.url);
+  const html = await readFile(new URL('game/index.html', root), 'utf8');
+  const source = await readFile(new URL('src/game-startup-retry.js', root), 'utf8');
+  const version = createHash('sha256').update(source).digest('hex').slice(0,12);
+  assert.ok(html.includes('<script async src="src/game-startup-retry.js?v=' + version + '"></script>'));
+  function simulate({type='navigate', online=true, visibility='visible', event, mounted=false, latest=0} = {}) {
+    let now = 0, timer, reloads = 0;
+    const handlers = {};
+    const target = {addEventListener(name, handler) { handlers[name] = handler; }};
+    const shell = {isConnected:true, querySelector:() => target};
+    const dataset = {gameStartup:'pending'};
+    runInNewContext(source, {
+      document:{documentElement:{dataset}, querySelector:() => shell, visibilityState:visibility},
+      window:target, navigator:{onLine:online}, location:{reload() { reloads++; }},
+      performance:{now:() => now, getEntriesByType:kind => kind === 'navigation' ? [{type}] :
+        [{name:'https://example.test/src/game.js?v=1',responseEnd:latest}]},
+      setTimeout(fn, ms) { timer = {fn, ms}; return timer; },
+      clearTimeout(id) { if (timer === id) timer = null; }
+    });
+    if (mounted) delete dataset.gameStartup;
+    if (event) handlers[event]();
+    for (let i=0; timer && i<3; i++) {
+      const current = timer;
+      timer = null;
+      now += current.ms;
+      current.fn();
+    }
+    return {reloads, now};
+  }
+  assert.deepEqual(simulate(), {reloads:1, now:12000});
+  assert.deepEqual(simulate({latest:11000}), {reloads:1, now:23000});
+  for (const options of [{type:'reload'}, {type:'back_forward'}, {visibility:'hidden'},
+    {online:false}, {mounted:true}, {event:'pagehide'}, {event:'click'}]) {
+    assert.equal(simulate(options).reloads, 0);
+  }
 });

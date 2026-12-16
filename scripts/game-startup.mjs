@@ -43,6 +43,11 @@ assert.doesNotMatch(bundle, /@import\b|@namespace\b|@charset\b/i);
 const hash = createHash('sha256').update(bundle).digest('hex').slice(0, 12);
 await writeFile(new URL('../src/game-entry.css', file), bundle);
 const stylesheet = '<link rel="stylesheet" href="src/game-entry.css?v=' + hash + '">';
-const ready = html.replace(block, stylesheet).replace(loader, tag => tag.slice(0, -1) + ' async>')
+const retry = await readFile(new URL('../src/game-startup-retry.js', file));
+const retryVersion = createHash('sha256').update(retry).digest('hex').slice(0, 12);
+const retryScript = '<script async src="src/game-startup-retry.js?v=' + retryVersion + '"></script>';
+const entry = '<script type="module" src="src/app.js?';
+assert.ok(html.indexOf('class="game-startup"') < html.indexOf(entry));
+const ready = html.replace(entry, retryScript + entry).replace(block, stylesheet).replace(loader, tag => tag.slice(0, -1) + ' async>')
   .replace('</head>', hints + '</head>');
 await writeFile(file, ready);

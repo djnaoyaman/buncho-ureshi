@@ -1,13 +1,10 @@
 {
-  "base": "1e903cbbc31d2f76d89108a33a8b83e04f52d07c",
+  "base": "b7380bfda06c5d2e585f7a6f65c3c3bba428663d",
   "tests": [
     "tests/browser/game-startup.spec.js",
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/return-family.spec.js",
-    "tests/browser/game-install.spec.js",
-    "tests/browser/game-sharing.spec.js",
-    "tests/browser/site-search.spec.js",
-    "tests/browser/studio.spec.js"
+    "tests/browser/game-device-policy.spec.js"
   ],
-  "reason": "直前の未公開版で不足したsrc/app.jsの保護履歴を追加。ゲーム起動時は工房・図鑑等を取得せず、検索時には羽色の結果も表示することを検査。前回未実行の初回お世話・再訪・検索と戻る操作・共有とインストール情報・家族カードの工房への受け渡しを同じ範囲でChromeとWebKitで確認。"
+  "reason": "公開版の起動画面で一分を超える待ちを再確認。表示中の初回ナビゲーションでスクリプト取得が12秒進まず起動前の場合だけ1度再読み込み。Chrome・WebKitで初回app.js通信失敗からの自動復帰、手動再試行、URL保持、初回お世話・再訪・端末案内を検査。非表示、オフライン、戻る、再読込、起動完了の除外をNodeで検査。"
 }

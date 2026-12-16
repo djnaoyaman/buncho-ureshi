@@ -150,3 +150,14 @@ test('a search at the game URL still loads the site index and can open the game'
   await page.goBack();
   await expect(page.locator('#search-results-form')).toBeVisible();
 });
+
+test('a lost first app download recovers once without tapping or changing the URL', async ({ page }) => {
+  await page.setViewportSize({width:320, height:568});
+  let attempts = 0;
+  await page.route('**/src/app.js*', route => ++attempts === 1 ? route.abort() : route.continue());
+  await page.goto('game/?qa=retry');
+  await checkPending(page);
+  await expect(page.locator('.game-main .game-room')).toBeVisible({timeout: 35000});
+  await expect(page).toHaveURL(/\/game\/\?qa=retry$/);
+  expect(attempts).toBe(2);
+});
