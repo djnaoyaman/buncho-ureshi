@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 test('only game document has an inline startup shell before scripts execute', async () => {
@@ -57,4 +58,27 @@ test('startup hints reuse exact static imports and limit discovery to three para
   for (const url of urls) assert.ok(graph.has(url), 'not a static dependency: ' + url);
   const after = await depth([first, ...urls]);
   assert.ok(after <= 3 && after < before, 'module discovery rounds ' + before + ' -> ' + after);
+});
+
+test('game styles keep the full cascade in one content-versioned file', async () => {
+  const root = new URL('../dist/', import.meta.url);
+  const html = await readFile(new URL('game/index.html', root), 'utf8');
+  const css = await readFile(new URL('src/game-entry.css', root), 'utf8');
+  const version = createHash('sha256').update(css).digest('hex').slice(0, 12);
+  assert.deepEqual(html.match(/<link rel="stylesheet"[^>]+>/g), [
+    '<link rel="stylesheet" href="src/game-entry.css?v=' + version + '">'
+  ]);
+  assert.ok(css.startsWith('@charset "UTF-8";'));
+  assert.doesNotMatch(css, /@import\b/i);
+  // Order of the original head, with game.css's four imports in their original slots.
+  const order = ['style', 'studio', 'game-music', 'garden-story-scenes', 'garden-showcase',
+    'game-keepsake-card', 'game-keepsake-bookmark', 'game', 'preservation-box',
+    'game-help-guide', 'diary-paper', 'consultation-letter', 'life-care',
+    'caretaker-recruitment', 'memorial', 'encounter-ui', 'garden-about-booklet',
+    'garden-friend-cards', 'relationship-map', 'morph-ui'];
+  const parts = await Promise.all(order.map(async name => {
+    const source = await readFile(new URL('src/' + name + '.css', root), 'utf8');
+    return name === 'game' ? source.split('\n').slice(4).join('\n') : source;
+  }));
+  assert.ok(css === parts.join('\n'), 'Game rules changed or were reordered');
 });
