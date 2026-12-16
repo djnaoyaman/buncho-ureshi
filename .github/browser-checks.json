@@ -1,25 +1,24 @@
 {
-  "base": "af29f884b6289329eb4f826bf2122c83179b03a9",
+  "base": "54f793b0bc8d64c33f01f60fbf130dcb72fb5ddf",
   "tests": [
-    "tests/browser/life-menu-memory-first.spec.js",
-    "tests/browser/life-menu-icons.spec.js",
-    "tests/browser/household-income.spec.js",
-    "tests/browser/family-care.spec.js",
-    "tests/browser/care-approved.spec.js",
-    "tests/browser/trial-smoke.spec.js",
-    "tests/browser/color-play.spec.js",
-    "tests/browser/game-tablet-layout.spec.js",
-    "tests/browser/reading-scroll.spec.js",
+    "tests/browser/home-upper-perch-controls.spec.js",
+    "tests/browser/home-compact-layout.spec.js",
+    "tests/browser/home-identity-labels.spec.js",
     "tests/browser/home-care-response.spec.js",
     "tests/browser/dock-readable.spec.js",
-    "tests/browser/diary-deferred.spec.js",
     "tests/browser/return-family.spec.js",
-    "tests/browser/garden-jog-touch.spec.js",
-    "tests/browser/garden-hit-targets.spec.js",
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/home-cleaning-layout.spec.js",
+    "tests/browser/home-continuity.spec.js",
+    "tests/browser/home-visits.spec.js",
+    "tests/browser/home-camera.spec.js",
+    "tests/browser/home-autonomy.spec.js",
+    "tests/browser/home-atmosphere.spec.js",
+    "tests/browser/home-idle-personality.spec.js",
+    "tests/browser/color-play.spec.js",
     "tests/browser/garden-compact-rotation-identity.spec.js",
     "tests/browser/garden-dock-readable.spec.js",
-    "tests/browser/garden-social.spec.js",
-    "tests/browser/garden-story-controls.spec.js"
+    "tests/browser/life-menu-memory-first.spec.js"
   ],
-  "reason": "暮らしメニュー10入口を通貨説明より先に、家系図・日記を最初にし、家族ケアは直接、受取のみ任意開閉へ。320/390px・16/32px・回転復帰・初画面タップ・全保存同一・Gems/Goldの実エンジン比較を検査。既存広範検査の古い配色・CSS個別読込・庭12/鳥32・旧2列・旧translate等を現行の実bundle、承認済み画像、35庭/35鳥の現行数と移動、可視文字、実座標と保存比較へ対応し、元の検査意図を保持。そこで確認した庭ジョグ中央30pxを44px、極小横窓の絵/文字を縦積みとし、回転・鳥の全タッチ/動作・物語3入口（既存2＋発表会、隔離fixture）・ドックを確認。エンジン/セーブ/時計/乱数/報酬計算は変更しない。 前回49933509895の全Node検査で旧中央minHeight=0の検査が残存していたため、高さ・最小高44pxを明示し、位置・装飾・タップとドラッグの既存検査を保持。実行コードと保護履歴変更なし。"
+  "reason": "320×568の2〜10羽で操作列が上段4羽の中心を隠す実Chromiumの問題を修正。短い縦画面のおうちのみ既存ヘッダー/移動/個体選択/掃除を詰め、操作列48px・全44px以上、32px文字でも全上段を実タップし名前と全合成保存を照合。縦積みの掃除数値とゲージが重ならず値も一致する現行仕様へ旧横並び検査を更新。旧来客検査は現行の家族名札・見送る文言と家族/記憶を残す説明を照合し、6羽/6客・個体名・病院/お墓・閉園時刻・保存の全検査を維持。汚れガイド/実掃除報酬・回転、初回/再訪、カメラ/自主運動/名前、庭ドック、暮らし入口も確認。絵・足の位置・セーブ・時刻・乱数・報酬計算は不変。"
 }

@@ -23,20 +23,35 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const homeUpperPerch=JSON.parse(read('docs/qa/home-upper-perch-controls-scope.json'));
+assert.equal(homeUpperPerch.baseCommit,'54f793b0bc8d64c33f01f60fbf130dcb72fb5ddf');
+assert.deepEqual(Object.keys(homeUpperPerch.changedSource),['src/game.css']);
+for(const [file,edge] of Object.entries(homeUpperPerch.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+function afterHomeUpperPerch(file,prior){
+ const edge=homeUpperPerch.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const lifeMenuFirst=JSON.parse(read('docs/qa/life-menu-memory-first-scope.json'));
 assert.equal(lifeMenuFirst.baseCommit,'61e21975360d5f328604711a198b38d63128eb9f');
 assert.deepEqual(Object.keys(lifeMenuFirst.changedSource),['src/game.js', 'src/game.css', 'src/life-menu-icons.js']);
 for(const [file,edge] of Object.entries(lifeMenuFirst.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterHomeUpperPerch(file,edge.after),file);
 }
 function afterLifeMenuFirst(file,prior){
  const edge=lifeMenuFirst.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterHomeUpperPerch(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterHomeUpperPerch(file,edge.after),file);
+ return afterHomeUpperPerch(file,edge.after);
 }
 const studioFirstWork=JSON.parse(read('docs/qa/studio-first-work-scope.json'));
 assert.equal(studioFirstWork.baseCommit,'877d564362e64b0ab5cba1aba671fd3cf7d11175');
@@ -330,6 +345,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),homeUpperPerch.changedSource[file].after);
+ assert.ok(homeUpperPerch.cssAppend.length&&source.endsWith(homeUpperPerch.cssAppend));
+ source=source.slice(0,-homeUpperPerch.cssAppend.length);
+ assert.equal(sha(source),homeUpperPerch.changedSource[file].before);
  assert.equal(sha(source),lifeMenuFirst.changedSource[file].after);
  assert.ok(lifeMenuFirst.cssAppend.length&&source.endsWith(lifeMenuFirst.cssAppend));
  source=source.slice(0,-lifeMenuFirst.cssAppend.length);

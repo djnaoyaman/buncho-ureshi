@@ -2918,3 +2918,49 @@ body[data-world="buncho"] .finch-garden-selector-wrap .finch-garden-selector[dat
   width:20px;height:20px;flex-basis:20px;
  }
 }
+
+/* Keep the upper perch visible when the hand controls are open on short
+   portrait phones. Use the existing header space rather than relocating a
+   bird, changing its foot contact, or shifting controls as the birds move. */
+@media(max-width:400px) and (min-height:551px) and (max-height:740px) and (orientation:portrait) {
+ body[data-world="buncho"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"]) .game-field-bar {
+  top:calc(12px + env(safe-area-inset-top,0px));
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"]) .game-field-nav {
+  top:calc(58px + env(safe-area-inset-top,0px));
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"]) .game-scene-toolbar {
+  top:calc(104px + env(safe-area-inset-top,0px));
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"]) .game-scene-toolbar .game-bird-carousel {
+  height:48px;padding:1px 4px;grid-template-rows:44px;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"]) .game-bird-carousel-face .game-mini-bird {
+  display:none;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"]) .game-bird-carousel-face strong {
+  font-size:max(14px,.875rem);
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"]) .game-scene-toolbar .game-garden-care {
+  height:48px;padding:2px 5px;grid-template-rows:23px 15px 4px;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"]) .game-scene-toolbar .game-garden-care button {
+  padding:3px 3px;font-size:14px;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"]) .game-clean-icon {
+  width:16px;height:18px;
+ }
+ /* These existing text-only hints and success notices must not intercept
+    a tap on a bird behind the temporary card. Keep them readable and live. */
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"]) .game-garden-care :is(.game-clean-guidance,.game-care-feedback,[data-care-receipt]) {
+  pointer-events:none;
+ }
+}
+
+/* The number above the cleanliness gauge must fit inside its actual grid
+   row, not use the taller inherited prose line-height. */
+@media(min-height:501px) {
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"]) .game-garden-care output {
+  line-height:1.15;align-self:center;
+ }
+}

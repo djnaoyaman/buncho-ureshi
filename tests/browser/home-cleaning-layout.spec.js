@@ -13,7 +13,10 @@ async function layout(page){
  for(const b of boxes){expect(b.x,b.selector).toBeGreaterThanOrEqual(-1);expect(b.x+b.width,b.selector).toBeLessThanOrEqual(width+1);}
  for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];const overlap=Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y));expect(overlap,`${a.selector} / ${b.selector}`).toBeLessThan(1);}
  const b=measured.clean;expect(b).toBeTruthy();expect(b.height).toBeGreaterThanOrEqual(44);expect(b.width).toBeGreaterThanOrEqual(44);
- expect(meter).toBeTruthy();expect(out).toBeTruthy();expect(meter.height).toBeGreaterThan(0);expect(out.height).toBeGreaterThan(0);expect(Math.abs(meter.y+meter.height/2-(out.y+out.height/2))).toBeLessThan(4);return measured.hint;
+ expect(meter).toBeTruthy();expect(out).toBeTruthy();expect(meter.height).toBeGreaterThan(0);expect(out.height).toBeGreaterThan(0);// The approved compact cleaning card stacks the number above the gauge.
+ const card=boxes[3];for(const part of [meter,out]){expect(part.x).toBeGreaterThanOrEqual(card.x-1);expect(part.x+part.width).toBeLessThanOrEqual(card.x+card.width+1);expect(part.y).toBeGreaterThanOrEqual(card.y);expect(part.y+part.height).toBeLessThanOrEqual(card.y+card.height+1);}
+ expect(out.y+out.height).toBeLessThanOrEqual(meter.y+1);expect(meter.y-out.y-out.height).toBeLessThan(4);expect(Math.abs(meter.x+meter.width/2-(out.x+out.width/2))).toBeLessThan(4);
+ await expect(page.locator('[data-game-cleanliness]')).toHaveJSProperty('value',Number((await page.locator('[data-game-cleanliness-value]').textContent()).split('/')[0]));return measured.hint;
 }
 for(const [width,height] of [[320,568],[402,680],[390,844]])test(`home cleaning owns a clear row ${width}x${height}`,async({page},info)=>{
  await page.setViewportSize({width,height});await page.addInitScript(n=>{Date.now=()=>n;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},NOW);
