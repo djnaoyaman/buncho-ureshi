@@ -1,0 +1,17 @@
+{
+  "baseCommit": "c262cab2ede52768695f51954a17be4dcb37de90",
+  "changedSource": {
+    "src/home-care-response.js": {
+      "before": "c41e6494326426c6d5b63412b462b4abf2773816724241af55bf4b4620359b8e",
+      "after": "d39b0d9203f700faeff2f4fd848c650302cfe0b23bade691f6de494dd87a40d8"
+    },
+    "src/game.js": {
+      "before": "06766bf5db26cb4bb50ae0ee2d7784337142e737d06d7e1873b72ba048069f02",
+      "after": "9e70cf858edf2b80c6980953d670df3d50f2e5170b0c960c6ea48906f383429b"
+    },
+    "src/care-audio.js": {
+      "before": "b58dc85d3a7c04741f61868a58e9dd00558f283727306237d78e01c8de0af8a7",
+      "after": "6d78799de05df4004b4984f178ffdd3bd55328e10ead3de4e5564f0137cf5e2a"
+    }
+  }
+}

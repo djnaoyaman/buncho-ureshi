@@ -7,19 +7,32 @@ const scope=JSON.parse(read('docs/qa/mobile-care-scope.json'));
 assert.equal(scope.baseCommit,'1dbb5ca1b7c364d1d1611b19b5c890081a6aa3bf');
 const letter=JSON.parse(read('docs/qa/home-letter-scope.json'));
 assert.equal(letter.baseCommit,'809ea54971d744ff6e43917a40bb19cdcc7630fb');
+const voice=JSON.parse(read('docs/qa/bird-voice-scope.json'));
+assert.equal(voice.baseCommit,'c262cab2ede52768695f51954a17be4dcb37de90');
+function afterVoice(file,prior){
+ const edge=voice.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ return edge.after;
+}
+for(const [file,edge] of Object.entries(voice.changedSource)){
+ assert.match(file,/^src\/[a-z0-9-]+\.(js|css)$/);
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
 const guide=JSON.parse(read('docs/qa/first-meeting-scope.json'));
 assert.equal(guide.baseCommit,'06dd6d07350dea9dfd98c5dc8c15cc582ddfa5d3');
 function afterGuide(file,prior){
  const edge=guide.changedSource[file];
- if(!edge)return prior;
- assert.equal(edge.before,prior,file);
- return edge.after;
+ if(edge)assert.equal(edge.before,prior,file);
+ return afterVoice(file,edge?.after??prior);
 }
 for(const [file,edge] of Object.entries(guide.changedSource)){
  assert.match(file,/^src\/[a-z0-9-]+\.(js|css)$/);
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterVoice(file,edge.after),file);
 }
 function afterLetter(file,prior){
  const edge=letter.changedSource[file];

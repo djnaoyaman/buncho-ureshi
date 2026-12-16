@@ -22,3 +22,27 @@ export function homeResponsePose(response,bird){
  if(!response?.targets.includes(bird.id))return null;
  return response.phase==='settled'?'rest':response.kind==='feed'?'peck':response.kind==='pet'?'preen':'tilt';
 }
+
+/** The caption is the whole reply even with sound off. Only reuse a gesture
+ * from this open view, never infer a meal from a full food meter. */
+export function nameCallReply(world,response,bird,feedback,gestureAt,previous=''){
+ if(!bird||response?.kind!=='name'||response.worldId!==world.worldId||
+    response.revision!==world.revision||!response.targets.includes(bird.id))return null;
+ const {curiosity,sociability,caution}=bird.personality;
+ const [tone,call,first,again]=bird.needs.energy<40
+  ?['soft','ぴぃ…','ふわぁ。ひとやすみ。','ねむいけど、きこえたよ。']
+  :caution>Math.max(curiosity,sociability)
+  ?['soft','ぴぃ…','そっと よんでくれた？','こっそり、おへんじ。']
+  :curiosity>sociability
+  ?['rising','ぴっ、ぴい？','なになに？','こんどは なあに？']
+  :['bright','ぴぴっ！','こっち、こっち！','はーい！ きこえたよ。'];
+ const prefix=bird.name+'だよ。'+call+' ';
+ let line=previous===prefix+first?again:first;
+ if(feedback?.saved&&feedback.worldId===world.worldId&&feedback.birdId===bird.id&&
+    gestureAt>=feedback.gestureAt&&gestureAt-feedback.gestureAt<=120000){
+  if(feedback.kind==='feed'&&feedback.changed)line='ごちそうさま！';
+  if(feedback.kind==='pet'&&(feedback.changed||feedback.reason==='full'))
+   line=feedback.perched?'ゆび、あったかいね。':'なでなで、きもちよかった。';
+ }
+ return {tone,text:prefix+line};
+}

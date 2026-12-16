@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createWorld,createBird,feedBird,petBird,talkToBird,cleanGarden,economyToken} from '../src/engine.js';
 import {careFamily} from '../src/family-care.js';
-import {homeCareResponse,homeResponsePose} from '../src/home-care-response.js';
+import {homeCareResponse,homeResponsePose,nameCallReply} from '../src/home-care-response.js';
 const NOW=Date.UTC(2026,10,16);
 function world(){const w=createWorld(NOW);w.birds[0].needs.food=w.birds[0].needs.energy=40;return w;}
 for(const kind of ['feed','pet','talk','name','clean'])test(`${kind}: only committed output, no reward/history/RNG mutation`,()=>{
@@ -38,4 +38,30 @@ test('nests, departed birds and dead individuals cannot receive a living adult r
   if(variant==='departed')b.home='departed';if(variant==='dead')w.lifecycle.birds[0].death={cause:'illness',at:NOW,tick:0};
   assert.equal(homeCareResponse(w,{changed:true,birdId:b.id},{kind:'feed',saved:true}),null);
  }
+});
+
+test('a name reply follows the individual, with silent captions and no gameplay mutation',()=>{
+ const w=world(),b=w.birds[0];
+ const call=talkToBird(w,b.id,'名前を呼ぶ',NOW,economyToken(w),{callName:true});
+ const receipt=homeCareResponse(w,call,{kind:'name',birdId:b.id,saved:true,contact:true});
+ const reply=(feedback,previous)=>nameCallReply(w,receipt,b,feedback,NOW,previous);
+ const before=structuredClone(w);
+ const first=reply();
+ assert.equal(first.tone,'bright');assert.match(first.text,/エドだよ。ぴぴっ！/);
+ assert.notEqual(reply(null,first.text).text,first.text);
+ assert.equal(nameCallReply(w,null,b),null);
+ for(const change of [{targets:['b2']},{kind:'talk'},{revision:w.revision-1},{worldId:'other'}])
+  assert.equal(nameCallReply(w,{...receipt,...change},b),null);
+ const meal={gestureAt:NOW-7000,birdId:b.id,worldId:w.worldId,saved:true,changed:true,kind:'feed'};
+ assert.match(reply(meal).text,/ごちそうさま/);
+ for(const change of [{saved:false},{changed:false},{worldId:'other'},{birdId:'b2'},{gestureAt:NOW-120001},{gestureAt:NOW+1}]){
+  assert.deepEqual(reply({...meal,...change}),first);
+ }
+ const pet={...meal,kind:'pet',changed:false,reason:'full'};
+ assert.match(reply(pet).text,/なでなで/);
+ assert.match(reply({...pet,perched:true}).text,/ゆび、あったかいね/);
+ assert.deepEqual(w,before);
+ b.personality.curiosity=85;assert.equal(reply().tone,'rising');assert.match(reply().text,/なになに/);
+ b.personality={sociability:50,caution:70,curiosity:45};assert.equal(reply().tone,'soft');assert.match(reply().text,/そっと/);
+ b.needs.energy=30;assert.match(reply().text,/ひとやすみ/);
 });

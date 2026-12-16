@@ -1,11 +1,9 @@
 {
-  "base": "06dd6d07350dea9dfd98c5dc8c15cc582ddfa5d3",
+  "base": "c262cab2ede52768695f51954a17be4dcb37de90",
   "tests": [
-    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/home-care-response.spec.js",
     "tests/browser/care-frame.spec.js",
-    "tests/browser/return-family.spec.js",
-    "tests/browser/away-reports.spec.js",
-    "tests/browser/save-protection.spec.js"
+    "tests/browser/first-care-guide.spec.js"
   ],
-  "reason": "初回の案内から実際の文鳥の顔と名前でお世話を開けるようにした。ChromeとWebKitで最初のごはん、2羽のときの画面、タッチ、途中から再開したときの個体と保存の一致、共通の絵を使う再訪の手紙、留守の記録、保存警告を検査。"
+  "reason": "おうちで名前を呼んだときに、保存できた直前のごはんや指乗りにその子が一度だけ返事をする。Chrome・WebKitで消音、動きを抑える設定、狭い画面の文字と操作、初回案内、保存内容の完全一致を確認する。合成音の長さと停止はNodeで検査。"
 }

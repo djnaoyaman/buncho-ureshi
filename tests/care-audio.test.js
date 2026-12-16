@@ -61,3 +61,20 @@ test('pending pet tone is discarded on route cancellation, mute and rejected act
  for(const action of ['cancel','mute']){const rig=audioRig({held:true}),audio=createCareAudio({Context:rig.Context});audio.setEnabled(true);audio.unlockFromGesture();const pending=audio.chime(()=>true,getPetSound(0));if(action==='mute')audio.setEnabled(false);else audio.cancel();rig.gate.resolve();assert.equal(await pending,false);assert.equal(rig.starts,0);audio.close();}
  const rig=audioRig({reject:true}),audio=createCareAudio({Context:rig.Context});audio.setEnabled(true);await audio.unlockFromGesture();assert.equal(await audio.chime(()=>true,getPetSound(0)),false);audio.close();
 });
+
+test('name motifs are distinct, short, quiet, and respect mute and cancellation',async()=>{
+ const signatures=new Set();
+ for(const tone of ['bright','rising','soft']){
+  const rig=audioRig(),audio=createCareAudio({Context:rig.Context});
+  assert.equal(await audio.chirp(()=>true,tone),false);
+  audio.setEnabled(true);await audio.unlockFromGesture();
+  assert.equal(await audio.chirp(()=>false,tone),false);
+  assert.equal(await audio.chirp(()=>true,tone),true);
+  const {nodes,gains}=rig.contexts[0];
+  assert.equal(rig.starts,2);assert(nodes[1].stops[0]-nodes[0].starts[0]<.3);
+  assert(gains.every(g=>g.gain.events.some(e=>e[0]==='linear'&&e[1]===.035)));
+  signatures.add(JSON.stringify(nodes.map(n=>n.frequency.events.map(e=>e[1]))));
+  audio.setEnabled(false);assert(nodes.every(n=>n.stops.includes(undefined)));audio.close();
+ }
+ assert.equal(signatures.size,3);
+});

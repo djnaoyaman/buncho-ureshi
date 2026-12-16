@@ -22,6 +22,12 @@ for(const width of [320,375,402])test(`care responds after commit and settles wi
   if(kind==='full-pet'){expect(r.changed).toBe(false);expect(r.gemAward).toBe(0);}
   await expect(page.locator('#game-care-pet')).toHaveAttribute('data-home-response',/peck|preen|tilt|rest/);
   await expect(page.locator('#game-care-pet')).toHaveAttribute('data-home-response','rest');
+  if(kind==='name'){
+   const caption=page.locator('.game-bird-sheet .game-reply');
+   await expect(caption).toContainText('ゆび、あったかいね。');
+   await expect(caption).toBeVisible();
+   expect(await caption.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  }
   const finger=page.locator('#game-care-pet .game-finger-perch');
   if(kind==='pet'){
    await expect(finger).toBeVisible();
@@ -116,4 +122,21 @@ test('family targets and cleaning/drop responses use committed outcomes without 
  const expectedPoll=structuredClone(expectedClean);advanceObservedWorld(expectedPoll,NOW);
  expect(expectedPoll.revision).toBe(expectedClean.revision+1);expect(expectedPoll.lifecycle.birds.every(b=>b.dirtySinceAt===null)).toBe(true);
  await page.clock.runFor(3000);await expect.poll(()=>record(page)).toEqual(expectedPoll);await expect(page.locator('.game-room')).not.toHaveAttribute('data-home-response','clean');
+});
+
+test('a muted name call remembers one meal, then answers in character without extra writes',async({page})=>{
+ const w=colorPlayWorld();w.paused=false;w.settings.motion=false;w.birds[0].needs.food=40;
+ await start(page,w,320);await page.locator('#game-open-bird').click();
+ const expected=await record(page),bird=expected.birds[0];
+ feedBird(expected,bird.id,NOW,economyToken(expected));await page.locator('#game-care-feed').click();
+ await expect.poll(()=>record(page)).toEqual(expected);
+ for(const meal of [true,false]){
+  talkToBird(expected,bird.id,'名前を呼ぶ',NOW,economyToken(expected),{callName:true});
+  await page.locator('#game-talk-call').click();
+  const caption=page.locator('.game-bird-sheet .game-reply');
+  await expect(caption).toContainText(bird.name+'だよ。ぴ');
+  if(meal)await expect(caption).toContainText('ごちそうさま！');
+  else await expect(caption).not.toContainText('ごちそうさま！');
+  await expect.poll(()=>record(page)).toEqual(expected);
+ }
 });

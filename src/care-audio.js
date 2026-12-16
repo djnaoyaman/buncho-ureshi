@@ -45,14 +45,18 @@ export function createCareAudio({ Context = globalThis.AudioContext || globalThi
     } catch { ready = Promise.resolve(false); }
     return ready;
   }
-  async function chirp(isCurrent = () => true) {
+  async function chirp(isCurrent = () => true, tone) {
     const token = generation, activation = ready;
     if (!enabled || disposed || !context || !isCurrent()) return false;
     if (!(await activation) || !enabled || disposed || token !== generation || context.state !== 'running' || !isCurrent()) return false;
-    // Two soft upward notes, under 0.3 seconds in total; no ongoing scheduler.
+    // Two soft notes, under 0.3 seconds in total; no ongoing scheduler.
     try {
       const start = context.currentTime + 0.005;
-      for (const [offset, low, high] of [[0, 1300, 1900], [.13, 1650, 2250]]) {
+      const notes = tone === 'soft' ? [[0, 1450, 1150], [.17, 1250, 1050]]
+        : tone === 'rising' ? [[0, 1250, 1450], [.16, 1400, 2300]]
+        : tone === 'bright' ? [[0, 1500, 2100], [.115, 1550, 2150]]
+        : [[0, 1300, 1900], [.13, 1650, 2250]];
+      for (const [offset, low, high] of notes) {
         const osc = context.createOscillator(), gain = context.createGain();
         const entry = { osc, gain }; active.add(entry);
         osc.type = 'sine';

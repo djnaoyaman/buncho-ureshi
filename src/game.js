@@ -11,7 +11,7 @@ import {renderHomeScene} from './home-scene.js';
 import {createHomeAutonomy} from './home-autonomy.js';
 import {homeAtmosphere,homeIdlePose} from './home-atmosphere.js';
 import {GAME_VIEW_EVENT} from './game-environment.js';
-import {homeCareResponse,homeResponsePose} from './home-care-response.js';
+import {homeCareResponse,homeResponsePose,nameCallReply} from './home-care-response.js';
 import {renderNextEnjoyments} from './game-next-goals.js';
 import {renderFoodChoice} from './food-choice-ui.js';
 import {FOOD_CATALOG} from './food-growth.js';
@@ -1278,7 +1278,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       if((kind==='feed'&&feedback.changed)||(kind==='pet'&&(feedback.changed||feedback.reason==='full')))firstCareEarned(birdId);
       if(feedback.changed)trackEvent('game_care',{site_area:'game',action:kind});
       lastReply='';replyBird=null;
-      careFeedback={...feedback,saved:store.mode!=='memory',worldId:expectedWorldId,revision:world.revision};setMessage('');
+      careFeedback={...feedback,gestureAt,saved:store.mode!=='memory',worldId:expectedWorldId,revision:world.revision};setMessage('');
       startHomeResponse(feedback,{kind,birdId});
       if(kind==='pet'&&sheetOpen&&panel==='garden'&&perchWorld!==expectedWorldId&&
          homeResponse?.kind==='pet'&&homeResponse.targets.includes(birdId)){
@@ -1577,17 +1577,27 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const birdId=selected,generation=careGeneration,worldId=world.worldId,expectedPanel=panel,gestureAt=Date.now();
     const intent=reserveCareIntent();if(!intent)return false;
     try{
-      let answer,gemAward,goldAward,careChanged=false,responseResult;
+      let answer,gemAward,goldAward,careChanged=false,responseResult,voice;
       const eligible=['adult','juvenile'].includes(findBird(world,birdId)?.stage)&&findBird(world,birdId)?.home!=='departed';
       const unlocked=eligible&&careSoundEnabled()?audio.unlockFromGesture():Promise.resolve(false);
       const current=()=>alive&&root.isConnected&&generation===careGeneration&&selected===birdId&&world.worldId===worldId&&panel===expectedPanel;
       const token=intent.poll?await afterCarePoll(intent,current):intent.token;if(!token)return false;
       const committed=await mutate(w=>{const reply=talkToBird(w,birdId,text,gestureAt,token,{callName});responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false});
       releaseCareIntent(intent);
-      if(committed&&generation===careGeneration&&selected===birdId&&world.worldId===worldId){if(current()){if(callName&&responseResult?.topic&&!responseResult.reason)firstCareEarned(birdId);startHomeResponse(responseResult,{kind:callName?'name':'talk',birdId,contact:!!String(text).trim()});}careFeedback=null;lastReply=answer;replyBird=birdId;render();showGemReward(gemAward,undefined,goldAward);}
+      if(committed&&generation===careGeneration&&selected===birdId&&world.worldId===worldId){
+        if(current()){
+          if(callName&&responseResult?.topic&&!responseResult.reason)firstCareEarned(birdId);
+          startHomeResponse(responseResult,{kind:callName?'name':'talk',birdId,contact:!!String(text).trim()});
+          if(callName&&responseResult?.topic==='hello'){
+            voice=nameCallReply(world,currentHomeResponse(),findBird(world,birdId),careFeedback,gestureAt,replyBird===birdId?lastReply:'');
+          }
+        }
+        careFeedback=null;lastReply=voice?.text??answer;replyBird=birdId;render();
+        showGemReward(gemAward,undefined,goldAward);
+      }
       if(committed&&eligible&&careChanged&&careSoundEnabled()){
         const current=()=>alive&&root.isConnected&&generation===careGeneration&&selected===birdId&&world.worldId===worldId&&!document.hidden&&careSoundEnabled()&&Date.now()-gestureAt<=1500;
-        if(await unlocked&&current())await audio.chirp(current);
+        if(await unlocked&&current())await audio.chirp(current,voice?.tone);
       }
       return committed;
     }finally{releaseCareIntent(intent);}
