@@ -1,5 +1,5 @@
 {
-  "base": "89678011c4ef7391a9ce32649e52aa1cd22f47f1",
+  "base": "b31d0f580c15f18cb2868bd620de7ed060a88485",
   "tests": [
     "tests/browser/home-identity-labels.spec.js",
     "tests/browser/home-camera.spec.js",
@@ -11,5 +11,5 @@
     "tests/browser/mobile-readable.spec.js",
     "tests/browser/home-idle-personality.spec.js"
   ],
-  "reason": "部屋で家族の繰り返し札を既存の個体名へ変え、同じネイティブ選択・自分/友達の手がかりを保持。合成6・10羽の320/390/430px、文字32px、短画面で名前、44px操作、重なり、全名アクセスと全保存比較。カメラ・短画面・引継ぎ・幼鳥・自律行動・広範な家族役割・可読性・直前の個性動作の既存検査を維持。庭の役割、セーブ・時刻・乱数列は変更なし。全Node・全保護・Chrome/WebKit・公開バイト照合必須。"
+  "reason": "前mainの家族札変更はNodeの旧表示「家族」固定条件で止まった。自分の個体ID・改名・家族判別・aria・選択・保存・再読込の旧確認をすべて保持し、家族札の現在の実名と再読込を追加して強化。ゲーム実行コード・全保護バイトは前mainのまま。未実行の前回9specをChrome/WebKit両方で全検査し、実配信784ファイルも行う。"
 }
