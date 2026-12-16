@@ -22,10 +22,42 @@ for(const width of [320,375,402])test(`care responds after commit and settles wi
   if(kind==='full-pet'){expect(r.changed).toBe(false);expect(r.gemAward).toBe(0);}
   await expect(page.locator('#game-care-pet')).toHaveAttribute('data-home-response',/peck|preen|tilt|rest/);
   await expect(page.locator('#game-care-pet')).toHaveAttribute('data-home-response','rest');
+  const finger=page.locator('#game-care-pet .game-finger-perch');
+  if(kind==='pet'){
+   await expect(finger).toBeVisible();
+   await expect(page.locator('.game-bird-sheet .game-care-feedback')).toContainText('ゆびに、とまった。');
+   const alignment=await finger.evaluate(el=>{
+    const tip=el.getBoundingClientRect(),bird=el.nextElementSibling.getBoundingClientRect();
+    return {dx:Math.abs(tip.left+tip.width*.5-bird.left-bird.width*.54),
+     dy:Math.abs(tip.top+tip.height*10/58-bird.top-bird.height*.975),
+     pointer:getComputedStyle(el).pointerEvents,motion:getComputedStyle(el.nextElementSibling).animationName};
+   });
+   expect(alignment.dx).toBeLessThan(1.5);
+   expect(alignment.dy).toBeLessThan(1.5);
+   expect(alignment.pointer).toBe('none');
+   if(width===375)expect(alignment.motion).toBe('none');
+  }else await expect(finger).toHaveCount(0);
   expect(await record(page)).toEqual(expected);
  }
  await page.locator('.game-bird-sheet [data-bird-step="1"]').click();await expect(page.locator('#game-care-pet')).toHaveAttribute('data-care-bird-id',second.id);await expect(page.locator('#game-care-pet')).toHaveAttribute('data-home-response','');
  await page.locator('#game-sheet-close').click();await expect(page.locator('.game-room')).toHaveAttribute('data-home-response','');
+});
+test('a short tap cannot claim the first perch, a stroke can, and closing clears it',async({page})=>{
+ const w=colorPlayWorld();w.birds[0].needs.energy=40;
+ await start(page,w);await page.locator('#game-open-bird').click();
+ const sprite=page.locator('#game-care-pet .game-sprite'),finger=page.locator('#game-care-pet .game-finger-perch');
+ await expect(sprite).toBeVisible();
+ const before=await record(page);
+ await sprite.click();
+ await expect(finger).toHaveCount(0);expect(await record(page)).toEqual(before);
+ const box=await sprite.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+ await page.mouse.move(x-34,y);await page.mouse.down();
+ await page.mouse.move(x+34,y,{steps:8});await page.mouse.up();
+ await expect(finger).toBeVisible();
+ const expected=structuredClone(before);petBird(expected,'b1',NOW,economyToken(expected));
+ expect(await record(page)).toEqual(expected);
+ await page.locator('#game-sheet-close').click();
+ await expect(finger).toHaveCount(0);
 });
 test('failed save and hidden cancellation never leave a successful response',async({page})=>{
  const w=colorPlayWorld();w.birds[0].needs.food=40;await start(page,w);await page.locator('#game-open-bird').click();

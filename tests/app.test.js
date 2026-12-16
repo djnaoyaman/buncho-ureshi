@@ -563,7 +563,11 @@ test("launch metadata, safe page sharing, access help and always-on legacy ruby 
     assert.equal(doc.querySelector("#page-copy-url").disabled, false);
     assert.match(doc.querySelector("#help-access").textContent, /ホーム画面に追加/);
     assert.match(doc.querySelector("#help-access").textContent, /オフラインでの利用には対応していません/);
-    assert.match(doc.querySelector("#help-storage").textContent, /アクセス解析.*未導入/);
+    assert.doesNotMatch(doc.querySelector("#help-storage").textContent, /アクセス解析.*未導入/);
+    assert.equal(doc.querySelector('#help-storage a[href="#help-analytics"]').textContent, '利用状況の計測');
+    const measurement=doc.querySelector('#help-analytics');
+    assert.match(measurement.textContent, /Google Analytics.*Cookie.*鳥の名前.*入力した文章.*保存データを含めません/);
+    assert.match(measurement.querySelector('[data-measurement-choice="stop"]').textContent, /計測を止める/);
     assert.match(doc.querySelector("#help-reading").textContent, /ふりがなはいつも表示/);
     assert.doesNotMatch(doc.querySelector("#help-reading").textContent, /切り替え/);
     let scroll;

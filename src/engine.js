@@ -459,10 +459,16 @@ export function inviteHomeReunion(w,id,expectedToken,now=Date.now()){
   else {inviteFriend(w,id);guest=findBird(w,id);}
   return {changed:true,birdId:guest.id,message:guest.name+'が あそびにきたよ。'};
 }
-// Keep the pending visitor and its original arrival tick until a decision
-// or explicit goodbye. Do not schedule the same expiry again every minute.
-function mayLeave(w,b){
+// A pending visitor may stay through a long absence. In active play the
+// normal 97th-tick departure still ends the request and invalidates old tokens.
+function mayLeaveWhileAway(w,b){
   return b.home==='visitor' && w.adoption.pending?.birdId!==b.id;
+}
+function visitExpired(w,b){
+  if(b.home!=='visitor'||w.tick-b.arrivedTick<=96)return false;
+  if(w.adoption.pending?.birdId!==b.id)return true;
+  // A reunion after an absence keeps the original arrival identity intact.
+  return !w.events.some(e=>e.kind==='revisit'&&e.ids[0]===b.id&&w.tick-e.tick<=96);
 }
 function visits(w, now=Date.now()) {
   if (!homeVisitsClosed(w,now) && (w.tick === 1 || w.tick % 28 === 0)) {
@@ -478,7 +484,7 @@ function visits(w, now=Date.now()) {
     }
   }
   // Resident independence is always a separate, explicitly accepted consultation.
-  for (const b of w.birds.filter(b => mayLeave(w,b) && w.tick - b.arrivedTick > 96)) { b.home = 'departed'; record(w, 'depart', [b.id], '外の庭にも暮らしがある', 'また会う約束をした'); }
+  for (const b of w.birds.filter(b => visitExpired(w,b))) { b.home = 'departed'; record(w, 'depart', [b.id], '外の庭にも暮らしがある', 'また会う約束をした'); }
 }
 /** Integer decay retains the partial interval across saves and batched absence.
  * Cleaning is the phase origin; no new save fields or story random draws. */
@@ -537,7 +543,7 @@ function advanceAbsentStory(w,count,now,settleCare){
    if(w.tick<end){
     if(growth)nextTick=Math.min(nextTick,Math.max(w.tick+1,b.stageTick+growth));
     if(b.stage!=='egg')nextTick=Math.min(nextTick,Math.max(w.tick+1,life.ageOriginTick+LIFE_RULES.lifespanTicks-life.initialAgeTicks));
-    if(mayLeave(w,b))nextTick=Math.min(nextTick,Math.max(w.tick+1,b.arrivedTick+97));
+    if(mayLeaveWhileAway(w,b))nextTick=Math.min(nextTick,Math.max(w.tick+1,b.arrivedTick+97));
    }
   }
   nextTick=Math.min(nextTick,end);
@@ -553,6 +559,10 @@ function advanceAbsentStory(w,count,now,settleCare){
  }
  // Keep the ordinary single care-slot renewal and a full visible treatment window.
  synchronizeLife(w,careTime(now));
+ const pending=w.adoption.pending,guest=pending&&findBird(w,pending.birdId);
+ if(guest&&visitExpired(w,guest)){
+   record(w,'revisit',[guest.id],'お迎えの相談を残していた','また会いに来た');
+ }
  archiveDetachedBirds(w);bumpRevision(w);
  return w.tick-start;
 }
@@ -576,7 +586,7 @@ function advanceShortStory(w,count,now,settleCare){
  synchronizeLife(w,careTime(now));
 }
 function visitsWithoutArrivals(w){
- for(const b of w.birds.filter(b=>mayLeave(w,b)&&w.tick-b.arrivedTick>96)){b.home='departed';record(w,'depart',[b.id],'留守の間にお友達が自分のおうちへ帰った','名前と関係を残して、また会える');}
+ for(const b of w.birds.filter(b=>mayLeaveWhileAway(w,b)&&w.tick-b.arrivedTick>96)){b.home='departed';record(w,'depart',[b.id],'留守の間にお友達が自分のおうちへ帰った','名前と関係を残して、また会える');}
  refreshAdoption(w);
 }
 export function advanceTo(w,now=Date.now(),{present=false}={}){

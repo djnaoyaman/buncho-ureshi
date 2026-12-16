@@ -24,7 +24,7 @@ import {GACHA_MACHINES,gachaMachine} from './gacha-machines.js';
 import {mountGachaMotion,primeGachaAudio} from './gacha-motion.js';
 import {careGuidance,cleaningGuidance,careIsSettled} from './care-guidance.js';
 import {friendCage,friendCagePositions} from './friend-cages.js';
-import {renderPreservationBox} from './preservation-box.js';
+import {renderPreservationBox,saveWarning,saveProblemText} from './preservation-box.js';
 import {renderConsultationLetter} from './consultation-letter.js';
 import { renderDiaryPaper, gameCardSeed } from './diary-paper.js';
 import { LIFE_MENU_ITEMS, renderLifeMenuIcon } from './life-menu-icons.js';
@@ -46,7 +46,7 @@ import { familyLayout } from './family-layout.js';
 import { chooseFamilyProtagonist, independenceCandidates, acceptIndependence, treatBird, hireCaretaker, honorBird, dismissHomeFriend, endHomeVisits, homeVisitsClosed, homeReunion, inviteHomeReunion, completeEncounterReward, meetGardenFriendReward, setAdoptionMode, resolveAdoption, economyToken, householdIncomeStatus, claimHouseholdIncome, claimCareBase, careBaseStatus, claimAutomaticGift, buyOrdinaryFurniture, ordinaryFurnitureCatalog, SAVE_VERSION, createWorld, resetTemporaryState, resetFurniturePlacement, bumpRevision, advanceTicks, findBird, birdName, adoptBird, renameBird, talkToBird, relationshipLabel, eventText, parseSave, serializeWorld, validateWorld, ACTIONS, STAGES, LIMITS, TICK_MS, MAX_SAVE_BYTES, DECOR_SLOTS, DECOR_COLORS, DECOR_TIERS, decorLevel, decorOdds, decorDrawStatus, drawDecoration, equipDecoration, travelTo, fieldBirds, inviteFriend, feedBird, petBird, cleanGarden, getFullness, getCleanliness, collectDropping, careWindow, reconcileImportedCare } from './engine.js';
 
 import { createCareAudio } from './care-audio.js';
-import { openGameStore } from './game-store.js';
+import { openGameStore,saveErrorKind } from './game-store.js';
 import { SPRITE_CONTACT } from './habitat-layout.js';
 import { homeCropOffset, homeRoomHopClear, homeRoomSweep, fieldPositions, furnitureSvg, furnitureSceneSvg, friendFurnishing, furnitureFormIndex, furnitureFormName } from './field-visuals.js';
 import { poseGeometry, birdPose, createPoseClock, refreshPoseSubtrees } from './bird-poses.js';
@@ -141,7 +141,44 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   });
   function setMessage(text,options){message=text||'';feedbackTimer.set(message,options);}
   let newSave=false;
-  try { store=await openGameStore();world=await store.transact((w,meta)=>{newSave=meta?.created===true;advanceObservedWorld(w,Date.now(),{returning:true});syncCollectionEndings(w);const desired=explicitSound??true;if(w.settings.careSound!==desired){w.settings.careSound=desired;bumpRevision(w);}return w;}); } catch(e){store?.close();if(!root.isConnected)return()=>{};root.innerHTML=`<div role="alert"><h2>保存を開けませんでした</h2><p>${escape(e.message)}</p><p>いまの保存は削除していません。ほかのタブを閉じて、再読み込みしてください。</p></div>`;return()=>{};}
+  let saveIssue=null;
+  function paintSaveNotice(){
+    root.querySelectorAll('.game-save-strip').forEach(el=>el.remove());
+    if(!saveIssue||!store||!root.isConnected)return;
+    const target=root.querySelector('.game-bird-sheet[open]')||root.querySelector('.game-panel-overlay[open]')||root.querySelector('.game-main');
+    if(!target)return;
+    const heading=target.querySelector(':scope > .game-sheet-heading,:scope > .game-overlay-head');
+    const html=saveWarning(saveIssue,store.mode==='memory');
+    if(heading)heading.insertAdjacentHTML('afterend',html);
+    else target.insertAdjacentHTML('afterbegin',html);
+  }
+  function storageNotice(state){
+    if(!alive)return;
+    saveIssue=state;
+    if(state==='recovered')error='';
+    setMessage('');
+    if(world)paintSaveNotice();
+  }
+  function downloadSave(text){
+    const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');
+    a.href=url;a.download=`buncho-garden-${new Date().toISOString().slice(0,10)}.json`;
+    try{a.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),10000);}
+  }
+  try { store=await openGameStore(globalThis,storageNotice);world=await store.transact((w,meta)=>{newSave=meta?.created===true;advanceObservedWorld(w,Date.now(),{returning:true});syncCollectionEndings(w);const desired=explicitSound??true;if(w.settings.careSound!==desired){w.settings.careSound=desired;bumpRevision(w);}return w;}); } catch(e){
+    // The first write can fail while the previous save is still readable.
+    let rescue=null;
+    try{if(store)rescue=await store.exportSnapshot();}catch{}finally{store?.close();}
+    if(!root.isConnected)return()=>{};
+    const kind=saveErrorKind(e),advice=kind==='full'?'空き容量を増やしてから、もう一度開いてね。':kind==='denied'?'このサイトの保存設定を確認してね。':'ほかのタブを閉じて、再読み込みしてください。';
+    root.innerHTML=`<div role="alert"><h2>保存を開けませんでした</h2><p>${escape(saveProblemText(kind)||e.message)}</p><p>いまの保存は削除していません。${advice}</p>${rescue?'<button type="button" data-rescue-download>最後の保存を書き出す</button><p role="status"></p>':''}</div>`;
+    const button=root.querySelector('[data-rescue-download]');
+    if(button)button.addEventListener('click',()=>{
+      const status=button.nextElementSibling;
+      try{downloadSave(rescue);status.textContent='ダウンロードを始めました。端末で確認してね。';}
+      catch{status.textContent='書き出せませんでした。保存は変更していません。';}
+    });
+    return()=>button?.remove();
+  }
   if(!alive||!root.isConnected){store.close();return()=>{};}
   let guideStorage;try{guideStorage=root.ownerDocument.defaultView.localStorage;}catch{}
   let carePracticeStep=null;
@@ -340,11 +377,13 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const noteInteraction=()=>{lastInteractionAt=Date.now();};
   let careGeneration=0, soundRequest=0, soundChoice=null, careFeedback=null, careGesture=null, gestureTimer;
   let homeResponse=null,homeResponseTimer;
+  // Once per visit. No new save fields, storage writes, timers or rewards.
+  let perchWorld=null;
   function clearHomeResponse(){
     clearTimeout(homeResponseTimer);const previous=homeResponse;homeResponse=null;
     if(!previous)return;
     for(const node of root.querySelectorAll('[data-home-response]')){
-      if(previous&&node.matches('.game-care-pet-bird')){const b=findBird(world,node.dataset.careBirdId),sprite=node.querySelector('.game-sprite');if(b&&sprite){const t=document.createElement('template');t.innerHTML=gameCareBirdSvg(b.color,b.stage);sprite.replaceWith(t.content.firstElementChild);}}
+      if(previous&&node.matches('.game-care-pet-bird')){node.querySelector('.game-finger-perch')?.remove();const b=findBird(world,node.dataset.careBirdId),sprite=node.querySelector('.game-sprite');if(b&&sprite){const t=document.createElement('template');t.innerHTML=gameCareBirdSvg(b.color,b.stage);sprite.replaceWith(t.content.firstElementChild);}}
       node.removeAttribute('data-home-response');node.removeAttribute('data-home-response-phase');
     }
     if(previous)updatePoses(true);
@@ -394,7 +433,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       if(!confirmClock&&(familyTimeHeld(w)||((document.hidden||at-w.careRules.seenAt>15000)&&crossesFamilyLifetime(w,at))))throw new Error('おうちの時計をたしかめてね。');
       if(advanceCurrent&&(!w.paused||advancePaused))advanceHomeClock(w,at,{present:!document.hidden});
       try{measurementBefore=predatorSnapshot(w);}catch{}const priorFriendshipFilms=unlockedFriendshipMovies(w),priorWorldId=w.worldId;const next=fn(w)||w;friendshipCrossings=newlyUnlockedFriendshipMovies(priorFriendshipFilms,priorWorldId,next);syncCollectionEndings(next);if(bump)bumpRevision(next);return next;})); committed=true;gardenAnalytics.committed(measurementBefore,world);if(alive&&guard()){for(const id of friendshipCrossings)if(!friendshipMovieOffers.has(id))friendshipMovieOffers.set(id,{announced:false});if(success)setMessage(success);channel?.postMessage({revision:world.revision});} }
-    catch(e){clearHomeResponse();error=e.message||'保存できませんでした。もう一度試してください。';}
+    catch(e){clearHomeResponse();careFeedback=null;setMessage('');error=saveErrorKind(e)?'この操作を保存できませんでした。':e.message||'保存できませんでした。もう一度試してください。';}
     finally{busy--;if(alive&&renderAfter)render();else if(alive&&committed&&friendshipCrossings.length)syncFriendshipMovieOffer();}
     return committed;
   }
@@ -598,13 +637,23 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function soundControl() {
     return `<label class="game-check game-care-sound game-switch-card"><span class="game-switch-copy"><strong>ふれあいの音</strong><span id="game-care-sound-state">${careSoundEnabled()?'音を鳴らす':'音を鳴らさない'}</span></span><input id="game-care-sound-switch" type="checkbox" role="switch" aria-label="ふれあいの音" aria-describedby="game-care-sound-state" data-game-care-sound ${careSoundEnabled()?'checked':''}><span class="game-switch-track" aria-hidden="true"></span></label>`;
   }
-  function careMessage(feedback){if(feedback.kind==='clean')return feedback.changed?'ぴかぴかになったよ。':'もうきれいだよ。';if(feedback.reason==='cooldown')return `${feedback.kind==='feed'?'さっき食べたところ。':'ひとやすみ。'}${world.paused?'再開すると、また遊べます。':'もう少ししたら、またね。'}`;if(feedback.reason==='full')return feedback.kind==='feed'?'いまは、おなかいっぱい。こえをかけてみよう。':'ぴっ♪ なでてもらって、うれしそう。';return feedback.kind==='feed'?(feedback.growthAwardTicks>0?'もぐもぐ♪ ごちそうさま。おとなになるまでのまち時間が、少しみじかくなったよ。':'もぐもぐ♪ ごちそうさま。'):'ぴっ♪ うれしそう。';}
+  function careMessage(feedback){if(feedback.perched)return 'ぴっ♪ ゆびに、とまった。';if(feedback.kind==='clean')return feedback.changed?'ぴかぴかになったよ。':'もうきれいだよ。';if(feedback.reason==='cooldown')return `${feedback.kind==='feed'?'さっき食べたところ。':'ひとやすみ。'}${world.paused?'再開すると、また遊べます。':'もう少ししたら、またね。'}`;if(feedback.reason==='full')return feedback.kind==='feed'?'いまは、おなかいっぱい。こえをかけてみよう。':'ぴっ♪ なでてもらって、うれしそう。';return feedback.kind==='feed'?(feedback.growthAwardTicks>0?'もぐもぐ♪ ごちそうさま。おとなになるまでのまち時間が、少しみじかくなったよ。':'もぐもぐ♪ ごちそうさま。'):'ぴっ♪ うれしそう。';}
   function careReceipt(){return !error&&!busy&&careFeedback?.saved&&careFeedback.worldId===world.worldId&&careFeedback.revision===world.revision&&careIsSettled(world)?'<p class="game-small" data-care-receipt role="status">いまのおせわは、ひとくぎり。かえたことは、ほぞんしたよ。</p>':'';}
   function canTalk(b){return b.home!=='departed'&&['juvenile','adult'].includes(b.stage);}
+  // A presentation-only layer behind the posed bird. The nail points left.
+  const perchArt=`<svg class="game-finger-perch" aria-hidden="true" focusable="false" viewBox="0 0 280 58" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M232 13C208 8 178 10 146 10H69C49 10 29 12 29 25C29 35 40 40 58 40L163 39C166 48 179 54 199 54H230Z" fill="#ffdbbd" stroke="#985d49" stroke-width="2.6"/>
+    <path d="M36 33Q46 39 71 37L170 35Q179 49 222 44L222 52H199Q172 52 165 38L55 39Q42 39 36 33" fill="#f4b796"/>
+    <path d="M37 20Q42 15 61 15Q68 15 66 22Q62 29 42 27Q35 26 37 20Z" fill="#fff1de" stroke="#d49072" stroke-width="1.8"/>
+    <path d="M93 31Q98 33 97 38M162 39Q169 37 172 33M185 50Q182 45 184 42" stroke="#d68b67" stroke-width="2"/>
+    <ellipse cx="140" cy="14" rx="46" ry="4.5" fill="#9f5748" opacity=".23"/>
+    <path d="M229 6L252 10Q262 12 260 22L254 48Q252 58 243 56L217 53Q210 52 212 44L220 12Q222 5 229 6Z" fill="#88bba9" stroke="#386a5b" stroke-width="2.6"/>
+    <path d="M230 14L222 45M240 15L232 46M250 17L242 47" stroke="#cce4d3" stroke-width="3"/>
+  </svg>`;
   function carePortrait(b) {
     const responsePose=homeResponsePose(currentHomeResponse(),b);
     const eligible=b.home!=='departed'&&['juvenile','adult'].includes(b.stage);
-    return `<div class="game-care-petting"><p id="game-care-pet-help" class="game-care-pet-help">${isAlive(world,b)&&eligible?(b.needs.energy>=100?'元気いっぱい。なでてふれ合えるよ。':'<span class="game-pet-wide">文鳥を指やマウスでやさしくこすって、なでよう</span><span class="game-pet-touch">そっと ゆびで なでてね</span>'):'文鳥をそっと見守ろう'}</p><button id="game-care-pet" class="game-care-pet-bird" data-home-response="${responsePose||''}" type="button" data-care-rub data-game-care="pet" data-care-bird-id="${b.id}" aria-label="${escape(b.name)}をなでる" aria-describedby="game-care-pet-help game-care-pet-keyboard" ${isAlive(world,b)&&canTalk(b)?'':'disabled'}>${responsePose?birdSvg(b.color,b.stage,responsePose):gameCareBirdSvg(b.color,b.stage)}<span class="game-care-rub-note" aria-hidden="true">${careGesture?.birdId===b.id&&careGesture.kind==='pet'?'♪':''}</span></button><small id="game-care-pet-keyboard">キーボードでは文鳥を選び、Enter または Space</small></div>`;
+    return `<div class="game-care-petting"><p id="game-care-pet-help" class="game-care-pet-help">${isAlive(world,b)&&eligible?(b.needs.energy>=100?'元気いっぱい。なでてふれ合えるよ。':'<span class="game-pet-wide">文鳥を指やマウスでやさしくこすって、なでよう</span><span class="game-pet-touch">そっと ゆびで なでてね</span>'):'文鳥をそっと見守ろう'}</p><button id="game-care-pet" class="game-care-pet-bird" data-home-response="${responsePose||''}" type="button" data-care-rub data-game-care="pet" data-care-bird-id="${b.id}" aria-label="${escape(b.name)}をなでる" aria-describedby="game-care-pet-help game-care-pet-keyboard" ${isAlive(world,b)&&canTalk(b)?'':'disabled'}>${responsePose&&homeResponse?.perched?perchArt:''}${responsePose?birdSvg(b.color,b.stage,responsePose):gameCareBirdSvg(b.color,b.stage)}<span class="game-care-rub-note" aria-hidden="true">${careGesture?.birdId===b.id&&careGesture.kind==='pet'?'♪':''}</span></button><small id="game-care-pet-keyboard">キーボードでは文鳥を選び、Enter または Space</small></div>`;
   }
   function careControls(b) {
     const eligible=b.home!=='departed'&&['juvenile','adult'].includes(b.stage);
@@ -759,27 +808,41 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const metFriends=allBirds(world).length>1||world.events.some(e=>['visit','revisit','adopt','movein'].includes(e.kind));
     return `<section class="game-friends"><div class="game-section-title"><div><p class="game-eyebrow">A LITTLE VISIT</p><h3>友達のおうち</h3></div></div><div class="game-friend-carousel-controls"><button data-friend-step="-1" aria-label="前の友達">‹</button><span>友達のおうちをめくる</span><button data-friend-step="1" aria-label="次の友達">›</button></div><div class="game-friend-houses" tabindex="0" aria-label="友達のおうち。横にスワイプして選ぶ">${friends.map(b=>`<article class="game-friend-house" data-friend-card="${b.id}"><div class="game-house-portrait"><img class="game-friend-cage-preview" src="${GAME_ART}${friendCage(world,b.id).file}" alt="${escape(friendCage(world,b.id).title)}の鳥かご" loading="lazy">${smallBird(b)}</div><h4>${escape(b.name)}のおうち</h4><p>${b.sex==='male'?'オス':'メス'} · ${colorName[b.color]}<br>${b.home==='visitor'?'いま、こちらのおうちに遊びに来ています':'また会える、なじみのお友達'}</p><div><button data-field-travel="friend" data-field-host="${b.id}">会いに行く</button><button data-field-invite="${b.id}" ${b.home==='visitor'?'disabled':''}>おうちに招く</button></div></article>`).join('')||`<div class="game-empty-home"><h4>${metFriends?'いま訪ねられる友達はいません':'友達が来るのを待とう'}</h4><p>${metFriends?'仲間たちは、このおうちで暮らしています。':'時間を動かすと、友達が訪ねてきます。'}</p><button data-game-panel="outdoors">庭へ</button><button data-field-travel="home">おうちへ</button></div>`}</div></section>`;
   }
+  // A guaranteed last item has identical outcomes on all machines. Keep the
+  // preferred machine for other categories and quote the house for this draw.
+  function decorOffer(w,slot,choice){
+    const status=decorDrawStatus(w,slot,choice);
+    const tier=status.guaranteed&&status.remaining===1&&status.tiers.find(t=>t.colors.length);
+    const lastId=tier?`${slot}-${tier.colors[0]}-${tier.tierId}`:'';
+    return {machine:gachaMachine(lastId?'house':choice),drawStatus:status,lastId};
+  }
   function decorationRoom(){
     const slot=DECOR_SLOTS.find(s=>s.id===decorSlot)||DECOR_SLOTS[0],owned=world.decor.inventory.filter(i=>i.slot===slot.id);
     const collection=DECOR_TIERS.flatMap(tier=>DECOR_COLORS.map(color=>({id:`${slot.id}-${color.id}-${tier.id}`,slot:slot.id,color:color.id,tier:tier.id})));
     const preview=collection.find(i=>i.id===previewItem)||world.decor.inventory.find(i=>i.id===world.decor.equipped[slot.id]);
     const previewOwned=owned.some(i=>i.id===preview.id),previewUnlocked=decorLevel(world)>=itemTier(preview).level,shopItem=ordinaryFurnitureCatalog(world).find(i=>i.id===preview.id);
-    const machine=gachaMachine(machineChoice),drawStatus=decorDrawStatus(world,slot.id,machineChoice);
+    const {machine,drawStatus,lastId}=decorOffer(world,slot.id,machineChoice);
+    const lastItem=lastId&&collection.find(i=>i.id===lastId);
     const canDraw=!drawStatus.complete&&!fieldPending&&!drawResult&&world.decor.points>=machine.cost&&decorLevel(world)>=machine.level;
-    const drawProgress=drawStatus.complete?(drawStatus.nextTier?`いまの種類はコンプリート！ 次はLv.${drawStatus.nextTier.level}。`:'全24種類コンプリート！'):drawStatus.guaranteed?'次は、まだ持っていないものが出るよ！':`同じものが出た回数 ${drawStatus.duplicateStreak} / 2。2回つづくと、次は持っていないもの！`;
+    const drawProgress=lastItem?`つぎは「${itemName(lastItem)}」だよ。${GACHA_MACHINES.some(m=>m.id!==machine.id&&decorLevel(world)>=m.level)?'どの台でも同じ。いちばん安い台でどうぞ。':''}`:drawStatus.complete?(drawStatus.nextTier?`いまの種類はコンプリート！ 次はLv.${drawStatus.nextTier.level}。`:'全24種類コンプリート！'):drawStatus.guaranteed?'次は、まだ持っていないものが出るよ！':`同じものが出た回数 ${drawStatus.duplicateStreak} / 2。2回つづくと、次は持っていないもの！`;
     const drawOdds=drawStatus.guaranteed?`まだ持っていないものが出るとき：${drawStatus.probabilities.map(o=>`${DECOR_TIERS.find(t=>t.id===o.tierId).label} ${Math.round(o.probability*1000)/10}%`).join(' / ')}。いま出会える、まだ持っていないものから選ばれます。ふだん出やすいものほど選ばれやすくなります。色の出やすさも、持ち物によって変わります。`:`ふだんの出やすさ：色は8色。それぞれ12.5%です。仕上げは ${decorOdds(world,machineChoice).map(o=>`${DECOR_TIERS.find(t=>t.id===o.tierId).label} ${Math.round(o.probability*100)}%`).join(' / ')}。色と仕上げは、別々のくじで決まります。`;
-    return `<section class="game-decoration"><div class="game-section-title"><div><p class="game-eyebrow">MAKE ROOM FOR JOY</p><h3>お飾りガチャ</h3></div></div><div class="game-decor-intro"><p>台とおかざりをえらんでね。</p><ol class="kids-steps"><li>ガチャの台をえらぶ</li><li>ほしい道具をえらぶ</li><li>Gemsでガチャをまわす</li></ol>${wallet()}</div><fieldset class="game-gacha-machines"><legend>ガチャを選ぶ</legend>${GACHA_MACHINES.map(m=>`<button type="button" data-gacha-machine="${m.id}" aria-pressed="${machineChoice===m.id}" ${decorLevel(world)<m.level?'disabled':''}><img src="${GAME_ART}gacha/${m.image}" alt="" width="1199" height="1312" loading="lazy"><strong>${m.name}</strong><span>${m.cost} Gems${decorLevel(world)<m.level?` · Lv.${m.level}`:''}</span></button>`).join('')}</fieldset><div class="game-gacha-feature" aria-label="えらんだガチャ"><img src="${GAME_ART}gacha/${machine.image}" alt="" width="1199" height="1312"><strong>${escape(machine.name)}</strong><span>1回 ${machine.cost} Gems</span></div><div class="game-decor-slots" aria-label="9種類のお飾り">${DECOR_SLOTS.map(s=>`<button data-decor-slot="${s.id}" aria-pressed="${s.id===slot.id}">${furnitureSvg(s.id,'#b5c8ad')}<span>${s.label}</span></button>`).join('')}</div><div class="game-decor-workbench"><div class="game-decor-preview" data-preview-item="${preview.id}"><h4>おうちで試す</h4><div class="game-home-preview-viewport" role="img" aria-label="おうちでお飾りを試し置き" style="--home-preview-ratio:${roomGeometry('tall').width/roomGeometry('tall').height}"><div class="game-preview-room" data-field="home">${renderHomeScene({base:GAME_ART,furniture:sceneFurniture(preview,true)})}</div></div><div class="game-item-art">${itemArt(preview)}</div><p>${escape(itemName(preview))}</p><small>${world.decor.equipped[slot.id]===preview.id?'使用中':previewOwned?'試着中':previewUnlocked?'いつか、おうちに':'Lv.'+itemTier(preview).level+'で出会える'}</small>${!previewOwned&&shopItem?`<button data-gold-buy="${preview.id}" data-economy-world="${escape(world.worldId)}" data-economy-revision="${world.revision}" ${world.economy.gold<shopItem.gold||economyPending?'disabled':''}>選んで迎える · ${shopItem.gold} Gold</button>`:''}<p class="game-preview-note">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?'まだ保存していないよ。気に入ったら「これでOK」。':previewOwned?'いま使っているおかざりだよ。':'まだ持っていないおかざりだよ。'}</p><div class="game-preview-actions">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?`<button data-decor-equip="${preview.id}">これでOK</button>`:''}<button data-decor-cancel>やめる</button></div></div><div class="game-decor-draw"><h4>${slot.label}のお飾りガチャ</h4><button class="game-draw-button" data-decor-draw="${slot.id}" data-draw-world="${escape(world.worldId)}" data-draw-revision="${world.revision}" ${canDraw?'':'disabled'}><svg class="game-gacha-icon" viewBox="0 0 80 86" aria-hidden="true" fill="none"><path d="M13 45h54l5 35H8z" fill="#fff9ef" stroke="currentColor" stroke-width="3"/><path d="M12 33a28 28 0 1 1 56 0v13H12z" fill="#fffdf7" stroke="currentColor" stroke-width="3"/><circle cx="27" cy="34" r="10" fill="#e2ecdf" stroke="currentColor" stroke-width="2"/><path d="M17 34h20" stroke="currentColor" stroke-width="2"/><circle cx="48" cy="25" r="10" fill="#f7e3b1" stroke="currentColor" stroke-width="2"/><path d="m39 29 18-8" stroke="currentColor" stroke-width="2"/><circle cx="53" cy="42" r="9" fill="#f5c9b8" stroke="currentColor" stroke-width="2"/><path d="M44 42h18" stroke="currentColor" stroke-width="2"/><circle cx="40" cy="59" r="8" fill="#75614f"/><path d="m35 63 10-8" stroke="#fffdf7" stroke-width="3" stroke-linecap="round"/><path d="M26 74h28" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg><span class="game-gacha-label">${drawStatus.complete?'コンプリート！':drawStatus.guaranteed?'新しいお飾りを迎える':'ガチャをまわす'}</span><span class="game-gacha-cost">${drawStatus.complete?'Gemsはへらないよ':'1回 · '+machine.cost+' Gems'}</span></button><p class="game-small" data-decor-guarantee="${drawStatus.complete?'complete':drawStatus.guaranteed?'ready':drawStatus.duplicateStreak}" role="status"><strong>${escape(drawProgress)}</strong>${drawStatus.complete?'':world.decor.points<machine.cost?` ${machine.cost} Gemsを集めよう。`:''}</p><details data-game-details="draw-odds"><summary>出やすさ・Gemsのしくみ</summary><section class="kids-guide"><h4>お金はかからないよ</h4><p>Gems（ジェム）はゲームの中でもらうポイントです。本物のお金は使いません。<ruby>広告<rt aria-hidden="true">こうこく</rt></ruby>を見ることも、Gemsを買うこともありません。</p><p>この台「${escape(machine.name)}」は1回${machine.cost} Gems。同じおかざりが出たら、${machine.refund} Gemsがもどります。</p><h4>同じものがつづいたら？</h4><ol class="kids-steps"><li>同じ道具のガチャで、持っているものが2回つづけて出る</li><li>次は、いま出会える「まだ持っていないもの」が必ず出る</li></ol><p>別の道具をえらんだり、画面を閉じたりしても、回数は残ります。新しいものが出ると、その道具の回数は0にもどります。いま出会えるものを全部持っているときは、Gemsを使いません。</p></section><p>${escape(drawOdds)}</p><p>%（パーセント）は、出やすさを表す数字です。数字が大きいほど出やすいよ。何回まわせば出る、という約束ではありません。</p><section class="kids-guide"><h4>レベルが上がると？</h4><ul><li>レベル1：ほっこり</li><li>レベル3：とっておき</li><li>レベル6：きらめき</li></ul><p>これまでにもらったGemsの合計が80ふえるたびに、レベルが1つ上がります。</p><h4>家族のお祝いでもらえるGems</h4><ul><li>家族になる：10</li><li>つがい（カップル）になる：30</li><li>卵をうむ：25</li><li>卵からひなが生まれる：35</li><li>ひなが育つ：20</li></ul><p>友だちとのふれあいでもらうプレゼントとは、別にもらえます。</p><h4>プレゼントのGems</h4><p>自動でとどくプレゼントは、日本時間で平日は1日30 Gemsまで。土・日・祝日は1日40 Gemsまでです。タップして受け取ってね。まだ受け取っていない分は、40 Gemsまで、いつまでも置いておけます。</p><h4>お世話でもらえるGems</h4><p>家族みんなで、日本時間の1日につき30 Gemsを受け取れます。ごはんやふれあいで本当に回復した分と、落とし物のお礼を合わせて、さらに1日10 Gemsまでもらえます。</p><h4>Goldも集めよう</h4><p>Gold（ゴールド）は、Gemsとは別のポイントです。家族のくらしを確認して、ごはんと元気をいっぱいにし、よごれている所をそうじすると、日本時間の1日につき、家族みんなで30 Goldを受け取れます。</p><p>お世話係が世話をした日も、もらえます。病院へ行くことは条件ではありません。遊ばなかった日の分は、あとからもらえません。Gemsのお世話のお礼は、これまでどおりです。ふつうのおかざりは、16 Goldでえらんで買えます。</p><h4>おなかと元気</h4><p>本当の時間で24時間たつと、それぞれ30ずつへります。ただし、このへり方では40より下がりません。いっぱいになるまでお世話できます。</p></section></details></div></div><div class="game-decor-filter" aria-label="所持品の表示"><button data-decor-filter="owned" aria-pressed="${decorFilter==='owned'}">持っている</button><button data-decor-filter="all" aria-pressed="${decorFilter==='all'}">すべて・24種類</button></div><div class="game-decor-tiers" aria-label="道具の仕上げ">${DECOR_TIERS.map(t=>`<button data-decor-tier="${t.id}" aria-pressed="${decorTier===t.id}">${t.label}<small>Lv.${t.level} · ${owned.filter(i=>i.tier===t.id).length} / ${DECOR_COLORS.length}</small></button>`).join('')}</div><h4 class="game-collection-heading">${slot.label}のコレクション <small>${owned.length} / 24</small></h4><div class="game-collection">${DECOR_TIERS.map(tier=>`<section class="game-collection-tier" ${tier.id===decorTier?'':'hidden'}><h5>${tier.label}<span>${decorLevel(world)>=tier.level?'出会えるお飾り':'Lv.'+tier.level+'のお楽しみ'}</span></h5><div class="game-owned-items">${collection.filter(item=>item.tier===tier.id).map(item=>{const has=owned.some(i=>i.id===item.id),locked=decorLevel(world)<tier.level;return `<button ${decorFilter==='owned'&&!has?'hidden':''} data-decor-preview="${item.id}" data-owned="${has}" data-locked="${locked}" aria-label="${itemName(item)}、${has?'持っている':locked?'Lv.'+tier.level+'で解放':'まだ持っていない'}" aria-pressed="${item.id===preview.id}">${itemArt(item)}<span>${escape(furnitureFormName(item.slot,itemColor(item).hex))}<small>${itemColor(item).label}</small><small>${world.decor.equipped[slot.id]===item.id?'使用中':has?'持っている':locked?'Lv.'+tier.level:'未入手'}</small></span></button>`;}).join('')}</div></section>`).join('')}</div></section>`;
+    return `<section class="game-decoration"><div class="game-section-title"><div><p class="game-eyebrow">MAKE ROOM FOR JOY</p><h3>お飾りガチャ</h3></div></div><div class="game-decor-intro"><p>台とおかざりをえらんでね。</p><ol class="kids-steps"><li>ガチャの台をえらぶ</li><li>ほしい道具をえらぶ</li><li>Gemsでガチャをまわす</li></ol>${wallet()}</div><fieldset class="game-gacha-machines"><legend>ガチャを選ぶ</legend>${GACHA_MACHINES.map(m=>`<button type="button" data-gacha-machine="${m.id}" aria-pressed="${machine.id===m.id}" ${decorLevel(world)<m.level||(lastId&&machine.id!==m.id)?'disabled':''}><img src="${GAME_ART}gacha/${m.image}" alt="" width="1199" height="1312" loading="lazy"><strong>${m.name}</strong><span>${m.cost} Gems${decorLevel(world)<m.level?` · Lv.${m.level}`:''}</span></button>`).join('')}</fieldset><div class="game-gacha-feature" aria-label="えらんだガチャ"><img src="${GAME_ART}gacha/${machine.image}" alt="" width="1199" height="1312"><strong>${escape(machine.name)}</strong><span>1回 ${machine.cost} Gems</span></div><div class="game-decor-slots" aria-label="9種類のお飾り">${DECOR_SLOTS.map(s=>`<button data-decor-slot="${s.id}" aria-pressed="${s.id===slot.id}">${furnitureSvg(s.id,'#b5c8ad')}<span>${s.label}</span></button>`).join('')}</div><div class="game-decor-workbench"><div class="game-decor-preview" data-preview-item="${preview.id}"><h4>おうちで試す</h4><div class="game-home-preview-viewport" role="img" aria-label="おうちでお飾りを試し置き" style="--home-preview-ratio:${roomGeometry('tall').width/roomGeometry('tall').height}"><div class="game-preview-room" data-field="home">${renderHomeScene({base:GAME_ART,furniture:sceneFurniture(preview,true)})}</div></div><div class="game-item-art">${itemArt(preview)}</div><p>${escape(itemName(preview))}</p><small>${world.decor.equipped[slot.id]===preview.id?'使用中':previewOwned?'試着中':previewUnlocked?'いつか、おうちに':'Lv.'+itemTier(preview).level+'で出会える'}</small>${!previewOwned&&shopItem?`<button data-gold-buy="${preview.id}" data-economy-world="${escape(world.worldId)}" data-economy-revision="${world.revision}" ${world.economy.gold<shopItem.gold||economyPending?'disabled':''}>選んで迎える · ${shopItem.gold} Gold</button>`:''}<p class="game-preview-note">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?'まだ保存していないよ。気に入ったら「これでOK」。':previewOwned?'いま使っているおかざりだよ。':'まだ持っていないおかざりだよ。'}</p><div class="game-preview-actions">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?`<button data-decor-equip="${preview.id}">これでOK</button>`:''}<button data-decor-cancel>やめる</button></div></div><div class="game-decor-draw"><h4>${slot.label}のお飾りガチャ</h4><button class="game-draw-button" data-decor-draw="${slot.id}" data-draw-machine="${machine.id}" data-draw-cost="${machine.cost}" data-draw-last="${lastId}" data-draw-world="${escape(world.worldId)}" data-draw-revision="${world.revision}" ${canDraw?'':'disabled'}><svg class="game-gacha-icon" viewBox="0 0 80 86" aria-hidden="true" fill="none"><path d="M13 45h54l5 35H8z" fill="#fff9ef" stroke="currentColor" stroke-width="3"/><path d="M12 33a28 28 0 1 1 56 0v13H12z" fill="#fffdf7" stroke="currentColor" stroke-width="3"/><circle cx="27" cy="34" r="10" fill="#e2ecdf" stroke="currentColor" stroke-width="2"/><path d="M17 34h20" stroke="currentColor" stroke-width="2"/><circle cx="48" cy="25" r="10" fill="#f7e3b1" stroke="currentColor" stroke-width="2"/><path d="m39 29 18-8" stroke="currentColor" stroke-width="2"/><circle cx="53" cy="42" r="9" fill="#f5c9b8" stroke="currentColor" stroke-width="2"/><path d="M44 42h18" stroke="currentColor" stroke-width="2"/><circle cx="40" cy="59" r="8" fill="#75614f"/><path d="m35 63 10-8" stroke="#fffdf7" stroke-width="3" stroke-linecap="round"/><path d="M26 74h28" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg><span class="game-gacha-label">${drawStatus.complete?'コンプリート！':drawStatus.guaranteed?'新しいお飾りを迎える':'ガチャをまわす'}</span><span class="game-gacha-cost">${drawStatus.complete?'Gemsはへらないよ':'1回 · '+machine.cost+' Gems'}</span></button><p class="game-small" data-decor-guarantee="${drawStatus.complete?'complete':drawStatus.guaranteed?'ready':drawStatus.duplicateStreak}" role="status"><strong>${escape(drawProgress)}</strong>${drawStatus.complete?'':world.decor.points<machine.cost?` ${machine.cost} Gemsを集めよう。`:''}</p><details data-game-details="draw-odds"><summary>出やすさ・Gemsのしくみ</summary><section class="kids-guide"><h4>お金はかからないよ</h4><p>Gems（ジェム）はゲームの中でもらうポイントです。本物のお金は使いません。<ruby>広告<rt aria-hidden="true">こうこく</rt></ruby>を見ることも、Gemsを買うこともありません。</p><p>この台「${escape(machine.name)}」は1回${machine.cost} Gems。同じおかざりが出たら、${machine.refund} Gemsがもどります。</p><h4>同じものがつづいたら？</h4><ol class="kids-steps"><li>同じ道具のガチャで、持っているものが2回つづけて出る</li><li>次は、いま出会える「まだ持っていないもの」が必ず出る</li></ol><p>別の道具をえらんだり、画面を閉じたりしても、回数は残ります。新しいものが出ると、その道具の回数は0にもどります。いま出会えるものを全部持っているときは、Gemsを使いません。</p></section><p>${escape(drawOdds)}</p><p>%（パーセント）は、出やすさを表す数字です。数字が大きいほど出やすいよ。何回まわせば出る、という約束ではありません。</p><section class="kids-guide"><h4>レベルが上がると？</h4><ul><li>レベル1：ほっこり</li><li>レベル3：とっておき</li><li>レベル6：きらめき</li></ul><p>これまでにもらったGemsの合計が80ふえるたびに、レベルが1つ上がります。</p><h4>家族のお祝いでもらえるGems</h4><ul><li>家族になる：10</li><li>つがい（カップル）になる：30</li><li>卵をうむ：25</li><li>卵からひなが生まれる：35</li><li>ひなが育つ：20</li></ul><p>友だちとのふれあいでもらうプレゼントとは、別にもらえます。</p><h4>プレゼントのGems</h4><p>自動でとどくプレゼントは、日本時間で平日は1日30 Gemsまで。土・日・祝日は1日40 Gemsまでです。タップして受け取ってね。まだ受け取っていない分は、40 Gemsまで、いつまでも置いておけます。</p><h4>お世話でもらえるGems</h4><p>家族みんなで、日本時間の1日につき30 Gemsを受け取れます。ごはんやふれあいで本当に回復した分と、落とし物のお礼を合わせて、さらに1日10 Gemsまでもらえます。</p><h4>Goldも集めよう</h4><p>Gold（ゴールド）は、Gemsとは別のポイントです。家族のくらしを確認して、ごはんと元気をいっぱいにし、よごれている所をそうじすると、日本時間の1日につき、家族みんなで30 Goldを受け取れます。</p><p>お世話係が世話をした日も、もらえます。病院へ行くことは条件ではありません。遊ばなかった日の分は、あとからもらえません。Gemsのお世話のお礼は、これまでどおりです。ふつうのおかざりは、16 Goldでえらんで買えます。</p><h4>おなかと元気</h4><p>本当の時間で24時間たつと、それぞれ30ずつへります。ただし、このへり方では40より下がりません。いっぱいになるまでお世話できます。</p></section></details></div></div><div class="game-decor-filter" aria-label="所持品の表示"><button data-decor-filter="owned" aria-pressed="${decorFilter==='owned'}">持っている</button><button data-decor-filter="all" aria-pressed="${decorFilter==='all'}">すべて・24種類</button></div><div class="game-decor-tiers" aria-label="道具の仕上げ">${DECOR_TIERS.map(t=>`<button data-decor-tier="${t.id}" aria-pressed="${decorTier===t.id}">${t.label}<small>Lv.${t.level} · ${owned.filter(i=>i.tier===t.id).length} / ${DECOR_COLORS.length}</small></button>`).join('')}</div><h4 class="game-collection-heading">${slot.label}のコレクション <small>${owned.length} / 24</small></h4><div class="game-collection">${DECOR_TIERS.map(tier=>`<section class="game-collection-tier" ${tier.id===decorTier?'':'hidden'}><h5>${tier.label}<span>${decorLevel(world)>=tier.level?'出会えるお飾り':'Lv.'+tier.level+'のお楽しみ'}</span></h5><div class="game-owned-items">${collection.filter(item=>item.tier===tier.id).map(item=>{const has=owned.some(i=>i.id===item.id),locked=decorLevel(world)<tier.level;return `<button ${decorFilter==='owned'&&!has?'hidden':''} data-decor-preview="${item.id}" data-owned="${has}" data-locked="${locked}" aria-label="${itemName(item)}、${has?'持っている':locked?'Lv.'+tier.level+'で解放':'まだ持っていない'}" aria-pressed="${item.id===preview.id}">${itemArt(item)}<span>${escape(furnitureFormName(item.slot,itemColor(item).hex))}<small>${itemColor(item).label}</small><small>${world.decor.equipped[slot.id]===item.id?'使用中':has?'持っている':locked?'Lv.'+tier.level:'未入手'}</small></span></button>`;}).join('')}</div></section>`).join('')}</div></section>`;
   }
   async function fieldAction(button){
     if(fieldPending||button.disabled||(button.dataset.decorDraw&&drawResult))return;
     fieldPending=true;button.disabled=true;if(button.dataset.decorDraw)pendingGachaAudio=primeGachaAudio(root.ownerDocument.defaultView,careSoundEnabled()&&world.settings.motion&&!reducedMotion?.matches);
-    const expectedWorld=world.worldId,request=++fieldViewRequest,drawMachine=machineChoice;
+    const expectedWorld=world.worldId,request=++fieldViewRequest,drawMachine=button.dataset.drawMachine,choice=machineChoice;
     let feedback;
     try{
       const committed=await mutate(w=>{
         if(button.hasAttribute('data-field-travel')){if(button.dataset.fieldTravel==='home'&&w.encounters.raptor?.active)escapeGardenRaptor(w,raptorToken(w));if(w.encounters.garden.open)encounterSystem.leaveGarden(w,{worldId:w.worldId,revision:w.revision});feedback=travelTo(w,button.dataset.fieldTravel,button.dataset.fieldHost||null);}
         else if(button.dataset.fieldInvite)feedback=inviteFriend(w,button.dataset.fieldInvite);
-        else if(button.dataset.decorDraw)feedback=drawDecoration(w,button.dataset.decorDraw,drawMachine,{worldId:button.dataset.drawWorld,revision:Number(button.dataset.drawRevision)});
+        else if(button.dataset.decorDraw){
+          const offer=decorOffer(w,button.dataset.decorDraw,choice);
+          if(offer.machine.id!==drawMachine||offer.machine.cost!==Number(button.dataset.drawCost)||offer.lastId!==button.dataset.drawLast){
+            feedback={changed:false,reason:'stale',message:'お飾りの状態が変わったよ。もう一度選んでね。'};
+          }else feedback=drawDecoration(w,button.dataset.decorDraw,drawMachine,{worldId:button.dataset.drawWorld,revision:Number(button.dataset.drawRevision)});
+        }
         else feedback=equipDecoration(w,button.dataset.decorEquip);
       },'',()=>alive&&world.worldId===expectedWorld,{bump:false,advanceCurrent:!button.dataset.decorDraw});
       if(committed&&feedback?.changed){trackEvent(button.dataset.decorDraw?'game_gacha':button.hasAttribute('data-field-travel')?'game_travel':button.dataset.fieldInvite?'game_friend_invite':'game_decorate',{site_area:'game',action:button.dataset.decorDraw?'draw':button.hasAttribute('data-field-travel')?'travel':'equip',machine:button.dataset.decorDraw?drawMachine:undefined,tier:feedback.item?.tier});}
@@ -965,7 +1028,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     };
     return `<section class="game-roster-catalog"><h3>みんなの名簿</h3><p class="game-roster-intro">名前を押すと、その子の紹介へ。</p>${['resident','visitor','departed'].map(group).join('')}<aside class="game-roster-note">${current?portrait(current):''}<p>少しずつ、にぎやかに。<br>名前も、家族も、<br>ここに残っていきます。</p></aside><details class="game-roster-capacity" data-game-details="roster-capacity"><summary>人数と名簿のしくみ</summary><p>家族は6羽、お友達の来訪は文鳥もほかの鳥も合わせて6羽まで。以前から7〜10羽の家族がいるおうちは、そのまま暮らせます。名簿は128羽まで残します。お迎え・誕生は家族6羽を上限に、新規来訪は名簿に空きがある間楽しめます。</p></details></section>`;
   }
-  function settings() {return `<section class="game-settings game-switchbook"><h3 id="game-settings-title" tabindex="-1">暮らしの設定</h3><p class="game-settings-intro">いまの設定が、ひと目で。</p><div data-settings-music></div>${soundControl()}<label class="game-check game-motion-switch game-switch-card"><span class="game-switch-copy"><strong>文鳥の小さな動き</strong><span id="game-motion-state">${world.settings.motion?'動きを表示する':'動きを表示しない'}</span></span><input id="game-motion-switch" type="checkbox" role="switch" aria-label="文鳥の小さな動きを表示" aria-describedby="game-motion-state" data-game-motion ${world.settings.motion?'checked':''}><span class="game-switch-track" aria-hidden="true"></span></label><fieldset class="game-adoption-settings"><legend>友達のお迎え</legend><button id="game-adoption-ask" data-adoption-mode="ask" aria-pressed="${world.settings.adoptionMode==='ask'}"><span class="game-choice-check" aria-hidden="true">${world.settings.adoptionMode==='ask'?'✓':''}</span>そのつど選ぶ</button><button id="game-adoption-auto" data-adoption-mode="auto" aria-pressed="${world.settings.adoptionMode==='auto'}"><span class="game-choice-check" aria-hidden="true">${world.settings.adoptionMode==='auto'?'✓':''}</span>文鳥たちに任せる</button><small>どちらをえらんでも、友だちは遊びに来ます。ひとり立ちした仲間や「また遊ぼう」をえらんだ友だちは、勝手に家族にはなりません。</small></fieldset><details class="game-wallet-details" data-game-details="wallet"><summary>もちものの数</summary><p>Gems：${world.decor.points.toLocaleString('ja-JP')}<br>Gold：${world.economy.gold.toLocaleString('ja-JP')}</p></details><details class="game-settings-management" data-game-details="management"><summary>保存とリセット</summary>${renderPreservationBox()}<button type="button" data-game-action="restore-before-import">ファイルを読み込む前の庭に戻す</button><button type="button" data-game-action="export-tour-migration">庭めぐり作品の追加前の保存を書き出す</button><button type="button" data-game-action="export-ending-migration">エンディング記録更新前の保存を書き出す</button><button type="button" data-game-action="export-care-migration">お世話ルール更新前の保存を書き出す</button><button type="button" data-game-action="export-away-migration">留守の記録更新前の保存を書き出す</button><button type="button" data-game-action="export-growth-migration">成長更新前の保存を書き出す</button><button type="button" data-game-action="export-household-migration">Gold更新前の保存を書き出す</button><button type="button" data-game-action="export-migration">時刻更新前の保存を書き出す</button></details><p class="game-care-disclosure">この声はゲームのために作った音です。本物のおもちの声ではありません。音をOFFにすると、鳴っている音もすぐに止まります。</p><p class="game-settings-time" data-game-time-state>${world.paused?'時間は、一時停止中':'時間は、のんびり進行中'}</p><button data-game-action="pause">${world.paused?'時間を動かす':'時間を一時停止'}</button><details data-game-details="save-help"><summary>保存と時間のしくみ</summary><section class="kids-guide"><h4>ゲームの時計</h4><p>本当の1分で、ゲームの中では1時間が進みます。本当の24分で、ゲームの1日です。</p><h4>卵から大人になるまで</h4><p>下の時間は、本当の時間です。ゲームの時間を止めている間は数えません。</p><ol class="kids-steps"><li>卵をうんでから約5時間36分で、ひなが生まれる</li><li>生まれてから約11時間12分で、巣から出る</li><li>生まれてから約3.5日で大人になり、子どもを作れるようになる</li></ol><p>ごはんによって、大人になるまでの時間が少し短くなります。くわしくは「ごはん」で見られます。</p><p>前のルールで育っていた子は、そのままの時間で育ちます。卵は12分、ひなは24分、巣を出た若い鳥は48分です。本物の鳥の育ち方や、子どもの育て方とはちがいます。</p></section><section class="kids-guide"><h4>画面を閉じている間</h4><p>年れいと成長は進みます。次に開いたときに、進んだ分がわかります。新しいお客さんは来ません。</p><p>30分以上お休みすると、家族や知っている友だちの様子が日記にとどくことがあります。日本時間で1日1件、最近の7日分までです。</p><p>この日記だけでGems・Goldや仲のよさがふえることはありません。新しく家族やカップルが決まることもありません。ゲームの時間を止めていた間や、このしくみができる前のお休みは、日記に残りません。</p><h4>時間を止めたとき</h4><p>物語の時間は止まります。でも、おなかと元気は、本当の時間でゆっくりへります。</p><h4>久しぶりに遊ぶとき</h4><p>留守にしたことだけで、鳥が亡くなることはありません。もどったときにごはんや病院が必要でも、その時から少なくとも24時間はお世話できます。</p><p><ruby>寿命<rt aria-hidden="true">じゅみょう</rt></ruby>（生きられる長さ）や事故には、別のルールがあります。</p></section><details><summary>保存のくわしいしくみ（大人の方へ）</summary><p>いくつものタブで開いても、保存は順番に行います。同じ時間が2回進まないようにしています。保存の形式は版${SAVE_VERSION}です。</p><p>使えることを確認した古い保存は、名前・家族・日記・Gem・おかざりを残して引きつぎます。新しいお世話の時刻や名前の情報も加えます。古い画面を開いたままなら、読み直してください。まだ使えない新しい版の保存は、書きかえずに止めます。</p></details><p>羽の色はゲームのためにえらんでいます。親の色が子に伝わる、本物の鳥のしくみを再現したものではありません。</p></details>${new URLSearchParams(location.search).get('qa')==='1'?'<details data-game-details="qa"><summary>検証用（通常の遊びには不要）</summary><button data-game-action="qa-step">1000時間を検証する</button><p>世代・家系・上限の確認用です。先に保存を書き出してください。</p></details>':''}</section>`;}
+  function settings() {return `<section class="game-settings game-switchbook"><h3 id="game-settings-title" tabindex="-1">暮らしの設定</h3><p class="game-settings-intro">いまの設定が、ひと目で。</p><div data-settings-music></div>${soundControl()}<label class="game-check game-motion-switch game-switch-card"><span class="game-switch-copy"><strong>文鳥の小さな動き</strong><span id="game-motion-state">${world.settings.motion?'動きを表示する':'動きを表示しない'}</span></span><input id="game-motion-switch" type="checkbox" role="switch" aria-label="文鳥の小さな動きを表示" aria-describedby="game-motion-state" data-game-motion ${world.settings.motion?'checked':''}><span class="game-switch-track" aria-hidden="true"></span></label><fieldset class="game-adoption-settings"><legend>友達のお迎え</legend><button id="game-adoption-ask" data-adoption-mode="ask" aria-pressed="${world.settings.adoptionMode==='ask'}"><span class="game-choice-check" aria-hidden="true">${world.settings.adoptionMode==='ask'?'✓':''}</span>そのつど選ぶ</button><button id="game-adoption-auto" data-adoption-mode="auto" aria-pressed="${world.settings.adoptionMode==='auto'}"><span class="game-choice-check" aria-hidden="true">${world.settings.adoptionMode==='auto'?'✓':''}</span>文鳥たちに任せる</button><small>どちらをえらんでも、友だちは遊びに来ます。ひとり立ちした仲間や「また遊ぼう」をえらんだ友だちは、勝手に家族にはなりません。</small></fieldset><details class="game-wallet-details" data-game-details="wallet"><summary>もちものの数</summary><p>Gems：${world.decor.points.toLocaleString('ja-JP')}<br>Gold：${world.economy.gold.toLocaleString('ja-JP')}</p></details><details class="game-settings-management" data-game-details="management"><summary>保存とリセット</summary>${renderPreservationBox(store.mode==='memory')}<button type="button" data-game-action="restore-before-import">ファイルを読み込む前の庭に戻す</button><button type="button" data-game-action="export-tour-migration">庭めぐり作品の追加前の保存を書き出す</button><button type="button" data-game-action="export-ending-migration">エンディング記録更新前の保存を書き出す</button><button type="button" data-game-action="export-care-migration">お世話ルール更新前の保存を書き出す</button><button type="button" data-game-action="export-away-migration">留守の記録更新前の保存を書き出す</button><button type="button" data-game-action="export-growth-migration">成長更新前の保存を書き出す</button><button type="button" data-game-action="export-household-migration">Gold更新前の保存を書き出す</button><button type="button" data-game-action="export-migration">時刻更新前の保存を書き出す</button></details><p class="game-care-disclosure">この声はゲームのために作った音です。本物のおもちの声ではありません。音をOFFにすると、鳴っている音もすぐに止まります。</p><p class="game-settings-time" data-game-time-state>${world.paused?'時間は、一時停止中':'時間は、のんびり進行中'}</p><button data-game-action="pause">${world.paused?'時間を動かす':'時間を一時停止'}</button><details data-game-details="save-help"><summary>保存と時間のしくみ</summary><section class="kids-guide"><h4>ゲームの時計</h4><p>本当の1分で、ゲームの中では1時間が進みます。本当の24分で、ゲームの1日です。</p><h4>卵から大人になるまで</h4><p>下の時間は、本当の時間です。ゲームの時間を止めている間は数えません。</p><ol class="kids-steps"><li>卵をうんでから約5時間36分で、ひなが生まれる</li><li>生まれてから約11時間12分で、巣から出る</li><li>生まれてから約3.5日で大人になり、子どもを作れるようになる</li></ol><p>ごはんによって、大人になるまでの時間が少し短くなります。くわしくは「ごはん」で見られます。</p><p>前のルールで育っていた子は、そのままの時間で育ちます。卵は12分、ひなは24分、巣を出た若い鳥は48分です。本物の鳥の育ち方や、子どもの育て方とはちがいます。</p></section><section class="kids-guide"><h4>画面を閉じている間</h4><p>年れいと成長は進みます。次に開いたときに、進んだ分がわかります。新しいお客さんは来ません。</p><p>30分以上お休みすると、家族や知っている友だちの様子が日記にとどくことがあります。日本時間で1日1件、最近の7日分までです。</p><p>この日記だけでGems・Goldや仲のよさがふえることはありません。新しく家族やカップルが決まることもありません。ゲームの時間を止めていた間や、このしくみができる前のお休みは、日記に残りません。</p><h4>時間を止めたとき</h4><p>物語の時間は止まります。でも、おなかと元気は、本当の時間でゆっくりへります。</p><h4>久しぶりに遊ぶとき</h4><p>留守にしたことだけで、鳥が亡くなることはありません。もどったときにごはんや病院が必要でも、その時から少なくとも24時間はお世話できます。</p><p><ruby>寿命<rt aria-hidden="true">じゅみょう</rt></ruby>（生きられる長さ）や事故には、別のルールがあります。</p></section><details><summary>保存のくわしいしくみ（大人の方へ）</summary><p>いくつものタブで開いても、保存は順番に行います。同じ時間が2回進まないようにしています。保存の形式は版${SAVE_VERSION}です。</p><p>使えることを確認した古い保存は、名前・家族・日記・Gem・おかざりを残して引きつぎます。新しいお世話の時刻や名前の情報も加えます。古い画面を開いたままなら、読み直してください。まだ使えない新しい版の保存は、書きかえずに止めます。</p></details><p>羽の色はゲームのためにえらんでいます。親の色が子に伝わる、本物の鳥のしくみを再現したものではありません。</p></details>${new URLSearchParams(location.search).get('qa')==='1'?'<details data-game-details="qa"><summary>検証用（通常の遊びには不要）</summary><button data-game-action="qa-step">1000時間を検証する</button><p>世代・家系・上限の確認用です。先に保存を書き出してください。</p></details>':''}</section>`;}
   function help() {if(carePracticeStep!==null)return renderCarePractice(carePracticeStep);return renderGameHelp({carePractice:true,holidayCoverageKnown:!careWindow(world.careSchedule.seenAt).coverageMessage})+(world.field.place==='home'?'<div class="game-first-care-entry"><button type="button" data-first-care="replay">さいしょの おせわを みる</button></div>':'');}
   function render() {
     if(guideWorldId!==world.worldId){guideWorldId=world.worldId;firstGuide=createFirstCareGuide({storage:guideStorage,worldId:guideWorldId});}
@@ -1012,7 +1075,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     root.querySelector('.game-app').dataset.worldId=world.worldId;
     root.querySelector('.game-main').inert=panel==='outdoors';
     root.querySelector('.game-app').dataset.careMotion=world.settings.motion&&!world.paused&&document.documentElement.dataset.motion!=='off'&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'on':'off';
-    root.querySelector('.game-main').innerHTML=`<header class="game-heading"><div class="game-status"><span>${day(world.tick)}</span><span>${world.paused?'おやすみ中':'のんびり進行中'}</span><button data-game-action="pause">${world.paused?'つづける':'一時停止'}</button></div></header>${store.mode==='memory'?'<p class="game-warning" role="alert">このブラウザでは端末保存が使えません。いまのタブだけで遊べます。閉じる前に設定から保存ファイルを書き出してください。</p>':''}${panel==='garden'?renderRaptorNotice(world):''}${lifeNotice()}${automaticGift()}${adoptionInvitation()}${welcomeCard()}<p class="game-message ${error?'is-error':''}" role="status">${escape(error||message)}</p><div class="${panel==='garden'?'game-panel':'game-scene-base'}">${garden(panel!=='garden')}</div>${panel==='garden'?sceneCaption():''}${firstCareText(false)}${world.field.place==='home'&&panel==='garden'&&!sheetOpen&&firstGuide.canResume?'<button type="button" class="game-first-care-resume" data-first-care="resume">おせわの つづき</button>':''}`;
+    root.querySelector('.game-main').innerHTML=`<header class="game-heading"><div class="game-status"><span>${day(world.tick)}</span><span>${world.paused?'おやすみ中':'のんびり進行中'}</span><button data-game-action="pause">${world.paused?'つづける':'一時停止'}</button></div></header>${panel==='garden'?renderRaptorNotice(world):''}${lifeNotice()}${automaticGift()}${adoptionInvitation()}${welcomeCard()}<p class="game-message ${error?'is-error':''}" role="status">${escape(error||message)}</p><div class="${panel==='garden'?'game-panel':'game-scene-base'}">${garden(panel!=='garden')}</div>${panel==='garden'?sceneCaption():''}${firstCareText(false)}${world.field.place==='home'&&panel==='garden'&&!sheetOpen&&firstGuide.canResume?'<button type="button" class="game-first-care-resume" data-first-care="resume">おせわの つづき</button>':''}`;
     const overlay=root.querySelector('.game-panel-overlay');
     overlay.setAttribute('aria-label','文鳥ぐらしの遊び');
     // Removing the host while replacing the overlay resets nested scroll offsets.
@@ -1043,6 +1106,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const sheet=root.querySelector('.game-bird-sheet'),opening=sheetOpen&&!sheet.open;
     const oldSheetScroll=sameView&&sheetOpen&&sheet.dataset.birdId===selected?sheet.scrollTop:0;
     if(sheetOpen){sheet.dataset.birdId=selected;sheet.innerHTML=renderRaptorNotice(world)+birdSheet();if(opening)sheet.showModal();}else{if(sheet.open)sheet.close();sheet.innerHTML='';delete sheet.dataset.birdId;}
+    paintSaveNotice();
     for(const [id,value] of Object.entries(drafts.get(draftKey())||{})){const input=root.querySelector(`#${id}`);if(input)input.value=value;}
     root.querySelectorAll('details[data-game-details]').forEach(d=>{if(openDetails.has(d.dataset.gameDetails))d.open=true;});
     if(sheetOpen)sheet.scrollTop=oldSheetScroll;
@@ -1157,6 +1221,12 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       lastReply='';replyBird=null;
       careFeedback={...feedback,saved:store.mode!=='memory',worldId:expectedWorldId,revision:world.revision};setMessage('');
       startHomeResponse(feedback,{kind,birdId});
+      if(kind==='pet'&&sheetOpen&&panel==='garden'&&perchWorld!==expectedWorldId&&
+         homeResponse?.kind==='pet'&&homeResponse.targets.includes(birdId)){
+        perchWorld=expectedWorldId;
+        homeResponse.perched=true;
+        careFeedback.perched=true;
+      }
       if(['pet','feed'].includes(kind)&&(feedback.changed||kind==='pet'&&feedback.reason==='full')){
         careGesture={birdId,worldId:expectedWorldId,kind};clearTimeout(gestureTimer);
         gestureTimer=setTimeout(()=>{if(!current())return;careGesture=null;root.querySelectorAll('.game-care-cheer,.game-sheet-cheer').forEach(node=>node.remove());root.querySelectorAll('.game-care-rub-note').forEach(node=>{node.textContent='';});},850);
@@ -1288,7 +1358,12 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       if(button.disabled||panel!=='garden'||world.field.place!=='home')return;
       button.disabled=true;cancelCareEffects();const token=economyToken(world),view=fieldViewRequest;let result;
       const committed=await mutate(w=>{result=endHomeVisits(w,token);},'',()=>alive&&panel==='garden'&&view===fieldViewRequest,{bump:false,advanceCurrent:false});
-      if(committed&&result&&alive&&view===fieldViewRequest){setMessage(result.message);render();(root.querySelector('#game-home-close:not(:disabled)')||root.querySelector('#game-open-bird'))?.focus({preventScroll:true});}return;
+      if(committed&&result&&alive&&view===fieldViewRequest){
+        setMessage(result.message);render();
+        const menu=root.querySelector('.game-secondary-menu[open]');
+        if(menu)(menu.querySelector('#game-home-close:not(:disabled)')||menu.querySelector('[data-game-close-menu]'))?.focus();
+      }
+      return;
     }
     if(button.matches('[data-life-treat],[data-life-hire],[data-life-incense],[data-life-pray]')){await lifeAction(button);return;}
     if(button.hasAttribute('data-draw-result-preview')){
@@ -1382,7 +1457,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(button.dataset.gameArticle){cancelCareEffects();goArticle(button.dataset.gameArticle);return;}
     if(button.dataset.gameArt){cancelCareEffects();const b=findBird(world,button.dataset.gameArt);if(b)goArt(artPayload(b));return;}
     if(button.dataset.gameEventArt){cancelCareEffects();const e=[...(world.journal||[]),...world.events].find(e=>e.id===button.dataset.gameEventArt);if(e)goArt(artPayload(findBird(world,e.ids[0]),e));return;}
-    if(button.dataset.pairDecision){let result;await mutate(w=>{result=resolvePairProposal(w,button.dataset.pairEvent,button.dataset.pairDecision==='accept',economyToken(w));return w;},'',undefined,{bump:false});if(result?.changed){setMessage(result.message);render();}return;}
+    if(button.dataset.pairDecision){let result;const committed=await mutate(w=>{result=resolvePairProposal(w,button.dataset.pairEvent,button.dataset.pairDecision==='accept',economyToken(w));return w;},'',undefined,{bump:false});if(committed&&result?.changed){setMessage(result.message);render();}return;}
     if(button.dataset.gameTalk){await talkAction(button.dataset.gameTalk,button.id==='game-talk-call');return;}
     const action=button.dataset.gameAction;
     if(button.dataset.resetKind){if(!resetPending){resetKind=button.dataset.resetKind;resetStage=1;resetDialogContent();}return;}
@@ -1407,11 +1482,26 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       }catch(e){if(alive&&status?.isConnected)status.textContent=`原本を書き出せませんでした。保存は変更していません。${e.message||''}`;}return;
     }
     if(action==='export-care-migration'||action==='export-away-migration'||action==='export-migration'||action==='export-household-migration'||action==='export-growth-migration'){try{const care=action==='export-care-migration',away=action==='export-away-migration',growth=action==='export-growth-migration',household=action==='export-household-migration',saved=await store.migrationBackup(care?15:away?14:growth?13:household?12:11);if(!saved){setMessage('更新前の保存はありません。');render();return;}const url=URL.createObjectURL(new Blob([JSON.stringify(saved)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=care?'buncho-before-care-rules.json':away?'buncho-before-away-reports.json':growth?'buncho-before-growth-update.json':household?'buncho-before-household-gold.json':'buncho-before-clock-update.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(e){error=e.message;render();}return;}
+    if(action==='save-ack'){saveIssue=null;paintSaveNotice();return;}
+    if(action==='save-download'){
+      const status=text=>{const el=root.querySelector('[data-save-result]');if(el)el.textContent=text;};
+      try{
+        let text,rescue=false;
+        try{text=await store.exportSnapshot();}
+        catch{if(!world)throw Error();text=serializeWorld(world);rescue=true;}
+        if(!alive||!root.isConnected)return;
+        downloadSave(text);
+        status((rescue?'この画面で最後に確認した庭の':'')+'ダウンロードを始めました。端末で確認してね。');
+      }catch{status('書き出せませんでした。この画面を閉じずに、もう一度試してね。');}
+      return;
+    }
     if(action==='export') {
       const status=root.querySelector('[data-preservation-export-status]');
       try{
+        status?.closest('.game-preservation-export')?.querySelector('[data-save-compare]')?.remove();
         const text=await store.exportSnapshot();if(!alive||!root.isConnected)return;
-        const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=`buncho-garden-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+        downloadSave(text);
+        if(status?.isConnected)offerExportCheck(status,text);
         if(status?.isConnected)status.textContent=store.mode==='memory'?'このタブの庭のダウンロードを始めました。閉じる前に端末でファイルを確認してね。':'最後に保存できた庭のダウンロードを始めました。端末でファイルを確認してね。保存に失敗した変更は含まれません。';
       }catch(e){if(alive&&status?.isConnected)status.textContent=`書き出せませんでした。保存は変更していません。${e.message||''}`;}
       return;
@@ -1446,7 +1536,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const committed=await mutate(w=>{
         if(origin&&(w.worldId!==origin.worldId||birdId!==origin.birdId||findBird(w,birdId)?.name!==origin.oldName)){nameConflict=true;nameConflictWorld=w;throw new Error('名前が変わったよ。今の名前を見て、もう一度選んでね。');}
         renameBird(w,birdId,value);
-      },'名前を保存しました。');
+      },store.mode==='memory'?'このタブで名前を変えたよ。':'名前を保存しました。');
       if(nameConflict){if(nameConflictWorld)latest(nameConflictWorld);const draft=drafts.get(key);if(draft)delete draft['game-name'];nameSuggestionOrigins.delete(key);render();}
       else if(committed){nameSuggestionOrigins.delete(key);if(drafts.get(key)?.['game-name']===value)delete drafts.get(key)['game-name'];}
     }
@@ -1456,6 +1546,43 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const committed=await talkAction(value);
       if(committed&&drafts.get(key)?.['game-words']===value){delete drafts.get(key)['game-words'];if(key===draftKey()){const input=root.querySelector('#game-words');if(input)input.value='';}}
     }
+  }
+  // The browser owns the download. Only a file chosen back by the player
+  // can confirm what actually arrived. Never pass this input to importGarden.
+  function offerExportCheck(status, text){
+    const box=status?.closest('.game-preservation-export');
+    if(!box||!box.isConnected||!globalThis.crypto?.subtle)return;
+    box.querySelector('[data-save-compare]')?.remove();
+    const bytes=new TextEncoder().encode(text);
+    const fingerprint=crypto.subtle.digest('SHA-256',bytes).then(b=>new Uint8Array(b),()=>null);
+    const length=bytes.length;
+    const label=document.createElement('label'),field=document.createElement('input');
+    label.className='game-import-label';label.setAttribute('data-save-compare','');
+    label.textContent='書き出したファイルを 確かめる（庭はそのまま）';
+    field.type='file';field.accept='application/json,.json';
+    label.append(field);box.append(label);
+    let attempt=0;
+    const cancel=()=>{attempt++;if(label.isConnected)status.textContent='照合はお休みします。庭はそのままです。';};
+    field.addEventListener('cancel',cancel);
+    field.addEventListener('change',async()=>{
+      const file=field.files?.[0];field.value='';
+      if(!file){cancel();return;}
+      const id=++attempt;
+      status.textContent='ファイルを確かめています。';
+      let result='直前に書き出した内容と違います。庭はそのままです。';
+      try{
+        if(file.size===length&&file.size<=MAX_SAVE_BYTES){
+          const expected=await fingerprint,buffer=await file.arrayBuffer();
+          if(!expected)throw Error();
+          const observed=new Uint8Array(await crypto.subtle.digest('SHA-256',buffer));
+          if(expected.every((n,i)=>n===observed[i])){
+            parseSave(new TextDecoder('utf-8',{fatal:true}).decode(buffer));
+            result='直前に書き出した内容と一致しました。庭はそのままです。';
+          }
+        }
+      }catch{result='照合できませんでした。庭はそのままです。';}
+      if(alive&&id===attempt&&label.isConnected)status.textContent=result;
+    });
   }
   async function importGarden(file){
     cancelCareEffects();
@@ -1536,7 +1663,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         const replaced=next.worldId!==world.worldId,changed=replaced||next.revision!==world.revision||next.paused!==world.paused||awayViewKey(next)!==awayViewKey(world)||refreshPending;
         if(!alive)return;const consentId=independenceDialogToken?.ids[0],successorId=successorDialogToken?.birdId;latest(next);
         if(changed){if(!replaced&&interactionActive())refreshPending=true;else{render();if(consentId&&!independenceDialogToken)focusIndependence(consentId);if(successorId&&!successorDialogToken)focusSuccessor(successorId);}}
-      }catch(e){if(alive){error=e.message;render();}}
+      }catch(e){if(alive){error=saveErrorKind(e)?'保存できませんでした。':e.message;render();}}
       finally{busy--;if(pollFlight===flight)pollFlight=null;}
     })();
     await flight.promise;endingPlayer?.sync();syncFriendshipMovieOffer();

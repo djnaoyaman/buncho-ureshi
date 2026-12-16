@@ -1,3 +1,4 @@
+import {afterMobileCare} from './fixtures/mobile-care-scope.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createHash} from 'node:crypto';
 import {GARDEN35_MUSIC} from '../src/data/garden35-music.js';import {gardenMusicTracks} from '../src/game-music.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url)),hash=b=>createHash('sha256').update(b).digest('hex'),rows=JSON.parse(read('docs/qa/gardens30-35-runway.json'));
@@ -56,7 +57,7 @@ function assertScopedCurrent(file,prior){
  }
  const platform=platforms.changedSource[file];
  if(platform)assert.equal(platform.before,successor?.after||step?.after||prior,file);
- assert.equal(hash(content),afterLevels(file,platform?.after||successor?.after||step?.after||prior),file);
+ assert.equal(hash(content),afterMobileCare(file,afterLevels(file,platform?.after||successor?.after||step?.after||prior)),file);
 }
 for(const r of rows)test(`approved Runway recording and guarded MP3 routing: ${r.gardenId}`,()=>{
  const m=GARDEN35_MUSIC[r.gardenId],t=gardenMusicTracks().find(t=>t.gardenId===r.gardenId),bytes=read('public/'+r.asset);

@@ -27,9 +27,19 @@ export function gameCardSeed(world,b,e) {
     add(b);
     add(roster.get(b.partner));
     for(const id of b.parents)add(roster.get(id));
-    // Include every housemate, plus an existing partner or parents living elsewhere.
+    // A profile card belongs to this bird. Only add relatives from the same home,
+    // never unrelated housemates (even when two birds share a name).
     for(const member of roster.values()){
-      if(member.home==='resident' && (b.home==='resident'||member.parents?.includes(b.id)))add(member);
+      if(member.home!=='resident')continue;
+      if(member.parents?.includes(b.id)){
+        add(member);
+        for(const id of member.parents){
+          const parent=roster.get(id);
+          if(parent?.home==='resident')add(parent);
+        }
+      }else if(member.parents?.some(id=>b.parents.includes(id))){
+        add(member);
+      }
     }
   }
   const birds=[...cast.values()];

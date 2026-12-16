@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+const read=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const sha=source=>createHash('sha256').update(source).digest('hex');
+const scope=JSON.parse(read('docs/qa/mobile-care-scope.json'));
+assert.equal(scope.baseCommit,'1dbb5ca1b7c364d1d1611b19b5c890081a6aa3bf');
+// Retain every older ledger. Only an exact prior digest may advance to the
+// reviewed mobile release and the new runtime bytes must also match exactly.
+for(const [file,edge] of Object.entries(scope.changedSource)){
+ assert.match(file,/^src\/[a-z0-9-]+\.(js|css)$/);
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+export function afterMobileCare(file,prior){
+ const edge=scope.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ return edge.after;
+}
+export function previousMobileCss(file,source){
+ if(file!=='src/game.css')return source;
+ assert.equal(sha(source),scope.changedSource[file].after);
+ for(const part of scope.insertions){
+   assert.equal(source.split(part).length,2);
+   source=source.replace(part,'');
+ }
+ assert.ok(scope.cssAppend.length&&source.endsWith(scope.cssAppend));
+ source=source.slice(0,-scope.cssAppend.length);
+ assert.equal(sha(source),scope.changedSource[file].before);
+ return source;
+}

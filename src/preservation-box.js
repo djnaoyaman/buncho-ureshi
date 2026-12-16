@@ -4,17 +4,32 @@
  * dedicated status node so the controller need not replace the open panel.
  * There is no user text / HTML input, state, file read or interactive artwork.
  */
-export function renderPreservationBox() {
+export function saveProblemText(kind){
+  if(kind==='full')return '空き容量が足りません。';
+  if(kind==='denied')return 'ブラウザの保存が許可されていません。';
+  if(kind==='blocked')return '端末に保存できません。';
+  return '';
+}
+
+export function saveWarning(kind,temporary=false){
+  if(!kind)return '';
+  const recovered=kind==='recovered';
+  const copy=recovered?'保存できるようになりました。失敗した操作はもう一度試してね。':
+    saveProblemText(kind)+(temporary?'このタブを閉じると消えます。':'最後に保存できた庭を残せます。');
+  return `<aside class="game-save-strip" data-save-state="${recovered?'recovered':temporary?'temporary':'failed'}"><span role="${recovered?'status':'alert'}">${copy}</span><button type="button" data-game-action="${recovered?'save-ack':'save-download'}">${recovered?'とじる':'書き出す'}</button><span data-save-result role="status"></span></aside>`;
+}
+
+export function renderPreservationBox(temporary=false) {
   return `<section class="game-preservation" aria-labelledby="game-preservation-title">
     <h4 id="game-preservation-title">庭の思い出を、たいせつに。</h4>
-    <p>この端末のこのブラウザに保存します。ほかの端末へは自動で同期しません。大切な物語は「保存ファイルを書き出す」で保管してね。</p>
+    <p>${temporary===true?'このタブだけで遊べます。閉じる前にファイルに残してください。':'この端末のこのブラウザに保存します。'}ほかの端末へは自動で同期しません。大切な物語は「保存ファイルを書き出す」で保管してね。</p>
     <figure class="game-preservation-art">
       <img src="assets/preservation/preservation-box-B-v1.png" width="1312" height="1199" alt="眠る白文鳥と花の彫刻、真鍮の金具、緑の内布を備えた陶器調の保管箱">
       <figcaption>思い出の保管箱</figcaption>
     </figure>
     <section class="game-preservation-card game-preservation-export" aria-labelledby="game-preservation-export-title">
       <h5 id="game-preservation-export-title">今の物語を、しまう</h5>
-      <p>最後に保存できた家族や記録を、保存ファイルに。書き出すだけでは庭の時間は進みません。保存に失敗した変更は含まれません。</p>
+      <p>${temporary===true?'いまの家族や記録をファイルに残せます。':'最後に保存できた家族や記録を、保存ファイルに。'}書き出すだけでは庭の時間は進みません。保存に失敗した変更は含まれません。</p>
       <button type="button" data-game-action="export">保存ファイルを書き出す</button>
       <p data-preservation-export-status role="status" class="game-small"></p>
     </section>

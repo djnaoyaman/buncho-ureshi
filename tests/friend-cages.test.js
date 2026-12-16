@@ -1,3 +1,4 @@
+import {afterMobileCare} from './fixtures/mobile-care-scope.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -62,7 +63,7 @@ test('camera rollout keeps the exact nine original friend cage art files',async(
   if(practice)assert.equal(practice.before,afterReset,file);
   const afterPractice=practice?.after??afterReset,rotation=homeRotation.changedSource[file];
   if(rotation)assert.equal(rotation.before,afterPractice,file);
-  assert.equal(sha(await read(file)),rotation?.after??afterPractice,file);
+  assert.equal(sha(await read(file)),afterMobileCare(file,rotation?.after??afterPractice),file);
  }
  assert.deepEqual(Object.keys(scale.changedSource),['src/game.js','src/game.css','src/friend-cages.js']);
  assert.equal(sha(await read('src/friend-cages.js')),scale.changedSource['src/friend-cages.js'].after);

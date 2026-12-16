@@ -30,6 +30,13 @@ for(const size of [{width:320,height:740},{width:390,height:844},{width:844,heig
  });
  test(`Save B native export and cancelled/invalid/valid import ${size.width}x${size.height}`,async({page},info)=>{
   const w=await start(page,size);const downloadPromise=page.waitForEvent('download');await page.locator('[data-game-action=export]').click();const download=await downloadPromise;expect(download.suggestedFilename()).toMatch(/^buncho-garden-\d{4}-\d\d-\d\d\.json$/);const stream=await download.createReadStream(),parts=[];for await(const part of stream)parts.push(part);expect(Buffer.concat(parts).toString()).toBe(serializeWorld(w));exact(await record(page),w);
+  const check=page.locator('[data-save-compare] input'),result=page.locator('[data-preservation-export-status]');
+  await expect(result).toContainText('ダウンロードを始めました');
+  await check.setInputFiles({name:'check.json',mimeType:'application/json',buffer:Buffer.concat(parts)});
+  await expect(result).toContainText('内容と一致しました');exact(await record(page),w);
+  const bad=Buffer.concat(parts);bad[0]^=1;
+  await check.setInputFiles({name:'check.json',mimeType:'application/json',buffer:bad});
+  await expect(result).toContainText('内容と違います');exact(await record(page),w);
   let prompts=0,accept=false;page.on('dialog',async d=>{prompts++;expect(d.type()).toBe('confirm');accept?await d.accept():await d.dismiss();});
   const incoming=fixture(500),payload={name:'save.json',mimeType:'application/json',buffer:Buffer.from(serializeWorld(incoming))};
   await page.locator('#game-import').setInputFiles([]);exact(await record(page),w);

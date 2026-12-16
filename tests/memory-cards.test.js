@@ -35,6 +35,17 @@ test('family card shows all six residents once, from a parent or a child, withou
   assert.equal(JSON.stringify(world),before);
 });
 
+test('unrelated housemates with identical names stay off a selected bird’s profile card',()=>{
+  const world=household();
+  const guest=member('b8','はな',{color:'silver'});
+  world.birds[5]=guest;
+  const seed=gameCardSeed(world,guest);
+  assert.deepEqual(seed.birds,[{id:'b8',name:'はな',color:'silver',stage:'adult'}]);
+  assert.deepEqual(seed.names,['はな']);
+  const related=gameCardSeed(world,world.birds[2]);
+  assert.deepEqual(related.birds.map(b=>b.id),['b3','b1','b2','b4','b5']);
+});
+
 test('egg, hatch and growth cards use journal stages, not the current adult or a future partner',()=>{
   const world=household(),subject=world.birds[2];
   subject.partner='b8';

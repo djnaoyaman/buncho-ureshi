@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {IDBFactory} from 'fake-indexeddb';
-import {createWorld,drawDecoration,economyToken,parseSave,serializeWorld,validateWorld} from '../src/engine.js';
+import {createWorld,drawDecoration,economyToken,parseSave,serializeWorld,validateWorld,DECOR_COLORS,DECOR_TIERS} from '../src/engine.js';
 import {openGameStore} from '../src/game-store.js';
 import {fixture,rawWorld,until} from './caretaker-mounted-fixture.mjs';
 const ready=()=>{const w=createWorld(Date.now(),123);w.paused=true;w.decor.points=w.decor.lifetimePoints=1000;return w;};
@@ -61,4 +61,56 @@ test('mountGame double press, result close/cancel, stale offer, preview and relo
  assert.equal(draw().disabled,false);
  h.stop();await h.mount();h.root.querySelector('[data-game-panel="decorate"]').click();
  assert.equal(draw().disabled,false);validateWorld(await read());
+});
+
+async function lastPerch(t,points,choice='round',streak=2,missing=1){
+ const h=await fixture(t),w=h.initial;
+ w.decor.points=points;w.decor.lifetimePoints=1000;w.decor.duplicateStreaks.perch=streak;
+ const absent=['perch-aqua-special','perch-rose-special'].slice(0,missing);
+ for(const {id:tier} of DECOR_TIERS)for(const {id:color} of DECOR_COLORS){
+  const id='perch-'+color+'-'+tier;
+  if(!absent.includes(id)&&!w.decor.inventory.some(i=>i.id===id))w.decor.inventory.push({id,slot:'perch',tier,color});
+ }
+ validateWorld(w);await rawWorld(h.indexedDB,w);
+ h.window.localStorage.setItem('buncho.gacha-machine.v1',choice);await h.mount();
+ const find=s=>h.root.querySelector(s);
+ find('[data-game-panel="decorate"]').click();
+ return {h,find,read:()=>rawWorld(h.indexedDB),draw:()=>find('[data-decor-draw]')};
+}
+for(const choice of ['house','cloud','round'])test('a guaranteed last item costs 20 without replacing the saved '+choice+' preference',async t=>{
+ const {h,find,read,draw}=await lastPerch(t,20,choice);
+ assert.equal(draw().dataset.drawMachine,'house');
+ assert.match(find('.game-gacha-cost').textContent,/20 Gems/);
+ assert.match(find('[data-decor-guarantee]').textContent,/アクア/);
+ assert.equal(draw().disabled,false);
+ find('[data-decor-slot="toy"]').click();assert.equal(draw().dataset.drawMachine,choice);
+ find('[data-decor-slot="perch"]').click();assert.equal(draw().dataset.drawMachine,'house');
+ const before=await read(),control=structuredClone(before);
+ drawDecoration(control,'perch','house',economyToken(control));
+ draw().click();draw().click();
+ await until(()=>find('[data-draw-result-close]'),'single guaranteed result');
+ const saved=await read();validateWorld(saved);
+ assert.equal(saved.decor.points,0);assert.equal(saved.decor.draws,before.decor.draws+1);
+ assert.equal(saved.seed,control.seed);assert.deepEqual(saved.decor,control.decor);
+ assert.equal(h.window.localStorage.getItem('buncho.gacha-machine.v1'),choice);
+ find('[data-draw-result-close]').click();assert.equal(draw().disabled,true);
+ assert.equal(find('[data-decor-guarantee]').dataset.decorGuarantee,'complete');
+});
+test('19 Gems are not enough for the last item',async t=>{
+ const {read,draw}=await lastPerch(t,19);
+ const before=await read();assert.equal(draw().disabled,true);draw().click();
+ const after=await read();assert.deepEqual(after.decor,before.decor);assert.equal(after.seed,before.seed);
+});
+for(const [streak,missing] of [[0,1],[1,1],[2,2]])test('non-unique draw keeps the chosen price '+streak+'/'+missing,async t=>{
+ const {find,draw}=await lastPerch(t,20,'round',streak,missing);
+ assert.equal(draw().dataset.drawMachine,'round');assert.match(find('.game-gacha-cost').textContent,/100 Gems/);assert.equal(draw().disabled,true);
+});
+test('a stale 20 Gem last-item offer cannot spend after another tab draws',async t=>{
+ const {h,read,draw,find}=await lastPerch(t,200);
+ const other=await h.otherTab();
+ await other.transact(w=>{drawDecoration(w,'perch','house',economyToken(w));return w;});
+ const before=await read();draw().click();
+ await until(()=>find('[data-decor-guarantee]').dataset.decorGuarantee==='complete','stale offer refreshed');
+ const after=await read();assert.equal(after.seed,before.seed);assert.deepEqual(after.decor,before.decor);
+ assert.equal(find('.game-draw-result'),null);
 });

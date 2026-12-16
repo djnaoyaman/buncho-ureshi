@@ -66,6 +66,26 @@ test('a postponed request survives long absence and ordinary tick expiration, th
   assert.equal(findBird(save(resumed),'b2').home,'resident');
 });
 
+test('a reunion after absence is temporary, offers no bonus and respects a goodbye',()=>{
+  const w=createWorld(start);
+  for(let i=1;i<=6;i++)advanceTo(w,at(i));
+  const id=w.adoption.pending.birdId, seed=w.seed, points=w.decor.points;
+  advanceTo(w,at(1440));
+  assert.equal(w.seed,seed);
+  assert.equal(w.decor.points,points);
+  assert.equal(w.events.filter(e=>e.kind==='revisit'&&e.ids[0]===id).length,1);
+  const token=economyToken(w),live=save(w);
+  assert.equal(dismissHomeFriend(w,id,token,at(1440)).changed,true);
+  assert.equal(w.adoption.pending,null);
+  assert.equal(resolveAdoption(w,id,'accept',token,at(1440)).changed,false);
+  assert.equal(findBird(w,id).home,'departed');
+  advanceTicks(live,97,at(1537));
+  assert.equal(findBird(live,id).home,'departed');
+  assert.notEqual(live.adoption.pending?.birdId,id);
+  assert.equal(resolveAdoption(live,id,'accept',token,at(1537)).changed,false);
+  validateWorld(live);
+});
+
 test('choosing friendship or explicitly ending visits takes precedence over the offer',()=>{
   for(const action of ['later','dismiss','close']){
     const w=createWorld(start);advanceTicks(w,6,at(6));

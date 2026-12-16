@@ -2409,7 +2409,7 @@ body[data-world="buncho"] .game-app .game-bird-sheet #game-sheet-close {
              radial-gradient(ellipse at 7% 82%,#b5cfac64,transparent 55%), #f0f2e0;
 }
 .game-bird-sheet .game-care-petting #game-care-pet {
-  grid-row:1; --care-bird-height:min(clamp(210px,40dvh,390px),calc(100vw - 42px));
+  grid-row:1; --care-bird-height:min(clamp(250px,40dvh,390px),calc(100vw - 42px));
   background:radial-gradient(ellipse 24% 3.5% at 52% 96%,#6953312c,transparent);
 }
 .game-bird-sheet .game-sheet-heading .game-care-pet-help {
@@ -2427,7 +2427,7 @@ body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions :is(#gam
   color:var(--care-ink); background:#e7f0e5; border:1px solid var(--care-line); box-shadow:none;
 }
 body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions #game-care-feed:enabled,
-body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions:has(#game-care-feed:disabled) #game-talk-call:enabled {
+body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions #game-care-feed:disabled + #game-talk-call:enabled {
   color:white; background:var(--care-leaf); border-color:var(--care-leaf);
 }
 body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions button:enabled:active {
@@ -2462,11 +2462,56 @@ body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions button:e
   .game-bird-sheet .game-care-actions svg { width:20px; height:20px; }
   body[data-world="buncho"] .game-app .game-bird-sheet .game-care-actions button { gap:4px; font-size:1rem; }
 }
-@media(max-height:610px) {
+@media(min-height:501px) and (max-height:610px) {
   .game-bird-sheet .game-care-petting #game-care-pet { --care-bird-height:clamp(124px,34dvh,205px); }
   .game-bird-sheet .game-sheet-heading > div { gap:4px; }
   .game-bird-sheet .game-care { margin-top:8px; }
 }
 @media(forced-colors:active) {
   .game-bird-sheet .game-care-actions button { outline:1px solid ButtonText; }
+}
+/* Preserve the escape route to an export even when the game's menu is closed. */
+body[data-world="buncho"] .game-app .game-save-strip{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;
+  flex:none;position:relative;z-index:64;max-height:35dvh;overflow:auto;overflow-wrap:anywhere;
+  margin:4px 8px;padding:5px 8px 5px 12px;border:1px solid #ab6137;border-radius:14px;
+  background:#fff1dc;color:#66351d;font-size:14px;line-height:1.5;font-weight:700;
+}
+body[data-world="buncho"] .game-app .game-main>.game-save-strip,
+body[data-world="buncho"] .game-app .game-panel-overlay[data-scene=true]>.game-save-strip{
+  position:absolute;top:calc(env(safe-area-inset-top,0px) + clamp(50px,10dvh,84px));left:0;right:0;
+  width:min(460px,calc(100% - 16px));margin:0 auto;
+}
+body[data-world="buncho"] .game-app .game-save-strip button{
+  min-height:44px;min-width:58px;padding:6px 10px;border:1px solid currentColor;border-radius:12px;
+  font-size:14px;background:#fffdfa;color:inherit;
+}
+body[data-world="buncho"] .game-app .game-save-strip[data-save-state=recovered]{
+  background:#e5f3e1;color:#1b513d;border-color:#6f9774;
+}
+body[data-world="buncho"] .game-app .game-save-strip [data-save-result]{grid-column:1/-1;font-weight:400;}
+
+
+/* Match SPRITE_CONTACT (54%, 97.5%) on the existing preen and rest frames.
+   86% of the plane leaves room for the fingertip without moving the controls. */
+.game-care-pet-bird > .game-finger-perch {
+  position:absolute; pointer-events:none;
+  width:calc(var(--care-bird-height) * .675); height:auto;
+  left:calc(50% + var(--care-bird-height) * .02924); top:87.75%;
+  transform:translate(-50%,-17.241%);
+}
+.game-care-pet-bird > .game-finger-perch + .game-sprite {
+  width:calc(var(--care-bird-height) * .731); height:86%; top:3.9%;
+  transform-origin:54% 97.5%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion="off"]) .game-app[data-care-motion="on"] .game-care-pet-bird[data-home-response="preen"] > .game-finger-perch + .game-sprite {
+    animation:game-perch-land .58s cubic-bezier(.23,.7,.35,1) both;
+  }
+}
+@keyframes game-perch-land {
+  0%   { transform:translate(-50%,-3.5%) rotate(-2deg); }
+  42%  { transform:translate(-50%,.4%) rotate(1.5deg); }
+  72%  { transform:translate(-50%,0) rotate(-.6deg); }
+  100% { transform:translate(-50%,0); }
 }

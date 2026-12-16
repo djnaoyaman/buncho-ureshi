@@ -1,3 +1,4 @@
+import {afterMobileCare,previousMobileCss} from './fixtures/mobile-care-scope.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createHash} from 'node:crypto';
 import {GARDEN35_MUSIC} from '../src/data/garden35-music.js';import {gardenMusicTracks} from '../src/game-music.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url)),hash=b=>createHash('sha256').update(b).digest('hex'),r=JSON.parse(read('docs/qa/garden31-runway.json'));
@@ -141,7 +142,7 @@ function assertScopedCurrent(file,prior){
  if(successor)assert.equal(successor.before,step?.after||prior,file);
  const platform=platforms.changedSource[file];
  if(platform)assert.equal(platform.before,successor?.after||step?.after||prior,file);
- assert.equal(hash(read(file)),afterLevels(file,platform?.after||successor?.after||step?.after||prior),file);
+ assert.equal(hash(read(file)),afterMobileCare(file,afterLevels(file,platform?.after||successor?.after||step?.after||prior)),file);
 }
 test('hanadokei uses the exact approved Runway-derived MP3 with explicit period and entry guard',()=>{
  const m=GARDEN35_MUSIC.hanadokei,t=gardenMusicTracks().find(t=>t.gardenId==='hanadokei'),bytes=read('public/'+r.asset);
@@ -207,7 +208,7 @@ test('Type II formal candidate source successor pins the exact reviewed files an
  assert.deepEqual(Object.keys(trail.changedSource),['src/encounter-ui.js', 'src/garden-actor-flight.js', 'src/garden-actor-motion.js', 'src/garden-actor-state.js', 'src/garden-bird-motion.js']);
  assert.deepEqual(trail.gardens,[7,8,10,12,14,28,34]);
  assert.deepEqual(Object.keys(trail.newSource),['src/data/garden-trail-terrain.js', 'src/garden-actor-path.js', 'src/garden-trail-adapter.js', 'src/garden-trail-clearance.js', 'src/garden-trail-lane.js', 'src/garden-trail-runtime.js']);
- for(const [f,digest] of Object.entries(trail.newSource))assert.equal(hash(read(f)),digest,f);
+ for(const [f,digest] of Object.entries(trail.newSource))assert.equal(hash(read(f)),afterMobileCare(f,digest),f);
  for(const [f,entry] of Object.entries(trail.changedSource)){
   assert.deepEqual(Object.keys(entry),['before','after'],f);
   assert.match(entry.before,/^[0-9a-f]{64}$/);
@@ -216,7 +217,7 @@ test('Type II formal candidate source successor pins the exact reviewed files an
   if(successor)assert.equal(successor.before,entry.after,f);
   const platform=platforms.changedSource[f];
   if(platform)assert.equal(platform.before,successor?.after||entry.after,f);
-  assert.equal(hash(read(f)),afterLevels(f,platform?.after||successor?.after||entry.after),f);
+  assert.equal(hash(read(f)),afterMobileCare(f,afterLevels(f,platform?.after||successor?.after||entry.after)),f);
  }
 });
 
@@ -235,7 +236,7 @@ test('approved flat successor pins exactly two runtime files and preserves the o
   if(shelf)assert.equal(shelf.before,latest?.after||entry.after,file);
   const platform=platforms.changedSource[file];
   if(platform)assert.equal(platform.before,shelf?.after||latest?.after||entry.after,file);
-  assert.equal(hash(read(file)),afterLevels(file,platform?.after||shelf?.after||latest?.after||entry.after),file);
+  assert.equal(hash(read(file)),afterMobileCare(file,afterLevels(file,platform?.after||shelf?.after||latest?.after||entry.after)),file);
  }
 });
 
@@ -253,7 +254,7 @@ test('remaining open-ground release extends the prior ledger for only the survey
  const successor=shelves.changedSource[path];
  assert.equal(successor.before,edge.after);
  assert.equal(platforms.changedSource[path].before,successor.after);
- assert.equal(hash(read(path)),afterLevels(path,platforms.changedSource[path].after));
+ assert.equal(hash(read(path)),afterMobileCare(path,afterLevels(path,platforms.changedSource[path].after)));
 });
 
 
@@ -268,7 +269,7 @@ test('stone-shelf release extends the exact prior terrain ledger only',()=>{
  assert.equal(edge.before,remaining.changedSource[path].after);
  assert.notEqual(edge.after,edge.before);
  assert.equal(platforms.changedSource[path].before,edge.after);
- assert.equal(hash(read(path)),afterLevels(path,platforms.changedSource[path].after));
+ assert.equal(hash(read(path)),afterMobileCare(path,afterLevels(path,platforms.changedSource[path].after)));
 });
 
 
@@ -281,7 +282,7 @@ test('mossy log extends the prior ledgers for exactly terrain data and shared pr
  assert.equal(platforms.changedSource[motion].before,trail.changedSource[motion].after);
  for(const [f,edge] of Object.entries(platforms.changedSource)){
   assert.deepEqual(Object.keys(edge),['before','after']);assert.notEqual(edge.before,edge.after);
-  assert.equal(hash(read(f)),afterLevels(f,edge.after),f);
+  assert.equal(hash(read(f)),afterMobileCare(f,afterLevels(f,edge.after)),f);
  }
 });
 
@@ -297,7 +298,7 @@ test('stepped surfaces extend the mossy log ledger for exactly the shared presen
   assert.equal(edge.before,platforms.changedSource[f].after);
   const layer=courtyard.changedSource[f];
   if(layer)assert.equal(layer.before,edge.after,f);
-  assert.equal(hash(read(f)),afterFriendshipMovie(f,afterRaptorCapacity(f,layer?.after||edge.after)),f);
+  assert.equal(hash(read(f)),afterMobileCare(f,afterFriendshipMovie(f,afterRaptorCapacity(f,layer?.after||edge.after))),f);
  }
 });
 
@@ -311,7 +312,7 @@ test('Yoriso-i courtyard releases only the lower courtyard geometry and decorati
  assert.equal(courtyard.changedSource[data].before,levels.changedSource[data].after);
  for(const [file,edge] of Object.entries(courtyard.changedSource)){
   assert.notEqual(edge.after,edge.before,file);
-  assert.equal(hash(read(file)),afterFriendshipMovie(file,afterRaptorCapacity(file,edge.after)),file);
+  assert.equal(hash(read(file)),afterMobileCare(file,afterFriendshipMovie(file,afterRaptorCapacity(file,edge.after))),file);
  }
  assert.equal(hash(read('public/game-art/gardens35/bird-garden-32.webp')),courtyard.originalArtSha256);
 });
@@ -322,7 +323,7 @@ test('only the measured original home camera and egg/chick presentation extend c
  assert.equal(homeCamera.home,'field-home');
  assert.deepEqual(Object.keys(homeCamera.changedSource),['src/game.js','src/game.css','src/field-visuals.js']);
  assert.equal(homeCamera.changedSource['src/game.js'].before,JSON.parse(read('docs/qa/garden-rotation-input-scope.json')).changedSource['src/game.js'].after);
- for(const [f,v]of Object.entries(homeCamera.changedSource)){assert.notEqual(v.before,v.after,f);assert.equal(hash(read(f)),afterFriendshipMovie(f,afterHomeJourney(f,friendRollout.changedSource[f]?.after||friendCamera.changedSource[f]?.after||v.after)),f);}
+ for(const [f,v]of Object.entries(homeCamera.changedSource)){assert.notEqual(v.before,v.after,f);assert.equal(hash(read(f)),afterMobileCare(f,afterFriendshipMovie(f,afterHomeJourney(f,friendRollout.changedSource[f]?.after||friendCamera.changedSource[f]?.after||v.after))),f);}
  for(const [f,v]of Object.entries(homeCamera.media))assert.equal(hash(read(f)),v,f);
  assert.equal(homeCamera.greenAlphaPixelsRemoved,33);
 });
@@ -332,8 +333,8 @@ test('raptor occupancy repair changes only the renderer, not rules or art',()=>{
  assert.match(raptorCapacity.baseCommit,/^[0-9a-f]{40}$/);
  assert.deepEqual(Object.keys(raptorCapacity.changedSource),[renderer]);
  assert.equal(raptorCapacity.changedSource[renderer].before,courtyard.changedSource[renderer].after);
- assert.equal(hash(read(renderer)),afterFriendshipMovie(renderer,raptorCapacity.changedSource[renderer].after));
- for(const [f,v]of Object.entries(raptorCapacity.unchangedPredatorSources))assert.equal(hash(read(f)),v,f);
+ assert.equal(hash(read(renderer)),afterMobileCare(renderer,afterFriendshipMovie(renderer,raptorCapacity.changedSource[renderer].after)));
+ for(const [f,v]of Object.entries(raptorCapacity.unchangedPredatorSources))assert.equal(hash(read(f)),afterMobileCare(f,v),f);
 });
 
 test('explicit garden return pins only its navigation source, after the unchanged camera rollout',()=>{
@@ -343,7 +344,7 @@ test('explicit garden return pins only its navigation source, after the unchange
  assert.deepEqual(Object.keys(edge),['before','after']);
  assert.equal(edge.before,friendRollout.changedSource[file].after);
  assert.notEqual(edge.after,edge.before);
- assert.equal(hash(read(file)),afterFriendshipMovie(file,edge.after),file);
+ assert.equal(hash(read(file)),afterMobileCare(file,afterFriendshipMovie(file,edge.after)),file);
 });
 
 test('friendship-film successor pins only the reviewed runtime and approved exact asset',()=>{
@@ -360,7 +361,7 @@ test('friendship-film successor pins only the reviewed runtime and approved exac
   const generated=zebra.changedSource[path];if(generated)assert.equal(generated.before,newest?.after,path);
   const newestGenerated=diamond.changedSource[path];if(newestGenerated)assert.equal(newestGenerated.before,generated?.after,path);
   const parrotFilm=parrot.changedSource[path];if(parrotFilm)assert.equal(parrotFilm.before,newestGenerated?.after,path);
-  assert.equal(hash(read(path)),afterEvening(path,afterFriendScale(path,parrotFilm?.after??newestGenerated?.after??generated?.after??newest?.after??extra?.after??added?.after??latest?.after??logo?.after??successor?.after??edge.after)),path);
+  assert.equal(hash(read(path)),afterMobileCare(path,afterEvening(path,afterFriendScale(path,parrotFilm?.after??newestGenerated?.after??generated?.after??newest?.after??extra?.after??added?.after??latest?.after??logo?.after??successor?.after??edge.after))),path);
  }
  for(const [path,sha] of Object.entries(friendshipFilm.media))assert.equal(hash(read(path)),sha,path);
 });
@@ -542,7 +543,7 @@ test('independent title card extends only the reviewed ending player and stylesh
  const files=['src/collection-ending-player.js','src/game.css'];
  assert.deepEqual(Object.keys(evening.changedSource),files);
  for(const file of files){
-  let source=read(file).toString();
+  let source=previousMobileCss(file,read(file).toString());
  if(hoodedSiskin.changedSource[file]){
   assert.equal(hash(source),hoodedSiskin.changedSource[file].after,file);
   for(const {after,before} of [...hoodedSiskin.revert[file]].reverse()){
@@ -668,25 +669,25 @@ test('home autonomy touches only the self-home controller and the compatible win
  assert.deepEqual(Object.keys(homeAutonomy.newSource),['src/home-autonomy.js','src/home-autonomy-plan.js']);
  for(const [file,digest] of Object.entries(homeAutonomy.changedSource)){
   assert.notEqual(digest.before,digest.after,file);
-  assert.equal(hash(read(file)),afterFirstCare(file,digest.after),file);
+  assert.equal(hash(read(file)),afterMobileCare(file,afterFirstCare(file,digest.after)),file);
  }
- for(const [file,digest] of Object.entries(homeAutonomy.newSource))assert.equal(hash(read(file)),digest,file);
+ for(const [file,digest] of Object.entries(homeAutonomy.newSource))assert.equal(hash(read(file)),afterMobileCare(file,digest),file);
 });
 
 test('first-care guide changes only the game view and a created-world signal, not existing save rules',()=>{
  assert.deepEqual(Object.keys(firstCare.changedSource),['src/game.js','src/game.css','src/game-store.js']);
  assert.deepEqual(Object.keys(firstCare.newSource),['src/first-care-guide.js']);
  for(const [file,digest] of Object.entries(firstCare.changedSource)){
-  assert.notEqual(digest.before,digest.after,file);assert.equal(hash(read(file)),afterHomeReset(file,digest.after),file);
+  assert.notEqual(digest.before,digest.after,file);assert.equal(hash(read(file)),afterMobileCare(file,afterHomeReset(file,digest.after)),file);
  }
- for(const [file,digest] of Object.entries(firstCare.newSource))assert.equal(hash(read(file)),digest,file);
+ for(const [file,digest] of Object.entries(firstCare.newSource))assert.equal(hash(read(file)),afterMobileCare(file,digest),file);
 });
 
 test('home touch reset explicitly supersedes only the own-home view source',()=>{
  assert.deepEqual(Object.keys(homeReset.changedSource),['src/game.js']);
  const digest=homeReset.changedSource['src/game.js'];
  assert.equal(digest.before,firstCare.changedSource['src/game.js'].after);
- assert.equal(hash(read('src/game.js')),afterCarePractice('src/game.js',digest.after));
+ assert.equal(hash(read('src/game.js')),afterMobileCare('src/game.js',afterCarePractice('src/game.js',digest.after)));
 });
 
 test('star finch fixes the new exact 15-second video digest',()=>{

@@ -28,3 +28,24 @@ test('game is ready and panel rerenders do not duplicate views',async({page})=>{
  await page.evaluate(()=>{const e=new CustomEvent('buncho-game-panel',{detail:'analytics_test'});document.dispatchEvent(e);document.dispatchEvent(e);});
  expect((await events(page)).filter(x=>x.name==='game_panel_view')).toHaveLength(before+1);
 });
+
+test('the parent setting persists across help and game without requesting measurement tags',async({page})=>{
+ const base='https://djnaoyaman.github.io/buncho-ureshi/';
+ await page.goto(base+'help/');
+ await expect(page.locator('button[data-measurement-choice="stop"]')).toBeVisible();
+ const tags=[];
+ page.on('request',request=>{
+   if(/(^|\.)(googletagmanager\.com|google-analytics\.com)$/.test(new URL(request.url()).hostname))tags.push(request.url());
+ });
+ await Promise.all([page.waitForEvent('load'),page.locator('button[data-measurement-choice="stop"]').click()]);
+ await expect(page.locator('button[data-measurement-choice="allow"]')).toBeVisible();
+ await page.goto(base+'game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ expect(await page.evaluate(()=>localStorage.getItem('buncho.analytics.disabled'))).toBe('1');
+ await expect(page.locator('script[src*="gtm.js"],script[src*="gtag/js"]')).toHaveCount(0);
+ expect(tags).toEqual([]);
+ await page.goto(base+'help/');
+ await Promise.all([page.waitForEvent('load'),page.locator('button[data-measurement-choice="allow"]').click()]);
+ await expect(page.locator('button[data-measurement-choice="stop"]')).toBeVisible();
+ await expect(page.locator('script[src*="gtm.js?id=GTM-W9SQSCBT"]')).toHaveCount(1);
+});

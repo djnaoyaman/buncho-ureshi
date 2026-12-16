@@ -1,5 +1,5 @@
 {
-  "base": "1dbb5ca1b7c364d1d1611b19b5c890081a6aa3bf",
+  "base": "9637366577050d3f54bf73a683a79cd9af8464be",
   "tests": [
     "tests/browser/care-frame.spec.js",
     "tests/browser/return-family.spec.js",
@@ -9,7 +9,10 @@
     "tests/browser/garden-about-booklet.spec.js",
     "tests/browser/garden-raptors.spec.js",
     "tests/browser/consultation-letter.spec.js",
-    "tests/browser/home-care-response.spec.js"
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/analytics.spec.js",
+    "tests/browser/save-protection.spec.js",
+    "tests/browser/gacha-machines.spec.js"
   ],
-  "reason": "スマホ初回のお世話を4寸法で確認し、短時間の再訪・長期間の留守・セーブの復元・相談の保留・観察の印・猛禽からの自動避難と案内表示をChromeとWebKitで検査。工房の記念カードは既存の互換試験と新しい親子6羽／成長段階のNode検査を併用。"
+  "reason": "スマホ初回画面とタッチ、なでた後の足元、見送り、再会、留守後の家族、庭の観察と自動避難、保管箱の照合と保存失敗、利用状況の計測を停止した後の送信、台と請求額の表示をChromeとWebKitで確認。家族写真と確定時の最安料金はNodeの追加試験でも検査。"
 }

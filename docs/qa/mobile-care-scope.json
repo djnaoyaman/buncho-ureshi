@@ -1,0 +1,99 @@
+{
+  "baseCommit": "1dbb5ca1b7c364d1d1611b19b5c890081a6aa3bf",
+  "purpose": "初回のお世話、復元と時計の保護、再会、庭の観察と自動避難、料金表示、家族の記念カード。既存の美術・音源は不変。",
+  "changedSource": {
+    "src/app.js": {
+      "before": "9f8a7deb51dffb796a21a8fddb9cd842a977d0862f8596a085314b2c604d055f",
+      "after": "9c573dde5c7e31a34cc048946c9d85e1b99679641f9de4977addbaf15a04987d"
+    },
+    "src/away-session.js": {
+      "before": "5334074dd0008fc643bb93d8c2dedb793ee11875b5d58c8145e90e52904bc11c",
+      "after": "281b78448acd049d3d0a22c3a12a7f68cbf64d2291cb28fde3f6298bb5d2c75d"
+    },
+    "src/diary-paper.js": {
+      "before": "fe5210b4fe279e9063c4da86cf5fcf80081f66e2d8519f74c50ee6b9e633f76f",
+      "after": "c2a8a57089400f16ab0a3e8e5175c04e45ee8cc62280a9f6516288a4397f48a1"
+    },
+    "src/encounter-controller.js": {
+      "before": "e2d9b6adb8d70f61f95f70ed4c60c391df0fbeb0a8ead7d9b9a4a164f1c341a0",
+      "after": "b8a42dd3c3855a2a1799d08da4f57f898a0f6637295a830086248a9c21be5288"
+    },
+    "src/encounter-ui.css": {
+      "before": "d84740b2696d0e960735aa0325b7579cbdae1d8d95550e532d0c019a16f2a6ac",
+      "after": "9d94d92703717f861fd643e98510e765214a3072a2710d6ca2aa5e15bf464111"
+    },
+    "src/encounter-ui.js": {
+      "before": "26d614ff8c460f31ac9aeec1e2a62f1e30f97843980bfc9c2351eb9faa7a3763",
+      "after": "b904b693d2fe2e291b850940adf8a31f8fbcaa5a88e85a958cf1c034c9f75b98"
+    },
+    "src/engine.js": {
+      "before": "362ca8c35fdb5782796a6b7b427d32504674abc33e6c5a39ddfd02918279e3e7",
+      "after": "9559e7a6571b315754818de518609873a3dd14f600d38e990524fd73b65cd6d5"
+    },
+    "src/first-care-guide.js": {
+      "before": "acaf3a688e2b470e270a06792be4090717e5a10e9472861363b9b963bf97f677",
+      "after": "42f34ad1a350bb50de26d12bf638cfae063898d27442889e4a07ca30db92c74e"
+    },
+    "src/game-help.js": {
+      "before": "c32ad6997bdee338ab7ef3e885a20724fda844f2a772e98d07a5977965a0ecf9",
+      "after": "e605ba0d51638a69b89820b0facc6db99fbab2a3700a5c2a3ac53dc01d2d93a6"
+    },
+    "src/game-store.js": {
+      "before": "244a1b402174a4dc1bf1faac4f6677b519b7aa99aee3d88ad7deea144b692318",
+      "after": "59b21e5196bba1a595f936b3478457f8b49fcbc254ce8e960c44042e20655cf6"
+    },
+    "src/game.css": {
+      "before": "b76def47a9b453f37e0812cd16fc52ce9af0594db5a8e78602a5f0f4b8b3677c",
+      "after": "d4b8db1ab78dc2160ea0f98c9071a40d87c22bbb6890855d47b95f5c9be8b1b5"
+    },
+    "src/game.js": {
+      "before": "fedda9161c0077ce2467d6ea57ca356a63fa8ef66bcc732bfb15f870c693d41c",
+      "after": "8a263d2704b5c061d2c1ee852ae6669b684b45818c403c130864eb64c415dc54"
+    },
+    "src/garden-about-booklet.js": {
+      "before": "7c83b2afc528fcd5628c164e6f21fc61e8e9e4a0108a0c07740854b6a923bdb7",
+      "after": "b48dbf7f39ac5f5c8b9dd007ffad732d5c2427611b157bb9f74c0f198ac54d9a"
+    },
+    "src/garden-crow-ui.js": {
+      "before": "8dc9882e3899190caff0b084d4d0872f58b0ec79b0c623bbddf49cf5166e6e2b",
+      "after": "0f1ba8d09706a39cfe1fe05017f019df0cac625b00d3adbd6cee6d138d91bccc"
+    },
+    "src/garden-friends.js": {
+      "before": "8dcba8740ed66ba31b8fc7db2bc01969b6581a09ff934f45a7ca0a9444b75342",
+      "after": "f02d0ca58b04ce2e7ea86c079e878e89d1999cba8e21d7ea770b1c94b527b7bc"
+    },
+    "src/garden-raptor-controller.js": {
+      "before": "92091f9c924a8384041d5dd5537fdc014cef85e601182cc25433fae427b1f4d0",
+      "after": "e91d7c707aae8adeac9912e699848cdc293d61e24198a316ae0c28a59eb7c14d"
+    },
+    "src/garden-raptor-return-prompt.js": {
+      "before": "5779381666fdc8abe863a0ae87b567e6c518d8a02c5bb42e86df20a5d7d0e79e",
+      "after": "d9fcdb74355a2b7c6322cb243251542633b7e5d2074aeeda8517d224f832a711"
+    },
+    "src/garden-raptor-ui.js": {
+      "before": "5a4af5de2d61e9c22ceba78de4dd92fa8bf7cfb0669bcbffc4a1773164764e28",
+      "after": "52e95d561abbfc299fb7757cc0de028661a8bf267502772eab4d5f41f5aa4db2"
+    },
+    "src/garden-raptors.js": {
+      "before": "f848e834a1ea80f1610e456e119e9ec3484fd627adbdaba75c6f9335ca98cdf8",
+      "after": "5725c650971c84d637760e4fe784b143fc2e19259548f9936af9a2cfbdeddeae"
+    },
+    "src/life-care-ui.js": {
+      "before": "b402c50f4be7d25e4040a55b413aa4440ba13d549b19b20e9a779322d40167c8",
+      "after": "b97e4137eaaaa20cf0cddd13018f84b1d79d724a571ef91b21a06aa46d4276a1"
+    },
+    "src/preservation-box.js": {
+      "before": "90aab766183426a90e15bb74cff69527cbfb0ceee86c43b27f181c209045ab10",
+      "after": "cc6b8b996d786e336868dd81ebc40be20c190d238fb7e877722f873fc62ca815"
+    },
+    "src/studio.js": {
+      "before": "c15e826f2b6b25a6ab4e067b7003f5a8b87d1af01b671b41eb2cce80aa01f4a2",
+      "after": "4d33c51595576a5e66209868f39a12c1052fc1a4b1d91263f0ea4f5c5b921f5b"
+    }
+  },
+  "insertions": [
+    "\n/* Keep reunion actions clear of the gift and the optional guide shortcut. */\nbody[data-world=\"buncho\"] .game-app .game-main>.game-reunion-button{\n  min-height:46px;max-width:min(65%,17rem);padding:.55rem .9rem;line-height:1.45;\n  font-size:.93rem;font-weight:700;color:#244936;background:#fffaf0;border:1.5px solid #629064;\n  border-radius:1.4rem 1.4rem 1.4rem .4rem;box-shadow:0 3px 0 #476e4b42;overflow-wrap:anywhere\n}\nbody[data-world=\"buncho\"] .game-app .game-main:has(.game-first-care-resume)>.game-reunion-button{\n  top:calc(118px + env(safe-area-inset-top,0px))\n}\nbody[data-world=\"buncho\"] .game-app .game-welcome .game-reunion-welcome{\n  width:100%;min-height:48px;white-space:normal;overflow-wrap:anywhere;font-weight:700\n}\n@media(max-width:600px) {\n  .game-adoption-dialog .game-consultation-letter h2{margin:0 0 .55rem}\n  .game-adoption-dialog .game-consultation-letter .game-consultation-paper{\n    display:grid;grid-template-columns:minmax(56px,29%) 1fr;column-gap:.7rem;align-items:center;\n    margin-bottom:.8rem;padding:.7rem\n  }\n  .game-adoption-dialog .game-consultation-paper .game-consultation-portrait{grid-row:span 2;padding:0}\n  .game-adoption-dialog .game-consultation-paper .game-consultation-portrait .game-mini-bird{min-height:0;height:auto;width:100%;flex:1}\n  .game-adoption-dialog .game-consultation-paper .game-consultation-message{margin:0;font-size:1.04rem;line-height:1.5}\n  .game-adoption-dialog .game-consultation-outcomes h3{margin:.55rem 0 .15rem}\n  .game-adoption-dialog .game-consultation-outcomes p{margin:0 0 .45rem;line-height:1.5}\n  .game-adoption-dialog .game-consultation-letter .game-consultation-actions{gap:.45rem;margin-top:.8rem}\n}\n",
+    "/* An exceptional return must be acknowledged before writing any device dates. */\nbody[data-world=\"buncho\"] .game-app .game-family-clock{width:min(24rem,calc(100% - 1.5rem));max-height:calc(100% - 2rem);overflow:auto;padding:1.3rem;border:1px solid #b8c8b2;border-radius:24px;background:#fffdf5;color:#244738;font:inherit;line-height:1.65;box-shadow:0 14px 42px #17392936}\n.game-family-clock::backdrop{background:#122d2673}\n.game-family-clock h3{font-size:1.2rem;line-height:1.4;margin:0}\n.game-family-clock p{margin:.75rem 0}\n.game-family-clock-error:empty{display:none}\nbody[data-world=\"buncho\"] .game-app .game-family-clock button{width:100%;min-height:52px;padding:.6rem .9rem;border-radius:18px;background:#285641;color:#fff;font-weight:700}\nbody[data-world=\"buncho\"] .game-app .game-family-clock button:focus-visible{outline:3px solid #a85322;outline-offset:2px}\n"
+  ],
+  "cssAppend": "\n/* The bird, the two care actions and their answer form a single reading order. */\n.game-sheet-heading .game-pet-touch { display:none; }\nbody[data-world=\"buncho\"] .game-app .game-bird-sheet {\n  --care-ink:#244c40; --care-leaf:#28614f; --care-line:#d5e0d2;\n  color:var(--care-ink); background:#fffdf6;\n}\n.game-bird-sheet .game-sheet-heading > div { gap:8px; }\n.game-bird-sheet .game-sheet-heading > div > div:first-child {\n  width:100%; min-height:46px; padding-inline-end:5.5rem; text-align:start;\n}\n.game-bird-sheet #game-sheet-title { font-size:1.3rem; line-height:1.35; }\n.game-bird-sheet .game-sheet-heading #game-sheet-title + p {\n  font-size:.82rem; line-height:1.4; margin:2px 0 0; color:#51654d;\n}\nbody[data-world=\"buncho\"] .game-app .game-bird-sheet #game-sheet-close {\n  min-height:44px; padding:6px 13px; border:1px solid var(--care-line); box-shadow:none;\n  background:#fffdf6; color:var(--care-ink); font-weight:700;\n}\n.game-bird-sheet .game-sheet-heading .game-care-petting {\n  margin:0; gap:4px; border-radius:28px; padding:4px 0 8px;\n  background:radial-gradient(ellipse at 85% 10%,#f7d98360,transparent 58%),\n             radial-gradient(ellipse at 7% 82%,#b5cfac64,transparent 55%), #f0f2e0;\n}\n.game-bird-sheet .game-care-petting #game-care-pet {\n  grid-row:1; --care-bird-height:min(clamp(250px,40dvh,390px),calc(100vw - 42px));\n  background:radial-gradient(ellipse 24% 3.5% at 52% 96%,#6953312c,transparent);\n}\n.game-bird-sheet .game-sheet-heading .game-care-pet-help {\n  padding:0 10px; margin:0; font-size:.9rem; line-height:1.45; color:var(--care-ink);\n}\n.game-bird-sheet .game-sheet-cheer { display:none; }\n.game-bird-sheet .game-care { margin:12px 0 4px; }\n.game-bird-sheet .game-care-actions { gap:10px; }\nbody[data-world=\"buncho\"] .game-app .game-bird-sheet .game-care-actions button {\n  min-height:56px; padding:7px 4px; font-size:1.05rem; display:flex;\n  gap:6px; align-items:center; justify-content:center; font-weight:700; line-height:1.4;\n}\n.game-bird-sheet .game-care-actions svg { flex:none; pointer-events:none; }\nbody[data-world=\"buncho\"] .game-app .game-bird-sheet .game-care-actions :is(#game-care-feed,#game-talk-call) {\n  color:var(--care-ink); background:#e7f0e5; border:1px solid var(--care-line); box-shadow:none;\n}\nbody[data-world=\"buncho\"] .game-app .game-bird-sheet .game-care-actions #game-care-feed:enabled,\nbody[data-world=\"buncho\"] .game-app .game-bird-sheet .game-care-actions #game-care-feed:disabled + #game-talk-call:enabled {\n  color:white; background:var(--care-leaf); border-color:var(--care-leaf);\n}\nbody[data-world=\"buncho\"] .game-app .game-bird-sheet .game-care-actions button:enabled:active {\n  box-shadow:inset 0 3px 6px #142d2525;\n}\n.game-bird-sheet .game-care :is(.game-reply,.game-care-feedback) {\n  font-size:1rem; line-height:1.5; margin:10px 0 0; padding:9px 12px;\n  color:var(--care-ink); background:#fbefd1; border-radius:18px; text-align:center;\n}\n.game-bird-sheet .game-care .game-first-care--sheet {\n  padding:0; margin:12px 0 8px; border:none; background:none; color:var(--care-ink); text-align:center;\n}\n.game-bird-sheet .game-first-care--sheet strong { display:none; }\n.game-bird-sheet .game-first-care--sheet p { font-size:1rem; font-weight:700; margin:0 0 6px; text-wrap:balance; }\n.game-bird-sheet .game-first-care--sheet > div { justify-content:center; gap:12px; }\n.game-bird-sheet .game-first-care--sheet button {\n  min-height:44px; color:var(--care-ink); border:1px solid var(--care-line); border-radius:22px;\n  font-weight:600; background:transparent; padding:6px 13px;\n}\n.game-bird-sheet .game-first-care--sheet [data-first-care=\"finish\"] {\n  color:#fff; background:var(--care-leaf); min-height:48px; padding:8px 24px; font-size:1rem; border:none;\n}\n.game-bird-sheet .game-care .game-fullness {\n  margin:12px 0 6px; padding-top:12px; border-top:1px solid var(--care-line);\n}\n.game-bird-sheet .game-care .game-care-guidance { color:#455d4e; margin:.5rem 0; }\n@media(max-width:600px), (pointer:coarse) {\n  .game-sheet-heading .game-pet-wide, .game-sheet-heading #game-care-pet-keyboard { display:none; }\n  .game-sheet-heading .game-pet-touch { display:inline; }\n}\n@media(max-width:360px) {\n  .game-bird-sheet .game-care-actions svg { width:20px; height:20px; }\n  body[data-world=\"buncho\"] .game-app .game-bird-sheet .game-care-actions button { gap:4px; font-size:1rem; }\n}\n@media(min-height:501px) and (max-height:610px) {\n  .game-bird-sheet .game-care-petting #game-care-pet { --care-bird-height:clamp(124px,34dvh,205px); }\n  .game-bird-sheet .game-sheet-heading > div { gap:4px; }\n  .game-bird-sheet .game-care { margin-top:8px; }\n}\n@media(forced-colors:active) {\n  .game-bird-sheet .game-care-actions button { outline:1px solid ButtonText; }\n}\n/* Preserve the escape route to an export even when the game's menu is closed. */\nbody[data-world=\"buncho\"] .game-app .game-save-strip{\n  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;\n  flex:none;position:relative;z-index:64;max-height:35dvh;overflow:auto;overflow-wrap:anywhere;\n  margin:4px 8px;padding:5px 8px 5px 12px;border:1px solid #ab6137;border-radius:14px;\n  background:#fff1dc;color:#66351d;font-size:14px;line-height:1.5;font-weight:700;\n}\nbody[data-world=\"buncho\"] .game-app .game-main>.game-save-strip,\nbody[data-world=\"buncho\"] .game-app .game-panel-overlay[data-scene=true]>.game-save-strip{\n  position:absolute;top:calc(env(safe-area-inset-top,0px) + clamp(50px,10dvh,84px));left:0;right:0;\n  width:min(460px,calc(100% - 16px));margin:0 auto;\n}\nbody[data-world=\"buncho\"] .game-app .game-save-strip button{\n  min-height:44px;min-width:58px;padding:6px 10px;border:1px solid currentColor;border-radius:12px;\n  font-size:14px;background:#fffdfa;color:inherit;\n}\nbody[data-world=\"buncho\"] .game-app .game-save-strip[data-save-state=recovered]{\n  background:#e5f3e1;color:#1b513d;border-color:#6f9774;\n}\nbody[data-world=\"buncho\"] .game-app .game-save-strip [data-save-result]{grid-column:1/-1;font-weight:400;}\n\n\n/* Match SPRITE_CONTACT (54%, 97.5%) on the existing preen and rest frames.\n   86% of the plane leaves room for the fingertip without moving the controls. */\n.game-care-pet-bird > .game-finger-perch {\n  position:absolute; pointer-events:none;\n  width:calc(var(--care-bird-height) * .675); height:auto;\n  left:calc(50% + var(--care-bird-height) * .02924); top:87.75%;\n  transform:translate(-50%,-17.241%);\n}\n.game-care-pet-bird > .game-finger-perch + .game-sprite {\n  width:calc(var(--care-bird-height) * .731); height:86%; top:3.9%;\n  transform-origin:54% 97.5%;\n}\n@media (prefers-reduced-motion:no-preference) {\n  html:not([data-motion=\"off\"]) .game-app[data-care-motion=\"on\"] .game-care-pet-bird[data-home-response=\"preen\"] > .game-finger-perch + .game-sprite {\n    animation:game-perch-land .58s cubic-bezier(.23,.7,.35,1) both;\n  }\n}\n@keyframes game-perch-land {\n  0%   { transform:translate(-50%,-3.5%) rotate(-2deg); }\n  42%  { transform:translate(-50%,.4%) rotate(1.5deg); }\n  72%  { transform:translate(-50%,0) rotate(-.6deg); }\n  100% { transform:translate(-50%,0); }\n}\n"
+}

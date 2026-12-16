@@ -454,16 +454,34 @@ test('bird sheet Tab loop excludes closed disclosure descendants and wraps visib
  const f=await fixture(t);await f.mount();f.openBird();const sheet=f.root.querySelector('.game-bird-sheet');
  // DOM emulator has no layout. Give every control a rectangle deliberately so
  // closed-details exclusion is tested independently of browser layout behavior.
- for(const node of sheet.querySelectorAll('button,input,summary'))node.getClientRects=()=>[{}];
+ for(const node of sheet.querySelectorAll('button,input,select,summary')){
+  node.getClientRects=()=>[{}];
+  // Emulate the native tab stop of a details element's first summary.
+  if(node.tagName==='SUMMARY'&&!node.hasAttribute('tabindex'))node.tabIndex=0;
+ }
  const close=sheet.querySelector('#game-sheet-close');close.focus();
  const key=shiftKey=>f.window.document.activeElement.dispatchEvent(new f.window.KeyboardEvent('keydown',{key:'Tab',shiftKey,bubbles:true,cancelable:true}));
- key(false);assert.equal(f.window.document.activeElement.id,'game-sheet-health');
- key(false);assert.equal(f.window.document.activeElement.id,'game-care-feed');
+ const step=(selector,back=false)=>{
+  key(back);
+  assert.ok(f.window.document.activeElement===sheet.querySelector(selector),'Tab reaches '+selector);
+ };
+ step('#game-care-feed');
+ step('#game-talk-call');
+ step('.game-food-choice > summary');
+ step('#game-sheet-health');
+ step('.game-sheet-talk > summary');
+ step('.game-sheet-footer [data-game-panel="settings"]');
+ step('.game-sheet-footer [data-game-panel="profile"]');
  close.focus();key(true);assert.equal(f.window.document.activeElement.id,'game-care-pet');
  key(true);assert.equal(f.window.document.activeElement.dataset.gamePanel,'profile');
  key(false);assert.equal(f.window.document.activeElement.id,'game-care-pet');
  key(false);assert.equal(f.window.document.activeElement.id,'game-sheet-close');
  for(let i=0;i<20;i++){key(false);assert.equal(sheet.contains(f.window.document.activeElement),true);assert.notEqual(f.window.document.activeElement.id,'game-words');assert.notEqual(f.window.document.activeElement.dataset.gameTalk,'あそぼう');}
+ const talk=sheet.querySelector('.game-sheet-talk');
+ talk.open=true;talk.querySelector('summary').focus();
+ step('#game-talk-0');step('.game-sheet-talk > summary',true);
+ talk.open=false;
+ step('.game-sheet-footer [data-game-panel="settings"]');
 });
 
 test('deferred sheet close restoration never steals a newer intentional focus',async t=>{
@@ -552,8 +570,15 @@ test('new decoration choices clear old equipment feedback and change only the re
 test('home closing clears visitors once, keeps family selected and persists after remount',async t=>{
  const f=await fixture(t),store=await f.otherTab();await store.transact(w=>{w.paused=false;advanceTicks(w,1);w.paused=true;return w;});await f.mount();const before=await store.transact(w=>w),guest=before.birds.find(b=>b.home==='visitor');assert.ok(guest);
  assert.equal(f.root.querySelectorAll('[data-home-role=self]').length,1);assert.equal(f.root.querySelectorAll('[data-home-role=family]').length,0);assert.equal(f.root.querySelectorAll('[data-home-role=friend]').length,1);
- const close=f.root.querySelector('#game-home-close');close.click();close.click();await until(async()=>!(await store.transact(w=>w)).birds.some(b=>b.home==='visitor'),'guests sent home');
+ f.root.querySelector('[data-game-open-menu]').click();
+ const close=f.root.querySelector('.game-secondary-menu[open] #game-home-close');
+ assert.equal(close.textContent.trim(),'お客さんを みおくる');
+ close.focus();close.click();close.click();await until(async()=>!(await store.transact(w=>w)).birds.some(b=>b.home==='visitor'),'guests sent home');
  const saved=await store.transact(w=>w);assert.deepEqual({...saved.birds[0],action:before.birds[0].action},before.birds[0]);assert.equal(saved.birds[0].action.target,null);assert.equal(saved.birds.length,before.birds.length);assert.deepEqual(saved.encounters.discoveries,before.encounters.discoveries);assert.ok(saved.encounters.homeClosedUntil>Date.now());assert.equal(f.root.querySelectorAll('.game-room-bird').length,1);assert.equal(f.root.querySelector('#game-home-close').disabled,true);
+ assert.equal(f.root.querySelector('#game-home-close').textContent.trim(),'きょうの 来客は おやすみ中');
+ const exit=f.root.querySelector('.game-secondary-menu[open] [data-game-close-menu]');
+ assert.ok(exit&&f.window.document.activeElement===exit);
+ exit.click();assert.equal(f.window.document.activeElement.id,'game-nav-open');
  f.stop();await f.mount();assert.equal(f.root.querySelectorAll('.game-room-bird').length,1);assert.equal(f.root.querySelector('#game-home-close').disabled,true);f.root.querySelector('[data-field-travel=friend]')?.click();
 });
 

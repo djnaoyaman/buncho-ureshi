@@ -145,15 +145,27 @@ test('a targetless raptor notice updates when petting earns real friendship with
  });
 });
 
-test('existing hostile raptor keeps its exact target, countdown, danger instruction and home action',()=>{
+test('existing hostile raptor keeps the exact target, safe countdown and immediate home action',()=>{
  const w=fixture({attendees:['b1']}),name='本人<&';w.birds[0].name=name;w.birds[0].color='silver';
  assert.equal(arriveGardenRaptor(w,'black-kite',NOW,token(w)).hostile,true);
+ const before=structuredClone(w),active=w.encounters.raptor.active;
+ assert.equal(active.targetBirdId,'b1');
+ assert.equal(active.speciesId,'black-kite');
+ assert.equal(active.eventId,`black-kite:${NOW}:b1`);
+ assert.equal(active.returnChoicePending,true);
+ assert.equal(active.remainingMs,RAPTOR_RULES.warningMs);
+ assert.equal(active.lastProgressAt,NOW);
  dom(renderRaptorNotice(w),root=>{
-  assert.equal(root.querySelector('[data-raptor-seconds]').textContent,String(RAPTOR_RULES.warningMs/1000));
-  assert.match(root.textContent,/本人<&をおうちへ。間に合わないと事故死してしまいます。/);
-  assert.ok(root.querySelector('.is-danger[data-raptor-phase="warning"]'));
-  assert.ok(root.querySelector('[data-game-raptor-home]'));
+  const notice=root.querySelector('.is-danger[data-raptor-phase="warning"]');
+  assert.ok(notice);
+  assert.equal(notice.dataset.raptorKind,active.speciesId);
+  assert.equal(notice.querySelector('[data-raptor-seconds]').textContent,String(RAPTOR_RULES.warningMs/1000));
+  assert.match(notice.querySelector('.game-raptor-deadline').textContent,/自動で帰るまで\s*60\s*秒/);
+  assert.equal(notice.querySelector('.game-raptor-instruction').textContent,name+'をおうちへ。今すぐ帰ってもいいよ。');
+  assert.doesNotMatch(notice.textContent,/事故死|間に合わないと|命をなく/);
+  assert.equal(notice.querySelector('[data-game-raptor-home]').textContent,'おうちへ戻る');
  });
+ assert.deepEqual(w,before);
  dom(renderGardenStage(w,{now:NOW}),root=>{
   assert.equal(root.querySelectorAll('.finch-raptor-java').length,1);
   assert.match(root.querySelector('.finch-raptor-java').textContent,/本人<&/);

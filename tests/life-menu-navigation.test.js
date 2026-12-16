@@ -147,7 +147,9 @@ test('home closing remains reachable separately from the ten navigation destinat
   assert.equal(menu.open,true);
   const closeHome=menu.querySelector('.game-menu-home-actions > [data-home-close]');
   assert.ok(closeHome);assert.equal(closeHome.type,'button');
-  assert.equal(closeHome.textContent.trim(),'今日はお開き');
+  assert.equal(closeHome.textContent.trim(),'お客さんを みおくる');
+  assert.equal(closeHome.nextElementSibling.textContent.trim(),
+    'お客さん全員が帰り、午前０時（日本時間）まで新しい来客をお休みします。遊びを終えるだけなら、そのまま閉じて大丈夫です。');
   assert.equal(closeHome.disabled,false);
   assert.match(closeHome.title,/家族や思い出は残ります/);
   assert.equal(closeHome.closest('.game-tabs'),null);
