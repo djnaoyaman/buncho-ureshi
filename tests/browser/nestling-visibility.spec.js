@@ -19,19 +19,44 @@ async function fullyInside(page,id){
 
  await expect(async()=>{const b=await bird.boundingBox(),r=await page.locator('.game-main').boundingBox();expect(b).not.toBeNull();expect(b.width).toBeGreaterThan(0);expect(b.x).toBeGreaterThanOrEqual(Math.max(r.x,0)-1);expect(b.y).toBeGreaterThanOrEqual(Math.max(r.y,0)-1);expect(b.x+b.width).toBeLessThanOrEqual(Math.min(r.x+r.width,page.viewportSize().width)+1);expect(b.y+b.height).toBeLessThanOrEqual(Math.min(r.y+r.height,page.viewportSize().height)+1);}).toPass();
 }
+// Read the same actual DOM geometry in one protocol round trip per group.
+// The ten-bird fixture covers every original bird at every original size and
+// state. Individual count, size, stage bounds and nest-label clearance remain.
+async function fullyInsideGroup(page,birds){
+ const ids=birds.map(b=>b.id),size=page.viewportSize();
+ await expect(async()=>{
+  const actual=await page.evaluate(ids=>{
+   const main=document.querySelector('.game-main'),r=main?.getBoundingClientRect();
+   const rows=[...document.querySelectorAll('.game-main .game-room-bird')],labels=[...main.querySelectorAll('.game-room .game-nestling > .game-home-role')];
+   return {room:r?.toJSON(),birds:ids.map(id=>{
+    const matches=rows.filter(b=>b.dataset.birdId===id),b=matches[0];if(!b)return {id,count:0};
+    const own=b.querySelector(':scope > .game-home-role'),isNest=b.classList.contains('game-nestling'),sprite=b.querySelector('.game-sprite').getBoundingClientRect();
+    const visible=own&&own.getClientRects().length&&getComputedStyle(own).visibility!=='hidden';
+    const blockers=isNest?labels.filter(label=>{if(!label.getClientRects().length)return false;const p=label.getBoundingClientRect();return Math.min(sprite.right,p.right)>Math.max(sprite.left,p.left)&&Math.min(sprite.bottom,p.bottom)>Math.max(sprite.top,p.top);}).length:0;
+    return {id,count:matches.length,box:b.getBoundingClientRect().toJSON(),isNest,visible:!!visible,blockers};
+   })};
+  },ids);
+  const r=actual.room;expect(r).toBeTruthy();
+  for(const bird of actual.birds){
+   expect(bird.count,bird.id).toBe(1);
+   const b=bird.box;expect(b.width).toBeGreaterThan(0);expect(b.x).toBeGreaterThanOrEqual(Math.max(r.x,0)-1);expect(b.y).toBeGreaterThanOrEqual(Math.max(r.y,0)-1);expect(b.x+b.width).toBeLessThanOrEqual(Math.min(r.x+r.width,size.width)+1);expect(b.y+b.height).toBeLessThanOrEqual(Math.min(r.y+r.height,size.height)+1);
+   if(bird.isNest){expect(bird.visible,bird.id+' nest label visible').toBe(false);expect(bird.blockers,'no sibling nest label covers this egg/chick').toBe(0);}
+  }
+ }).toPass();
+}
 async function select(page,id){const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();const face=page.locator('.game-scene-toolbar .game-bird-carousel-face');for(let i=0;i<12&&await face.getAttribute('data-bird-id')!==id;i++)await page.locator('.game-scene-toolbar [data-bird-step="1"]').click();await expect(face).toHaveAttribute('data-bird-id',id);}
 for(const count of [1,9])test(`unselected ${count} nestlings and selected adult remain fully in the camera`,async({page},info)=>{
  const w=createWorld(NOW,541);w.paused=true;w.settings.motion=false;w.settings.careSound=false;const adult=w.birds[0];const young=Array.from({length:count},(_,i)=>createBird(w,{home:'resident',stage:i%2?'egg':'chick',name:`こども${i+1}`}));await page.setViewportSize({width:393,height:852});await start(page,w);const before=identity(await record(page));
  for(const [width,height]of [[393,852],[320,568],[600,1000],[768,1024],[1280,720],[844,390],[320,480]]){
   await page.setViewportSize({width,height});await expect(page.locator('.game-scene-toolbar .game-bird-carousel-face')).toHaveAttribute('data-bird-id',adult.id);
-  for(const b of [adult,...young])await fullyInside(page,b.id);
-  await select(page,young[0].id);for(const b of young)await fullyInside(page,b.id);
-  await select(page,adult.id);for(const b of [adult,...young])await fullyInside(page,b.id);
-  await page.locator('.game-scene-controls-toggle').click();for(const b of [adult,...young])await fullyInside(page,b.id);
+  await fullyInsideGroup(page,[adult,...young]);
+  await select(page,young[0].id);await fullyInsideGroup(page,young);
+  await select(page,adult.id);await fullyInsideGroup(page,[adult,...young]);
+  await page.locator('.game-scene-controls-toggle').click();await fullyInsideGroup(page,[adult,...young]);
   await info.attach(`unselected-nestlings-${width}-${height}`,{body:await page.screenshot(),contentType:'image/png'});
   expect(identity(await record(page))).toEqual(before);
  }
- await page.reload();await ready(page);for(const b of [adult,...young])await fullyInside(page,b.id);expect(identity(await record(page))).toEqual(before);
+ await page.reload();await ready(page);await fullyInsideGroup(page,[adult,...young]);expect(identity(await record(page))).toEqual(before);
 });
 test('real hatch on resume stays visible without selecting the newborn',async({page},info)=>{
  await page.setViewportSize({width:393,height:852});const w=createWorld(NOW,542);w.settings.motion=false;w.settings.careSound=false;const father=createBird(w,{home:'resident',sex:'male'}),child=createBird(w,{home:'resident',stage:'egg',parents:[w.birds[0].id,father.id],generation:1});await start(page,w);await fullyInside(page,child.id);

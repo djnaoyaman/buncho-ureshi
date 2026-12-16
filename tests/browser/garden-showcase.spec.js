@@ -17,6 +17,13 @@ test('free showcase, optional shop, interruption and replay on a small phone',as
   window.showcasePanel=mountEncounterPanel(document.querySelector('#event-test'),{getWorld:()=>w,initialMode:'garden',onDiary:()=>window.diaryOpened++,transact:async fn=>{fn(w);validateWorld(w);}});
  });
  const card=page.locator('[data-garden-details=showcase]');await card.locator(':scope > summary').click();
+ const shop=card.locator('[data-garden-details=showcase-shop]');
+ await expect(shop).toHaveJSProperty('open',false);
+ await expect(card.locator('[data-showcase-start=song]')).toBeVisible();
+ await expect(card.locator('[data-showcase-item] option[value=""]')).toHaveCount(1);
+ await expect(shop.locator('[data-showcase-buy=bell][data-showcase-payment=discovery]')).toBeHidden();
+ await shop.locator(':scope > summary').click();
+ await expect(shop).toHaveJSProperty('open',true);
  await expect(card.locator('[data-showcase-buy=bell][data-showcase-payment=gold]')).toBeDisabled();
  await card.locator('[data-showcase-buy=bell][data-showcase-payment=discovery]').click();
  await expect(card.locator('[data-showcase-item] option[value=bell]')).toHaveCount(1);

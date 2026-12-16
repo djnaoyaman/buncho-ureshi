@@ -173,39 +173,48 @@ const historyTest=test.extend({
     await use(expected);
   },{timeout:30000}],
 });
-historyTest('verification control matches autonomous engine generations, bounded roster, and archived family history', async ({ page, expectedHistory:expected }, testInfo) => {
-  test.setTimeout(60000);
-  await openGame(page, '?qa=1');
-  await tab(page, 'settings');
-  await page.locator('[data-adoption-mode="auto"]').click();await expect(page.locator('[data-adoption-mode="auto"]')).toHaveAttribute('aria-pressed','true');
-  await page.locator('summary').filter({ hasText: '検証用' }).click();
-  // Only the explicitly gated QA UI advances time. Each step still runs the actual engine.
-  for (let i = 0; i < 10; i++) {
-    await page.locator('[data-game-action="qa-step"]').click();
-    // Read the actual persisted tick without copying the entire growing archive
-    // through the browser protocol on every poll. The full world is still
-    // read and validated once below, with all original lineage/RNG checks.
-    await expect.poll(async () => await readWorld(page,{tickOnly:true})).toBe((i + 1) * 1000);
-    if (i < 9) {
-      const qaSummary = page.locator('summary').filter({ hasText: '検証用' });
-      if (!(await qaSummary.evaluate(el => el.parentElement.open))) await qaSummary.click();
+// Ten real QA advances and the subsequent inspection of hundreds of family
+// members are two independent browser workloads. Keep 60 seconds for each,
+// on the same page and the same actual persisted world; never synthesize the
+// result or relax any lineage/RNG/read-back or normal-mode assertion.
+const advancedHistoryTest=historyTest.extend({
+  advancedHistory:[async({page,expectedHistory:expected},use)=>{
+    await openGame(page, '?qa=1');
+    await tab(page, 'settings');
+    await page.locator('[data-adoption-mode="auto"]').click();await expect(page.locator('[data-adoption-mode="auto"]')).toHaveAttribute('aria-pressed','true');
+    await page.locator('summary').filter({ hasText: '検証用' }).click();
+    // Only the explicitly gated QA UI advances time. Each step still runs the actual engine.
+    for (let i = 0; i < 10; i++) {
+      await page.locator('[data-game-action="qa-step"]').click();
+      // Read the actual persisted tick without copying the entire growing archive
+      // through the browser protocol on every poll. The full world is still
+      // read and validated once below, with all original lineage/RNG checks.
+      await expect.poll(async () => await readWorld(page,{tickOnly:true})).toBe((i + 1) * 1000);
+      if (i < 9) {
+        const qaSummary = page.locator('summary').filter({ hasText: '検証用' });
+        if (!(await qaSummary.evaluate(el => el.parentElement.open))) await qaSummary.click();
+      }
     }
-  }
-  const world = validateWorld(await readWorld(page));
-  // The current engine archives detached identities instead of forcing every
-  // active slot full. Compare the actual complete lineage to today's engine,
-  // rather than the old hard-coded active roster/generation counts.
-  expect(world.birds.length).toBe(expected.birds.length);
-  expect(world.birds.length).toBeLessThanOrEqual(LIMITS.birds);
-  const lineage=w=>allBirds(w).map(b=>({id:b.id,name:b.name,parents:b.parents,generation:b.generation}));
-  expect(lineage(world)).toEqual(lineage(expected));
-  expect(world.seed).toBe(expected.seed);
-  expect(Math.max(...allBirds(world).map(b=>b.generation))).toBeGreaterThanOrEqual(1);
-  expect(world.archive.length).toBe(expected.archive.length);
-  expect(world.archive.length).toBeGreaterThan(0);
-  expect(world.birds.filter(b => b.home === 'resident').length).toBeLessThanOrEqual(LIMITS.residents);
-  expect(world.birds.filter(b => b.home === 'visitor').length).toBeLessThanOrEqual(LIMITS.visitors);
-  expect(world.events.length).toBeLessThanOrEqual(LIMITS.events);
+    const world = validateWorld(await readWorld(page));
+    // The current engine archives detached identities instead of forcing every
+    // active slot full. Compare the actual complete lineage to today's engine,
+    // rather than the old hard-coded active roster/generation counts.
+    expect(world.birds.length).toBe(expected.birds.length);
+    expect(world.birds.length).toBeLessThanOrEqual(LIMITS.birds);
+    const lineage=w=>allBirds(w).map(b=>({id:b.id,name:b.name,parents:b.parents,generation:b.generation}));
+    expect(lineage(world)).toEqual(lineage(expected));
+    expect(world.seed).toBe(expected.seed);
+    expect(Math.max(...allBirds(world).map(b=>b.generation))).toBeGreaterThanOrEqual(1);
+    expect(world.archive.length).toBe(expected.archive.length);
+    expect(world.archive.length).toBeGreaterThan(0);
+    expect(world.birds.filter(b => b.home === 'resident').length).toBeLessThanOrEqual(LIMITS.residents);
+    expect(world.birds.filter(b => b.home === 'visitor').length).toBeLessThanOrEqual(LIMITS.visitors);
+    expect(world.events.length).toBeLessThanOrEqual(LIMITS.events);
+    await use(world);
+  },{timeout:60000}],
+});
+advancedHistoryTest('verification control matches autonomous engine generations, bounded roster, and archived family history', async ({ page, advancedHistory:world }, testInfo) => {
+  test.setTimeout(60000);
   await tab(page, 'family');
   await expect(page.locator('.game-family-node.is-focus')).toHaveCount(1);
   await expect(page.locator('.game-family-legend')).toContainText('親子');

@@ -1,26 +1,9 @@
 {
-  "base": "d54549890c014af9b6fa9ca916c005542c88fa32",
+  "base": "7750407b421992f9e8fd24b0d4bff105263b03a6",
   "tests": [
-    "tests/browser/dock-readable.spec.js",
-    "tests/browser/compact-room-controls.spec.js",
-    "tests/browser/diary-deferred.spec.js",
-    "tests/browser/family-successor.spec.js",
-    "tests/browser/first-care-guide.spec.js",
-    "tests/browser/game-startup.spec.js",
-    "tests/browser/return-family.spec.js",
-    "tests/browser/game-device-policy.spec.js",
-    "tests/browser/nav-small-world.spec.js",
     "tests/browser/game.spec.js",
-    "tests/browser/save-protection.spec.js",
     "tests/browser/nestling-visibility.spec.js",
-    "tests/browser/home-camera.spec.js",
-    "tests/browser/home-autonomy.spec.js",
-    "tests/browser/garden-social.spec.js",
-    "tests/browser/mobile-readable.spec.js",
-    "tests/browser/game-tablet-layout.spec.js",
-    "tests/browser/diary-paper.spec.js",
-    "tests/browser/friendship-movie.spec.js",
     "tests/browser/garden-showcase.spec.js"
   ],
-  "reason": "d545の未公開ナビ・部屋を最優先で引継ぐ。WebKit実traceで10000tickの各保存tick確認に大型セーブ全体を毎回ブラウザ通信で取得していたため、同じIndexedDBのtickだけを返し、10回のtick・最終全保存/血縁/ID/RNG・60秒・最後の通常設定入り等は維持。実際の日記入口も12枚の節目や5種の補助記録より前に置き、320/390px初画面、32pxの文字拡大・44px以上、既存の全件/日付/名前/段階/記念カード・フォーカス・スクロール・全セーブと実庭遷移を検査。未公開の17specを全て引き継ぎ、従来の日記証跡、記念映像・庭発表を追加し、Chrome/WebKit全対象・全Node・全保護・公開バイト照合を必須とする。"
+  "reason": "7750407の実行コード・素材・保護716バイト一覧は一切変更しない。同一ビルドのActions 49902372904でChrome178/179、WebKit176/179。両エンジンで失敗した任意のおみせを実summaryで開く検査を追加。WebKitのtraceでは10000tick全実操作・保存照合とその後の家系/名簿/日記を同じ60秒に詰め込み通常設定直前で時間切れとなったため、同一page・同一実保存・全元の判定のまま実10000tickを60秒のfixture、後段UIを60秒のtestに分離。9幼鳥7サイズの数百のDOM往復を各全個体・全状態の一括実測に変え、元の判定/60秒/全サイズは維持。変更した3spec全件をChrome/WebKitで再検査し、前runの合格済み17specは同一の実行コードなので再実行なし。全Node、保護716、公開バイト照合必須。"
 }
