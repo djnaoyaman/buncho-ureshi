@@ -179,7 +179,7 @@ test('the startup shell and room use one full-resolution lightweight title URL',
     await expect(startupLogo).toHaveJSProperty('naturalWidth', 2172);
     await expect(startupLogo).toHaveJSProperty('naturalHeight', 724);
     startupURL = await startupLogo.evaluate(img => img.currentSrc);
-    expect(startupURL).toMatch(/\\/game-art\\/game-title-[0-9a-f]{12}\\.webp$/);
+    expect(startupURL).toMatch(/\/game-art\/game-title-[0-9a-f]{12}\.webp$/);
   } finally {
     release();
   }

@@ -1,5 +1,5 @@
 {
-  "base": "b09d25f57c6544fb63a8f714076419fce3a6b449",
+  "base": "d5d7be49f2785112ec5a445148a287997d7548de",
   "tests": [
     "tests/browser/game-startup.spec.js",
     "tests/browser/first-care-guide.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/game-device-policy.spec.js",
     "tests/browser/nav-small-world.spec.js"
   ],
-  "reason": "WebP化後のNode検査は成功したが直前の修正がNode検査のみでブラウザ検査が省略された。初回の起動画面をapp.js待機中に実際に描画・デコードし、その後の部屋で同じ画像URLを使うことをChrome・WebKitで検査。初回お世話、再訪、端末案内と画面移動も継続確認。実行コード・配信成果物は直前版と同じ。"
+  "reason": "WebP化後のNode検査は成功したが直前の修正がNode検査のみでブラウザ検査が省略された。初回の起動画面をapp.js待機中に実際に描画・デコードし、その後の部屋で同じ画像URLを使うことをChrome・WebKitで検査。初回お世話、再訪、端末案内と画面移動も継続確認。実行コード・配信成果物は直前版と同じ。 直前の検査コード内の正規表現のエスケープを修正して構文検査済み。"
 }
