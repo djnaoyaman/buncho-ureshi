@@ -46,3 +46,40 @@ export const unreadAway=w=>w.away.reports.filter(r=>w.away.readDay===null||r.day
 export const awayViewKey=w=>`${w.away.lastDay}:${w.away.readDay}`;
 export function acknowledgeAway(w,throughDay){if(throughDay!==null&&w.away.reports.some(r=>r.day===throughDay)&&(w.away.readDay===null||throughDay>w.away.readDay))w.away.readDay=throughDay;return w;}
 export function awayText(r){return r.kind==='family'?`${r.name}は、窓辺の光を眺めて過ごしていたみたい。`:r.kind==='friend'?`${r.name}は、庭の入口の様子が気になっていたみたい。`:'庭にそよ風が通り、小さな葉が揺れていたよ。';}
+
+// A dated moment from the actual event log. Ambient away reports are separate.
+// Keep the current name, as the diary does. Old simulated dates cannot be
+// treated as calendar dates, and a clock reversal must not invent a memory.
+export function returnMemory(w,now){
+ const gap=w.offlineSummary;
+ if(!gap?.ticks||w.paused||!time(now)||now<w.lifecycle.seenAt||gap.toTick>w.tick)return null;
+ const today=careDay(now).date;
+ const birds=new Map(w.birds.map(b=>[b.id,b]));
+ let best=null;
+ for(let i=w.events.length-1;i>=0;i--){
+  const e=w.events[i];
+  if(e.tick<gap.fromTick-60)break;
+  if(e.tick>gap.toTick||!time(e.at)||e.at>now||Number(e.id.slice(1))<=w.clock.legacyEventMax)continue;
+  const b=birds.get(e.ids[0]);
+  if(!b||!isAlive(w,b))continue;
+  const name=b.name;
+  let rank=0,text='';
+  if(e.tick>gap.fromTick&&b.home==='resident'){
+   if(e.kind==='hatch'){rank=5;text=`たまごを コツコツ。${name}が うまれたよ。`;}
+   if(e.kind==='grow'&&e.data.stage==='juvenile'){rank=4;text=`${name}、もう ひなを そつぎょうしたよ。`;}
+   if(e.kind==='grow'&&e.data.stage==='adult'){rank=4;text=`${name}が おとなの 文鳥に なったよ。`;}
+  }else if(e.tick<=gap.fromTick){
+   if((e.kind==='adopt'||e.kind==='movein')&&b.home==='resident'){rank=3;text=`${name}と いっしょに くらしはじめたね。`;}
+   if(e.kind==='user-pet'&&b.home==='resident'){rank=2;text=`${name}「なでてくれて ありがと。ぴっ♪」`;}
+   if(e.kind==='user-feed'&&b.home==='resident'){rank=2;text=`${name}「ごはん、ありがとう。ぴっ♪」`;}
+   if(e.kind==='visit'||e.kind==='revisit'){rank=1;text=`${name}が あそびに きたね。`;}
+  }
+  if(!rank||rank<=(best?.rank||0))continue;
+  const day=careDay(e.at).date;
+  const label=day===today?'きょう':now>=DAY&&day===careDay(now-DAY).date?'きのう':
+   (day.slice(0,4)===today.slice(0,4)?'':day.slice(0,4)+'年')+Number(day.slice(5,7))+'月'+Number(day.slice(8))+'日';
+  best={rank,text,day,label,birdId:b.id};
+  if(rank===5)break;
+ }
+ return best&&{text:best.text,day:best.day,label:best.label,birdId:best.birdId};
+}

@@ -42,6 +42,34 @@ for(const width of [320,375,402])test(`care responds after commit and settles wi
  await page.locator('.game-bird-sheet [data-bird-step="1"]').click();await expect(page.locator('#game-care-pet')).toHaveAttribute('data-care-bird-id',second.id);await expect(page.locator('#game-care-pet')).toHaveAttribute('data-home-response','');
  await page.locator('#game-sheet-close').click();await expect(page.locator('.game-room')).toHaveAttribute('data-home-response','');
 });
+test('the home portrait follows a light touch without moving its hit box or awarding care',async({page})=>{
+ const w=colorPlayWorld();w.paused=false;w.settings.motion=true;
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await start(page,w,320);await page.locator('#game-open-bird').click();
+ const pet=page.locator('#game-care-pet'),sprite=pet.locator('.game-care-illustration'),plumage=sprite.locator('.game-care-plumage');
+ await expect(plumage).toBeVisible();
+ await expect(plumage).toHaveCSS('pointer-events','none');
+ const square=await plumage.boundingBox(),box=await sprite.boundingBox(),before=await record(page);
+ expect(Math.abs(square.width-square.height)).toBeLessThan(1);
+ expect(Math.abs(square.y+square.height/2-box.y-box.height/2)).toBeLessThan(1);
+ expect(await plumage.evaluate(el=>[getComputedStyle(el,'::before').animationName,getComputedStyle(el.firstElementChild,'::after').animationName])).toEqual(['care-breath','care-blink']);
+ for(const [fraction,side] of [[.28,'left'],[.71,'right']]){
+  const x=box.x+box.width*fraction,y=box.y+box.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();
+  await expect(sprite).toHaveAttribute('data-look',side);
+  await expect(pet).toHaveAttribute('data-rubbing','active');
+  await expect.poll(()=>sprite.evaluate(el=>parseFloat(getComputedStyle(el.querySelector('img')).rotate)*(el.dataset.look==='left'?-1:1))).toBeGreaterThan(.3);
+  expect(await sprite.boundingBox()).toEqual(box);
+  await page.mouse.up();await page.mouse.move(2,2);
+  await expect.poll(()=>sprite.evaluate(el=>parseFloat(getComputedStyle(el.querySelector('img')).rotate)||0)).toBe(0);
+ }
+ expect(await record(page)).toEqual(before);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect(plumage).toBeHidden();
+ await expect(sprite.locator('img')).toHaveCSS('rotate','none');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await expect(plumage).toBeVisible();
+});
 test('a short tap cannot claim the first perch, a stroke can, and closing clears it',async({page})=>{
  const w=colorPlayWorld();w.birds[0].needs.energy=40;
  await start(page,w);await page.locator('#game-open-bird').click();

@@ -1,11 +1,13 @@
 {
-  "base": "c4658e113781eb10489ce0ade34f546aeb8f34cc",
+  "base": "809ea54971d744ff6e43917a40bb19cdcc7630fb",
   "tests": [
+    "tests/browser/return-family.spec.js",
+    "tests/browser/away-reports.spec.js",
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/home-care-response.spec.js",
     "tests/browser/care-frame.spec.js",
     "tests/browser/consultation-letter.spec.js",
-    "tests/browser/save-protection.spec.js",
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/return-family.spec.js"
+    "tests/browser/save-protection.spec.js"
   ],
-  "reason": "相談と空き容量の警告に共通だった画面上端の指定を分離。失敗していたお迎え2件を含む76件をChromeとWebKitで再検査。上下の余白、相談の再開、保存エラーからの書き出し、タッチ操作、再訪時の家族を確認。"
+  "reason": "再訪時の思い出を下端に一つだけ表示し、留守の記録を開閉。320px幅の配置、名前の安全な表示と実際のお世話の記憶、初回案内、相談・再会と保存警告、文鳥の反応と身体の当たり判定、動きを減らす設定をChromeとWebKitで確認。"
 }

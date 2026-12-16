@@ -720,6 +720,182 @@ html[data-motion="off"] .game-room .game-home-water,html[data-motion="off"] .gam
   100% { transform:translate(-50%,0); }
 }
 
+/* Care illustrations are square and centered by object-fit:contain. Register the
+   eyelids on each original iris. The feet and the touch surface never scale. */
+.game-care-plumage {
+  display:none; position:absolute; top:50%; left:0; width:100%; aspect-ratio:1;
+  translate:0 -50%; pointer-events:none;
+}
+.game-care-illustration[data-asset$="/white-adult"]       { --iris-x:59.1%; --iris-y:15%;    --lid:#f1e7df; }
+.game-care-illustration[data-asset$="/sakura-adult"]      { --iris-x:61.7%; --iris-y:15.6%;  --lid:#65504c; }
+.game-care-illustration[data-asset$="/silver-adult"]      { --iris-x:59.9%; --iris-y:16.5%;  --lid:#c6b3ae; }
+.game-care-illustration[data-asset$="/cinnamon-adult"]    { --iris-x:60.3%; --iris-y:14.3%;  --lid:#ce997b; }
+.game-care-illustration[data-asset$="/white-juvenile"]    { --iris-x:65.9%; --iris-y:18.4%;  --lid:#f3e6dc; }
+.game-care-illustration[data-asset$="/sakura-juvenile"]   { --iris-x:68.4%; --iris-y:18.5%;  --lid:#cbb29b; }
+.game-care-illustration[data-asset$="/silver-juvenile"]   { --iris-x:68.2%; --iris-y:18.6%;  --lid:#d3c5c1; }
+.game-care-illustration[data-asset$="/cinnamon-juvenile"] { --iris-x:71.9%; --iris-y:18.5%;  --lid:#ddb28e; }
+.game-care-eye {
+  position:absolute; left:var(--iris-x); top:var(--iris-y); width:4.35%; aspect-ratio:1;
+  translate:-50% -50%; border-radius:50%; overflow:hidden;
+}
+.game-care-illustration[data-stage="juvenile"] .game-care-eye { width:4.95%; aspect-ratio:1.09; }
+.game-care-eye::before {
+  content:""; position:absolute; left:39%; top:54%; width:20%; aspect-ratio:1;
+  border-radius:50%; background:#fff9e3; opacity:var(--care-glint,0);
+  translate:var(--care-glance,0%) 0; transition:opacity .16s,translate .16s;
+}
+.game-care-eye::after {
+  content:""; position:absolute; inset:0;
+  background:radial-gradient(ellipse 74% 64% at 49% -13%,transparent 89%,#422e28 92% 99%,transparent 102%),var(--lid);
+  animation:care-blink 9s linear infinite;
+}
+.game-care-plumage::before {
+  content:""; position:absolute; top:33%; left:48%; width:32%; height:32%;
+  background:radial-gradient(ellipse,#fff9ef80,transparent 70%);
+  animation:care-breath 3.6s ease-in-out infinite;
+}
+@keyframes care-blink {
+  0%,26%,28.1%,77%,79.4%,100% { clip-path:inset(100% 0 0); }
+  26.8%,27.3%,77.9%,78.4% { clip-path:inset(0 0 0); }
+}
+@keyframes care-breath {
+  0%,88%,100% { opacity:.02; translate:0 4%; }
+  39% { opacity:.5; translate:3% -5%; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion="off"]) .game-bird-sheet[open] [data-care-life="on"]:enabled .game-care-illustration[data-art-ready] > .game-care-plumage { display:block; }
+  html:not([data-motion="off"]) .game-bird-sheet[open] [data-care-life="on"]:enabled .game-care-illustration > :is(img,.game-care-plumage) {
+    transform-origin:54% 96%; rotate:var(--care-lean,0deg);
+    transition:rotate .32s cubic-bezier(.21,.69,.29,1);
+  }
+  .game-care-illustration[data-look="left"] { --care-side:-.52deg; --care-glance:-95%; }
+  .game-care-illustration[data-look="right"] { --care-side:.52deg; --care-glance:95%; }
+  .game-care-pet-bird[data-rubbing] .game-care-illustration { --care-lean:var(--care-side,.25deg); --care-glint:.82; }
+  @media (hover:hover) and (pointer:fine) {
+    .game-care-pet-bird:not([data-rubbing]) .game-care-illustration:hover { --care-lean:var(--care-side,.18deg); --care-glint:.6; }
+  }
+}
+
+@media (forced-colors:active) { .game-care-plumage { display:none!important; } }
+
+/* A short illustrated note at the foot of the room. The left margin keeps
+   the watch/touch button free. Only a deliberate tap opens the longer log. */
+body[data-world="buncho"] .game-app .game-main > .game-welcome {
+  --letter-left:calc(68px + env(safe-area-inset-left,0px));
+  --letter-right:calc(12px + env(safe-area-inset-right,0px));
+  --paper-edge:#d4c7a9;
+  position:absolute; inset:auto var(--letter-right) calc(12px + env(safe-area-inset-bottom,0px)) var(--letter-left);
+  margin-inline:auto; transform:none; width:min(352px,calc(100% - var(--letter-left) - var(--letter-right)));
+  max-height:calc(100% - 44px - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px));
+  padding:14px 14px 2px; border:1px solid var(--paper-edge); border-radius:25px;
+  box-shadow:0 3px 0 #dfd5bb,0 9px 24px #3c392029,inset 0 0 0 3px #ffffff94;
+  background:radial-gradient(ellipse at 0 0,#fae7b8a3,transparent 56%),#fffdf4;
+  color:#284e40; text-align:start; font-size:.94rem; line-height:1.52;
+  overflow-wrap:anywhere; overscroll-behavior:contain; scrollbar-width:thin;
+}
+body[data-world="buncho"] .game-main:has(.game-secondary-menu[open]) > .game-welcome,
+body[data-world="buncho"] .game-main > .game-welcome ~ .game-scene-caption { visibility:hidden; }
+body[data-world="buncho"] .game-app .game-main:has(>.game-welcome) > .game-save-strip {
+  top:calc(140px + env(safe-area-inset-top,0px)); bottom:auto; max-height:22dvh;
+}
+.game-welcome .game-letter-greeting {
+  display:flex; align-items:center; gap:13px; padding:0 2px; min-width:0;
+}
+.game-welcome .game-letter-greeting > div { min-width:0; flex:1; }
+.game-welcome .game-letter-portrait {
+  position:relative; display:block; flex:none; width:62px; aspect-ratio:1;
+  border-radius:50%; background:linear-gradient(157deg,#ffdc89,#fbefb7 65%,#d5e2b8 66%);
+  border:2px solid #fffdf2; box-shadow:0 0 0 1px #dfc891;
+}
+.game-welcome .game-letter-portrait img {
+  display:block; width:100%; height:100%; object-fit:contain;
+}
+.game-welcome .game-letter-portrait svg { position:absolute; right:-7px; bottom:-3px; }
+body[data-world="buncho"] .game-welcome #game-welcome-title {
+  color:#234d40; font-weight:800; font-size:1.13rem; line-height:1.35; letter-spacing:.025em;
+}
+body[data-world="buncho"] .game-welcome .game-letter-greeting p {
+  margin:3px 0 0; font-size:.92rem; line-height:1.46; text-wrap:pretty;
+}
+.game-return-memory time {
+  display:block; color:#92512f; font-size:.82rem; font-weight:700; margin:0 0 1px;
+}
+.game-welcome .game-return-actions { display:flex; gap:7px; margin:12px 0 6px; }
+body[data-world="buncho"] .game-app .game-welcome .game-return-actions > button {
+  flex:1 1 auto; width:auto; min-width:0; min-height:46px; margin:0;
+  color:#fff; background:#28614f; border:1px solid #225443; border-radius:18px;
+  box-shadow:0 2px 0 #1b4638; font-size:.96rem; line-height:1.35; font-weight:700;
+  padding:6px 10px; white-space:normal; overflow-wrap:anywhere; text-wrap:balance;
+}
+body[data-world="buncho"] .game-app .game-welcome .game-reunion-welcome + #game-welcome-close {
+  flex:0 0 auto; max-width:42%; background:#f1f2e6; color:#274e3f; border-color:#c6d3b9; box-shadow:none;
+}
+body[data-world="buncho"] .game-welcome .game-away-fold {
+  background:none; margin:0; padding:0; border:0; color:#405745;
+}
+body[data-world="buncho"] .game-welcome #game-away-summary {
+  min-height:44px; padding:5px 0; display:flex; align-items:center; justify-content:center;
+  gap:9px; cursor:pointer; font-size:.87rem; font-weight:700; text-align:center; list-style:none;
+}
+.game-welcome #game-away-summary::-webkit-details-marker { display:none; }
+.game-welcome #game-away-summary::after {
+  content:""; width:7px; height:7px; border:solid currentColor; border-width:0 2px 2px 0;
+  flex:none; transform:translateY(-2px) rotate(45deg);
+}
+.game-welcome .game-away-fold[open] #game-away-summary::after { transform:translateY(2px) rotate(225deg); }
+.game-welcome .game-away-fold[open] #game-away-summary { border-bottom:1px dashed var(--paper-edge); }
+.game-welcome .game-away-fold .game-away-reports { list-style:none; margin:0; padding:0; }
+.game-welcome .game-away-reports li { border-top:1px solid #ebe1c8; padding:8px 0; margin:0; }
+.game-welcome .game-away-reports time { font-weight:700; color:#875339; }
+body[data-world="buncho"] .game-app .game-main > .game-first-care {
+  background:linear-gradient(120deg,#fff8df,#fffdf5 68%); border:1px solid #dacbaa;
+  border-radius:22px 22px 22px 7px; box-shadow:0 3px 0 #dfd5bb,0 7px 21px #4132191c;
+  color:#244c40; overflow-wrap:anywhere;
+}
+.game-app .game-main > .game-first-care strong { font-size:1.1rem; line-height:1.4; }
+.game-app .game-main > .game-first-care button {
+  border:1px solid #d5e0d2; border-radius:16px; color:#244c40; background:#fffdf5;
+  font-weight:700; flex:auto;
+}
+.game-app .game-main > .game-first-care :is([data-first-care="begin"],[data-first-care="finish"]) {
+  background:#28614f; color:white; border-color:#215541;
+}
+body[data-world="buncho"] .game-app .game-main > :is(.game-auto-gift,.game-adoption-invitation) {
+  display:flex; gap:6px; align-items:center; justify-content:center;
+  font-size:.93rem; font-weight:700; line-height:1.4; padding:7px 12px; min-height:48px;
+  background:#fffaf0; color:#284e40; border:1px solid #d9c7a6; border-radius:19px 19px 19px 6px;
+  box-shadow:0 2px 0 #d8c9a9,0 4px 10px #46331614; overflow-wrap:anywhere;
+}
+body[data-world="buncho"] .game-app .game-main > .game-auto-gift {
+  flex-direction:column; gap:1px; padding:5px 8px; min-width:66px;
+  border-radius:20px; background:#fff3d4; border-color:#dfbd78; color:#69422c;
+}
+.game-main > .game-auto-gift span { font-size:.75rem; }
+.game-main > :is(.game-auto-gift,.game-adoption-invitation) svg { flex:none; pointer-events:none; }
+body[data-world="buncho"] .game-app .game-main :is(.game-welcome button,#game-away-summary,.game-auto-gift,.game-adoption-invitation):focus-visible {
+  outline:3px solid #934820; outline-offset:2px;
+}
+@media(max-width:360px) {
+  body[data-world="buncho"] .game-app .game-main > .game-welcome { padding:12px 10px 2px; }
+  .game-welcome .game-letter-portrait { width:44px; }
+  .game-welcome .game-letter-portrait svg { width:21px; right:-4px; }
+  .game-welcome .game-letter-greeting { gap:9px; }
+  body[data-world="buncho"] .game-welcome #game-welcome-title { font-size:1rem; }
+  body[data-world="buncho"] .game-app .game-welcome .game-return-actions > button { padding:5px 8px; font-size:.89rem; }
+}
+@media(min-width:540px) {
+  body[data-world="buncho"] .game-app .game-main > .game-welcome { --letter-right:calc(68px + env(safe-area-inset-right,0px)); }
+}
+@media(max-height:440px) {
+  body[data-world="buncho"] .game-app .game-main > .game-welcome {
+    --letter-left:auto; --letter-right:calc(10px + env(safe-area-inset-right,0px));
+    margin:0; width:min(320px,calc(100% - 100px)); padding:8px 10px 0; max-height:calc(100% - 32px);
+  }
+  body[data-world="buncho"] .game-app .game-main:has(>.game-welcome) > .game-save-strip {
+    top:auto; bottom:8px; right:auto; width:calc(100% - min(320px,100% - 100px) - 32px); max-height:40dvh;
+  }
+}
+
 /* COLOR PLAY — UI presentation only. A unified curved shell, bold color
    surfaces and a clear primary/secondary control hierarchy. The gameplay,
    living artwork, actor sizes, saved data and action handlers stay unchanged. */
