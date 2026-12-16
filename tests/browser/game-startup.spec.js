@@ -211,9 +211,9 @@ test('the packed entry reduces cold script requests and preserves the exact firs
       if (original) await page.route(new URL('game/',baseURL).href, async route => {
         const response = await route.fetch();
         const source = await response.text();
-        expect(source).toMatch(/src="game-fast\/src\/app\.js\?v=[a-f0-9]+"/);
+        expect(source).toMatch(/src="game-fast\/src\/app\.js\?v=[a-f0-9-]+"/);
         await route.fulfill({response, body:source
-          .replace(/src="game-fast\/src\/app\.js\?v=[a-f0-9]+"/,'src="src/app.js?v=qa-original"')
+          .replace(/src="game-fast\/src\/app\.js\?v=[a-f0-9-]+"/,'src="src/app.js?v=qa-original"')
           .replace(/<link rel="modulepreload" href="[^"]+">/g,'')});
       });
       const requests = new Set(), errors = [];

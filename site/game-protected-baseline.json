@@ -1,5 +1,5 @@
 {
-  "source": "72a4fbe5617432620d567fb920d4db684e0fda07 + room-only versioned module pack",
+  "source": "0ccd9d3c4da199cdfb3256b1ff2df3dc67a7b821 + retain original cache-version chain",
   "files": {
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "apple-touch-icon.png": "54aceebdade1893630e0e42528c1f7a122f38c1a20814be558ef624f60311bc0",
@@ -484,7 +484,7 @@
     "game-icons/icon-maskable-512-v1.png": "43ba91d1638f613dd799f83cad72eab22e1dbebc1303cab78842f74ee16dd2c2",
     "game-ogp-v1.png": "86f30cf4c458cca369b3dedafd80d014f9659485aead4820b99d1021a60cb21c",
     "game.webmanifest": "6c4da5e23f3c1b30fd11413c790f4d10e84055afee1602cfc8712a5f5a308232",
-    "game/index.html": "70f7ca98c43d2ac5145c04c2bd2080c9875de98c12997e8ea110c2de03c279fa",
+    "game/index.html": "e2abdceb360ed01627414f212461cf8883fa253d0bbeac12626ed8bc8d9bf208",
     "icon-192.png": "b0027c76a8bf237fd00c18ba07478171140e05d5365dbf45719bc92540186578",
     "icon-512.png": "681457c9616c111ee5bd5a4b4ffcd1d1e323eb6cb5465feff310d3434fa819ef",
     "icon-maskable-512.png": "b745b491b93873a74ceb27ff4360263362ba81d0145bbedae717b01324eceb97",
@@ -712,11 +712,11 @@
     "studio-backgrounds/art-nouveau.png": "db32e49d59d834f3542d8a3cf4fa4d67cf661906a18ceac23fe8ee65b2b7d5c2",
     "studio-backgrounds/bauhaus.png": "aa11a662fb110f558ee245aaa483f0d91b14db5372d280cdff1892cf61e1b230",
     "studio-backgrounds/rinpa.png": "5b0193b7730d5d7dc3ece661926437b06715b0076d3970e3d0881e1ee3b75a82",
-    "game-fast/src/app.js": "c217953da0378d08552dcb0c3ceb147c48a4e960c7b29abdc7fd5a58f40965dd",
+    "game-fast/src/app.js": "8f176c16855a5d21301c4f0d0dea429bc960591ece805a7ba11d6ba5c5c93cd7",
     "game-fast/src/chunk-LN7YWMFN.js": "932c0ffd21c422a1f85d3f4ce709529b913b97a254f87efcd0892c132abbdf66",
     "game-fast/src/chunk-Q24YWGIC.js": "065e464bccd3e639ab553abc2f0a26b438394eebcb9c6744e769afab119fde17",
-    "game-fast/src/encounter-ui.js": "7099a5f2fc3e4074a02ed779f744b84d9538871e2a744562ea846067c1605e6e",
-    "game-fast/src/game.js": "863b30c5a19e45b6c0c460b87acfc7793af59f974b63f07821fb4873010bdc02"
+    "game-fast/src/encounter-ui.js": "bff9c55896ff1e2b1b0bef948bb719750ecb09c050eda625ddc47b5d24a49781",
+    "game-fast/src/game.js": "85cb62be614751a9023cc79d6dc9015bbec661461e0b5a5aaaa5dc928f1a8519"
   },
   "authorizedConnectionFix": {
     "reason": "User separately approved game-to-studio session handoff. Game HTML/app plus cache-query-only updates in four emitted modules; game logic and saves unchanged.",
@@ -1402,6 +1402,29 @@
         "game-fast/src/game.js": "863b30c5a19e45b6c0c460b87acfc7793af59f974b63f07821fb4873010bdc02"
       },
       "reason": "Room-only generated ES module pack; retain original game/shared sources, canonical state dependency closure, optional dynamic imports and asset URL bases. Reduce startup request graph from 119 to 45 static URLs. No change to save schema, engine, world state, clocks or RNG."
+    },
+    {
+      "base": "0ccd9d3c4da199cdfb3256b1ff2df3dc67a7b821",
+      "previousSource": "72a4fbe5617432620d567fb920d4db684e0fda07 + room-only versioned module pack",
+      "changed": {
+        "game/index.html": {
+          "before": "70f7ca98c43d2ac5145c04c2bd2080c9875de98c12997e8ea110c2de03c279fa",
+          "after": "e2abdceb360ed01627414f212461cf8883fa253d0bbeac12626ed8bc8d9bf208"
+        },
+        "game-fast/src/app.js": {
+          "before": "c217953da0378d08552dcb0c3ceb147c48a4e960c7b29abdc7fd5a58f40965dd",
+          "after": "8f176c16855a5d21301c4f0d0dea429bc960591ece805a7ba11d6ba5c5c93cd7"
+        },
+        "game-fast/src/encounter-ui.js": {
+          "before": "7099a5f2fc3e4074a02ed779f744b84d9538871e2a744562ea846067c1605e6e",
+          "after": "bff9c55896ff1e2b1b0bef948bb719750ecb09c050eda625ddc47b5d24a49781"
+        },
+        "game-fast/src/game.js": {
+          "before": "863b30c5a19e45b6c0c460b87acfc7793af59f974b63f07821fb4873010bdc02",
+          "after": "85cb62be614751a9023cc79d6dc9015bbec661461e0b5a5aaaa5dc928f1a8519"
+        }
+      },
+      "reason": "Retain original brand/game/site cache-version prefix in the game pack entry and its internal imports. Preserve the brand-cache assertion against the actual new entry and additionally verify the packed logo asset. The failed candidate was never deployed."
     }
   ]
 }

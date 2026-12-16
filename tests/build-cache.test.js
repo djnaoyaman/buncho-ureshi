@@ -20,7 +20,7 @@ test('every reachable built module import carries a cache version and resolves',
   await visit(path.resolve('dist/src/app.js'));
   await visit(path.resolve('dist/src/site-app.js'));
   const game = await readFile('dist/game/index.html', 'utf8');
-  const entry = game.match(/<script type="module" src="(game-fast\/src\/app\.js\?v=[a-f0-9]+)"/)?.[1];
+  const entry = game.match(/<script type="module" src="(game-fast\/src\/app\.js\?v=[a-f0-9-]+)"/)?.[1];
   assert.ok(entry, 'the real game entry has its own versioned pack');
   await visit(path.resolve('dist', entry.split('?')[0]));
   assert.ok(visited.size > 40, 'walk the actual site and game dependency graph');

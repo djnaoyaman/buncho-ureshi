@@ -1,5 +1,5 @@
 {
-  "base": "72a4fbe5617432620d567fb920d4db684e0fda07",
+  "base": "0ccd9d3c4da199cdfb3256b1ff2df3dc67a7b821",
   "tests": [
     "tests/browser/game-startup.spec.js",
     "tests/browser/first-care-guide.spec.js",
@@ -11,5 +11,5 @@
     "tests/browser/game.spec.js",
     "tests/browser/save-protection.spec.js"
   ],
-  "reason": "ゲーム入口だけ既存の版付きESモジュールを統合。初回・再訪の読み込み、合成セーブの新旧完全一致、音や動きの設定、片手ナビ、庭の交流・鳴き声、本体の家族・お世話・書き出し・容量不足時の保存保護・画像をChromeとWebKitで確認する。サイト入口・エンジン・保存のモジュールは変更せず、全Nodeと保護出力の照合も必須。"
+  "reason": "前回の未公開パックはNodeの旧入口ロゴ版検査1件で停止。実配信の新入口にも従来のブランド・ゲーム・サイト版を明示し、パック内容版と連結。ロゴ検査を新しい実配信経路に合わせて強化。前回未実施の初回・再訪・合成セーブ新旧一致・容量不足の保護・片手移動・庭・音声・工房連携をすべてChromeとWebKitで確認する。保護出力716件の照合と全Nodeも必須。"
 }

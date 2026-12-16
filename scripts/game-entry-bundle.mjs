@@ -11,6 +11,10 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const src = path.join(dist, 'src');
 const out = path.join(dist, 'game-fast/src');
 const entries = { app: 'app.js', game: 'game.js', 'encounter-ui': 'encounter-ui.js' };
+const htmlPath = path.join(dist,'game/index.html');
+const html = await readFile(htmlPath,'utf8');
+const prev = html.match(/<script type="module" src="(src\/app\.js\?v=[^"]+)"/)?.[1];
+assert.ok(prev);
 const separate = new Set(Object.values(entries));
 const placeholder = '000000000000';
 const canonical = new Set();
@@ -65,7 +69,10 @@ const hash = createHash('sha256');
 for (const f of [...packed.outputFiles].sort((a,b)=>path.basename(a.path).localeCompare(path.basename(b.path),'en'))) {
   hash.update(path.basename(f.path)).update(f.contents);
 }
-const version = hash.digest('hex').slice(0,12);
+// Preserve the original brand/game/site version chain as well as the pack content hash.
+const originalVersion = prev.split('?v=')[1];
+assert.match(originalVersion, /^[a-f0-9-]+$/);
+const version = originalVersion + '-' + hash.digest('hex').slice(0,12);
 await mkdir(out, {recursive:true});
 for (const f of packed.outputFiles) {
   const code = f.text
@@ -78,10 +85,6 @@ for (const f of packed.outputFiles) {
 }
 // Use at most six preloads and select the ones that most reduce the real
 // static dependency depth. No optional module or media is hinted.
-const htmlPath = path.join(dist,'game/index.html');
-const html = await readFile(htmlPath,'utf8');
-const prev = html.match(/<script type="module" src="(src\/app\.js\?v=[^"]+)"/)?.[1];
-assert.ok(prev);
 const entry = 'game-fast/src/app.js?v=' + version;
 const graph = new Map();
 async function discover(url) {
