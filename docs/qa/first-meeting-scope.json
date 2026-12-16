@@ -1,0 +1,19 @@
+{
+  "baseCommit": "06dd6d07350dea9dfd98c5dc8c15cc582ddfa5d3",
+  "purpose": "Direct portrait action in first care and room for the new visitor. No world or guide schema changes.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "9ec30ebc3a7c462d432171341234347e3f1924a262776cd05157d927a51d21da",
+      "after": "06766bf5db26cb4bb50ae0ee2d7784337142e737d06d7e1873b72ba048069f02"
+    },
+    "src/first-care-guide.js": {
+      "before": "42f34ad1a350bb50de26d12bf638cfae063898d27442889e4a07ca30db92c74e",
+      "after": "7694c3cf81066bdb0750f076a756f6077802f7de54d0fe5cfc7b5dc6c036047d"
+    },
+    "src/game.css": {
+      "before": "7745c4ebabbfd1734cb74afc2cd79ac4a19e432d281e55ec29f66aaee172a7ed",
+      "after": "688bb672b50ef02f05c23bc896852b931988bfd958846661b924fed7c470b44e"
+    }
+  },
+  "cssInsert": "/* The primary action remains available if the bird moves or a friend arrives. */\n.game-app .game-main > .game-first-care .game-meet-bird {\n  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;\n  gap:10px; width:100%; margin:9px 0 7px; padding:7px 10px 7px 8px;\n  border-radius:20px; border:1px solid #1f5646; background:#28614f; color:#fff;\n  font-size:1rem; line-height:1.45; text-align:left; text-wrap:balance; overflow-wrap:anywhere;\n}\n.game-app .game-main > .game-first-care .game-meet-bird:active { background:#194637; }\n.game-app .game-main > .game-first-care .game-meet-bird:focus-visible { outline:3px solid #934820; outline-offset:2px; }\n.game-meet-bird > * { pointer-events:none; }\n.game-meet-bird .game-letter-portrait {\n  position:relative; display:block; width:48px; height:48px; border:2px solid #fff9df;\n  border-radius:50%; background:linear-gradient(157deg,#ffdc89,#fbefb7 65%,#d5e2b8 66%);\n}\n.game-meet-bird .game-letter-portrait img { display:block; width:100%; height:100%; object-fit:contain; }\n.game-meet-bird .game-letter-portrait svg { position:absolute; width:22px; right:-4px; bottom:-5px; }\n.game-main > .game-first-care .game-meet-bird + div button {\n  padding:5px 8px; border-color:transparent; background:transparent; font-size:.88rem;\n}\n.game-app .game-main > .game-first-care {\n  max-height:calc(100% - 90px - env(safe-area-inset-top,0px)); overflow:auto; overscroll-behavior:contain;\n}\n@media (min-height:501px) {\n  body[data-world=\"buncho\"] .game-main:has(.game-room-bird ~ .game-room-bird) > :is(.game-first-care,.game-first-care-resume) {\n    inset: auto calc(12px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) auto;\n    max-width:calc(100% - 84px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));\n    border-radius:22px 22px 7px 22px;\n  }\n  body[data-world=\"buncho\"][data-scene-controls=\"open\"] .game-main:has(.game-room-bird ~ .game-room-bird) > :is(.game-first-care,.game-first-care-resume) {\n    bottom:calc(104px + env(safe-area-inset-bottom,0px)); max-height:calc(100% - 190px);\n  }\n  body[data-world=\"buncho\"] .game-main:has(>.game-first-care):has(.game-room-bird ~ .game-room-bird) > .game-scene-caption { visibility:hidden; }\n}\nbody[data-world=\"buncho\"] .game-main:has(.game-secondary-menu[open]) > :is(.game-first-care,.game-first-care-resume) { visibility:hidden; }\n\n"
+}

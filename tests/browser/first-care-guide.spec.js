@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {validateWorld} from '../../src/engine.js';
+import {validateWorld,createBird,renameBird} from '../../src/engine.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 const GUIDE_KEY='buncho.first-care-guide.v1';
 const state=page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),GUIDE_KEY);
@@ -57,4 +57,65 @@ test('a populated save is never interrupted; Help can replay without renaming or
  const before=await saveWorld(page);
  await sheet.locator('[data-first-care=skip]').click();
  expect(await state(page)).toBeNull();expect(await saveWorld(page)).toEqual(before);
+});
+
+test('the portrait reaches the named bird, even with two birds and a resumed guide at 320px',async({page})=>{
+ await setup(page,320,568);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('');
+ const w=colorPlayWorld(),name='こゆきと<あずき>のなかま';
+ renameBird(w,'b1',name);
+ createBird(w,{home:'resident',stage:'adult',name:'ふう'});
+ validateWorld(w);
+ await saveWorld(page,w);
+ await page.evaluate(({key,worldId})=>localStorage.setItem(key,JSON.stringify({worldId,step:'look',shown:true})),{key:GUIDE_KEY,worldId:w.worldId});
+ await page.goto('game/');await ready(page);
+ const guide=page.locator('.game-main > .game-first-care'),meet=guide.getByRole('button',{name:name+'と ふれあう',exact:true});
+ await expect(meet).toBeInViewport({ratio:1});
+ await expect.poll(()=>meet.locator('img').evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
+ expect((await meet.boundingBox()).height).toBeGreaterThanOrEqual(48);
+ expect(await guide.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ const birds=page.locator('button.game-room-bird');
+ await expect(birds).toHaveCount(2);
+ const r=await guide.boundingBox();
+ for(const b of await birds.all()){
+  const p=await b.boundingBox();
+  expect(p.y+p.height).toBeLessThan(r.y);
+ }
+ const handle=await page.locator('.game-scene-controls-toggle').boundingBox();
+ expect(handle.x+handle.width).toBeLessThanOrEqual(r.x);
+ const before=await saveWorld(page);
+ await meet.click();
+ await expect(page.locator('#game-sheet-title')).toHaveText(name);
+ await expect(page.locator('[data-first-care-step=care]')).toBeVisible();
+ await page.locator('#game-sheet-close').click();
+ await expect(meet).toBeVisible();
+ await guide.locator('[data-first-care=hide]').click();
+ await page.reload();await ready(page);
+ await page.locator('[data-first-care=resume]').click();
+ await meet.click();
+ await expect(page.locator('#game-sheet-title')).toHaveText(name);
+ expect((await state(page)).step).toBe('care');
+ expect(await saveWorld(page)).toEqual(before);
+});
+
+test.describe('first care by touch',()=>{
+ test.use({hasTouch:true,viewport:{width:375,height:667},screen:{width:375,height:667},isMobile:true});
+ test('tapping the picture opens care without counting as a meal',async({page})=>{
+  await setup(page,375,667);
+  await page.goto('game/');await ready(page);
+  await page.locator('[data-first-care=begin]').tap();
+  const before=await saveWorld(page);
+  const meet=page.getByRole('button',{name:'エドと ふれあう',exact:true});
+  await expect(meet).toBeInViewport({ratio:1});
+  const img=await meet.locator('img').boundingBox();
+  await page.touchscreen.tap(img.x+img.width/2,img.y+img.height/2);
+  await expect(page.locator('#game-sheet-title')).toHaveText('エド');
+  await expect(page.locator('[data-first-care-step=care]')).toBeVisible();
+  expect(await saveWorld(page)).toEqual(before);
+  await page.locator('#game-care-feed').tap();
+  await expect(page.locator('[data-first-care-step=done]')).toBeVisible();
+  await page.locator('[data-first-care=finish]').tap();
+  await expect(page.locator('.game-bird-sheet[open]')).toHaveCount(0);
+ });
 });

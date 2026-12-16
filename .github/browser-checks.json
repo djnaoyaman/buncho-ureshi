@@ -1,13 +1,11 @@
 {
-  "base": "c58dfaeeb2c33d729f6afd5cb38638726b67b5a3",
+  "base": "06dd6d07350dea9dfd98c5dc8c15cc582ddfa5d3",
   "tests": [
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/care-frame.spec.js",
     "tests/browser/return-family.spec.js",
     "tests/browser/away-reports.spec.js",
-    "tests/browser/first-care-guide.spec.js",
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/care-frame.spec.js",
-    "tests/browser/consultation-letter.spec.js",
     "tests/browser/save-protection.spec.js"
   ],
-  "reason": "旧版から初回に開くと手紙がメニューを覆ったため、操作を開くと下部を確保し、見るときは選択中の文鳥の高さに合わせて配置。前回失敗の旧版書き出し2件、残りの90件、さらに390pxの複数羽、320pxの長い名前でメニューへの往復をChromeとWebKitで確認。"
+  "reason": "初回の案内から実際の文鳥の顔と名前でお世話を開けるようにした。ChromeとWebKitで最初のごはん、2羽のときの画面、タッチ、途中から再開したときの個体と保存の一致、共通の絵を使う再訪の手紙、留守の記録、保存警告を検査。"
 }

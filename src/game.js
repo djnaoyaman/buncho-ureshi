@@ -188,6 +188,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const bird=getProtagonistBird(world);
     if(!bird||!isAlive(world,bird)||(inSheet&&selected!==bird.id))return '';
     return firstCareGuideMarkup({step:firstGuide.step,name:bird.name||'この子',sheetOpen:inSheet,
+      portrait:()=>birdVignette(bird),
       food:getFullness(world,bird.id)<100});
   }
   function firstCareEarned(birdId){
@@ -814,9 +815,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(!dialog.open)dialog.showModal();
   }
   function welcomeViewKey(){return world.offlineSummary||unreadAway(world).length?`${world.worldId}:${world.offlineSummary?.fromTick}:${world.offlineSummary?.toTick}:${awayViewKey(world)}`:null;}
-  // The vignette belongs to the bird in the memory, even after a rename.
-  function welcomePortrait(memory){
-    const b=memory?findBird(world,memory.birdId):getProtagonistBird(world);
+  // Use the same bird artwork for the first encounter and later memories.
+  function birdVignette(b){
     if(!b||!isAlive(world,b)||!Object.hasOwn(colorName,b.color)||!['chick','juvenile','adult'].includes(b.stage))return '';
     const asset=b.stage==='chick'?'chick':b.color+'-'+b.stage;
     return `<span class="game-letter-portrait" aria-hidden="true"><img src="${GAME_ART}care-illustrations/${asset}.webp" alt="" width="56" height="56" draggable="false"><svg width="30" height="23" viewBox="0 0 30 23" fill="none" stroke="#44634d" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.4"><path d="M2 21q12-1 20-14"/><path d="M10 19Q8 8 14 5q5 8-4 14Z" fill="#afc99a"/><path d="M14 17q6-7 14-3-4 7-14 3Z" fill="#88af88"/><circle cx="22" cy="5" r="3.5" stroke="#a35c41" fill="#f4a679"/></svg></span>`;
@@ -829,7 +829,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const reportList=reports.length?`<ul class="game-away-reports" data-away-reports>${reports.map(r=>`<li><time datetime="${r.day}">${r.day.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/,'$1年$2月$3日')}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul>`:'';
     const elapsed=summary&&summary.ticks<24?`${summary.ticks}時間`:summary?`${Math.floor(summary.ticks/24)}日${summary.ticks%24?`と${summary.ticks%24}時間`:''}`:'';
     const history=`<details class="game-away-fold" data-game-details="welcome-reports"><summary id="game-away-summary">おるすばんの きろく${reports.length?'（'+reports.length+'件）':''}</summary><p>${summary?.ticks?`留守のあいだに、庭の時間が${elapsed}進んだよ。`:'文鳥たちの様子を見てみよう。'}</p>${summary?.newBirds?`<p>${summary.newBirds}羽との出会いがあったよ。</p>`:''}${summary?.skipped?'<p>長いお休みのぶんは、ゆっくり待っていたよ。</p>':''}${reportList}</details>`;
-    return `<section class="game-welcome" data-welcome-view="${escape(welcomeViewKey())}" role="dialog" aria-modal="false" aria-labelledby="game-welcome-title"><div class="game-letter-greeting">${welcomePortrait(memory)}<div><strong id="game-welcome-title">おかえりなさい</strong>${moment||'<p>きょうは なにして あそぶ？</p>'}</div></div><div class="game-return-actions">${reunionButton(true)}<button id="game-welcome-close" data-game-action="dismiss-welcome" aria-label="おかえりメッセージをとじる">とじる</button></div>${history}</section>`;
+    return `<section class="game-welcome" data-welcome-view="${escape(welcomeViewKey())}" role="dialog" aria-modal="false" aria-labelledby="game-welcome-title"><div class="game-letter-greeting">${birdVignette(memory?findBird(world,memory.birdId):getProtagonistBird(world))}<div><strong id="game-welcome-title">おかえりなさい</strong>${moment||'<p>きょうは なにして あそぶ？</p>'}</div></div><div class="game-return-actions">${reunionButton(true)}<button id="game-welcome-close" data-game-action="dismiss-welcome" aria-label="おかえりメッセージをとじる">とじる</button></div>${history}</section>`;
   }
   async function dismissWelcome(){const expected=world.worldId,throughDay=unreadAway(world).at(-1)?.day??null;const committed=await mutate(w=>{w.offlineSummary=null;acknowledgeAway(w,throughDay);},'',()=>world.worldId===expected);if(committed&&alive&&world.worldId===expected)(root.querySelector('button.game-room-bird.is-selected')||document.querySelector('.game-scene-controls-toggle'))?.focus({preventScroll:true});}
 
@@ -1134,7 +1134,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     root.querySelector('.game-app').dataset.worldId=world.worldId;
     root.querySelector('.game-main').inert=panel==='outdoors';
     root.querySelector('.game-app').dataset.careMotion=world.settings.motion&&!world.paused&&document.documentElement.dataset.motion!=='off'&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'on':'off';
-    root.querySelector('.game-main').innerHTML=`<header class="game-heading"><div class="game-status"><span>${day(world.tick)}</span><span>${world.paused?'おやすみ中':'のんびり進行中'}</span><button data-game-action="pause">${world.paused?'つづける':'一時停止'}</button></div></header>${panel==='garden'?renderRaptorNotice(world):''}${lifeNotice()}${automaticGift()}${adoptionInvitation()}${welcomeCard()}<p class="game-message ${error?'is-error':''}" role="status">${escape(error||message)}</p><div class="${panel==='garden'?'game-panel':'game-scene-base'}">${garden(panel!=='garden')}</div>${panel==='garden'?sceneCaption():''}${firstCareText(false)}${world.field.place==='home'&&panel==='garden'&&!sheetOpen&&firstGuide.canResume?'<button type="button" class="game-first-care-resume" data-first-care="resume">おせわの つづき</button>':''}`;
+    root.querySelector('.game-main').innerHTML=`<header class="game-heading"><div class="game-status"><span>${day(world.tick)}</span><span>${world.paused?'おやすみ中':'のんびり進行中'}</span><button data-game-action="pause">${world.paused?'つづける':'一時停止'}</button></div></header>${panel==='garden'?renderRaptorNotice(world):''}${lifeNotice()}${automaticGift()}${adoptionInvitation()}${welcomeCard()}<p class="game-message ${error?'is-error':''}" role="status">${escape(error||message)}</p><div class="${panel==='garden'?'game-panel':'game-scene-base'}">${garden(panel!=='garden')}</div>${panel==='garden'?sceneCaption():''}${firstCareText(false)}${world.field.place==='home'&&panel==='garden'&&!sheetOpen&&!welcomeViewKey()&&firstGuide.canResume?'<button type="button" class="game-first-care-resume" data-first-care="resume">おせわの つづき</button>':''}`;
     const overlay=root.querySelector('.game-panel-overlay');
     overlay.setAttribute('aria-label','文鳥ぐらしの遊び');
     // Removing the host while replacing the overlay resets nested scroll offsets.
@@ -1468,6 +1468,12 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
     if(button.dataset.firstCare){
       const action=button.dataset.firstCare;
+      if(action==='meet'){
+        const bird=getProtagonistBird(world);
+        if(panel==='garden'&&world.field.place==='home'&&!sheetOpen&&!welcomeViewKey()&&
+           (firstGuide.step==='look'||firstGuide.step==='care')&&bird&&isAlive(world,bird))openBirdSheet(bird.id);
+        return;
+      }
       if(action==='begin')firstGuide.begin();
       else if(action==='resume')firstGuide.resume();
       else if(action==='hide')firstGuide.hide();

@@ -39,3 +39,16 @@ test('store reports actual world creation exactly once across competing initial 
  assert.deepEqual(both[0],both[1]);
  a.close();b.close();
 });
+
+test('only the two home prompts show one named route to care, with an escaped name',()=>{
+ for(const step of ['offer','look','care','done','skip']){
+  for(const sheetOpen of [false,true]){
+   const show=!sheetOpen&&['look','care'].includes(step);
+   const html=firstCareGuideMarkup({step,sheetOpen,name:'<エド>&',portrait:()=>'<span class="vignette"></span>'});
+   assert.equal((html.match(/data-first-care="meet"/g)||[]).length,show?1:0);
+   assert.equal(html.includes('vignette'),show);
+   if(show)assert.match(html,/&lt;エド&gt;&amp;と ふれあう/);
+   assert.doesNotMatch(html,/<エド>|undefined/);
+  }
+ }
+});

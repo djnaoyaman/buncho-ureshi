@@ -7,17 +7,30 @@ const scope=JSON.parse(read('docs/qa/mobile-care-scope.json'));
 assert.equal(scope.baseCommit,'1dbb5ca1b7c364d1d1611b19b5c890081a6aa3bf');
 const letter=JSON.parse(read('docs/qa/home-letter-scope.json'));
 assert.equal(letter.baseCommit,'809ea54971d744ff6e43917a40bb19cdcc7630fb');
-function afterLetter(file,prior){
- const edge=letter.changedSource[file];
+const guide=JSON.parse(read('docs/qa/first-meeting-scope.json'));
+assert.equal(guide.baseCommit,'06dd6d07350dea9dfd98c5dc8c15cc582ddfa5d3');
+function afterGuide(file,prior){
+ const edge=guide.changedSource[file];
  if(!edge)return prior;
  assert.equal(edge.before,prior,file);
  return edge.after;
+}
+for(const [file,edge] of Object.entries(guide.changedSource)){
+ assert.match(file,/^src\/[a-z0-9-]+\.(js|css)$/);
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+function afterLetter(file,prior){
+ const edge=letter.changedSource[file];
+ if(edge)assert.equal(edge.before,prior,file);
+ return afterGuide(file,edge?.after??prior);
 }
 for(const [file,edge] of Object.entries(letter.changedSource)){
  assert.match(file,/^src\/[a-z0-9-]+\.(js|css)$/);
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterGuide(file,edge.after),file);
 }
 // Retain every older ledger. Only an exact prior digest may advance to the
 // reviewed mobile release and the new runtime bytes must also match exactly.
@@ -34,6 +47,9 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),guide.changedSource[file].after);
+ assert.equal(source.split(guide.cssInsert).length,2);
+ source=source.replace(guide.cssInsert,'');
  assert.equal(sha(source),letter.changedSource[file].after);
  assert.equal(source.split(letter.cssInsert).length,2);
  source=source.replace(letter.cssInsert,'');

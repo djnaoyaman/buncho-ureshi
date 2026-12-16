@@ -913,6 +913,41 @@ body[data-world="buncho"] .game-app .game-main :is(.game-welcome button,#game-aw
   }
 }
 
+/* The primary action remains available if the bird moves or a friend arrives. */
+.game-app .game-main > .game-first-care .game-meet-bird {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+  gap:10px; width:100%; margin:9px 0 7px; padding:7px 10px 7px 8px;
+  border-radius:20px; border:1px solid #1f5646; background:#28614f; color:#fff;
+  font-size:1rem; line-height:1.45; text-align:left; text-wrap:balance; overflow-wrap:anywhere;
+}
+.game-app .game-main > .game-first-care .game-meet-bird:active { background:#194637; }
+.game-app .game-main > .game-first-care .game-meet-bird:focus-visible { outline:3px solid #934820; outline-offset:2px; }
+.game-meet-bird > * { pointer-events:none; }
+.game-meet-bird .game-letter-portrait {
+  position:relative; display:block; width:48px; height:48px; border:2px solid #fff9df;
+  border-radius:50%; background:linear-gradient(157deg,#ffdc89,#fbefb7 65%,#d5e2b8 66%);
+}
+.game-meet-bird .game-letter-portrait img { display:block; width:100%; height:100%; object-fit:contain; }
+.game-meet-bird .game-letter-portrait svg { position:absolute; width:22px; right:-4px; bottom:-5px; }
+.game-main > .game-first-care .game-meet-bird + div button {
+  padding:5px 8px; border-color:transparent; background:transparent; font-size:.88rem;
+}
+.game-app .game-main > .game-first-care {
+  max-height:calc(100% - 90px - env(safe-area-inset-top,0px)); overflow:auto; overscroll-behavior:contain;
+}
+@media (min-height:501px) {
+  body[data-world="buncho"] .game-main:has(.game-room-bird ~ .game-room-bird) > :is(.game-first-care,.game-first-care-resume) {
+    inset: auto calc(12px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) auto;
+    max-width:calc(100% - 84px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));
+    border-radius:22px 22px 7px 22px;
+  }
+  body[data-world="buncho"][data-scene-controls="open"] .game-main:has(.game-room-bird ~ .game-room-bird) > :is(.game-first-care,.game-first-care-resume) {
+    bottom:calc(104px + env(safe-area-inset-bottom,0px)); max-height:calc(100% - 190px);
+  }
+  body[data-world="buncho"] .game-main:has(>.game-first-care):has(.game-room-bird ~ .game-room-bird) > .game-scene-caption { visibility:hidden; }
+}
+body[data-world="buncho"] .game-main:has(.game-secondary-menu[open]) > :is(.game-first-care,.game-first-care-resume) { visibility:hidden; }
+
 /* COLOR PLAY — UI presentation only. A unified curved shell, bold color
    surfaces and a clear primary/secondary control hierarchy. The gameplay,
    living artwork, actor sizes, saved data and action handlers stay unchanged. */

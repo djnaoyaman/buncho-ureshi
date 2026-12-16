@@ -41,16 +41,19 @@ export function createFirstCareGuide({storage,worldId,newSave=false}){
  };
 }
 
-export function firstCareGuideMarkup({step,name,sheetOpen=false,food=false}){
+export function firstCareGuideMarkup({step,name,sheetOpen=false,food=false,portrait=()=>''}){
  if(!step||step==='skip'||(sheetOpen&&(step==='offer'||step==='look')))return '';
- const heading={offer:'はじめまして。',look:'ようすを みよう',care:'ひとつ おせわ',done:'これから、いっしょに。'}[step];
+ const heading={offer:'はじめまして。',look:'この子を タップしてね',care:sheetOpen?'ひとつ おせわ':'おせわの つづき',done:'これから、いっしょに。'}[step];
  const n=clean(name);
- const copy={offer:n+'と、さいしょの おせわを してみる？',
-  look:n+'は、いま なにを しているかな？ この子を タップしてみよう。',
-  care:sheetOpen?(food?'「ごはん」を あげてみよう。':'ごはんを いそがなくても いいよ。なまえを よんでね。'):n+'を タップすると、おせわの がめんに もどれるよ。',
+ const copy={offer:n+'の おせわ、してみる？',
+  care:food?'「ごはん」を あげてみよう。':'ごはんを いそがなくても いいよ。なまえを よんでね。',
   done:sheetOpen?'おせわが できたね。':'おせわが できたね。つぎは、すきなことを してみよう。'}[step];
+ const meet=!sheetOpen&&(step==='look'||step==='care');
+ const prompt=meet
+   ?`<button class="game-meet-bird" type="button" data-first-care="meet">${portrait()}<span>${n}と ふれあう</span><svg width="16" height="20" aria-hidden="true" viewBox="0 0 16 20"><path d="M5 4l6 6-6 6" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg></button>`
+   :`<p aria-live="polite">${copy}</p>`;
  const buttons=step==='offer'?'<button type="button" data-first-care="begin">はじめる</button><button type="button" data-first-care="skip">いまは しない</button>':
   step==='done'?'<button type="button" data-first-care="finish">じゆうに あそぶ</button>':
   '<button type="button" data-first-care="hide">あとで つづける</button><button type="button" data-first-care="skip">おわる</button>';
- return `<section class="game-first-care${sheetOpen?' game-first-care--sheet':''}" data-first-care-step="${step}" aria-label="さいしょの おせわ"><strong>${heading}</strong><p aria-live="polite">${copy}</p><div>${buttons}</div></section>`;
+ return `<section class="game-first-care${sheetOpen?' game-first-care--sheet':''}" data-first-care-step="${step}" aria-label="さいしょの おせわ"><strong>${heading}</strong>${prompt}<div>${buttons}</div></section>`;
 }
