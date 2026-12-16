@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect,devices} from '@playwright/test';
 import {validateWorld,createBird,renameBird} from '../../src/engine.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 const GUIDE_KEY='buncho.first-care-guide.v1';
@@ -251,11 +251,17 @@ test('a resumed guide with two named birds never blocks room navigation on a nar
  expect(await saveWorld(page)).toEqual(before);
 });
 
-test.describe('short screen with touch',()=>{
- test.use({hasTouch:true,viewport:{width:568,height:320},screen:{width:568,height:320},isMobile:true});
+test.describe('short touch desktop preview',()=>{
+ // A landscape phone is intentionally blocked by the real device policy.
+ // Exercise the compact fallback after the explicit desktop continue choice,
+ // using native touch events rather than bypassing the orientation dialog.
+ test.use({hasTouch:true,viewport:{width:568,height:320},screen:{width:568,height:320},isMobile:false});
  test('compact guide can reveal care or leave the actual garden route open',async({page})=>{
   await setup(page,568,320);await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('game/');await ready(page);
+  await expect(page.locator('body')).toHaveAttribute('data-game-device','other');
+  await expect(page.locator('.game-environment-notice')).not.toBeVisible();
+  expect(await page.evaluate(()=>navigator.maxTouchPoints)).toBeGreaterThan(0);
   const guide=page.locator('.game-main>.game-first-care'),toggle=page.locator('.game-scene-controls-toggle');
   const before=await saveWorld(page);
   await toggle.tap();
@@ -277,6 +283,48 @@ test.describe('short screen with touch',()=>{
   const after=await saveWorld(page);
   expect(after.worldId).toBe(before.worldId);expect(after.birds.map(b=>[b.id,b.name])).toEqual(before.birds.map(b=>[b.id,b.name]));
  });
+});
+
+test('real portrait phone keeps touch guidance and garden available after rotation',async({browser,browserName,baseURL})=>{
+ const device=devices[browserName==='webkit'?'iPhone 13':'Pixel 7'];
+ const context=await browser.newContext({...device,screen:device.screen||device.viewport,baseURL,storageState:{cookies:[],origins:[]}});
+ try{
+  const page=await context.newPage();
+  const size=device.viewport;
+  await setup(page,size.width,size.height);await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('game/');await ready(page);
+  const notice=page.locator('.game-environment-notice');
+  await expect(page.locator('body')).toHaveAttribute('data-game-device','touch');
+  await expect(notice).not.toBeVisible();
+  const guide=page.locator('.game-main>.game-first-care'),toggle=page.locator('.game-scene-controls-toggle');
+  const before=await saveWorld(page);
+  await toggle.tap();await expect(toggle).toHaveAttribute('aria-expanded','true');
+  const compact=guide.locator('.game-first-care-focus');
+  if(await compact.isVisible())await compact.tap();
+  else await toggle.tap();
+  await expect(guide.locator('[data-first-care=begin]')).toBeInViewport({ratio:1});
+  await guide.locator('[data-first-care=begin]').tap();
+  await expect(guide.locator('[data-first-care=meet]')).toBeVisible();
+  const progress=await state(page);
+  await page.setViewportSize({width:size.height,height:size.width});
+  await expect(notice).toBeVisible();await expect(notice).toHaveAttribute('data-reason','orientation');
+  await expect(notice.getByRole('button',{name:'このまま遊ぶ'})).toBeHidden();
+  expect(await state(page)).toEqual(progress);expect(await saveWorld(page)).toEqual(before);
+  await page.setViewportSize(size);await expect(notice).not.toBeVisible();
+  await expect(guide.locator('[data-first-care=meet]')).toBeVisible();
+  await guide.locator('[data-first-care=hide]').tap();expect(await saveWorld(page)).toEqual(before);
+  const hidden=await state(page);
+  await toggle.tap();await page.locator('.game-main .game-field-nav [data-game-panel=outdoors]').tap();
+  await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-scene-state','ready');
+  await page.locator('[data-game-close-panel]').tap();
+  await expect(page.locator('.game-panel-overlay')).not.toBeVisible();
+  expect(await state(page)).toEqual(hidden);
+  await page.locator('.game-main>.game-first-care-resume').tap();
+  await expect(guide.locator('[data-first-care=meet]')).toBeVisible();
+  const after=await saveWorld(page);
+  expect(after.worldId).toBe(before.worldId);
+  expect(after.birds.map(b=>[b.id,b.name])).toEqual(before.birds.map(b=>[b.id,b.name]));
+ }finally{await context.close();}
 });
 
 test('resizing an open guide keeps its native navigation and guide action reachable',async({page})=>{

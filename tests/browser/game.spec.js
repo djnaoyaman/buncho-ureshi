@@ -163,7 +163,17 @@ test('game starts with Ed, then names and welcomes the unrelated male visitor', 
   await expect(page.locator('.game-roster [data-game-select="b2"]')).toContainText('こめ');
 });
 
-test('verification control matches autonomous engine generations, bounded roster, and archived family history', async ({ page }, testInfo) => {
+// The independent 10,000-tick reference computation is not a browser
+// operation. Keep its own bounded fixture budget so it cannot consume the
+// unchanged 60-second native UI budget (CI WebKit trace: ~8s in the oracle).
+const historyTest=test.extend({
+  expectedHistory:[async({},use)=>{
+    const expected=createWorld(fixedNow);expected.settings.adoptionMode='auto';
+    advanceTicks(expected,10000);
+    await use(expected);
+  },{timeout:30000}],
+});
+historyTest('verification control matches autonomous engine generations, bounded roster, and archived family history', async ({ page, expectedHistory:expected }, testInfo) => {
   test.setTimeout(60000);
   await openGame(page, '?qa=1');
   await tab(page, 'settings');
@@ -182,7 +192,6 @@ test('verification control matches autonomous engine generations, bounded roster
   // The current engine archives detached identities instead of forcing every
   // active slot full. Compare the actual complete lineage to today's engine,
   // rather than the old hard-coded active roster/generation counts.
-  const expected=createWorld(fixedNow);expected.settings.adoptionMode='auto';advanceTicks(expected,10000);
   expect(world.birds.length).toBe(expected.birds.length);
   expect(world.birds.length).toBeLessThanOrEqual(LIMITS.birds);
   const lineage=w=>allBirds(w).map(b=>({id:b.id,name:b.name,parents:b.parents,generation:b.generation}));
