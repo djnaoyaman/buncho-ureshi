@@ -142,6 +142,7 @@ test('first care works without the site atlas, quizzes or art editor', async ({ 
 test('a search at the game URL still loads the site index and can open the game', async ({ page }) => {
   await page.goto('game/?q=' + encodeURIComponent('文鳥'));
   await expect(page.locator('#search-results-form')).toBeVisible();
+  await expect(page.locator('#search-morph-results a').first()).toBeVisible();
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex, follow');
   await page.locator('main a[href="/buncho-ureshi/game/"]').first().click();
   await expect(page.locator('.game-main .game-room')).toBeVisible();

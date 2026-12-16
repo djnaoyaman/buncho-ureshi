@@ -1,5 +1,5 @@
 {
-  "base": "ed69001b15eccbdb00eb6e953ccada98654d45f8",
+  "base": "1e903cbbc31d2f76d89108a33a8b83e04f52d07c",
   "tests": [
     "tests/browser/game-startup.spec.js",
     "tests/browser/first-care-guide.spec.js",
@@ -9,5 +9,5 @@
     "tests/browser/site-search.spec.js",
     "tests/browser/studio.spec.js"
   ],
-  "reason": "ゲームに入るときだけ、工房・羽色図鑑・クイズ等の9モジュールと検索索引作成を省く。Chrome・WebKitで対象通信を遮断しても初回の名前呼びと再訪ができること、検索URLからの入室と戻る操作、共有情報とホーム画面用情報、工房への家族カード受け渡しを確認。"
+  "reason": "直前の未公開版で不足したsrc/app.jsの保護履歴を追加。ゲーム起動時は工房・図鑑等を取得せず、検索時には羽色の結果も表示することを検査。前回未実行の初回お世話・再訪・検索と戻る操作・共有とインストール情報・家族カードの工房への受け渡しを同じ範囲でChromeとWebKitで確認。"
 }

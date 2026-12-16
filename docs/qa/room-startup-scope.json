@@ -1,0 +1,10 @@
+{
+  "baseCommit": "ed69001b15eccbdb00eb6e953ccada98654d45f8",
+  "sourceCommit": "1e903cbbc31d2f76d89108a33a8b83e04f52d07c",
+  "changedSource": {
+    "src/app.js": {
+      "before": "9c573dde5c7e31a34cc048946c9d85e1b99679641f9de4977addbaf15a04987d",
+      "after": "0c14b08da3d9590196327d183893a4f05c19a51b2a6f61ff17ecead5c70963b9"
+    }
+  }
+}

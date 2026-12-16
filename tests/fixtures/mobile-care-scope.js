@@ -12,13 +12,26 @@ assert.equal(retry.baseCommit,'5f5d28b5643deff93a0df2ee18c9646e749c3622');
 const title=JSON.parse(read('docs/qa/single-title-scope.json'));
 assert.equal(title.baseCommit,'8868a93354af23bcb0d679111016b4d42614e54a');
 assert.deepEqual(Object.keys(title.changedSource),['src/game-chrome.js']);
-function afterTitle(file,prior){
- const edge=title.changedSource[file];
+const startup=JSON.parse(read('docs/qa/room-startup-scope.json'));
+assert.equal(startup.baseCommit,'ed69001b15eccbdb00eb6e953ccada98654d45f8');
+assert.equal(startup.sourceCommit,'1e903cbbc31d2f76d89108a33a8b83e04f52d07c');
+assert.deepEqual(Object.keys(startup.changedSource),['src/app.js']);
+function afterStartup(file,prior){
+ const edge=startup.changedSource[file];
  if(!edge)return prior;
  assert.equal(edge.before,prior,file);
  assert.notEqual(edge.before,edge.after,file);
  assert.equal(sha(read(file)),edge.after,file);
  return edge.after;
+}
+function afterTitle(file,prior){
+ const edge=title.changedSource[file];
+ if(edge){
+  assert.equal(edge.before,prior,file);
+  assert.notEqual(edge.before,edge.after,file);
+  assert.equal(sha(read(file)),edge.after,file);
+ }
+ return afterStartup(file,edge?.after??prior);
 }
 function afterRetry(file,prior){
  const edge=retry.changedSource[file];
