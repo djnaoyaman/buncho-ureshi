@@ -68,3 +68,19 @@ test('real food, energy, care, actions and visibility retain priority over tempe
  world.lifecycle.birds[0].condition={kind:'injury'};assert.equal(homeIdlePose(world,bird,0),null);
  world.lifecycle.birds[0].condition=null;world.lifecycle.birds[0].death={};assert.equal(homeIdlePose(world,bird,0),null);
 });
+
+test('an actually solitary sociable bird grooms instead of looking toward an absent or unwell housemate',()=>{
+ const world=createWorld(NOW,42),bird=world.birds[0];
+ const other=createBird(world,{home:'resident',stage:'adult',name:'おとなり'});
+ Object.assign(bird.needs,{energy:100,food:100});Object.assign(bird.action,{kind:'rest',target:null});
+ const positions=new Map([[bird.id,{x:.2,y:.6}],[other.id,{x:.7,y:.6}]]);
+ bird.personality=traits.social;
+ const alone=sample(world,bird,{positions,birds:[bird]});
+ assert.deepEqual([...alone.keys()].sort(),['preen','rest']);
+ assert.ok(sample(world,bird,{positions,birds:[bird,other]}).get('right')>0);
+ world.lifecycle.birds.find(x=>x.birdId===other.id).condition={kind:'injury'};
+ assert.deepEqual(sample(world,bird,{positions,birds:[bird,other]}),alone);
+ bird.personality=traits.both;
+ const combined=sample(world,bird,{positions,birds:[bird,other]});
+ assert.deepEqual([...combined.keys()].sort(),['preen','rest','tilt']);
+});

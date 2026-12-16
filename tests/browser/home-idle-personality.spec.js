@@ -51,3 +51,28 @@ test('three named birds show their own calm native gestures with no change to th
  await expect(page.locator('.game-bird-sheet')).toHaveJSProperty('open',true);
  await expect(page.locator('#game-sheet-title')).toContainText(social.name);
 });
+
+test('a sociable bird alone at home grooms without inventing a partner or changing its save',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.addInitScript(now=>{
+  Date.now=()=>now;Math.random=()=>.99;
+  localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));
+  localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));
+  window.soloIdle=[];
+  addEventListener('DOMContentLoaded',()=>new MutationObserver(()=>{
+   if(document.body?.dataset.gameIntro!=='done')return;
+   const bird=document.querySelector('.game-room[data-field=home] button[data-bird-id]');
+   if(!bird||bird.dataset.homeAutonomy||bird.dataset.action!=='rest')return;
+   const p=bird.querySelector('.game-sprite')?.dataset.pose;
+   if(p&&!window.soloIdle.includes(p))window.soloIdle.push(p);
+  }).observe(document.body,{attributes:true,childList:true,subtree:true,attributeFilter:['data-pose','data-home-autonomy','data-game-intro']}));
+ },NOW);
+ await page.goto('');
+ const w=colorPlayWorld(),bird=w.birds[0];expect(w.birds).toHaveLength(1);
+ bird.personality={curiosity:30,sociability:85,caution:20};
+ Object.assign(bird.needs,{food:90,energy:90});Object.assign(bird.action,{kind:'rest',target:null});w.paused=false;w.settings.motion=true;
+ await record(page,validateWorld(w));await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ const before=await record(page);
+ await expect.poll(()=>page.evaluate(()=>[...window.soloIdle].sort()),{timeout:22000}).toEqual(['preen','rest']);
+ expect(await record(page)).toEqual(before);
+});

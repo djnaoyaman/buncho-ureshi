@@ -23,20 +23,35 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const solitaryIdle=JSON.parse(read('docs/qa/home-idle-solitary-scope.json'));
+assert.equal(solitaryIdle.baseCommit,'cb8eeb7feb5322f0c03f65b84be755257757042e');
+assert.deepEqual(Object.keys(solitaryIdle.changedSource),['src/home-atmosphere.js']);
+for(const [file,edge] of Object.entries(solitaryIdle.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+function afterSolitaryIdle(file,prior){
+ const edge=solitaryIdle.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const personalityIdle=JSON.parse(read('docs/qa/home-idle-personality-scope.json'));
 assert.equal(personalityIdle.baseCommit,'f74d91aa65e2acfa142eef4cd6a0f4d1434e4cd7');
 assert.deepEqual(Object.keys(personalityIdle.changedSource),['src/game.js','src/home-atmosphere.js']);
 for(const [file,edge] of Object.entries(personalityIdle.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterSolitaryIdle(file,edge.after),file);
 }
 function afterPersonalityIdle(file,prior){
  const edge=personalityIdle.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterSolitaryIdle(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterSolitaryIdle(file,edge.after),file);
+ return afterSolitaryIdle(file,edge.after);
 }
 const diaryAccess=JSON.parse(read('docs/qa/diary-access-scope.json'));
 assert.equal(diaryAccess.baseCommit,'d54549890c014af9b6fa9ca916c005542c88fa32');

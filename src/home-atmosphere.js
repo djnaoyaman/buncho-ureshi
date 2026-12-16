@@ -49,9 +49,10 @@ export function homeIdlePose(world,bird,elapsed=0,visible=true,{positions=new Ma
   const distance=(point.x-self.x)**2+(point.y-self.y)**2;
   if(distance<nearest){nearest=distance;toward=point.x<self.x?'left':'right';}
  }
- // Sociable birds occasionally turn toward a housemate. Curious adults
- // inspect with the native tilt; juveniles use their own available side pose.
- const gesture=socialTurn?toward:curious?(bird.stage==='adult'?'tilt':toward):'preen';
+ // Sociable birds occasionally turn toward an actual housemate. When alone,
+ // they groom instead of looking at a pretend partner. Curious adults inspect
+ // with the native tilt; juveniles use their own available side pose.
+ const gesture=socialTurn?(Number.isFinite(nearest)?toward:'preen'):curious?(bird.stage==='adult'?'tilt':toward):'preen';
  const atlas=poseAtlas(bird.color,bird.stage);
  return atlas&&Object.hasOwn(atlas.poses,gesture)?gesture:'rest';
 }

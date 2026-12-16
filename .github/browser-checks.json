@@ -1,5 +1,5 @@
 {
-  "base": "f74d91aa65e2acfa142eef4cd6a0f4d1434e4cd7",
+  "base": "cb8eeb7feb5322f0c03f65b84be755257757042e",
   "tests": [
     "tests/browser/home-idle-personality.spec.js",
     "tests/browser/home-autonomy.spec.js",
@@ -10,5 +10,5 @@
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/save-protection.spec.js"
   ],
-  "reason": "保存された個体の好奇心・慎重さ・社交性を健康な居住鳥の休息中だけ短い既存ポーズに反映。合成の名前付3羽の実描画の首かしげ・羽づくろい・家族へ向く姿と静止、低減時静止、ID選択、全セーブ同一を確認。ケア応答・自律移動・カメラ・幼鳥・初回・保存の関連既存検査を維持。ゲーム時刻・世界乱数・素材は変更なし。直前mainのナビ・日記を公開確認後に適用し、全Node・全保護・Chrome/WebKit・公開バイト照合必須。"
+  "reason": "直前cb8のNodeで単独のエドの羽づくろい検査が失敗。実際の健康な家族が見える範囲にいない場合、社交ターンは既存preenへ。旧Node検査を一切変更せず復元し、個性・単独・不調の家族・全セーブ同一の検査を追加。未公開の先行8specを全てChrome/WebKitで実行。全Node・全保護・公開バイト一致を必須。"
 }
