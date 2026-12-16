@@ -52,6 +52,7 @@ test('startup hints reuse exact static imports and limit discovery to three para
   }
   const first = new URL(entry, root).href;
   const before = await depth([first]);
+  assert.ok(graph.size <= 60, "Room startup module budget: " + graph.size);
   for (const url of graph.keys()) {
     assert.doesNotMatch(new URL(url).pathname, /\/(?:pet-sounds|pet-sound-pcm)\.js$/);
   }

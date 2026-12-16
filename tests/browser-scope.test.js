@@ -13,3 +13,8 @@ test('PR synchronization compares the complete change against its base, while pu
  assert.equal(browserComparisonBase({}),undefined);
  const selected=selectBrowserChecks({changed:['src/game.js','.github/browser-checks.json'],base:browserComparisonBase({before:'old-pr-head',pull_request:{base:{sha:base}}}),review});assert.deepEqual(selected.tests,[path]);
 });
+test('room bundle changes require an exact browser review',()=>{
+ const changed=['scripts/game-entry-bundle.mjs','.github/browser-checks.json'];
+ assert.throws(()=>selectBrowserChecks({changed,base:'other',review}));
+ assert.deepEqual(selectBrowserChecks({changed,base,review}).tests,[path]);
+});

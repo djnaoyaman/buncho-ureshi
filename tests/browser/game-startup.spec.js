@@ -192,3 +192,64 @@ test('the startup shell and room use one full-resolution lightweight title URL',
   expect(loaded).toBe(startupURL);
   expect([...new Set(requested)]).toEqual([loaded]);
 });
+
+test('the packed entry reduces cold script requests and preserves the exact first-care save', async ({ browser, baseURL }) => {
+  test.setTimeout(90000);
+  const results = [];
+  for (const original of [true, false]) {
+    const context = await browser.newContext({baseURL, viewport:{width:375,height:667}, reducedMotion:'reduce'});
+    const page = await context.newPage();
+    try {
+      await page.addInitScript(() => {
+        Date.now = () => 1795089600000;
+        Math.random = () => .99;
+        localStorage.setItem('buncho-game-device-choice-v1','continue');
+        localStorage.setItem('buncho.music.v1','{"enabled":false}');
+        localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');
+        localStorage.setItem('buncho.analytics.disabled','1');
+      });
+      if (original) await page.route(new URL('game/',baseURL).href, async route => {
+        const response = await route.fetch();
+        const source = await response.text();
+        expect(source).toMatch(/src="game-fast\/src\/app\.js\?v=[a-f0-9]+"/);
+        await route.fulfill({response, body:source
+          .replace(/src="game-fast\/src\/app\.js\?v=[a-f0-9]+"/,'src="src/app.js?v=qa-original"')
+          .replace(/<link rel="modulepreload" href="[^"]+">/g,'')});
+      });
+      const requests = new Set(), errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('request', request => {
+        const url = new URL(request.url());
+        if(url.origin===new URL(baseURL).origin && /\/src\/.*\.js$/.test(url.pathname))
+          requests.add(request.url());
+      });
+      await page.goto('game/');
+      await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+      const count = requests.size;
+      const offer = page.locator('[data-first-care-step=offer]');
+      await offer.getByRole('button',{name:'はじめる'}).click();
+      await page.locator('button[data-game-scene-select][data-bird-id=b1]').click();
+      await page.locator('.game-bird-sheet #game-talk-call').click();
+      await expect(page.locator('[data-first-care-step=done]')).toBeVisible();
+      await page.reload();
+      await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+      const save = await page.evaluate(() => new Promise((resolve,reject) => {
+        const open = indexedDB.open('buncho-ureshi-garden-v1',1);
+        open.onerror=()=>reject(open.error);
+        open.onsuccess=()=>{
+          const db=open.result, tx=db.transaction('world','readonly');
+          const row=tx.objectStore('world').get('current');
+          tx.oncomplete=()=>{db.close();resolve(row.result);};
+          tx.onerror=()=>reject(tx.error);
+        };
+      }));
+      expect(save.birds[0].name).toBe('エド');
+      expect(errors).toEqual([]);
+      results.push({count,save,guide:await page.evaluate(()=>JSON.parse(localStorage.getItem('buncho.first-care-guide.v1')))});
+    } finally { await context.close(); }
+  }
+  expect(results[0].count).toBeGreaterThan(100);
+  expect(results[1].count).toBeLessThanOrEqual(60);
+  expect(results[1].save).toEqual(results[0].save);
+  expect(results[1].guide).toEqual(results[0].guide);
+});
