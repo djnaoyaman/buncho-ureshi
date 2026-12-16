@@ -156,3 +156,38 @@ test('finishing with controls already visible keeps them open, skipping leaves a
  expect(await saveWorld(page)).toEqual(before);
  expect((await state(page)).step).toBe('skip');
 });
+
+test('a slow title cannot interrupt the first care or replay after reload',async({page})=>{
+ await setup(page,320,568);
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.addInitScript(()=>{
+  window.introOverlays=0;
+  new MutationObserver(records=>{
+   for(const record of records)for(const node of record.addedNodes)
+    if(node.matches?.('.game-logo-intro'))window.introOverlays++;
+  }).observe(document,{childList:true,subtree:true});
+ });
+ let release;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const requested=page.waitForRequest('**/game-art/game-title.png');
+ await page.route('**/game-art/game-title.png',async route=>{await gate;await route.continue();});
+ const look=page.locator('[data-first-care-step=look]');
+ try{
+  await page.goto('game/',{waitUntil:'domcontentloaded'});
+  await requested;
+  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+  await page.locator('[data-first-care-step=offer]').getByRole('button',{name:'はじめる'}).click();
+  await expect(look).toBeVisible();
+ }finally{release();}
+ await page.waitForLoadState('load');
+ await page.locator('.game-world-title img').evaluate(img=>img.decode());
+ await expect(look).toBeVisible();
+ expect(await page.evaluate(()=>window.introOverlays)).toBe(0);
+ const before=await saveWorld(page);
+ await page.unroute('**/game-art/game-title.png');
+ await page.reload();
+ await expect(page.locator('.game-app')).toBeVisible();
+ await ready(page);
+ expect(await page.evaluate(()=>window.introOverlays)).toBe(0);
+ expect((await saveWorld(page)).worldId).toBe(before.worldId);
+});

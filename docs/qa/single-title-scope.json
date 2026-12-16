@@ -1,0 +1,9 @@
+{
+  "baseCommit": "8868a93354af23bcb0d679111016b4d42614e54a",
+  "changedSource": {
+    "src/game-chrome.js": {
+      "before": "43068b92e1425ca56f0b2cd17cec6dd2a850881be0cbaf257191440ed506382b",
+      "after": "c7605a99b1c908ee9d0e918fee20ada860191717bb352eb159e61f439cfbef20"
+    }
+  }
+}

@@ -9,17 +9,27 @@ const letter=JSON.parse(read('docs/qa/home-letter-scope.json'));
 assert.equal(letter.baseCommit,'809ea54971d744ff6e43917a40bb19cdcc7630fb');
 const retry=JSON.parse(read('docs/qa/talk-retry-scope.json'));
 assert.equal(retry.baseCommit,'5f5d28b5643deff93a0df2ee18c9646e749c3622');
-function afterRetry(file,prior){
- const edge=retry.changedSource[file];
+const title=JSON.parse(read('docs/qa/single-title-scope.json'));
+assert.equal(title.baseCommit,'8868a93354af23bcb0d679111016b4d42614e54a');
+assert.deepEqual(Object.keys(title.changedSource),['src/game-chrome.js']);
+function afterTitle(file,prior){
+ const edge=title.changedSource[file];
  if(!edge)return prior;
  assert.equal(edge.before,prior,file);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
  return edge.after;
+}
+function afterRetry(file,prior){
+ const edge=retry.changedSource[file];
+ if(edge)assert.equal(edge.before,prior,file);
+ return afterTitle(file,edge?.after??prior);
 }
 for(const [file,edge] of Object.entries(retry.changedSource)){
  assert.match(file,/^src\/[a-z0-9-]+\.(js|css)$/);
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterTitle(file,edge.after),file);
 }
 const choices=JSON.parse(read('docs/qa/play-choices-scope.json'));
 assert.equal(choices.baseCommit,'c713a44dcae97ba133d4894a0dd32c511bfb5965');

@@ -94,3 +94,26 @@ test('choosing play reveals controls once without affecting later visits or othe
   chrome.set(true);assert.equal(toggle.getAttribute('aria-expanded'),'false');
  }finally{chrome.dispose();await window.happyDOM.close();}
 });
+
+for(const mode of ['startup shell','site motion off','system reduced motion']){
+ test(mode+' enters without a second logo request or timer',async()=>{
+  const {window,doc}=fixture();
+  if(mode==='startup shell'){
+   doc.documentElement.dataset.gameStartup='pending';
+   doc.querySelector('main').innerHTML='<section class="game-startup"><h1><img alt="おもちの文鳥ぐらし"></h1></section>';
+  }
+  if(mode==='site motion off')doc.documentElement.dataset.motion='off';
+  if(mode==='system reduced motion')window.matchMedia=q=>({matches:q==='(prefers-reduced-motion: reduce)'});
+  const chrome=createWorldChrome(doc);
+  const create=doc.createElement.bind(doc);let images=0;
+  doc.createElement=(tag,...args)=>{if(tag==='img')images++;return create(tag,...args);};
+  try{
+   chrome.set(true);
+   assert.equal(images,0);
+   assert.equal(doc.body.dataset.gameIntro,'done');
+   assert.equal(doc.querySelector('.game-logo-intro'),null);
+   chrome.set(false);
+   assert.equal(doc.body.hasAttribute('data-game-intro'),false);
+  }finally{chrome.dispose();await window.happyDOM.close();}
+ });
+}

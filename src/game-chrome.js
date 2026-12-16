@@ -45,7 +45,16 @@ export function createWorldChrome(doc) {
   let active=false,intro=null,introTimer=null,introGeneration=0;
   function clearIntro(){introGeneration++;doc.defaultView.clearTimeout(introTimer);intro?.remove();intro=null;delete body.dataset.gameIntro;}
   function startIntro(){
-    clearIntro();body.dataset.gameIntro='loading';const generation=introGeneration,image=doc.createElement('img');image.alt='おもちの文鳥ぐらし';image.width=2172;image.height=724;
+    clearIntro();
+    // On direct entry the startup shell already presents the title. Never
+    // cover the room again, even if the logo finishes decoding after a tap.
+    const html=doc.documentElement;
+    const hasTitle=html.dataset.gameStartup==='pending'&&doc.querySelector('.game-startup h1 img');
+    if(hasTitle||html.dataset.motion==='off'||doc.defaultView.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
+      body.dataset.gameIntro='done';
+      return;
+    }
+    body.dataset.gameIntro='loading';const generation=introGeneration,image=doc.createElement('img');image.alt='おもちの文鳥ぐらし';image.width=2172;image.height=724;
     image.onload=async()=>{try{if(image.decode)await image.decode();}catch{if(generation===introGeneration)body.dataset.gameIntro='done';return;}if(!active||generation!==introGeneration)return;
       body.dataset.gameIntro='shown';intro=doc.createElement('div');intro.className='game-logo-intro';intro.setAttribute('role','status');intro.setAttribute('aria-label','おもちの文鳥ぐらし、はじまるよ');intro.append(image);body.append(intro);
       introTimer=doc.defaultView.setTimeout(()=>{if(generation===introGeneration){intro?.remove();intro=null;body.dataset.gameIntro='done';}},2000);

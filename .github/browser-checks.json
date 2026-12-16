@@ -1,9 +1,10 @@
 {
-  "base": "0124872e5f8583af70eb5b11a31919af0526e52c",
+  "base": "8868a93354af23bcb0d679111016b4d42614e54a",
   "tests": [
     "tests/browser/game-startup.spec.js",
     "tests/browser/first-care-guide.spec.js",
-    "tests/browser/encounter-pet-response.spec.js"
+    "tests/browser/return-family.spec.js",
+    "tests/browser/game-device-policy.spec.js"
   ],
-  "reason": "庭でなでた時の音源を起動時の必須読込から外す。Chrome・WebKitで起動と初回のお世話、消音時の通信なし、音源の取得失敗や遅延でもなでた記録と反応が残り移動後に鳴らないこと、通常の4音と動き低減を確認。"
+  "reason": "直接起動と再読み込みでは読み込み画面のロゴを一度だけ見せ、動き低減でも再演を省く。Chrome・WebKitでロゴ取得を保留したまま初回案内を操作し、画像到着時と再訪時に再び覆われないこと、再会、端末案内、回転と復帰を確認。通常の画面内遷移は既存の2秒表示をNodeで検査。"
 }
