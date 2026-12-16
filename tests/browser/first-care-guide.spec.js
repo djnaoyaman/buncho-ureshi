@@ -169,8 +169,8 @@ test('a slow title cannot interrupt the first care or replay after reload',async
  });
  let release;
  const gate=new Promise(resolve=>{release=resolve;});
- const requested=page.waitForRequest('**/game-art/game-title.png');
- await page.route('**/game-art/game-title.png',async route=>{await gate;await route.continue();});
+ const requested=page.waitForRequest('**/game-art/game-title-c943fd309d38.webp');
+ await page.route('**/game-art/game-title-c943fd309d38.webp',async route=>{await gate;await route.continue();});
  const look=page.locator('[data-first-care-step=look]');
  try{
   await page.goto('game/',{waitUntil:'domcontentloaded'});
@@ -184,7 +184,7 @@ test('a slow title cannot interrupt the first care or replay after reload',async
  await expect(look).toBeVisible();
  expect(await page.evaluate(()=>window.introOverlays)).toBe(0);
  const before=await saveWorld(page);
- await page.unroute('**/game-art/game-title.png');
+ await page.unroute('**/game-art/game-title-c943fd309d38.webp');
  await page.reload();
  await expect(page.locator('.game-app')).toBeVisible();
  await ready(page);

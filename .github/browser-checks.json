@@ -1,5 +1,5 @@
 {
-  "base": "d5d7be49f2785112ec5a445148a287997d7548de",
+  "base": "e558e54ac4485b0f8457932f6439127bc38c8142",
   "tests": [
     "tests/browser/game-startup.spec.js",
     "tests/browser/first-care-guide.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/game-device-policy.spec.js",
     "tests/browser/nav-small-world.spec.js"
   ],
-  "reason": "WebP化後のNode検査は成功したが直前の修正がNode検査のみでブラウザ検査が省略された。初回の起動画面をapp.js待機中に実際に描画・デコードし、その後の部屋で同じ画像URLを使うことをChrome・WebKitで検査。初回お世話、再訪、端末案内と画面移動も継続確認。実行コード・配信成果物は直前版と同じ。 直前の検査コード内の正規表現のエスケープを修正して構文検査済み。"
+  "reason": "起動画像はChrome・WebKit双方で実解像度と同一URLを確認済み。遅延タイトル検査の旧PNG固定URLを新画像に更新。片手ナビ検査でWebKitが先の合成モジュールを再利用したためA/Bを別コンテキストで実行し、実配信の統合CSSから対象装飾だけを分離する。画像失敗検査は初回案内と競合しない合成の再訪セーブで全3ボタン・ラベル・移動を検査。全選択検査を再実行し、既存の検査条件を保持する。"
 }

@@ -7,15 +7,27 @@ async function snapshot(page){return page.evaluate(async()=>{const {openGameStor
 async function seed(page){await page.goto('credits/');await page.evaluate(async now=>{const base=new URL('.',document.baseURI);const [{createWorld},{openGameStore}]=await Promise.all([import(new URL('src/engine.js',base)),import(new URL('src/game-store.js',base))]);const w=createWorld(now);w.settings.motion=false;const s=await openGameStore();await s.transact(()=>w);s.close();localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.analytics.disabled','1');},now);}
 async function closePanel(page){if(await page.locator('.game-panel-overlay').isVisible())await page.locator('[data-game-close-panel]').click();}
 async function geometry(page){return page.locator(nav+' button').evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),s=getComputedStyle(b);return {x:r.x,y:r.y,w:r.width,h:r.height,label:b.getAttribute('aria-label'),pressed:b.getAttribute('aria-pressed'),underline:s.textDecorationLine,offset:s.textUnderlineOffset,color:s.color};}));}
-for(const width of [320,375,390,430])test(`small-world actual navigation, baseline geometry and saved state ${width}px`,async({page},info)=>{
+for(const width of [320,375,390,430])test(`small-world actual navigation, baseline geometry and saved state ${width}px`,async({page,browser,baseURL},info)=>{
+ const cleanState=await page.context().storageState();
+ let comparison;
+ try {
  test.setTimeout(90000);await page.setViewportSize({width,height:844});await page.addInitScript(n=>{Date.now=()=>n;},now);await seed(page);const initial=await snapshot(page);
  // Compare against the exact previous presentation: remove only this patch's decorative markup/CSS.
  let baseline=true;
  await page.route('**/src/game.js*',async route=>{const r=await route.fetch();let body=await r.text();if(baseline)body=body.replace(/<img class="game-nav-miniature"[^>]*>/g,'').replace(/<span class="game-nav-miniature-label">([^<]*)<\/span>/g,'$1');await route.fulfill({response:r,body});});
- await page.route('**/src/game.css*',async route=>{const r=await route.fetch();let body=await r.text();if(baseline)body=body.split('/* B: 小さな世界')[0];await route.fulfill({response:r,body});});
+ await page.route('**/src/game-entry.css*',async route=>{const r=await route.fetch();let body=await r.text();const start=body.indexOf('/* B: 小さな世界');const end=body.indexOf('/* #07 invariant-play-pane proof',start);expect(start).toBeGreaterThanOrEqual(0);expect(end).toBeGreaterThan(start);body=body.slice(0,start)+body.slice(end);await route.fulfill({response:r,body});});
  const records=[],saved=[];
  for(const variant of ['baseline','B']){
-  baseline=variant==='baseline';await page.goto('credits/');await page.evaluate(async w=>{const {openGameStore}=await import(new URL('src/game-store.js',document.baseURI));const s=await openGameStore();await s.transact(()=>w);s.close();},initial);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await page.locator('.game-scene-controls-toggle').click();
+  baseline=variant==='baseline';
+  if(!baseline){
+   // WebKit may reuse the intercepted baseline module across documents.
+   // An independent context makes the B pass use the untouched build.
+   comparison=await browser.newContext({baseURL,viewport:{width,height:844},storageState:cleanState});
+   page=await comparison.newPage();await page.addInitScript(n=>{Date.now=()=>n;},now);await seed(page);
+  }
+  await page.goto('credits/');await page.evaluate(async w=>{const {openGameStore}=await import(new URL('src/game-store.js',document.baseURI));const s=await openGameStore();await s.transact(()=>w);s.close();},initial);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await page.locator('.game-scene-controls-toggle').click();
+  await expect(page.locator(nav+' img')).toHaveCount(baseline?0:3);
+  await expect(page.locator(nav+' .game-nav-miniature-label')).toHaveCount(baseline?0:3);
   const states=[];
   for(let i=0;i<3;i++){
    await closePanel(page);const b=page.locator(nav+' button').nth(i);await b.click();await expect(page.locator('.game-app')).toHaveAttribute('data-panel',targets[i]);await expect(b).toHaveAttribute('aria-pressed','true');await expect(b).toBeEnabled();
@@ -42,8 +54,13 @@ for(const width of [320,375,390,430])test(`small-world actual navigation, baseli
  expect(records[1]).toEqual(records[0]);expect(saved[1]).toEqual(saved[0]);
  // The image and label are hit areas of the same button.
  const icon=await page.locator(nav+' button').nth(1).locator('img').boundingBox();await page.mouse.click(icon.x+icon.width/2,icon.y+icon.height/2);await expect(page.locator('.game-app')).toHaveAttribute('data-panel','outdoors');await closePanel(page);await page.locator(nav+' button').nth(2).locator('span').click();await expect(page.locator('.game-app')).toHaveAttribute('data-panel','friends');
+ } finally { await comparison?.close(); }
 });
 test('decorative image failure retains accessible navigation and labels',async({page})=>{
- await page.setViewportSize({width:320,height:844});await page.route('**/nav-mini/*.svg',r=>r.abort());await page.goto('game/');await page.locator('.game-scene-controls-toggle').click();
- for(let i=0;i<3;i++){await closePanel(page);const b=page.locator(nav+' button').nth(i);await expect(b).toHaveAccessibleName(names[i]);await b.click();await expect(page.locator('.game-app')).toHaveAttribute('data-panel',targets[i]);}
+ await page.setViewportSize({width:320,height:844});
+ // Exercise broken art in a returning room, not behind the first-care offer.
+ await page.addInitScript(n=>{Date.now=()=>n;},now);await seed(page);
+ const broken=new Set();await page.route('**/nav-mini/*.svg',r=>{broken.add(new URL(r.request().url()).pathname);return r.abort();});await page.goto('game/');await page.locator('.game-scene-controls-toggle').click();
+ for(let i=0;i<3;i++){await closePanel(page);const b=page.locator(nav+' button').nth(i);await expect(b).toHaveAccessibleName(names[i]);await expect(b.locator('.game-nav-miniature-label')).toBeVisible();await b.click();await expect(page.locator('.game-app')).toHaveAttribute('data-panel',targets[i]);}
+ expect(broken.size).toBe(3);
 });
