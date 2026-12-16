@@ -695,6 +695,31 @@ body[data-world="buncho"] .game-panel-overlay[open][data-scene=true]:has(.game-e
 html[data-motion="off"] .game-room .game-home-water,html[data-motion="off"] .game-room .game-home-daylight{animation:none}
 @media(prefers-reduced-motion:reduce){.game-room .game-home-water,.game-room .game-home-daylight{animation:none!important}}
 
+
+/* Match SPRITE_CONTACT (54%, 97.5%) on the existing preen and rest frames.
+   86% of the plane leaves room for the fingertip without moving the controls. */
+.game-care-pet-bird > .game-finger-perch {
+  position:absolute; pointer-events:none;
+  width:calc(var(--care-bird-height) * .675); height:auto;
+  left:calc(50% + var(--care-bird-height) * .02924); top:87.75%;
+  transform:translate(-50%,-17.241%);
+}
+.game-care-pet-bird > .game-finger-perch + .game-sprite {
+  width:calc(var(--care-bird-height) * .731); height:86%; top:3.9%;
+  transform-origin:54% 97.5%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion="off"]) .game-app[data-care-motion="on"] .game-care-pet-bird[data-home-response="preen"] > .game-finger-perch + .game-sprite {
+    animation:game-perch-land .58s cubic-bezier(.23,.7,.35,1) both;
+  }
+}
+@keyframes game-perch-land {
+  0%   { transform:translate(-50%,-3.5%) rotate(-2deg); }
+  42%  { transform:translate(-50%,.4%) rotate(1.5deg); }
+  72%  { transform:translate(-50%,0) rotate(-.6deg); }
+  100% { transform:translate(-50%,0); }
+}
+
 /* COLOR PLAY — UI presentation only. A unified curved shell, bold color
    surfaces and a clear primary/secondary control hierarchy. The gameplay,
    living artwork, actor sizes, saved data and action handlers stay unchanged. */
@@ -2491,27 +2516,3 @@ body[data-world="buncho"] .game-app .game-save-strip[data-save-state=recovered]{
 }
 body[data-world="buncho"] .game-app .game-save-strip [data-save-result]{grid-column:1/-1;font-weight:400;}
 
-
-/* Match SPRITE_CONTACT (54%, 97.5%) on the existing preen and rest frames.
-   86% of the plane leaves room for the fingertip without moving the controls. */
-.game-care-pet-bird > .game-finger-perch {
-  position:absolute; pointer-events:none;
-  width:calc(var(--care-bird-height) * .675); height:auto;
-  left:calc(50% + var(--care-bird-height) * .02924); top:87.75%;
-  transform:translate(-50%,-17.241%);
-}
-.game-care-pet-bird > .game-finger-perch + .game-sprite {
-  width:calc(var(--care-bird-height) * .731); height:86%; top:3.9%;
-  transform-origin:54% 97.5%;
-}
-@media (prefers-reduced-motion:no-preference) {
-  html:not([data-motion="off"]) .game-app[data-care-motion="on"] .game-care-pet-bird[data-home-response="preen"] > .game-finger-perch + .game-sprite {
-    animation:game-perch-land .58s cubic-bezier(.23,.7,.35,1) both;
-  }
-}
-@keyframes game-perch-land {
-  0%   { transform:translate(-50%,-3.5%) rotate(-2deg); }
-  42%  { transform:translate(-50%,.4%) rotate(1.5deg); }
-  72%  { transform:translate(-50%,0) rotate(-.6deg); }
-  100% { transform:translate(-50%,0); }
-}

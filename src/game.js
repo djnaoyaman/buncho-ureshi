@@ -484,6 +484,14 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       if(bird&&bird.home==='resident'&&(bird.needs.food<100||bird.needs.energy<100)){
         return `<button type="button" class="game-adoption-invitation game-reunion-button" data-reunion-care="${bird.id}">${escape(bird.name)}の おせわ</button>`;
       }
+      // A player who stays less than a minute may never see an autonomous
+      // social turn. A deliberate revisit can open the normal adoption form.
+      const guest=findBird(world,'b2');
+      if(guest?.home==='visitor'&&isAlive(world,guest)&&world.tick-guest.arrivedTick<=5&&
+         !world.adoption.dismissed.includes(guest.id)&&world.birds.filter(b=>b.home==='resident').length<LIMITS.residents&&
+         world.events.some(e=>e.kind==='revisit'&&e.tick===guest.arrivedTick&&e.ids[0]===guest.id)){
+        return `<button type="button" class="game-adoption-invitation game-reunion-button" data-reunion-profile data-game-select="${guest.id}">${escape(guest.name)}の なまえ・おむかえ</button>`;
+      }
     }
     return reunionButton();
   }
@@ -637,7 +645,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function soundControl() {
     return `<label class="game-check game-care-sound game-switch-card"><span class="game-switch-copy"><strong>ふれあいの音</strong><span id="game-care-sound-state">${careSoundEnabled()?'音を鳴らす':'音を鳴らさない'}</span></span><input id="game-care-sound-switch" type="checkbox" role="switch" aria-label="ふれあいの音" aria-describedby="game-care-sound-state" data-game-care-sound ${careSoundEnabled()?'checked':''}><span class="game-switch-track" aria-hidden="true"></span></label>`;
   }
-  function careMessage(feedback){if(feedback.perched)return 'ぴっ♪ ゆびに、とまった。';if(feedback.kind==='clean')return feedback.changed?'ぴかぴかになったよ。':'もうきれいだよ。';if(feedback.reason==='cooldown')return `${feedback.kind==='feed'?'さっき食べたところ。':'ひとやすみ。'}${world.paused?'再開すると、また遊べます。':'もう少ししたら、またね。'}`;if(feedback.reason==='full')return feedback.kind==='feed'?'いまは、おなかいっぱい。こえをかけてみよう。':'ぴっ♪ なでてもらって、うれしそう。';return feedback.kind==='feed'?(feedback.growthAwardTicks>0?'もぐもぐ♪ ごちそうさま。おとなになるまでのまち時間が、少しみじかくなったよ。':'もぐもぐ♪ ごちそうさま。'):'ぴっ♪ うれしそう。';}
+  function careMessage(feedback){if(feedback.perched)return feedback.reason==='full'?'ゆびに、とまった。ぴっ♪ うれしそう。':'ぴっ♪ ゆびに、とまった。';if(feedback.kind==='clean')return feedback.changed?'ぴかぴかになったよ。':'もうきれいだよ。';if(feedback.reason==='cooldown')return `${feedback.kind==='feed'?'さっき食べたところ。':'ひとやすみ。'}${world.paused?'再開すると、また遊べます。':'もう少ししたら、またね。'}`;if(feedback.reason==='full')return feedback.kind==='feed'?'いまは、おなかいっぱい。こえをかけてみよう。':'ぴっ♪ なでてもらって、うれしそう。';return feedback.kind==='feed'?(feedback.growthAwardTicks>0?'もぐもぐ♪ ごちそうさま。おとなになるまでのまち時間が、少しみじかくなったよ。':'もぐもぐ♪ ごちそうさま。'):'ぴっ♪ うれしそう。';}
   function careReceipt(){return !error&&!busy&&careFeedback?.saved&&careFeedback.worldId===world.worldId&&careFeedback.revision===world.revision&&careIsSettled(world)?'<p class="game-small" data-care-receipt role="status">いまのおせわは、ひとくぎり。かえたことは、ほぞんしたよ。</p>':'';}
   function canTalk(b){return b.home!=='departed'&&['juvenile','adult'].includes(b.stage);}
   // A presentation-only layer behind the posed bird. The nail points left.

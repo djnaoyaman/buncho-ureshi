@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {validateWorld,createWorld} from '../../src/engine.js';
+import {validateWorld,createWorld,advanceTo,homeReunion,inviteHomeReunion,economyToken} from '../../src/engine.js';
 import {COLOR_PLAY_NOW as NOW} from '../fixtures/color-play.js';
 const GUIDE_KEY='buncho.first-care-guide.v1';
 const state=page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),GUIDE_KEY);
@@ -41,4 +41,27 @@ test('time confirmation is durable without a silent family loss',async({page})=>
  expect(confirmed.tick).toBe(w.tick);
  expect(confirmed.birds[0].id).toBe(w.birds[0].id);
  expect(confirmed.birds[0].home).toBe('resident');
+});
+
+test('a 45-second visitor can invite the same guest and choose to live together without waiting for a tick',async({page})=>{
+ const day=86400000,t=NOW+day;
+ await page.setViewportSize({width:375,height:667});
+ await page.addInitScript(now=>{Date.now=()=>now;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));},t+day);
+ await page.goto('');
+ const w=createWorld(NOW);advanceTo(w,NOW+45000);advanceTo(w,t);
+ const offer=homeReunion(w,t);
+ expect(inviteHomeReunion(w,offer.id,economyToken(w),t).changed).toBe(true);
+ advanceTo(w,t+45000);validateWorld(w);await saveWorld(page,w);
+ await page.goto('game/');await ready(page);
+ await page.locator('[data-reunion="b2"]').click();
+ const profile=page.locator('[data-reunion-profile]');
+ await expect(profile).toBeVisible();
+ await profile.click();
+ const guest=await saveWorld(page);
+ expect(guest.birds.find(b=>b.id==='b2').home).toBe('visitor');
+ await page.locator('[data-game-action="adopt"]').click();
+ await expect.poll(async()=>(await saveWorld(page)).birds.find(b=>b.id==='b2').home).toBe('resident');
+ const home=await saveWorld(page);validateWorld(home);
+ expect(home.birds.filter(b=>b.id==='b2')).toHaveLength(1);
+ expect(home.tick).toBe(guest.tick);
 });

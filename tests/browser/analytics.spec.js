@@ -40,6 +40,8 @@ test('the parent setting persists across help and game without requesting measur
  await Promise.all([page.waitForEvent('load'),page.locator('button[data-measurement-choice="stop"]').click()]);
  await expect(page.locator('button[data-measurement-choice="allow"]')).toBeVisible();
  await page.goto(base+'game/');
+ await page.locator('[data-game-device-continue]').click();
+ await expect(page.locator('.game-app')).toBeVisible();
  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  expect(await page.evaluate(()=>localStorage.getItem('buncho.analytics.disabled'))).toBe('1');
  await expect(page.locator('script[src*="gtm.js"],script[src*="gtag/js"]')).toHaveCount(0);
