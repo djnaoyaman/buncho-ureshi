@@ -234,10 +234,16 @@ for(const [width,height,adults,young,kind,font,nativeVisitors=0] of [
  [320,551,10,0,'both',32],[390,741,7,3,'health',32],[400,830,7,3,'both',16],[390,831,7,3,'health',32],[600,851,7,3,null,16],
  [401,650,7,3,'both',32],[430,701,7,3,'health',32],[390,844,10,0,'both',32],[320,900,7,3,'both',16],[768,800,7,3,'both',32],
  [320,568,10,0,'both',32,6],[390,667,7,3,'health',16,3],
+ // The shortest split home previously covered the entire nest with a
+ // fourth row or left a mature bird untappable in watching mode.
+ [320,501,10,0,'both',32],[320,501,7,3,'both',32],[320,501,8,2,'both',32],[320,501,9,1,'both',32],[320,520,7,3,'health',16],
+ [320,550,7,3,'memorial',32],[390,501,10,0,'both',16],[390,501,7,3,'both',32],
+ [390,550,7,3,'memorial',16],[400,550,9,1,'both',32],
+ [320,501,10,0,'both',32,6],[390,520,7,3,'both',32,3],
 ])test(`packed portrait protects the occupied nest and every bird ${width}×${height} ${adults}+${young} native guests ${nativeVisitors}`,async({page},info)=>{
  const w=await setup(page,width,height,young,6,font,true,kind,adults,width===320,nativeVisitors),notice=!!kind;
  const check=async(open)=>{
-  await controls(page,open);await expect(page.locator(room)).toHaveAttribute('data-portrait-packing',width<=600?(height<=740?'rail-short':'rail'):'nest');
+  await controls(page,open);await expect(page.locator(room)).toHaveAttribute('data-portrait-packing',height<=550&&width<=400?'micro':width<=600?(height<=740?'rail-short':'rail'):'nest');
   await geometry(page,w,{tight:false,open,notice,dense:true});
   if(open&&width<=600){
    const bad=await page.evaluate(()=>{
@@ -258,10 +264,10 @@ for(const [width,height,adults,young,kind,font,nativeVisitors=0] of [
  await expect(page.locator("[data-decor-points]")).toHaveAttribute("data-full-amount",String(w.decor.points));await expect(page.locator("[data-gold-balance]")).toHaveAttribute("data-full-amount",String(w.economy.gold));
  // Exercise the actual wide Japanese glyph metrics that previously caused
  // two official browsers to fail; no target may rely on a clipped label.
- if(width===320&&height===551){
+ if(width===320&&(height===551||height===501)&&nativeVisitors===0){
   const label=page.locator('[data-cage-guest="diamond-firetail"]>span:not(.game-home-role,.finch-media)');
   await label.evaluate(e=>e.style.letterSpacing='2px');
-  await expect.poll(()=>label.evaluate(e=>e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(37);
+  await expect.poll(()=>label.evaluate(e=>e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(height===501?25:37);
   await check(true);
   await label.evaluate(e=>e.style.letterSpacing='');
  }

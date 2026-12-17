@@ -3508,3 +3508,21 @@ body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="gard
 body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"] .game-main:has(.game-room[data-field="home"][data-portrait-packing="rail-short"])>.life-game-notice button{width:60px;min-width:60px;height:44px;min-height:44px}
 body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-packing="rail-short"]) .game-field-nav{height:44px}
 body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-packing="rail-short"]) .game-field-nav button{height:44px;min-height:44px}
+
+/* Short narrow legacy maximum: keep the split rail geometry and reserve
+   the same notice and toggle positions in watching and care modes. */
+body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="garden"] .game-main:has(.game-room[data-field="home"][data-portrait-controls="split"][data-portrait-packing="micro"])>.life-game-notice{
+ top:calc(54px + env(safe-area-inset-top,0px));bottom:auto;left:calc(8px + env(safe-area-inset-left,0px));width:60px;height:44px;
+}
+body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="garden"] .game-main:has(.game-room[data-field="home"][data-portrait-controls="split"][data-portrait-packing="micro"])>.life-game-notice button{width:60px;min-width:60px;height:44px;min-height:44px}
+body[data-world="buncho"][data-scene-controls="closed"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"][data-portrait-controls="split"][data-portrait-packing="micro"]) .game-scene-controls-toggle{
+ top:auto!important;bottom:calc(56px + env(safe-area-inset-bottom,0px))!important;left:calc(8px + env(safe-area-inset-left,0px))!important;right:auto!important;width:44px;min-width:44px;height:48px;min-height:44px;padding:4px;
+}
+body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-controls="split"][data-portrait-packing="micro"]) .game-field-bar{
+ top:calc(4px + env(safe-area-inset-top,0px));right:calc(68px + env(safe-area-inset-right,0px));left:auto;width:auto;max-width:none;
+}
+body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-controls="split"][data-portrait-packing="micro"]) .game-bottom-dock[data-home-dock="true"]>button::before{display:block;height:clamp(0px,calc(38px - 1.2rem),22px);flex-basis:clamp(0px,calc(38px - 1.2rem),22px)}
+body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-controls="split"][data-portrait-packing="micro"]) .game-bottom-dock[data-home-dock="true"]>button::after{display:none}
+body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-controls="split"][data-portrait-packing="micro"]) .game-bottom-dock[data-home-dock="true"]>button>span{font-size:clamp(12px,.75rem,15px);line-height:1.3;white-space:normal;overflow-wrap:anywhere;min-height:0;text-align:center}
+body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-controls="split"][data-portrait-packing="micro"]) .game-bottom-dock[data-home-dock="true"]>#game-nav-open[data-drop-overflow]::before{display:block;height:12px;flex-basis:12px;font-size:11px;line-height:1;min-height:0}
+body[data-world="buncho"][data-scene-controls="closed"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"][data-portrait-controls="split"][data-portrait-packing="micro"]) .game-world-title{max-width:28%;top:calc(4px + env(safe-area-inset-top,0px))}

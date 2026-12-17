@@ -1236,23 +1236,35 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // boundary. Tall screens may keep the spacious header and caption.
     const railPacking=regularPortrait&&((camera.width<=400&&crowdedPortrait)||(camera.width<=600&&nestPacking));
     const shortRail=railPacking&&camera.height<=740;
-    const portraitPacking=railPacking?(shortRail?'rail-short':'rail'):nestPacking?'nest':'normal';
+    // The legacy maximum can cover the occupied nest on the short split
+    // screen. Keep the split header, but give all birds three clear rows
+    // and put the rest of the controls below the floor.
+    const microPacking=portraitControls==='split'&&matureCount>12;
+    const portraitPacking=microPacking?'micro':railPacking?(shortRail?'rail-short':'rail'):nestPacking?'nest':'normal';
     if(portraitPacking!=='normal')for(const [kind,map] of [['wide',positions],['tall',mobilePositions]]){
       const g=roomGeometry(kind,!!scene),perched=actors.filter(a=>map.get(a.id)?.interactive);
-      const guests=perched.filter(a=>cageGuests.includes(a)),residents=perched.filter(a=>!cageGuests.includes(a)),sorted=[...guests,...residents];
-      const first=sorted.length<=12?4:5,second=sorted.length<=12?Math.min(4,sorted.length-first):hasNestlings?4:5;
+      const guests=perched.filter(a=>cageGuests.includes(a)),residents=perched.filter(a=>!cageGuests.includes(a));
+      // The widest row receives long species names first. This is purely
+      // visual; no saved ID, roster, random sequence or guest order changes.
+      if(microPacking)guests.sort((a,b)=>b.entry.name.length-a.entry.name.length);
+      const sorted=[...guests,...residents];
+      const first=microPacking?4:sorted.length<=12?4:5,
+        second=microPacking?(hasNestlings?Math.max(4,sorted.length-first-6):Math.ceil((sorted.length-first)/2)):sorted.length<=12?Math.min(4,sorted.length-first):hasNestlings?4:5;
       const rows=[sorted.slice(0,first),sorted.slice(first,first+second),sorted.slice(first+second)];
       const feet=kind==='tall'?[.371,.552,.79]:[.379,.581,.79];
+      // The front of the floor mat stays visible above the two low rails.
+      // Lift the contact only within the existing floor, not the nest.
+      if(microPacking)feet[2]=Math.min(feet[2],(g.height-136-g.top)/g.planeHeight);
       const nestLeft=Math.min(g.width,...[...map.values()].filter(p=>!p.interactive).map(p=>(p.x-p.width*.54)*g.planeWidth-g.left));
       rows.forEach((row,index)=>{
         if(!row.length)return;
-        const left=.025,right=index===1&&hasNestlings?Math.min(.74,(nestLeft-5)/g.width):.975;
+        const left=.025,right=index===1&&hasNestlings?Math.min(microPacking?.84:.74,(nestLeft-5)/g.width):.975;
         const cell=(right-left)*g.width/row.length;
         const separation=index>0?(feet[index]-feet[index-1])*g.planeHeight:0;
         const aboveHasGuests=index>0&&rows[index-1].some(a=>guests.includes(a));
         // The native family name honors text zoom (24px at a 32px
         // root). Reserve its line and padding before the next contact.
-        const verticalLimit=index===0&&shortRail?(g.top+feet[index]*g.planeHeight-154)*.9:index>0?(separation-(aboveHasGuests?52:32))*.85+4:68;
+        const verticalLimit=index===0&&microPacking?(g.top+feet[index]*g.planeHeight-100)*.85:index===0&&shortRail?(g.top+feet[index]*g.planeHeight-154)*.9:index>0?(separation-(aboveHasGuests?(microPacking?40:52):32))*.85+4:68;
         const size=Math.max(45,Math.min(68,cell-5,verticalLimit));
         row.forEach((actor,i)=>{
           const x=left+(right-left)*(i+.5)/row.length;
