@@ -1,0 +1,28 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {cpSync,mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';
+const root=fileURLToPath(new URL('../',import.meta.url));
+function isolate(t){
+ const dir=mkdtempSync(join(tmpdir(),'buncho-ledger-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ mkdirSync(join(dir,'docs'),{recursive:true});mkdirSync(join(dir,'tests/fixtures'),{recursive:true});
+ for(const file of ['src','docs/qa','tests/fixtures/mobile-care-scope.js','package.json'])cpSync(join(root,file),join(dir,file),{recursive:true});
+ const run=()=>spawnSync(process.execPath,['tests/fixtures/mobile-care-scope.js'],{cwd:dir,encoding:'utf8',timeout:30000});
+ const change=(path,rewrite)=>{const file=join(dir,path);writeFileSync(file,rewrite(readFileSync(file,'utf8')));};
+ return {run,change};
+}
+test('optimized protection chain still validates the genuine complete history',t=>{
+ const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
+});
+for(const [label,path,rewrite] of [
+ ['latest protected runtime bytes','src/game.js',text=>text+'\n// synthetic tamper\n'],
+ ['older protected runtime bytes','src/preservation-box.js',text=>text+'\n// synthetic tamper\n'],
+ ['reconstructed previous version','docs/qa/return-clearance-scope.json',text=>{const doc=JSON.parse(text);doc.jsEdits[0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
+ ['earlier ledger edge','docs/qa/talk-retry-scope.json',text=>{const doc=JSON.parse(text);doc.changedSource['src/preservation-box.js'].before='0'.repeat(64);return JSON.stringify(doc);}]
+])test('optimized protection chain rejects '+label,t=>{
+ const f=isolate(t);f.change(path,rewrite);const r=f.run();
+ assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/AssertionError/);
+});

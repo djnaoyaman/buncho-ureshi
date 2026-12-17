@@ -1,27 +1,5 @@
 {
-  "base": "7ef39a43a938cb5ebaf900ebaefb8535c9f2b9e5",
-  "tests": [
-    "tests/browser/home-tight-family.spec.js",
-    "tests/browser/home-visits.spec.js",
-    "tests/browser/nestling-visibility.spec.js",
-    "tests/browser/home-ultrashort-controls.spec.js",
-    "tests/browser/home-compact-layout.spec.js",
-    "tests/browser/home-upper-perch-controls.spec.js",
-    "tests/browser/home-camera.spec.js",
-    "tests/browser/drop-access.spec.js",
-    "tests/browser/home-identity-labels.spec.js",
-    "tests/browser/home-cleaning-layout.spec.js",
-    "tests/browser/first-care-guide.spec.js",
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/life-menu-icons.spec.js",
-    "tests/browser/household-income.spec.js",
-    "tests/browser/life-care.spec.js",
-    "tests/browser/life-menu-memory-first.spec.js",
-    "tests/browser/home-autonomy.spec.js",
-    "tests/browser/return-family.spec.js",
-    "tests/browser/compact-room-controls.spec.js",
-    "tests/browser/save-protection.spec.js",
-    "tests/browser/diary-deferred.spec.js"
-  ],
-  "reason": "直前main 7ef39a4の35分留守の合成監査で320×568の通常文字・1羽は操作中文鳥0/1・操作10/11、32pxでは操作7/11・閉状態の手紙操作3件の中央tap不可、4家族+2客32pxで開1/6・操作8/13。手紙が安全帯に収まる時だけ全文、入らない時おてがみ/とじる44pxへ縮退、最大混雑だけ手紙入口をロゴ位置か既存メニューへ。明示して読むと全文・留守記録・招待・閉じるの操作をスクロール外に保持。実際のしぐさ経路も手紙を避ける。既存17specにreturn-family（既存5+新10、実tap・文字32px・模擬safe area・全家族/巣/移動・回転・再読・保存全体一致と正規の招待/明示ackのみ）、compact-room-controls、save-protection、diary-deferredを加え、既存の検査は変更せず維持。表示のみ、家族/保存/生命/時刻/乱数/経済/日記/記念品/画像の変更なし。"
+  "base": "4f67bc1146a68cace2dca33af018f6d1f20d1890",
+  "tests": [],
+  "reason": "直前main 4f67bc1の全公式Chrome・WebKitと実配信の成功を確認後に限り採用。変更は読み取り専用の検査fixture内、同じ後続履歴検証の28か所の重複呼出しを1回にして同じassertと履歴・不一致時の失敗を維持。改変4ケースの拒否検査とHTTP失敗時の公開URLパス・ステータスだけの診断を追加。全Node・同一784配信ファイルの完全照合を維持する。ゲームの実行コード・画面・素材・保護ファイル・保存・エンジン・乱数等は無変更のためブラウザ再実行は不要。"
 }

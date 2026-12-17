@@ -23,7 +23,7 @@ async function inventory(root,prefix=''){
 }
 async function digest(file){const hash=createHash('sha256');for await(const chunk of createReadStream(file))hash.update(chunk);return hash.digest('hex');}
 /** Pure read-only comparison. No retry, redirect, upload or response-body logging. */
-export async function verifyPages({root,timeoutMs=30000,concurrency=4,fetchImpl=fetch}){
+export async function verifyPages({root,timeoutMs=30000,concurrency=4,fetchImpl=fetch,onHttpFailure=()=>{}}){
  const files=await inventory(root);if(!files.length)throw Error('empty_inventory');
  const counts={expected:files.length,matched:0,httpFailed:0,networkFailed:0,sizeMismatch:0,hashMismatch:0};let cursor=0;
  await Promise.all(Array.from({length:Math.min(concurrency,files.length)},async()=>{
@@ -32,7 +32,7 @@ export async function verifyPages({root,timeoutMs=30000,concurrency=4,fetchImpl=
    const url=publicFileURL(name);
    try{
     const response=await fetchImpl(url,{redirect:'error',signal:AbortSignal.timeout(timeoutMs),headers:{'Accept-Encoding':'identity','Cache-Control':'no-cache'}});
-    if(response.status!==200){counts.httpFailed++;await response.body?.cancel();continue;}
+    if(response.status!==200){counts.httpFailed++;onHttpFailure({pathname:url.pathname,status:response.status});await response.body?.cancel();continue;}
     const hash=createHash('sha256');let bytes=0;
     for await(const chunk of response.body){bytes+=chunk.length;if(bytes>size)break;hash.update(chunk);}
     if(bytes!==size){counts.sizeMismatch++;continue;}
@@ -45,7 +45,7 @@ export async function verifyPages({root,timeoutMs=30000,concurrency=4,fetchImpl=
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  let result;
- try{result=await verifyPages({root:resolve('dist')});}
+ try{result=await verifyPages({root:resolve('dist'),onHttpFailure:failure=>console.warn('Pages HTTP failure: '+JSON.stringify(failure))});}
  catch{result={passed:false,inventoryFailed:1};}
  const line=JSON.stringify(result);console.log(line);
  if(process.env.GITHUB_STEP_SUMMARY)await appendFile(process.env.GITHUB_STEP_SUMMARY,'Pages byte verification: `'+line+'`\n');

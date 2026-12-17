@@ -41,3 +41,20 @@ test('public target cannot escape the fixed deployment path',()=>{
   const u=publicFileURL(name);assert.equal(u.origin,'https://djnaoyaman.github.io');assert.ok(u.pathname.startsWith('/buncho-ureshi/'));assert.equal(u.search,'');assert.equal(u.hash,'');
  }
 });
+
+test('HTTP diagnostic identifies only encoded public path and status, with no second request or response body',async t=>{
+ const files={'index.html':'ok','音 源/庭.wav':'ok','cache?#.js':'ok'};
+ const requested=[],failures=[];
+ const f=await fixture(t,(q,s)=>{
+  const name=decodeURIComponent(q.url.slice(6));requested.push(name);
+  if(name==='index.html')s.end('ok');
+  else {s.writeHead(name.endsWith('.wav')?404:503);s.end('unrelated response body');}
+ },files);
+ const result=await verifyPages({...f,onHttpFailure:failure=>failures.push(failure)});
+ assert.deepEqual(result,{expected:3,matched:1,httpFailed:2,networkFailed:0,sizeMismatch:0,hashMismatch:0,passed:false});
+ assert.deepEqual(requested.sort(),Object.keys(files).sort());
+ assert.deepEqual(failures.sort((a,b)=>a.status-b.status),[
+  {pathname:'/buncho-ureshi/%E9%9F%B3%20%E6%BA%90/%E5%BA%AD.wav',status:404},
+  {pathname:'/buncho-ureshi/cache%3F%23.js',status:503}
+ ]);
+});

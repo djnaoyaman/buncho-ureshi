@@ -67,8 +67,9 @@ function afterMicroPortrait(file,prior){
  const edge=microPortrait.changedSource[file];
  if(!edge)return afterReturnClearance(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterReturnClearance(file,edge.after),file);
- return afterReturnClearance(file,edge.after);
+ const final=afterReturnClearance(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const packedPortrait=JSON.parse(read('docs/qa/packed-portrait-scope.json'));
 assert.equal(packedPortrait.baseCommit,'c3b3894378fcb8e8f831de130f98c346f65a5646');
@@ -89,8 +90,9 @@ function afterPackedPortrait(file,prior){
  const edge=packedPortrait.changedSource[file];
  if(!edge)return afterMicroPortrait(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterMicroPortrait(file,edge.after),file);
- return afterMicroPortrait(file,edge.after);
+ const final=afterMicroPortrait(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const denseRepair=JSON.parse(read('docs/qa/dense-portrait-repair-scope.json'));
 assert.equal(denseRepair.baseCommit,'7a8d0c9d40b6713f34999faf7e955b83c54c98ed');
@@ -111,8 +113,9 @@ function afterDenseRepair(file,prior){
  const edge=denseRepair.changedSource[file];
  if(!edge)return afterPackedPortrait(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterPackedPortrait(file,edge.after),file);
- return afterPackedPortrait(file,edge.after);
+ const final=afterPackedPortrait(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const densePortrait=JSON.parse(read('docs/qa/dense-portrait-scope.json'));
 assert.equal(densePortrait.baseCommit,'97e07591cfa6fdff5583d191bff7ac818e58398d');
@@ -133,8 +136,9 @@ function afterDensePortrait(file,prior){
  const edge=densePortrait.changedSource[file];
  if(!edge)return afterDenseRepair(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterDenseRepair(file,edge.after),file);
- return afterDenseRepair(file,edge.after);
+ const final=afterDenseRepair(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const midPortrait=JSON.parse(read('docs/qa/mid-portrait-scope.json'));
 assert.equal(midPortrait.baseCommit,'b5d39526873155c8a9ff80c5a5058511835921a5');
@@ -155,8 +159,9 @@ function afterMidPortrait(file,prior){
  const edge=midPortrait.changedSource[file];
  if(!edge)return afterDensePortrait(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterDensePortrait(file,edge.after),file);
- return afterDensePortrait(file,edge.after);
+ const final=afterDensePortrait(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const healthHome=JSON.parse(read('docs/qa/health-home-scope.json'));
 assert.equal(healthHome.baseCommit,'13957ca31b03135fdcb1240390d65f870619a41e');
@@ -177,8 +182,9 @@ function afterHealthHome(file,prior){
  const edge=healthHome.changedSource[file];
  if(!edge)return afterMidPortrait(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterMidPortrait(file,edge.after),file);
- return afterMidPortrait(file,edge.after);
+ const final=afterMidPortrait(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const tightFamily=JSON.parse(read('docs/qa/tight-family-scope.json'));
 assert.equal(tightFamily.baseCommit,'5252931b1b7c78f23b95cc360823f4bf3155491a');
@@ -199,8 +205,9 @@ function afterTightFamily(file,prior){
  const edge=tightFamily.changedSource[file];
  if(!edge)return afterHealthHome(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterHealthHome(file,edge.after),file);
- return afterHealthHome(file,edge.after);
+ const final=afterHealthHome(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const shortHome=JSON.parse(read('docs/qa/short-home-scope.json'));
 assert.equal(shortHome.baseCommit,'c8d5b359edb61e10d59bd066bef820b04667bbe8');
@@ -214,8 +221,9 @@ function afterShortHome(file,prior){
  const edge=shortHome.changedSource[file];
  if(!edge)return afterTightFamily(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterTightFamily(file,edge.after),file);
- return afterTightFamily(file,edge.after);
+ const final=afterTightFamily(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const dropRouting=JSON.parse(read('docs/qa/drop-routing-scope.json'));
 assert.equal(dropRouting.baseCommit,'7e9e27d38939582d1bb52d2eb1e3881b9dab47d9');
@@ -229,8 +237,9 @@ function afterDropRouting(file,prior){
  const edge=dropRouting.changedSource[file];
  if(!edge)return afterShortHome(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterShortHome(file,edge.after),file);
- return afterShortHome(file,edge.after);
+ const final=afterShortHome(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const profileReadable=JSON.parse(read('docs/qa/profile-readable-scope.json'));
 assert.equal(profileReadable.baseCommit,'52339f5eee3d29532502a088235823bf31069991');
@@ -244,8 +253,9 @@ function afterProfileReadable(file,prior){
  const edge=profileReadable.changedSource[file];
  if(!edge)return afterDropRouting(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterDropRouting(file,edge.after),file);
- return afterDropRouting(file,edge.after);
+ const final=afterDropRouting(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const familyReadable=JSON.parse(read('docs/qa/family-readable-scope.json'));
 assert.equal(familyReadable.baseCommit,'5a6f4944f3cb1a9a5ad404c086fc45810e33b928');
@@ -259,8 +269,9 @@ function afterFamilyReadable(file,prior){
  const edge=familyReadable.changedSource[file];
  if(!edge)return afterProfileReadable(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterProfileReadable(file,edge.after),file);
- return afterProfileReadable(file,edge.after);
+ const final=afterProfileReadable(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const homeGoodbyePoll=JSON.parse(read('docs/qa/home-goodbye-poll-scope.json'));
 assert.equal(homeGoodbyePoll.baseCommit,'b1bcf1129d3302250d18f4f183258edba054a049');
@@ -274,8 +285,9 @@ function afterHomeGoodbyePoll(file,prior){
  const edge=homeGoodbyePoll.changedSource[file];
  if(!edge)return afterFamilyReadable(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterFamilyReadable(file,edge.after),file);
- return afterFamilyReadable(file,edge.after);
+ const final=afterFamilyReadable(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const homeUpperPerch=JSON.parse(read('docs/qa/home-upper-perch-controls-scope.json'));
 assert.equal(homeUpperPerch.baseCommit,'54f793b0bc8d64c33f01f60fbf130dcb72fb5ddf');
@@ -289,8 +301,9 @@ function afterHomeUpperPerch(file,prior){
  const edge=homeUpperPerch.changedSource[file];
  if(!edge)return afterHomeGoodbyePoll(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterHomeGoodbyePoll(file,edge.after),file);
- return afterHomeGoodbyePoll(file,edge.after);
+ const final=afterHomeGoodbyePoll(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const lifeMenuFirst=JSON.parse(read('docs/qa/life-menu-memory-first-scope.json'));
 assert.equal(lifeMenuFirst.baseCommit,'61e21975360d5f328604711a198b38d63128eb9f');
@@ -304,8 +317,9 @@ function afterLifeMenuFirst(file,prior){
  const edge=lifeMenuFirst.changedSource[file];
  if(!edge)return afterHomeUpperPerch(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterHomeUpperPerch(file,edge.after),file);
- return afterHomeUpperPerch(file,edge.after);
+ const final=afterHomeUpperPerch(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const studioFirstWork=JSON.parse(read('docs/qa/studio-first-work-scope.json'));
 assert.equal(studioFirstWork.baseCommit,'877d564362e64b0ab5cba1aba671fd3cf7d11175');
@@ -319,8 +333,9 @@ function afterStudioFirstWork(file,prior){
  const edge=studioFirstWork.changedSource[file];
  if(!edge)return afterLifeMenuFirst(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterLifeMenuFirst(file,edge.after),file);
- return afterLifeMenuFirst(file,edge.after);
+ const final=afterLifeMenuFirst(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const gardenDock=JSON.parse(read('docs/qa/garden-dock-readable-scope.json'));
 assert.equal(gardenDock.baseCommit,'d5252f610ae8505d61f647aa6a416361c11b8111');
@@ -334,8 +349,9 @@ function afterGardenDock(file,prior){
  const edge=gardenDock.changedSource[file];
  if(!edge)return afterStudioFirstWork(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterStudioFirstWork(file,edge.after),file);
- return afterStudioFirstWork(file,edge.after);
+ const final=afterStudioFirstWork(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const observationClue=JSON.parse(read('docs/qa/garden-observation-clue-scope.json'));
 assert.equal(observationClue.baseCommit,'c2d99e517bc684b5132026cc4ffd9df6bcf347e7');
@@ -349,8 +365,9 @@ function afterObservationClue(file,prior){
  const edge=observationClue.changedSource[file];
  if(!edge)return afterGardenDock(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterGardenDock(file,edge.after),file);
- return afterGardenDock(file,edge.after);
+ const final=afterGardenDock(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const homeNames=JSON.parse(read('docs/qa/home-identity-labels-scope.json'));
 assert.equal(homeNames.baseCommit,'89678011c4ef7391a9ce32649e52aa1cd22f47f1');
@@ -364,8 +381,9 @@ function afterHomeNames(file,prior){
  const edge=homeNames.changedSource[file];
  if(!edge)return afterObservationClue(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterObservationClue(file,edge.after),file);
- return afterObservationClue(file,edge.after);
+ const final=afterObservationClue(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const solitaryIdle=JSON.parse(read('docs/qa/home-idle-solitary-scope.json'));
 assert.equal(solitaryIdle.baseCommit,'cb8eeb7feb5322f0c03f65b84be755257757042e');
@@ -379,8 +397,9 @@ function afterSolitaryIdle(file,prior){
  const edge=solitaryIdle.changedSource[file];
  if(!edge)return afterHomeNames(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterHomeNames(file,edge.after),file);
- return afterHomeNames(file,edge.after);
+ const final=afterHomeNames(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const personalityIdle=JSON.parse(read('docs/qa/home-idle-personality-scope.json'));
 assert.equal(personalityIdle.baseCommit,'f74d91aa65e2acfa142eef4cd6a0f4d1434e4cd7');
@@ -394,8 +413,9 @@ function afterPersonalityIdle(file,prior){
  const edge=personalityIdle.changedSource[file];
  if(!edge)return afterSolitaryIdle(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterSolitaryIdle(file,edge.after),file);
- return afterSolitaryIdle(file,edge.after);
+ const final=afterSolitaryIdle(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const diaryAccess=JSON.parse(read('docs/qa/diary-access-scope.json'));
 assert.equal(diaryAccess.baseCommit,'d54549890c014af9b6fa9ca916c005542c88fa32');
@@ -409,8 +429,9 @@ function afterDiaryAccess(file,prior){
  const edge=diaryAccess.changedSource[file];
  if(!edge)return afterPersonalityIdle(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterPersonalityIdle(file,edge.after),file);
- return afterPersonalityIdle(file,edge.after);
+ const final=afterPersonalityIdle(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const compactSibling=JSON.parse(read('docs/qa/compact-room-sibling-scope.json'));
 assert.equal(compactSibling.baseCommit,'4bc9f000867879e7e5838cbd4283b53bf959447e');
@@ -424,8 +445,9 @@ function afterCompactSibling(file,prior){
  const edge=compactSibling.changedSource[file];
  if(!edge)return afterDiaryAccess(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterDiaryAccess(file,edge.after),file);
- return afterDiaryAccess(file,edge.after);
+ const final=afterDiaryAccess(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const navigationReading=JSON.parse(read('docs/qa/home-navigation-reading-scope.json'));
 assert.equal(navigationReading.baseCommit,'c6f44b2d1b74fda202ca4b8c6dc50dbe8d63981f');
@@ -439,8 +461,9 @@ function afterNavigationReading(file,prior){
  const edge=navigationReading.changedSource[file];
  if(!edge)return afterCompactSibling(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterCompactSibling(file,edge.after),file);
- return afterCompactSibling(file,edge.after);
+ const final=afterCompactSibling(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const diaryDeferred=JSON.parse(read('docs/qa/diary-deferred-scope.json'));
 assert.equal(diaryDeferred.baseCommit,'69f35c35382c6d9e1eb2f9bd76c9f16cdab1b416');
@@ -454,8 +477,9 @@ function afterDiaryDeferred(file,prior){
  const edge=diaryDeferred.changedSource[file];
  if(!edge)return afterNavigationReading(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterNavigationReading(file,edge.after),file);
- return afterNavigationReading(file,edge.after);
+ const final=afterNavigationReading(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const guidePlacement=JSON.parse(read('docs/qa/first-care-placement-scope.json'));
 assert.equal(guidePlacement.baseCommit,'6647621c70e7f01d0ee9bbede5bc8de260c4dd19');
@@ -469,8 +493,9 @@ function afterGuidePlacement(file,prior){
  const edge=guidePlacement.changedSource[file];
  if(!edge)return afterDiaryDeferred(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterDiaryDeferred(file,edge.after),file);
- return afterDiaryDeferred(file,edge.after);
+ const final=afterDiaryDeferred(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const gathering=JSON.parse(read('docs/qa/garden-gathering-touch-scope.json'));
 assert.equal(gathering.baseCommit,'01cdba3acb248606144fe10529dfccd6bfddca8a');
@@ -484,8 +509,9 @@ function afterGathering(file,prior){
  const edge=gathering.changedSource[file];
  if(!edge)return afterGuidePlacement(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterGuidePlacement(file,edge.after),file);
- return afterGuidePlacement(file,edge.after);
+ const final=afterGuidePlacement(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 for(const [file,edge] of Object.entries(placement.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
@@ -496,16 +522,18 @@ function afterPlacement(file,prior){
  const edge=placement.changedSource[file];
  if(!edge)return afterGathering(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),afterGathering(file,edge.after),file);
- return afterGathering(file,edge.after);
+ const final=afterGathering(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 function afterTitleWebp(file,prior){
  const edge=titleWebp.changedSource[file];
  if(!edge)return afterPlacement(file,prior);
  assert.equal(edge.before,prior,file);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),afterPlacement(file,edge.after),file);
- return afterPlacement(file,edge.after);
+ const final=afterPlacement(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 function afterStartup(file,prior){
  const edge=startup.changedSource[file];
