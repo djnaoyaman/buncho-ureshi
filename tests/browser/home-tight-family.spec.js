@@ -5,7 +5,7 @@ import {lifeStatus} from '../../src/life-care.js';
 const NOW=Date.UTC(2026,11,17,1,0),room='.game-main .game-room[data-field="home"]';
 test.use({hasTouch:true});
 async function record(page,w){return page.evaluate(value=>new Promise((resolve,reject)=>{const q=indexedDB.open('buncho-ureshi-garden-v1',1);q.onupgradeneeded=()=>q.result.createObjectStore('world');q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result,t=db.transaction('world',value?'readwrite':'readonly'),s=t.objectStore('world'),r=value?s.put(value,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(r.result)};t.onerror=t.onabort=()=>reject(t.error)};}),w);}
-function fixture(young,guests,longNames=false,notice,adults=2){
+function fixture(young,guests,longNames=false,notice,adults=2,largeWallet=false){
  const w=createWorld(NOW,708),self=w.birds[0];renameBird(w,self.id,'ながいなまえのことりさん');
  const other=createBird(w,{home:'resident',stage:'adult',sex:self.sex==='female'?'male':'female',name:self.name});
  for(let i=2;i<adults;i++)createBird(w,{home:'resident',stage:'adult',name:'ことり'+(i+1)});
@@ -14,10 +14,11 @@ function fixture(young,guests,longNames=false,notice,adults=2){
  w.tick=2;w.paused=true;w.settings.motion=false;w.settings.careSound=false;
  if(notice==='health'||notice==='both')lifeStatus(w,self.id).condition={kind:'injury',sinceAt:NOW,deadlineAt:NOW+86400000};
  if(notice==='memorial'||notice==='both'){const departed=createBird(w,{home:'departed'});lifeStatus(w,departed).death={cause:'illness',at:NOW,tick:w.tick};}
+ if(largeWallet){w.decor.points=999999999;w.decor.lifetimePoints=999999999;w.economy.gold=999999999;w.economy.lifetimeGold=999999999;}
  return validateWorld(w);
 }
-async function setup(page,width,height,young,guests,font=16,longNames=false,notice,adults=2){
- const w=fixture(young,guests,longNames,notice,adults);
+async function setup(page,width,height,young,guests,font=16,longNames=false,notice,adults=2,largeWallet=false){
+ const w=fixture(young,guests,longNames,notice,adults,largeWallet);
  await page.setViewportSize({width,height});await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(now=>{Date.now=()=>now;localStorage.setItem('buncho.analytics.disabled','1');localStorage.setItem('buncho.music.v1','{"enabled":false}');localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');},NOW);
  await page.goto('');await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
@@ -29,7 +30,7 @@ async function controls(page,open){
  const toggle=page.locator('.game-scene-controls-toggle');if((await toggle.getAttribute('aria-expanded')==='true')!==open)await toggle.tap();
  await expect(toggle).toHaveAttribute('aria-expanded',String(open));
 }
-async function geometry(page,w,{tight,selected=w.birds[0].id,open=true,notice=false,floor=false}={}){
+async function geometry(page,w,{tight,selected=w.birds[0].id,open=true,notice=false,floor=false,dense=false}={}){
  const young=w.birds.filter(b=>['egg','chick'].includes(b.stage)),foreign=w.encounters.cageVisitors.map(v=>v.id);
  await expect(page.locator(room)).toHaveAttribute('data-tight-family',String(tight));
  const selectedBird=w.birds.find(b=>b.id===selected);
@@ -37,7 +38,7 @@ async function geometry(page,w,{tight,selected=w.birds[0].id,open=true,notice=fa
  const compact=await page.locator(room).getAttribute('data-compact')==='true';
  const active=compact?(['egg','chick'].includes(selectedBird.stage)?[]:[selected]):adultIDs;
  const expected=[...active,...foreign].sort();
- await expect.poll(async()=>page.evaluate(async({expected,youngIDs,open,guestNames,checkGuestNames,notice,tight,floor})=>{
+ await expect.poll(async()=>page.evaluate(async({expected,youngIDs,open,guestNames,checkGuestNames,notice,tight,floor,dense})=>{
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   const qs=s=>[...document.querySelectorAll(s)],visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'};
   const bounds=b=>b.x>=-1&&b.y>=-1&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1;
@@ -46,17 +47,17 @@ async function geometry(page,w,{tight,selected=w.birds[0].id,open=true,notice=fa
   const failures=[];
   if(JSON.stringify(adults.map(e=>e.dataset.birdId||e.dataset.cageGuest).sort())!==JSON.stringify(expected))failures.push('actor IDs');
   for(const e of adults){const r=e.getBoundingClientRect(),id=e.dataset.birdId||e.dataset.cageGuest;if(r.width<44||r.height<44||!bounds(r)||miss(e,[[0,0],[18,0],[-18,0],[0,18],[0,-18]]))failures.push('actor '+id);}
-  if(checkGuestNames&&document.querySelector('.game-room[data-tight-family="true"][data-many-guests="true"]')&&innerWidth<480){
+  if(dense||(checkGuestNames&&document.querySelector('.game-room[data-tight-family="true"][data-many-guests="true"]')&&innerWidth<480)){
    for(const e of adults.filter(e=>e.dataset.cageGuest)){
     const label=e.querySelector(':scope>span:not(.game-home-role,.finch-media)');
     if(!label||!visible(label)||label.textContent!==guestNames[e.dataset.cageGuest]||label.scrollWidth>label.clientWidth+1||label.scrollHeight>label.clientHeight+1||!bounds(label.getBoundingClientRect()))failures.push('guest label '+e.dataset.cageGuest);
    }
   }
-  if(checkGuestNames&&innerWidth<480&&document.querySelector('.game-room[data-tight-family="true"][data-many-guests="true"]')){
+  if(dense||(checkGuestNames&&innerWidth<480&&document.querySelector('.game-room[data-tight-family="true"][data-many-guests="true"]'))){
    const boxes=adults.map(e=>{const rs=[e,...e.querySelectorAll(':scope>span')].filter(visible).map(n=>n.getBoundingClientRect());return {id:e.dataset.birdId||e.dataset.cageGuest,left:Math.min(...rs.map(r=>r.left)),right:Math.max(...rs.map(r=>r.right)),top:Math.min(...rs.map(r=>r.top)),bottom:Math.max(...rs.map(r=>r.bottom))};});
    for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
     const a=boxes[i],b=boxes[j],area=Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
-    if(area>1)failures.push('overlapping actors and labels '+a.id+'/'+b.id);
+    if(area>1)failures.push('overlapping actors and labels '+a.id+'/'+b.id+' '+JSON.stringify([a,b]));
    }
   }
   const y=qs('.game-room[data-field="home"] .game-nestling').filter(visible);
@@ -81,9 +82,19 @@ async function geometry(page,w,{tight,selected=w.birds[0].id,open=true,notice=fa
    }
   }
   for(const e of buttons){const r=e.getBoundingClientRect();if(r.width<44||r.height<44||!bounds(r)||miss(e,[[0,0]]))failures.push('control '+(e.id||e.dataset.gamePanel||e.dataset.gameCare||e.dataset.birdStep||e.textContent));}
+  if(dense){
+   const overlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+   for(const e of adults)for(const label of [e,...e.querySelectorAll(':scope>span:not(.finch-media)')].filter(visible)){
+    const r=label.getBoundingClientRect();
+    if(!bounds(r)||buttons.some(b=>overlap(r,b.getBoundingClientRect())>1))failures.push('actor/control overlap '+(e.dataset.birdId||e.dataset.cageGuest));
+   }
+   for(const e of buttons)if(miss(e,[[0,0],[16,0],[-16,0],[0,16],[0,-16]]))failures.push('control edge '+(e.id||e.textContent));
+   const wallet=document.querySelector('.game-field-bar .game-wallet');
+   if(open&&(!wallet||!bounds(wallet.getBoundingClientRect())||wallet.scrollWidth>wallet.clientWidth+1||buttons.some(b=>overlap(wallet.getBoundingClientRect(),b.getBoundingClientRect())>1)))failures.push('wallet layout '+JSON.stringify({rect:wallet?.getBoundingClientRect().toJSON(),scroll:wallet?.scrollWidth,client:wallet?.clientWidth,overlap:buttons.filter(b=>wallet&&overlap(wallet.getBoundingClientRect(),b.getBoundingClientRect())>1).map(b=>b.className||b.id||b.textContent)}));
+  }
   if(document.documentElement.scrollWidth>innerWidth+1)failures.push('horizontal overflow');
   return failures;
- },{expected,youngIDs:young.map(b=>b.id),open,notice,tight,floor,checkGuestNames:tight,guestNames:Object.fromEntries(encounterSystem.catalog.map(e=>[e.id,e.name]))}),{timeout:5000,message:'All exposed actors and every existing control have a real, independent touch target; all nestlings stay visible'}).toEqual([]);
+ },{expected,youngIDs:young.map(b=>b.id),open,notice,tight,floor,dense,checkGuestNames:tight,guestNames:Object.fromEntries(encounterSystem.catalog.map(e=>[e.id,e.name]))}),{timeout:5000,message:'All exposed actors and every existing control have a real, independent touch target; all nestlings stay visible'}).toEqual([]);
 }
 async function choose(page,id){
  const face=page.locator('.game-scene-toolbar .game-bird-carousel-face');
@@ -167,4 +178,33 @@ for(const [width,height,kind] of [[320,550,'both'],[390,501,'memorial']])test(`s
  await page.locator('.life-game-notice button').tap();await expect(page.locator(kind==='both'?'.life-care-panel .life-bird-card.is-unwell':'.life-memorial-panel .life-grave')).toHaveCount(1);
  await page.locator('[data-game-close-panel]').tap();await controls(page,true);await geometry(page,w,{tight:false,notice:true});
  await info.attach('split-portrait',{body:await page.screenshot(),contentType:'image/png'});expect(await record(page)).toEqual(w);
+});
+
+
+// In a broad short portrait, do not trade away any individual to fit the
+// movement and care controls. Test the legacy ten-resident/six-guest maximum.
+for(const [width,height,adults,young,guests,kind,font] of [
+ [401,501,10,0,6,'both',16],[430,501,7,3,6,'memorial',32],
+ [430,568,10,0,0,null,16],[480,501,10,0,0,null,16],
+ [480,600,7,3,6,'health',16],[600,601,10,0,6,'health',16],
+ [600,650,10,0,0,null,16],[600,700,10,0,6,null,32],
+])test(`crowded short portrait keeps each bird and two low control rows ${width}×${height} ${adults}+${young}+${guests}`,async({page},info)=>{
+ const w=await setup(page,width,height,young,guests,font,true,kind,adults,width===401),notice=!!kind;
+ const check=async(open)=>{await controls(page,open);await expect(page.locator(room)).toHaveAttribute('data-portrait-controls','dense');await geometry(page,w,{tight:false,open,notice,dense:true});};
+ await check(false);
+ const boxes=()=>page.locator(room+' .game-room-bird').evaluateAll(ns=>ns.map(e=>e.getBoundingClientRect().toJSON()));
+ const watching=await boxes();await check(true);expect(await boxes()).toEqual(watching);
+ await expect(page.locator("[data-decor-points]")).toHaveAttribute("data-full-amount",String(w.decor.points));await expect(page.locator("[data-gold-balance]")).toHaveAttribute("data-full-amount",String(w.economy.gold));
+ for(const bird of w.birds.filter(b=>b.home==='resident'&&b.stage==='adult')){
+  const target=page.locator(room+` [data-game-scene-select][data-bird-id="${bird.id}"]`);
+  await expect(target).toHaveAccessibleName(new RegExp(bird.name));
+  await target.tap();await expect(page.locator('.game-care-pet-bird')).toHaveAttribute('data-care-bird-id',bird.id);
+  await expect(page.locator('#game-sheet-title')).toHaveText(bird.name);
+  await page.locator('#game-sheet-close').tap();await controls(page,true);
+ }
+ for(const v of w.encounters.cageVisitors)await visit(page,v.id);
+ if(notice){await page.locator('.life-game-notice button').tap();await expect(page.locator(kind==='memorial'?'.life-memorial-panel .life-grave':'.life-care-panel .life-bird-card.is-unwell')).toHaveCount(1);await page.locator('[data-game-close-panel]').tap();}
+ await check(true);
+ if(font===32){await page.setViewportSize({width:390,height:844});await expect(page.locator(room)).toHaveAttribute('data-portrait-controls','normal');await page.setViewportSize({width,height});await check(true);}
+ await info.attach('dense-portrait',{body:await page.screenshot(),contentType:'image/png'});expect(await record(page)).toEqual(w);
 });

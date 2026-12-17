@@ -51,16 +51,18 @@ for(const [width,height,root,count] of [[320,568,16,2],[320,568,16,6],[320,568,1
  // The header stays out of the way when the child chooses to watch the room.
  await toggle.tap();await expect(toggle).toHaveAttribute('aria-expanded','false');expect(await birdBoxes(page)).toEqual(rest);
 });
-for(const height of [568,501])test(`dirty home stays tappable, cleaning retains exact committed receipt and rotation keeps family 320×${height}`,async({page})=>{
+for(const [width,height,count] of [[320,568,6],[320,501,6],[430,501,10]])test(`dirty home stays tappable, cleaning retains exact committed receipt and rotation keeps family ${width}×${height}`,async({page})=>{
  // Compare each real commit separately: the periodic observation legitimately clears
  // dirty exposure after cleaning, even while story time is paused.
  await page.clock.install({time:NOW});
- const w=await setup(page,320,height,6,16,15),toggle=page.locator('.game-scene-controls-toggle');
+ const w=await setup(page,width,height,count,16,15),toggle=page.locator('.game-scene-controls-toggle');
  await page.clock.pauseAt(NOW+60000);
  const before=await record(page);
  await toggle.tap();
  const note=page.locator('.game-clean-guidance');
  await expect(note).toHaveText('ゆかが よごれているよ。');await expect(note).toBeVisible();
+ if(width>400){const boxes=await birdBoxes(page),r=await note.evaluate(e=>e.getBoundingClientRect().toJSON());expect(boxes.every(b=>!overlap(b.box,r))).toBe(true);}
+
  expect((await birdBoxes(page)).every(b=>b.hit)).toBe(true);
  await page.locator(room+` [data-bird-id="${w.birds[3].id}"]`).tap();await expect(page.locator('#game-sheet-title')).toContainText(w.birds[3].name);
  await page.locator('[data-game-close-bird]').tap();expect(await record(page)).toEqual(before);
@@ -69,9 +71,10 @@ for(const height of [568,501])test(`dirty home stays tappable, cleaning retains 
  await expect.poll(()=>record(page)).toEqual(expected);
  await expect(page.locator('.game-garden-care .game-care-feedback')).toBeVisible();
  if(height===501){for(const n of await page.locator('.game-garden-care :is(.game-care-feedback,[data-care-receipt])').all()){await expect(n).toBeInViewport();expect(await n.evaluate(e=>{const a=e.getBoundingClientRect();return [...document.querySelectorAll('.game-scene-toolbar button,.game-field-nav button,.game-bottom-dock button,.game-scene-controls-toggle,.game-main>.game-heading button')].every(b=>{const r=b.getBoundingClientRect();return Math.min(a.right,r.right)-Math.max(a.left,r.left)<=1||Math.min(a.bottom,r.bottom)-Math.max(a.top,r.top)<=1;})})).toBe(true);}}
+ if(width>400){const boxes=await birdBoxes(page);for(const n of await page.locator('.game-garden-care :is(.game-care-feedback,[data-care-receipt])').all()){const r=await n.evaluate(e=>e.getBoundingClientRect().toJSON());expect(boxes.every(b=>!overlap(b.box,r))).toBe(true);}}
  expect((await birdBoxes(page)).every(b=>b.hit)).toBe(true);
  await page.setViewportSize({width:667,height:375});await expect(page.locator(room+' button[data-game-scene-select]')).toHaveCount(1);
- await page.setViewportSize({width:320,height});await expect(page.locator(room+' button[data-game-scene-select]')).toHaveCount(6);
+ await page.setViewportSize({width,height});await expect(page.locator(room+' button[data-game-scene-select]')).toHaveCount(count);
  expect((await birdBoxes(page)).every(b=>b.hit)).toBe(true);expect(await record(page)).toEqual(expected);
  const observed=structuredClone(expected);advanceObservedWorld(observed,NOW);
  expect(observed.revision).toBe(expected.revision+1);expect(observed.lifecycle.birds.every(b=>b.dirtySinceAt===null)).toBe(true);

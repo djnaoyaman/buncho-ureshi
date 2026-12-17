@@ -1194,8 +1194,30 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // third adult row occupies it. On the narrow boundary split the rails.
     const shortPortrait=world.field.place==='home'&&!!globalThis.matchMedia?.('(min-width:320px) and (max-width:600px) and (min-height:501px) and (max-height:560px) and (orientation:portrait), (min-width:401px) and (max-width:600px) and (min-height:561px) and (max-height:850px) and (min-aspect-ratio:13/20) and (orientation:portrait)').matches;
     const crowdedPortrait=actors.filter(actor=>!['egg','chick'].includes(actor.stage)).length>8;
-    const portraitControls=shortPortrait?(!crowdedPortrait?'floor':globalThis.matchMedia?.('(max-width:400px) and (max-height:550px)').matches?'split':'normal'):'normal';
+    const portraitControls=shortPortrait?(!crowdedPortrait?'floor':globalThis.matchMedia?.('(max-width:400px) and (max-height:550px)').matches?'split':camera.width>400?'dense':'normal'):'normal';
     const positions=visibleFieldPositions(actors,'wide',world.field.place,!!scene),mobilePositions=visibleFieldPositions(actors,'tall',world.field.place,!!scene);
+    // In a broad short room, keep the existing three physical contacts and
+    // fit mature birds between the header, the occupied nest and two low rails.
+    // Legacy large families can bring six guests; distribute them over the
+    // same three contacts, with the longer species labels above the floor.
+    if(portraitControls==='dense'){
+      const g=roomGeometry('tall',!!scene),map=mobilePositions,perched=actors.filter(a=>map.get(a.id)?.interactive);
+      const guests=perched.filter(a=>cageGuests.includes(a)),residents=perched.filter(a=>!cageGuests.includes(a));
+      const sorted=[...guests,...residents],count=sorted.length;
+      const first=count<=12?4:Math.ceil(count/3),second=count<=12?4:Math.ceil((count-first)/2);
+      const rows=[sorted.slice(0,first),sorted.slice(first,first+second),sorted.slice(first+second)];
+      const feet=[.371,.552,.79];
+      rows.forEach((row,index)=>{
+        const left=index===2?.11:.10,right=index===2?.77:index===1?(hasNestlings?.72:.80):.90;
+        const cell=(right-left)*g.width/row.length;
+        const foot=g.top+feet[index]*g.planeHeight;
+        const size=Math.max(44,Math.min(62,cell-5,index===0?(foot-49)*.85:62));
+        row.forEach((actor,i)=>{
+          const x=count<=12?[[.20,.40,.60,.78],[.22,.39,.56,hasNestlings?.68:.73],[.21,.40,.59,.76]][index][i]:left+(right-left)*(i+.5)/row.length;
+          map.set(actor.id,{...map.get(actor.id),x:(g.left+x*g.width)/g.planeWidth,y:feet[index],width:size/g.planeWidth});
+        });
+      });
+    }
     // Short screens crop the upper perches. Keep the selected family bird and
     // its invited guests together on the existing lower, visible floor contacts.
     if(compactLayout?.matches&&cageGuests.length)for(const [kind,map] of [['wide',positions],['tall',mobilePositions]]){
