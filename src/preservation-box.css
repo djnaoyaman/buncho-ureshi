@@ -19,3 +19,12 @@
 .game-preservation .game-preservation-reset{border-top:1px solid #d6c9b4;padding-top:12px;margin-top:16px}
 .game-preservation .game-small{font-size:.9rem;color:#405445}
 @media(forced-colors:active){.game-preservation .game-preservation-card{border-color:CanvasText}.game-preservation :is(button,input):focus-visible{outline-color:Highlight}}
+/* Recovery is a separate, calm action; older version tools stay in one disclosure. */
+.game-preservation .game-preservation-restore{background:#eef1e5;padding:8px}
+.game-preservation .game-preservation-restore button{width:100%;min-height:48px;line-height:1.4}
+.game-preservation .game-preservation-legacy{border:1px solid #d6c9b4;border-radius:14px;padding:8px;margin-block:12px}
+.game-preservation .game-preservation-legacy summary{min-height:44px;padding:8px 4px;box-sizing:border-box;cursor:pointer;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.game-preservation .game-preservation-legacy summary:focus-visible{outline:3px solid #285e55;outline-offset:3px}
+.game-preservation .game-preservation-legacy-actions{display:grid;gap:8px;min-width:0}
+.game-preservation .game-preservation-legacy-actions button{width:100%;line-height:1.45}
+.game-preservation [data-preservation-legacy-status]:empty{margin:0}

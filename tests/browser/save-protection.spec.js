@@ -105,3 +105,52 @@ test.describe('file replacement and undo remain explicit at the shortened preser
   expect(await download(page)).toBe(serializeWorld(undone));
  });
 });
+
+
+test.describe('recovery is within a single panel scroll and old record tools stay separate',()=>{
+ test.use({hasTouch:true,reducedMotion:'reduce'});
+ for(const [width,height,font] of [[320,568,16],[320,568,32],[390,844,16],[390,844,32]])test(`restore at ${width}×${height}, ${font}px text`,async({page})=>{
+  const initial=await start(page,width,{height,font});
+  const undo=page.locator('[data-game-action=restore-before-import]'),panel=page.locator('.game-panel'),legacy=page.locator('[data-game-details=preservation-legacy]');
+  const geometry=await undo.evaluate(button=>{const r=button.getBoundingClientRect(),p=button.closest('.game-panel').getBoundingClientRect();return{remaining:Math.max(0,r.bottom-p.bottom),panelHeight:p.height,w:r.width,h:r.height};});
+  expect(geometry.remaining).toBeLessThanOrEqual(geometry.panelHeight);expect(geometry.w).toBeGreaterThanOrEqual(44);expect(geometry.h).toBeGreaterThanOrEqual(44);
+  await expect(legacy).not.toHaveAttribute('open','');await expect(legacy.locator('button').first()).toBeHidden();
+  await undo.scrollIntoViewIfNeeded();
+  const hits=await undo.evaluate(b=>{const r=b.getBoundingClientRect();return [[.5,.5],[.18,.25],[.82,.25],[.18,.75],[.82,.75]].map(([x,y])=>b.contains(document.elementFromPoint(r.x+x*r.width,r.y+y*r.height)));});
+  expect(hits).toEqual([true,true,true,true,true]);
+  let dialogs=0;page.on('dialog',d=>{dialogs++;void d.dismiss();});
+  const bounds=await undo.boundingBox();await page.touchscreen.tap(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+  await expect(page.locator('.game-overlay-message')).toContainText('まだ読み込み前の庭はありません');
+  expect(dialogs).toBe(0);exact(await record(page),initial);
+  await expect(page.locator('#game-reset-open')).toHaveCount(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ });
+ test('all seven legacy originals download exact bytes from their existing keys; no current save writes',async({page})=>{
+  const initial=await start(page,320,{height:568,font:32});
+  const disclosure=page.locator('[data-game-details=preservation-legacy]');
+  await disclosure.locator('summary').click();await expect(disclosure).toHaveAttribute('open','');
+  const actions=[
+   ['export-tour-migration',20,'buncho-before-garden-tour-v20.json'],
+   ['export-ending-migration',19,'buncho-before-ending-records-v19.json'],
+   ['export-care-migration',15,'buncho-before-care-rules.json'],
+   ['export-away-migration',14,'buncho-before-away-reports.json'],
+   ['export-growth-migration',13,'buncho-before-growth-update.json'],
+   ['export-household-migration',12,'buncho-before-household-gold.json'],
+   ['export-migration',11,'buncho-before-clock-update.json']
+  ];
+  const status=disclosure.locator('[data-preservation-legacy-status]');
+  for(const [action,version,filename] of actions){
+   const button=disclosure.locator('[data-game-action='+action+']');
+   await button.click();await expect(status).toContainText('この更新前の保存はありません');
+   expect(await status.evaluate((s,a)=>s.previousElementSibling?.dataset.gameAction===a,action)).toBe(true);
+   const saved=fixture(800+version);
+   await page.evaluate(({saved,version})=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onsuccess=()=>{const db=r.result,tx=db.transaction('world','readwrite');tx.objectStore('world').put(saved,'migration-backup-v'+version);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};r.onerror=()=>reject(r.error);}),{saved,version});
+   const pending=page.waitForEvent('download');await button.click();const file=await pending;
+   expect(file.suggestedFilename()).toBe(filename);const stream=await file.createReadStream(),parts=[];for await(const part of stream)parts.push(part);
+   expect(Buffer.concat(parts).toString()).toBe(JSON.stringify(saved));
+   await expect(status).toContainText('更新前の原本のダウンロードを始めました');
+   exact(await record(page),initial);
+  }
+  await disclosure.locator('summary').click();await expect(disclosure.locator('button').first()).toBeHidden();exact(await record(page),initial);
+ });
+});

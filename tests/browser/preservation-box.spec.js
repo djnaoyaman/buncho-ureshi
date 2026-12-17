@@ -25,7 +25,7 @@ for(const size of [{width:320,height:740},{width:390,height:844},{width:844,heig
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(await box.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
   for(const selector of ['.game-preservation figure','[data-game-action=export]','#game-preservation-warning','#game-import','#game-reset-open']){const e=page.locator(selector);await e.scrollIntoViewIfNeeded();await expect(e).toBeInViewport();const path=info.outputPath(selector.replace(/\W/g,'')+'.png');await page.screenshot({path});}
   await captureManagementScroll(page,info);
-  await page.locator('#game-import').focus();await expect(page.locator('#game-import')).toBeFocused();await page.keyboard.press('Tab');await expect(page.locator('#game-reset-open')).toBeFocused();
+  await page.locator('#game-import').focus();await expect(page.locator('#game-import')).toBeFocused();await page.keyboard.press('Tab');await expect(page.locator('[data-game-details=preservation-legacy]>summary')).toBeFocused();await page.keyboard.press('Tab');await expect(page.locator('#game-reset-open')).toBeFocused();
   await page.locator('#game-reset-open').click();await page.locator('[data-reset-kind=all]').click();await page.locator('[data-game-action=reset-confirm]').click();await expect(page.locator('.game-reset-dialog')).toContainText('最後の確認');await page.locator('[data-game-action=reset-cancel]').click();exact(await record(page),w);await evidence(info,'layout-reset-cancel-exact-save',w,await record(page));
  });
  test(`Save B native export and cancelled/invalid/valid import ${size.width}x${size.height}`,async({page},info)=>{

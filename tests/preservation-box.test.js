@@ -23,7 +23,9 @@ test('native controls keep one copy of every existing hook and exact labels',t=>
   assert.equal(d.querySelector('label[for=game-import]').textContent,'保存ファイルを読み込む（今の庭と入れ替え）');
   assert.equal(d.querySelector('#game-reset-open').dataset.gameAction,'reset-state');
   assert.equal(d.querySelector('#game-reset-open').textContent,'リセットするものを選ぶ');
-  assert.equal(d.querySelectorAll('button').length,2);
+  assert.equal(d.querySelectorAll('button').length,10);
+  const restore=d.querySelector('[data-game-action=restore-before-import]');assert.equal(restore.type,'button');assert.equal(restore.textContent,'ファイルを読み込む前の庭に戻す');
+  assert.equal(d.querySelectorAll('[data-game-action=restore-before-import]').length,1);
 });
 test('overwrite warning is before input, visible without another details toggle and described',t=>{
   const d=dom(t), warning=d.querySelector('#game-preservation-warning'),input=d.querySelector('#game-import');
@@ -49,9 +51,8 @@ test('all headings and descriptions resolve; no hidden or fake controls',t=>{
     for(const attr of ['aria-labelledby','aria-describedby'])for(const id of (n.getAttribute(attr)||'').split(' ').filter(Boolean))assert.ok(d.getElementById(id));
   }
   assert.equal(d.querySelector('script,iframe,[onclick],[onchange],[hidden],[role=button]'),null);
-  assert.equal(d.querySelectorAll('[role=status]').length,1,'one export result avoids a whole-screen refresh');
-  assert.equal(d.querySelector('[role=status]').hasAttribute('data-preservation-export-status'),true);
-  assert.equal(d.querySelector('[role=status]').textContent,'');
+  assert.equal(d.querySelectorAll('[role=status]').length,2,'one independent result per export group avoids a whole-screen refresh');
+  for(const selector of ['[data-preservation-export-status]','[data-preservation-legacy-status]']){const results=d.querySelectorAll(selector);assert.equal(results.length,1);assert.equal(results[0].getAttribute('role'),'status');assert.equal(results[0].textContent,'');}
   assert.equal(d.querySelector('[role=alert]'),null);
 });
 test('renderer cannot inject untrusted VM text or markup; arbitrary inputs are not used',()=>{
@@ -94,4 +95,14 @@ test('temporary play never promises durable or cross-device saving; recovery ins
   assert.match(text,/閉じる前にファイルに残してね/);
   assert.doesNotMatch(text,/この端末のこのブラウザに保存します/);
   for(const phrase of ['ほかの端末へは自動で同期しません','リセットやブラウザのデータ削除をせず','その後の変更は合流しません'])assert.ok(text.includes(phrase));
+});
+
+test('undo is before replacement, old downloads are behind one native disclosure, reset remains separate',t=>{
+ const d=dom(t),exp=d.querySelector('[data-game-action=export]'),restore=d.querySelector('[data-game-action=restore-before-import]'),legacy=d.querySelector('[data-game-details=preservation-legacy]'),reset=d.querySelector('#game-reset-open');
+ assert.ok(exp.compareDocumentPosition(restore)&4);assert.ok(restore.compareDocumentPosition(d.querySelector('#game-preservation-warning'))&4);assert.equal(restore.closest('details,[hidden]'),null);
+ assert.equal(legacy.tagName,'DETAILS');assert.equal(legacy.open,false);assert.equal(legacy.firstElementChild.tagName,'SUMMARY');
+ const actions=['export-tour-migration','export-ending-migration','export-care-migration','export-away-migration','export-growth-migration','export-household-migration','export-migration'];
+ assert.deepEqual([...legacy.querySelectorAll('button')].map(b=>b.dataset.gameAction),actions);
+ for(const a of actions)assert.equal(d.querySelectorAll('[data-game-action='+a+']').length,1,a);
+ assert.equal(legacy.contains(reset),false);assert.ok(legacy.compareDocumentPosition(reset)&4);
 });

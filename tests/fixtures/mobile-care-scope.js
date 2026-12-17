@@ -23,6 +23,31 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const saveRecovery=JSON.parse(read('docs/qa/save-recovery-scope.json'));
+assert.equal(saveRecovery.baseCommit,'243fa1c18ddc568abca82808d5332e6423693cd2');
+assert.deepEqual(Object.keys(saveRecovery.changedSource),['src/game.js','src/preservation-box.js','src/preservation-box.css']);
+assert.deepEqual(Object.keys(saveRecovery.sourceEdits),Object.keys(saveRecovery.changedSource));
+const beforeRecovery=new Map();
+for(const [file,edge] of Object.entries(saveRecovery.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ let source=read(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ for(const edit of [...saveRecovery.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeRecovery.set(file,source);
+}
+function afterSaveRecovery(file,prior){
+ const edge=saveRecovery.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const roomNameClearance=JSON.parse(read('docs/qa/room-name-clearance-scope.json'));
 assert.equal(roomNameClearance.baseCommit,'a0825d25618cf3584c11516e36c9c428a746b282');
 assert.deepEqual(Object.keys(roomNameClearance.changedSource),['src/game.css']);
@@ -33,7 +58,7 @@ assert.ok(roomNameClearance.cssAppend&&roomNameSource.endsWith(roomNameClearance
 const beforeRoomName=roomNameSource.slice(0,-roomNameClearance.cssAppend.length);
 assert.equal(sha(beforeRoomName),roomNameEdge.before);
 function afterRoomNameClearance(file,prior){
- if(file!==roomNameFile)return prior;
+ if(file!==roomNameFile)return afterSaveRecovery(file,prior);
  assert.equal(prior,roomNameEdge.before);
  assert.equal(sha(read(file)),roomNameEdge.after);
  return roomNameEdge.after;
@@ -46,7 +71,7 @@ const beforeGuideClearance=new Map();
 for(const [file,edge] of Object.entries(guideClearance.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=file===roomNameFile?beforeRoomName:read(file).toString('utf8');
+ let source=file===roomNameFile?beforeRoomName:(beforeRecovery.get(file)??read(file).toString('utf8'));
  assert.equal(sha(source),edge.after,file);
  for(const edit of [...guideClearance.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
@@ -305,7 +330,7 @@ assert.deepEqual(Object.keys(backupFirst.sourceEdits),Object.keys(backupFirst.ch
 for(const [file,edge] of Object.entries(backupFirst.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=read(file).toString('utf8');
+ let source=beforeRecovery.get(file)??read(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  for(const edit of [...backupFirst.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);

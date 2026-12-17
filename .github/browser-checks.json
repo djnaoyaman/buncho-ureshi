@@ -1,25 +1,14 @@
 {
-  "base": "a0825d25618cf3584c11516e36c9c428a746b282",
+  "base": "243fa1c18ddc568abca82808d5332e6423693cd2",
   "tests": [
-    "tests/browser/room-name-clearance.spec.js",
-    "tests/browser/first-care-clearance.spec.js",
-    "tests/browser/home-camera.spec.js",
-    "tests/browser/home-autonomy.spec.js",
-    "tests/browser/home-event-notices.spec.js",
-    "tests/browser/home-ultrashort-controls.spec.js",
-    "tests/browser/home-cleaning-layout.spec.js",
-    "tests/browser/home-care-response.spec.js",
+    "tests/browser/save-protection.spec.js",
+    "tests/browser/preservation-box.spec.js",
+    "tests/browser/color-play.spec.js",
+    "tests/browser/household-income.spec.js",
+    "tests/browser/message-controls.spec.js",
+    "tests/browser/game-tablet-layout.spec.js",
     "tests/browser/mobile-readable.spec.js",
-    "tests/browser/return-family.spec.js",
-    "tests/browser/full-stage.spec.js",
-    "tests/browser/care.spec.js",
-    "tests/browser/nestling-watch.spec.js",
-    "tests/browser/game-startup.spec.js",
-    "tests/browser/home-identity-labels.spec.js",
-    "tests/browser/home-bath-contact.spec.js",
-    "tests/browser/home-group-meal-contact.spec.js",
-    "tests/browser/home-nest-meal-contact.spec.js",
-    "tests/browser/home-juvenile-meal-contact.spec.js"
+    "tests/browser/game-startup.spec.js"
   ],
-  "reason": "通常字の狭い部屋で4文字の家族名が省略され、200%文字の短い二列で他個体と名札が僅かに重なる。名札幅と縦余白だけを調整し、字の大きさ・タップ領域・個体/保存を維持。6画面×2/3/6羽×通常/200%×開閉、長名・同名の実タップと全保存一致、初回ガイド・カメラ・動き・通知・家族・各短画面・ケア・起動を回帰検査。既存検査削除なし。名前の既存回帰、入浴・共有食器・巣・幼鳥の実接点で名札の重なりも厳密確認。"
+  "reason": "管理を開いた後、復元が小画面・200%文字で遠い。保存・復元・読み込みを上部にまとめ、7種類の旧記録書き出しは別の開閉に統合。リセットは分離。4画面の実タップ、全7原本の完全一致、読み込み確認と取消、再読込、保存失敗、キーボード、表示の関連検査。既存検査は削除せず、保存・個体・時計・乱数・報酬の実装は不変。"
 }

@@ -26,6 +26,10 @@ export function renderPreservationBox(temporary=false) {
       <p data-preservation-export-status role="status" class="game-small"></p>
       <p>${temporary===true?'このタブだけで遊べます。閉じる前にファイルに残してね。':'最後に保存できた庭を残します。未保存の変更は入りません。'}書き出しても時間は進みません。</p>
     </section>
+    <section class="game-preservation-card game-preservation-restore" aria-label="直前の庭に戻る">
+      <button type="button" data-game-action="restore-before-import">ファイルを読み込む前の庭に戻す</button>
+      <p class="game-small">ファイルを読み込んだときの、前の庭が残っていれば戻せます。入れ替える前に確認できます。</p>
+    </section>
     <section class="game-preservation-card game-preservation-import" aria-label="しまった物語をひらく">
       <p id="game-preservation-warning"><strong>読み込むと、今の庭と入れ替わります。</strong>先に今の保存を書き出してね。</p>
       <label class="game-import-label" for="game-import">保存ファイルを読み込む（今の庭と入れ替え）</label>
@@ -37,6 +41,20 @@ export function renderPreservationBox(temporary=false) {
       <figcaption>思い出の保管箱</figcaption>
     </figure>
     <p class="game-small">${temporary===true?'':'この端末のこのブラウザに保存します。'}ほかの端末へは自動で同期しません。保存に失敗したら、リセットやブラウザのデータ削除をせず、まず書き出してください。ファイルを保管してから、ほかのタブを閉じて空き容量や保存設定を確認します。復旧には保存ファイルを読み込みます。以前の記録に戻り、その後の変更は合流しません。</p>
+    <details class="game-preservation-legacy" data-game-details="preservation-legacy">
+      <summary>古い記録を書き出す（更新前の保存）</summary>
+      <p class="game-small">更新前の原本が残っているときだけ書き出せます。今の庭は変わりません。</p>
+      <div class="game-preservation-legacy-actions">
+        <button type="button" data-game-action="export-tour-migration">庭めぐり作品の追加前の保存を書き出す</button>
+        <button type="button" data-game-action="export-ending-migration">エンディング記録更新前の保存を書き出す</button>
+        <button type="button" data-game-action="export-care-migration">お世話ルール更新前の保存を書き出す</button>
+        <button type="button" data-game-action="export-away-migration">留守の記録更新前の保存を書き出す</button>
+        <button type="button" data-game-action="export-growth-migration">成長更新前の保存を書き出す</button>
+        <button type="button" data-game-action="export-household-migration">Gold更新前の保存を書き出す</button>
+        <button type="button" data-game-action="export-migration">時刻更新前の保存を書き出す</button>
+      </div>
+      <p data-preservation-legacy-status role="status" class="game-small"></p>
+    </details>
     <div class="game-preservation-reset"><button type="button" id="game-reset-open" data-game-action="reset-state">リセットするものを選ぶ</button></div>
   </section>`;
 }
