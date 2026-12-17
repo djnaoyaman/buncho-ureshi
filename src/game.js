@@ -362,14 +362,27 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const suspendAtmosphere=()=>{pagePresent=false;syncCareLife();poseClock.hold();const room=root.querySelector('.game-room');if(room)room.dataset.atmosphereMotion='false';};
   const holdPoses=()=>{poseClock.hold();syncAtmosphereMotion();syncCareLife();if(document.hidden||document.body.dataset.gameViewBlocked)cancelCareEffects();};
   const observeGameView=()=>{holdPoses();if(!document.body.dataset.gameViewBlocked)updatePoses(true);};
-  const mealAnchor=node=>node?.dataset[homeKind()==='tall'?'tallAnchor':'anchor']==='home-meal-contact';
-  const poseFor=(bird,positions,birds,groundedMeal=positions.get(bird.id)?.id==='home-meal-contact')=>{
+  const mealAnchorAttribute=()=>homeKind()==='tall'?'data-tall-anchor':'data-anchor';
+  const mealAnchor=node=>node?.getAttribute(mealAnchorAttribute())==='home-meal-contact';
+  const sharedMeal=room=>{
+    const birds=room?.querySelectorAll('.game-room-bird:not(.game-nestling)');
+    return birds?.length>1?[...birds].find(mealAnchor)?.dataset.birdId:null;
+  };
+  const mealWaiting=node=>node?.dataset.action==='eat'&&!mealAnchor(node)&&!!node.closest('.game-room')?.querySelector('['+mealAnchorAttribute()+'="home-meal-contact"]');
+  const poseFor=(bird,positions,birds,groundedMeal=positions.get(bird.id)?.id==='home-meal-contact',waitingMeal=bird.action?.kind==='eat'&&!groundedMeal&&[...positions.values()].some(p=>p.id==='home-meal-contact'))=>{
     const response=homeResponsePose(currentHomeResponse(),bird);
     if(response)return response;
     const pose=homeIdlePose(world,bird,poseClock.elapsed,homeAtmosphere(world,{selectedId:selected,panel,error:!!error,memory:store.mode==='memory',ending:!!endingPlayer?.active()}).visible,{positions,birds})||birdPose(bird,{worldId:world.worldId,elapsed:poseClock.elapsed,positions,birds});
     // The mounted feeder sits to the left of its feeding contact. Keep the
     // existing native peck and left-facing frames, never mirror the artwork.
+    if(waitingMeal&&pose==='peck')return 'rest';
     return pose==='right'&&groundedMeal?'left':pose;
+  };
+  // Even an idle gesture must not show the birds that yielded the single
+  // feeder pecking bare wood. Their real completed meal remains unchanged.
+  const presentedPose=(bird,positions,birds,node,animationPose)=>{
+    const waiting=mealWaiting(node);
+    return animationPose?(waiting&&animationPose==='peck'?'rest':animationPose):poseFor(bird,positions,birds,mealAnchor(node),waiting);
   };
   const homeAutonomy=createHomeAutonomy(root,{
     allowed:()=>poseEnabled()&&world.field.place==='home'&&!sheetOpen&&!fieldPending&&!error&&!currentHomeResponse()&&!endingPlayer?.active()&&!root.querySelector('dialog[open],.game-secondary-menu[open]'),
@@ -378,14 +391,14 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     paintPose:(node,pose)=>{
       const b=findBird(world,node.dataset.birdId);if(!b)return;
       const birds=fieldBirds(world),positions=fieldPositions(birds,homeKind(),'home');
-      refreshPoseSubtrees({ownerDocument:document,querySelectorAll:()=>[node]},[b],()=>pose||poseFor(b,positions,birds,mealAnchor(node)),birdSvg);
+      refreshPoseSubtrees({ownerDocument:document,querySelectorAll:()=>[node]},[b],()=>presentedPose(b,positions,birds,node,pose),birdSvg);
     },
     contacts:(room,node,bird)=>{
       // Transfer the approved contact coordinates into the room's display
       // plane, including the current crop. Keep compact layouts on one row.
       // A grounded meal already has a real rim contact; it may peck
       // without hopping back to a perch or drifting off the food.
-      if(mealAnchor(node))return [];
+      if(mealAnchor(node)||mealWaiting(node))return [];
       const tall=homeKind()==='tall',g=roomGeometry(homeKind(),true),r=room.getBoundingClientRect();
       const x=bird.left+bird.width*SPRITE_CONTACT.x,y=bird.top+bird.height*SPRITE_CONTACT.y;
       const xy=(fx,fy)=>({dx:r.left+(g.left+g.width*fx)*r.width/g.planeWidth-x,dy:r.top+r.height*fy-y});
@@ -405,7 +418,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function updatePoses(force=false){
     syncAtmosphereMotion();poseClock.advance(poseEnabled());if((!force&&!poseEnabled())||!alive||!root.isConnected||panel!=='garden')return;
     const allBirds=fieldBirds(world),birds=compactLayout?.matches?[allBirds.find(b=>b.id===selected)||allBirds[0]].filter(Boolean):allBirds,kind=poseLayout?.matches?'tall':'wide',cage=world.field.place==='friend'?friendCage(world,world.field.hostId):null,positions=cage?friendCagePositions(birds,cage):fieldPositions(birds,kind,world.field.place);
-    refreshPoseSubtrees(root,birds,bird=>{const node=root.querySelector('.game-room-bird[data-bird-id=\"'+bird.id+'\"]');return homeAutonomy.pose(node)||poseFor(bird,positions,birds,mealAnchor(node));},birdSvg);
+    refreshPoseSubtrees(root,birds,bird=>{const node=root.querySelector('.game-room-bird[data-bird-id=\"'+bird.id+'\"]');return presentedPose(bird,positions,birds,node,homeAutonomy.pose(node));},birdSvg);
     homeAutonomy.tick();
   }
   const reframePoses=()=>updatePoses(true);
@@ -1431,9 +1444,15 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
     // The sole adult's meal belongs to the equipped feeder, not the mat.
     // Match the existing SVG's vessel rim after its tier/form transforms.
-    // Leave compact, young, guest and multi-bird compositions unchanged.
-    if(world.field.place==='home'&&!compactLayout?.matches&&actors.length===1&&actors[0].stage==='adult'&&actors[0].home==='resident'&&actors[0].action.kind==='eat'){
-      const bird=actors[0],item=world.decor.inventory.find(i=>i.id===world.decor.equipped.feed);
+    // Use one physical dining place in a small household, prioritizing the
+    // most recent real meal. Larger families, nests and guests keep their
+    // approved contacts. Never create a second saved feeder or meal.
+    const eating=actors.filter(b=>b.stage==='adult'&&b.home==='resident'&&b.action.kind==='eat');
+    if(world.field.place==='home'&&!compactLayout?.matches&&actors.length<=5&&actors.every(b=>b.stage==='adult'&&b.home==='resident')&&eating.length){
+      const newestTick=Math.max(...eating.map(b=>b.action.startedTick));
+      const latestMeal=world.events.slice().reverse().find(e=>e.kind==='user-feed'&&e.tick===newestTick&&eating.some(b=>b.action.startedTick===newestTick&&e.ids.includes(b.id)));
+      const bird=eating.find(b=>b.action.startedTick===newestTick&&latestMeal?.ids.includes(b.id))||eating.find(b=>b.action.startedTick===newestTick);
+      const item=world.decor.inventory.find(i=>i.id===world.decor.equipped.feed);
       const safeInset=Math.max(0,Number.parseFloat(root.ownerDocument.defaultView.getComputedStyle(root.querySelector('.game-main')||root).getPropertyValue('--notice-safe-top'))||0);
       if(item)for(const [kind,map] of [['wide',positions],['tall',mobilePositions]]){
         const g=roomGeometry(kind,!!scene),pos=map.get(bird.id),tall=kind==='tall';
@@ -1453,13 +1472,57 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         // Do not put the bird underneath the open navigation/picker in a
         // short crop. Keep a single stable choice with the controls open or
         // closed. If the readable minimum cannot fit, retain the old contact.
-        const headerBottom=(portraitPacking==='rail-short'?154:202)+safeInset;
+        const sparseSplit=portraitControls==='split'&&portraitPacking==='normal';
+        const headerBottom=(sparseSplit?100:portraitPacking==='rail-short'?154:202)+safeInset;
         const headerLeft=Math.max(12,(g.width-600)/2);
         if(x-g.left+size*(1-SPRITE_CONTACT.x)>headerLeft-2){
           size=Math.min(size,(g.top+footY*g.planeHeight-headerBottom)*.85/SPRITE_CONTACT.y);
         }
         if(size>=56&&x-g.left-size*SPRITE_CONTACT.x>=1&&x-g.left+size*(1-SPRITE_CONTACT.x)<=g.width-1){
-          map.set(bird.id,{...pos,id:'home-meal-contact',x:x/g.planeWidth,y:footY,width:size/g.planeWidth,mealScale:Math.min(1,artSize/size)});
+          const contact={...pos,id:'home-meal-contact',x:x/g.planeWidth,y:footY,width:size/g.planeWidth,mealScale:Math.min(1,artSize/size)};
+          if(actors.length===1){map.set(bird.id,contact);continue;}
+          // Keep the genuine dining contact, including its zoomed name, clear
+          // of every other bird. Use vacated/unused physical contacts for
+          // ordinary displaced birds; never break a bath/play pair.
+          const bounds=p=>{
+            const w=Math.max(46,p.width*g.planeWidth),h=w/.85,fx=p.x*g.planeWidth-g.left,fy=p.y*g.planeHeight+g.top;
+            return {left:fx-w*.54-4,right:fx+w*.46+4,top:fy-h*.975-2,bottom:fy+h*.025+33};
+          };
+          const overlap=(a,b)=>Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top);
+          const chosen=bounds(contact),others=actors.filter(a=>a.id!==bird.id);
+          const occupied=others.filter(a=>overlap(chosen,bounds(map.get(a.id))));
+          if(!occupied.length){map.set(bird.id,contact);continue;}
+          if(occupied.some(a=>['bath','play'].includes(a.action.kind)))continue;
+          const fraction=g.width/g.planeWidth,headerRight=Math.min(g.width-12,(g.width+600)/2);
+          const seats=[pos,...[.20,.40,.60,.78].map((xx,i)=>({id:'field-contact-'+i,x:g.left/g.planeWidth+xx*fraction,y:tall?.371:.379})),...(tall?[.22,.39,.56,.73]:[.29,.435,.58,.725]).map((xx,i)=>({id:'field-contact-'+(i+4),x:g.left/g.planeWidth+xx*fraction,y:tall?.552:.581})),
+            ...[.21,.40,.59,.80].map((xx,i)=>({id:'field-contact-'+(i+8),x:g.left/g.planeWidth+xx*fraction,y:.79}))];
+          const placeOthers=movable=>{
+            const fixed=[chosen,...others.filter(a=>!movable.includes(a)).map(a=>bounds(map.get(a.id)))];
+            const assignments=new Map();
+            const fit=i=>{
+              if(i===movable.length)return true;
+              const displaced=movable[i],original=map.get(displaced.id);
+              // Try the original contact and size first. A compact move may
+              // retain the existing touch size or use a readable 56px target.
+              const originalWidth=original.width*g.planeWidth;
+              const widths=[originalWidth,Math.min(originalWidth,Math.max(56,originalWidth*.86)),...(sparseSplit?[Math.min(originalWidth,displaced.id===getProtagonistId(world)?50:46)]:[])];
+              const options=[original,...seats];
+              for(const w of widths)for(const seat of options){
+                const p={...original,id:seat.id,x:seat.x,y:seat.y,width:w/g.planeWidth},box=bounds(p);
+                if(box.left<0||box.right>g.width||box.bottom>g.height-(sparseSplit?110:90)||box.top<headerBottom&&box.right>headerLeft&&box.left<headerRight||fixed.some(b=>overlap(box,b)))continue;
+                fixed.push(box);assignments.set(displaced.id,p);
+                if(fit(i+1))return true;
+                fixed.pop();assignments.delete(displaced.id);
+              }
+              return false;
+            };
+            return fit(0)?assignments:null;
+          };
+          // Prefer leaving every other bird where it was. In a narrow room,
+          // allow the other ordinary birds to exchange unused native seats
+          // if the smaller adjustment cannot leave their labels clear.
+          const assignments=placeOthers(occupied)||placeOthers(others.filter(a=>!['bath','play'].includes(a.action.kind)));
+          if(assignments){for(const [id,p] of assignments)map.set(id,p);map.set(bird.id,contact);}
         }
       }
     }
@@ -1581,6 +1644,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // unchanged. A fresh diary visit builds only the illustrated highlights.
     const diaryFullLoaded=sameView&&panel==='diary'&&(openDetails.has('full-diary')||!!root.querySelector('.game-full-diary .diary-paper-all:not([data-diary-deferred])'));
     homeAutonomy.resetActive();
+    const oldSharedMeal=sharedMeal(root.querySelector('.game-room[data-field=home]'));
     const oldBirdPositions=new Map([...root.querySelectorAll('.game-room-bird')].map(el=>[el.dataset.birdId,el.getBoundingClientRect()]));
     const focus=document.activeElement,focusDrop=sameView&&root.contains(focus)?focus.dataset?.gemCollect:null,focusBird=root.contains(focus)?focus.dataset?.gameSelect:null,focusIndex=root.contains(focus)?[...root.querySelectorAll('button,input,select,summary')].indexOf(focus):-1,focusId=root.contains(focus)?focus.id:null,focusValue=focusId&&'value'in focus&&(!focus.dataset.gameDraftBird||(focus.dataset.gameDraftBird===selected&&focus.dataset.gameDraftWorld===world.worldId&&drafts.get(draftKey())?.[focusId]!==undefined))?focus.value:null,selectionStart=focus?.selectionStart,selectionEnd=focus?.selectionEnd;
     const focusRoster=focusBird&&focus.classList.contains('game-roster-card');
@@ -1650,7 +1714,14 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       room.dataset.layout=tall?'tall':'wide';
     }
     const homeScene=room?.dataset.field==='home',homeFrame=homeScene?root.querySelector('.game-main')?.getBoundingClientRect():null;
-    homeAutonomy.sync(homeScene?room:null,homeScene?world.worldId+'|'+room.dataset.layout+'|'+room.dataset.portraitPacking+'|'+room.clientWidth+'|'+room.clientHeight:null);
+    const nextSharedMeal=homeScene?sharedMeal(room):null,mealHandoff=oldSharedMeal!==nextSharedMeal&&!!(oldSharedMeal||nextSharedMeal);
+    // The panorama uses its explicit camera transform, not native scroll.
+    // Focusing a newly relocated bird must not scroll the whole control rail.
+    if(homeScene&&(oldSharedMeal||nextSharedMeal))root.querySelector('.game-main').scrollLeft=0;
+    // A new dining assignment invalidates offsets from the old seats. A short
+    // dissolve rather than a traveling hit target keeps rapid family care
+    // tappable even while visual motion is enabled.
+    homeAutonomy.sync(homeScene?room:null,homeScene?world.worldId+'|'+room.dataset.layout+'|'+room.dataset.portraitPacking+'|'+room.clientWidth+'|'+room.clientHeight+(nextSharedMeal?'|meal:'+nextSharedMeal:''):null);
     let homeBirdBoxes=null;
     if(world.settings.motion&&!world.paused&&document.documentElement.dataset.motion!=='off'&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
       for(const el of root.querySelectorAll('.game-room-bird:not(.game-nestling)')){
@@ -1665,7 +1736,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
           const moved=prior&&(Math.abs(rect.left-prior.left)>=1||Math.abs(rect.top-prior.top)>=1);
           return {el:other,box:moved?homeRoomSweep(prior,rect)||rect:rect};
         });
-        const noHomeHop=homeScene&&(!!root.querySelector('.game-main>.game-welcome')||!homeRoomHopClear(old,next,homeBirdBoxes.filter(b=>b.el!==el).map(b=>b.box),homeFrame));
+        const noHomeHop=homeScene&&(mealHandoff||!!root.querySelector('.game-main>.game-welcome')||!homeRoomHopClear(old,next,homeBirdBoxes.filter(b=>b.el!==el).map(b=>b.box),homeFrame));
         if(noHomeHop||scene&&(Math.hypot(dx,dy)>scene.width*.27||Math.abs(dy)>scene.height*.24)){
           // A still sprite cannot show a true flight cycle. Distant changes use
           // a brief dissolve rather than pretending to glide with closed wings.
@@ -1708,6 +1779,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     raptorReturnPrompt?.sync();
     endingPlayer?.sync();syncFriendshipMovieOffer();
     syncFamilyClockDialog();
+    if(homeScene&&(oldSharedMeal||nextSharedMeal))root.querySelector('.game-main').scrollLeft=0;
   }
   function artPayload(b, e) { return gameCardSeed(world,b,e); }
   // Only our captured poll may advance this gesture's token. Never adopt an

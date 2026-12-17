@@ -82,13 +82,19 @@ for(const [width,height] of [[320,501],[390,844]])test(`meal stays on the real r
  await page.emulateMedia({reducedMotion:'reduce'});await expect.poll(()=>bird(page).boundingBox()).toEqual(initial);
  expect(await record(page)).toEqual(expected);
 });
-for(const kind of ['compact','family','nest'])test(`feeding keeps the existing ${kind} framing`,async({page})=>{
+for(const kind of ['compact','family','nest'])test(`feeding preserves ${kind} access and uses the bowl when the family fits`,async({page})=>{
  const w=createWorld(NOW,1);w.birds[0].needs.food=40;w.paused=true;w.lastUpdated=NOW;w.settings.motion=false;w.settings.careSound=false;
  if(kind==='family')createBird(w,{home:'resident'});
  if(kind==='nest')createBird(w,{home:'resident',stage:'chick'});
  await start(page,w,kind==='compact'?844:390,kind==='compact'?390:844);
  const expected=await feed(page);
- await expect(bird(page)).not.toHaveAttribute(kind==='compact'?'data-anchor':'data-tall-anchor','home-meal-contact');
+ if(kind==='family'){
+  await expect(bird(page)).toHaveAttribute('data-tall-anchor','home-meal-contact');
+  await expect.poll(async()=>{const a=await measure(page);return {hit:a.hit,clear:a.clear,nameFirst:a.nameFirst,nearRim:a.nearRim,nearGrain:a.nearGrain,aligned:a.aligned};}).toEqual({hit:true,clear:true,nameFirst:true,nearRim:true,nearGrain:true,aligned:true});
+  const other=page.locator('.game-room[data-field=home] button[data-bird-id=b2]'),r=await other.boundingBox();
+  expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
+  await other.tap();await expect(page.locator('#game-sheet-title')).toHaveText(expected.birds[1].name);await page.locator('#game-sheet-close').tap();
+ }else await expect(bird(page)).not.toHaveAttribute(kind==='compact'?'data-anchor':'data-tall-anchor','home-meal-contact');
  await bird(page).tap();await expect(page.locator('#game-sheet-title')).toHaveText(expected.birds[0].name);expect(await record(page)).toEqual(expected);
 });
 for(const [width,height] of [[360,501],[430,501],[480,501],[600,650],[601,650],[844,501],[1024,600],[1024,768],[1280,720]])test(`meal remains reachable across room boundary ${width}x${height}`,async({page})=>{

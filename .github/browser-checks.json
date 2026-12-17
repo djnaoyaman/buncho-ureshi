@@ -1,5 +1,5 @@
 {
-  "base": "470b0b757c7b4e7c2d7e766ff9e61a549eccfa99",
+  "base": "caef4c536d8a5082fc10895a5bd9e23355dec983",
   "tests": [
     "tests/browser/home-tight-family.spec.js",
     "tests/browser/return-family.spec.js",
@@ -23,7 +23,8 @@
     "tests/browser/home-compact-layout.spec.js",
     "tests/browser/home-continuity.spec.js",
     "tests/browser/home-care-response.spec.js",
-    "tests/browser/home-meal-contact.spec.js"
+    "tests/browser/home-meal-contact.spec.js",
+    "tests/browser/home-group-meal-contact.spec.js"
   ],
-  "reason": "ひとりの成鳥が給餌のあと床/止まり木をつつく問題を、実際に装備した8形×3仕上げの餌皿の縁に変更。実タップ→1回の既存給餌→全保存一致・再読込、食事中の位置保持、16/32pxの名前・44px中心四点・開閉と固定レール、短い画面の安全な旧位置、巣/家族/コンパクトの既存配置を検証。前回の22specも部屋・餌・水浴び・初回・名前・自律移動・若鳥・通知・移動に関連するためChrome/WebKitで保持。ゲーム内時計/乱数/通貨/素材無変更。"
+  "reason": "2〜5羽の成鳥が実給餌したとき、最も新しい食事だけ実際の餌皿へ。ほかの鳥は既存接点を優先し、空き接点でも名前と44px操作を確保。食事中の他鳥が空の木をつつかず、合成保存全体と既存給餌結果が一致。12条件40回・8形状・16/32px・開閉・再読込を追加。前回の23specも部屋、複数羽、巣、初回、名前、水浴び、自律移動、通知、固定操作に直接関連するため保持。既存の家族非接点検査を実餌皿と全個体操作へ拡張、コンパクト・巣の旧配置は維持。エンジン・時計・乱数・通貨・素材無変更。"
 }
