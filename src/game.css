@@ -3074,3 +3074,59 @@ body[data-world="buncho"] .game-app .game-family-cards-a .game-family-card-actio
  background:#f7dc8d;color:#304f45;font-weight:700;font-size:max(16px,.82rem);
  width:100%;min-height:46px;line-height:1.2;padding:.24em .14em;margin:0;
 }
+
+/* Profile first impression: see the individual before any optional biography. */
+body[data-world="buncho"] .game-app[data-panel="profile"] .game-panel-overlay:not([data-scene="true"]){
+ width:min(760px,calc(100% - 16px));
+}
+body[data-world="buncho"] .game-app[data-panel="profile"] .game-panel-overlay>.game-panel{padding:8px 10px 20px}
+body[data-world="buncho"] .game-app .game-profile-card-screen{
+ padding:0;border:0;max-width:680px;
+}
+body[data-world="buncho"] .game-profile-card-screen>.game-bird-switch{
+ margin:0 0 8px;gap:8px;justify-content:space-between;
+}
+body[data-world="buncho"] .game-profile-card-screen>.game-bird-switch span{font-size:max(14px,.85rem)}
+body[data-world="buncho"] .game-profile-card-screen .game-profile-card{
+ padding:10px;border-radius:18px;
+}
+body[data-world="buncho"] .game-profile-card-screen .game-profile-heading{
+ gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+}
+body[data-world="buncho"] .game-profile-card-screen .game-profile-identity h3{
+ font-size:max(20px,1rem);line-height:1.18;margin:0 0 4px;
+}
+body[data-world="buncho"] .game-profile-card-screen .game-profile-subtitle{
+ margin:0;font-size:max(14px,.72rem);line-height:1.3;color:#304f45;
+}
+body[data-world="buncho"] .game-profile-card-screen .game-profile-actions{
+ gap:8px;margin:8px 0;
+}
+body[data-world="buncho"] .game-app .game-profile-card-screen .game-profile-actions>button{
+ min-height:44px;padding:6px 2px;font-size:max(16px,.79rem);line-height:1.2;overflow-wrap:anywhere;
+}
+body[data-world="buncho"] .game-profile-card-screen .game-name-form{
+ padding:8px;gap:6px;align-items:center;
+}
+body[data-world="buncho"] .game-profile-card-screen .game-name-form label{
+ flex:1 0 100%;font-size:max(15px,.85rem);line-height:1.2;
+}
+body[data-world="buncho"] .game-profile-card-screen .game-name-form input{
+ min-height:46px;padding:6px;line-height:1.2;
+}
+body[data-world="buncho"] .game-profile-card-screen .game-name-form button{
+ min-height:44px;padding:6px 8px;line-height:1.2;font-size:max(16px,.75rem);
+}
+body[data-world="buncho"] .game-profile-card-screen .game-profile-about{
+ margin:12px 0;padding:10px;background:#fffdf6;border:1px solid #b8baaa;border-radius:16px;
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;
+}
+body[data-world="buncho"] .game-profile-card-screen .game-profile-about .game-profile-now,
+body[data-world="buncho"] .game-profile-card-screen .game-profile-about .game-profile-likes{
+ margin:0;padding:0;background:none;
+}
+body[data-world="buncho"] .game-profile-card-screen .game-profile-about .game-profile-personality{
+ grid-column:1/-1;margin:0;padding-top:6px;border-top:1px solid #d3d1bd;font-size:max(14px,.9rem);line-height:1.4;
+}
+
+body[data-world="buncho"] .game-profile-card-screen .game-profile-subtitle span{display:inline-block;white-space:nowrap}

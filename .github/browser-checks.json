@@ -1,15 +1,12 @@
 {
-  "base": "5a6f4944f3cb1a9a5ad404c086fc45810e33b928",
+  "base": "52339f5eee3d29532502a088235823bf31069991",
   "tests": [
-    "tests/browser/family-first-view.spec.js",
-    "tests/browser/family-alignment.spec.js",
-    "tests/browser/family-independence.spec.js",
-    "tests/browser/family-successor.spec.js",
-    "tests/browser/life-menu-memory-first.spec.js",
-    "tests/browser/return-family.spec.js",
-    "tests/browser/studio-first-work.spec.js",
+    "tests/browser/profile-first-view.spec.js",
+    "tests/browser/home-visits.spec.js",
     "tests/browser/color-play.spec.js",
-    "tests/browser/life-care.spec.js"
+    "tests/browser/studio-first-work.spec.js",
+    "tests/browser/family-first-view.spec.js",
+    "tests/browser/family-alignment.spec.js"
   ],
-  "reason": "家系図の親子・つがいと名前が先、任意相談は後。320/390幅・16/32px文字で鳥の姿と名前、長い同名、片親の異なる家族、44px実操作、実溢れ時のみ横移動の案内/倍率/キーボード・選んだIDから工房への全作品照合を追加。家系座標・辺・全セーブの不変、独り立ちと継承の合意、別タブ拒否、暮らし入口/再訪、記念カード、墓の家族保護を既存検査で維持。独り立ちの旧文言6件は直前版でも再現し、現在の親子・カップル・日記・持ち物の保持、移動人数、本人の同意と再訪注意を照合する。エンジン/保存/時計/乱数/通貨・画像は不変。"
+  "reason": "紹介の文鳥の姿・実名、ふれあい、記念カード、明示的な名前保存を先頭へ集約。320/390幅と文字16/32px、1440幅で実タップ/44px、元の二列肖像と全画像復号、同名個体別のdraftと16字保存・再読込・スワイプ/矢印・訪問鳥候補名の取消と別タブの更新拒否・全保存/記念カードを照合。既存home訪問/見送り/改名、全画面の経路/操作/セーブ、家系図からの遷移と工房の作品undoを維持。保存・エンジン・時計・乱数・通貨・画像不変。広範なfields.spec.jsはそのまま保持し、現在のGems報酬と世話画面への古い期待は別途現行仕様と全記録で再照合する。"
 }

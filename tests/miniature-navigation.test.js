@@ -2,6 +2,14 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ const profile=JSON.parse(readFileSync(new URL('../docs/qa/profile-readable-scope.json',import.meta.url),'utf8')).cssAppend;
+ // The reviewed profile-only suffix does not alter the miniature garden or family tools.
+ assert.ok(profile&&source.endsWith(profile));
+ assert.ok(!profile.includes(':has(')&&!profile.includes('garden-story'));
+ const profileSelectors=profile.split('\n').filter(line=>line.startsWith('body['));
+ assert.ok(profileSelectors.length>0);
+ for(const selector of profileSelectors)assert.match(selector,/^body\[data-world="buncho"\] .*(?:\.game-profile-|\.game-app\[data-panel="profile"\])/);
+ source=source.slice(0,-profile.length);
  const family=JSON.parse(readFileSync(new URL('../docs/qa/family-readable-scope.json',import.meta.url),'utf8')).cssAppend;
  // The exact family-only suffix is reviewed separately and must not reach the garden.
  assert.ok(family&&source.endsWith(family));
