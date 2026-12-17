@@ -768,10 +768,24 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(world.field.place!=='home'||b.home!=='visitor'||b.id===getProtagonistId(world)||!isAlive(world,b))return '';
     return `<section class="game-friend-goodbye" aria-label="${escape(b.name)}のお見送り"><button type="button" data-home-goodbye="${b.id}" data-goodbye-world="${escape(world.worldId)}" data-goodbye-revision="${world.revision}" aria-label="${escape(b.name)}とお別れする。自分のおうちへ帰ってもらう">お別れする</button><p class="game-small">自分のおうちへ帰ります。友達の記録は残り、また招けます。</p></section>`;
   }
+  function nestlingSheet(b,health,urgent){
+    // The nest scene stays untouched. Watching a living egg/chick is not care,
+    // and neither the artwork nor navigation may consume any game resource.
+    const next=b.stage==='egg'?'ひな':'幼鳥';
+    const parents=b.parents.map(id=>findBird(world,id)).filter(Boolean);
+    const family=parents.length?'<p class="game-nest-watch-parents"><span>親</span> '+parents.map(p=>escape(p.name)).join(' と ')+'</p>':'';
+    return `<header class="game-sheet-heading game-nest-watch-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · 巣で育つ時間</p></div></div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="文鳥の操作をとじる">とじる</button></header>
+      <section class="game-nest-watch" aria-label="${escape(b.name)}の成長"><span class="game-nest-watch-art">${gameCareBirdSvg(b.color,b.stage)}</span><div><p class="game-nest-watch-next">次は <strong>${next}</strong></p><p class="game-nest-watch-note">${parents.length?'おせわは親におまかせ。':'そっと見守ろう。'}</p>${family}</div></section>
+      ${urgent?health:''}
+      <div class="game-nest-watch-actions"><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button><button type="button" data-game-panel="family">家族を見る</button></div>
+      ${switchableBirds().length>1?birdSwitchControls():''}${urgent?'':health}
+      ${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer game-nest-watch-footer"><button type="button" data-game-panel="settings">音・暮らしの設定</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
+  }
   function birdSheet(){
     const b=chosen();
     const urgent=!isAlive(world,b)||lifeStatus(world,b)?.condition;
     const health=`${renderLifeSummary(world,b)}<button id="game-sheet-health" type="button" data-game-panel="${isAlive(world,b)?'health':'memorial'}">${isAlive(world,b)?'健康・病院・お留守番':'思い出の庭へ'}</button>`;
+    if(isAlive(world,b)&&b.home!=='departed'&&['egg','chick'].includes(b.stage))return nestlingSheet(b,health,urgent);
     return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="文鳥の操作をとじる">とじる</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${careControls(b)}${urgent?'':health}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>もっと話す</summary>${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
   }
   function openBirdSheet(birdId){if(panel==='garden'&&world.field.place==='home'&&birdId===getProtagonistId(world))firstGuide.observe();fieldViewRequest++;cancelCareEffects();selected=birdId;sheetOpen=true;sheetReturn={birdId,worldId:world.worldId};lastReply='';setMessage('');render();}

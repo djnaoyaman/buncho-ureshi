@@ -3618,3 +3618,46 @@ body[data-world="buncho"][data-scene-controls="closed"]:has(.game-app[data-panel
 .game-app .game-room[data-field="home"] .game-room-bird:is([data-anchor="home-meal-contact"],[data-tall-anchor="home-meal-contact"])>.game-sprite{
  transform:scale(var(--meal-art-scale,1));transform-origin:54% 97.5%;
 }
+
+/* Eggs and chicks have a watch card, not a pretend care surface. Preserve the
+   actual artwork and adult care sheet. The text stays readable independently
+   of the picture, and narrow/large-text layouts naturally wrap. */
+.game-bird-sheet .game-nest-watch{
+  display:grid;grid-template-columns:minmax(84px,36%) minmax(0,1fr);align-items:center;
+  gap:10px;padding:10px;margin:10px 0 12px;border:1px solid #dce3cd;border-radius:22px;
+  background:radial-gradient(ellipse at 95% 0%,#f7d98355,transparent 65%),#f0f4e6;
+}
+.game-bird-sheet .game-nest-watch-art{
+  position:relative;height:clamp(95px,20dvh,170px);min-width:0;
+}
+.game-bird-sheet .game-nest-watch-art>.game-sprite{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:min(100%,calc(clamp(95px,20dvh,170px) * .85));height:auto;aspect-ratio:17/20;
+}
+.game-bird-sheet .game-nest-watch-art>.game-care-illustration{
+  width:100%;height:100%;aspect-ratio:auto;
+}
+.game-bird-sheet .game-nest-watch-art>.game-care-illustration>img{
+  inset:0;width:100%;height:100%;max-width:none;object-fit:contain;transform:none;
+}
+.game-bird-sheet .game-nest-watch p{margin:0;line-height:1.45;overflow-wrap:anywhere;color:#244c40;}
+.game-bird-sheet .game-nest-watch-next{font-size:1rem;font-weight:600;}
+.game-bird-sheet .game-nest-watch-next strong{font-size:1.2rem;}
+.game-bird-sheet .game-nest-watch-note{font-size:.9rem;margin-top:4px!important;}
+.game-bird-sheet .game-nest-watch-parents{font-size:.85rem;margin-top:7px!important;}
+.game-bird-sheet .game-nest-watch-parents span{font-weight:700;}
+.game-bird-sheet .game-nest-watch-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0;}
+body[data-world="buncho"] .game-app .game-bird-sheet .game-nest-watch-actions button{
+  min-height:48px;padding:7px 6px;font-size:1rem;font-weight:700;line-height:1.4;
+  background:#e7f0e5;color:var(--care-ink);border:1px solid var(--care-line);box-shadow:none;
+  white-space:normal;overflow-wrap:anywhere;
+}
+body[data-world="buncho"] .game-app .game-bird-sheet .game-nest-watch-actions [data-game-panel="profile"]{
+  background:var(--care-leaf);color:white;border-color:var(--care-leaf);
+}
+.game-bird-sheet .game-nest-watch-footer{justify-content:flex-start;}
+@media(max-height:500px){
+  .game-bird-sheet .game-nest-watch{margin:4px 0 6px;padding:6px 10px;}
+  .game-bird-sheet .game-nest-watch-art{height:92px;}
+  .game-bird-sheet .game-nest-watch-art>.game-sprite:not(.game-care-illustration){width:min(100%,78px);}
+}

@@ -119,12 +119,22 @@ for(const cancel of ['selection','route','mute','close'])test(`care pending audi
   await page.evaluate(()=>window.__releaseCareAudio());await page.waitForTimeout(50);expect(await page.evaluate(()=>window.__careStarts)).toBe(0);
 });
 
-test('care unavailable stages explain disabled actions and retain their natural stage artwork',async({page})=>{
+test('care unavailable stages retain natural artwork and cannot present unavailable actions',async({page})=>{
   for(const options of [{stage:'egg'},{stage:'chick'},{home:'departed'}]){
     await seed(page,fixture(options));if(options.home){await tab(page,'roster');await page.locator('[data-game-select="b1"]').click();await openCare(page);}
-    await expect(page.locator('[data-game-care="feed"]')).toBeDisabled();await expect(page.locator('[data-game-care="pet"]')).toBeDisabled();
-    await expect(page.locator('#game-care-explanation')).toContainText(options.home?'別の庭に巣立った':'巣で育つ時間');
-    if(options.stage)await expect(page.locator('.game-sheet-heading .game-sprite')).toHaveAttribute('data-stage',options.stage);
+    const before=await record(page);
+    if(options.stage){
+      await expect(page.locator('.game-bird-sheet [data-game-care],.game-bird-sheet [data-game-talk]')).toHaveCount(0);
+      await expect(page.locator('.game-sheet-heading')).toContainText('巣で育つ時間');
+      await expect(page.locator('.game-nest-watch-art .game-sprite')).toHaveAttribute('data-stage',options.stage);
+      await expect(page.locator('.game-nest-watch-next strong')).toHaveText(options.stage==='egg'?'ひな':'幼鳥');
+      await expect(page.locator('.game-bird-sheet [data-game-panel="profile"]')).toBeEnabled();
+      await expect(page.locator('.game-bird-sheet [data-game-panel="family"]')).toBeEnabled();
+    }else{
+      await expect(page.locator('[data-game-care="feed"]')).toBeDisabled();await expect(page.locator('[data-game-care="pet"]')).toBeDisabled();
+      await expect(page.locator('#game-care-explanation')).toContainText('別の庭に巣立った');
+    }
+    expect(await record(page)).toEqual(before);
   }
 });
 

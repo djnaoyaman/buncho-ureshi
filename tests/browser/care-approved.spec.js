@@ -16,6 +16,8 @@ for(const [width,height] of [[320,568],[390,844]])test(`old save survives absenc
 });
 test('reloading after 24 and 48 hours keeps exact decay and opens only the actual current-day base',async({page})=>{
  const w=createWorld(NOW);w.paused=true;w.settings.careSound=false;w.birds[0].needs.food=w.birds[0].needs.energy=100;await ready(page,w);await menu(page);await page.locator('[data-care-base]').click();
+ // Wait for the real asynchronous receipt before advancing the synthetic clock.
+ await expect(page.locator('[data-care-base]')).toBeDisabled();await expect.poll(async()=>{const saved=await record(page);return [saved.careRules.lastBaseDay,saved.decor.points];}).toEqual(['2026-11-12',50]);
  for(const [days,value] of [[1,70],[2,40]]){await page.evaluate(n=>localStorage.setItem('test-care-now',String(n)),NOW+days*DAY);await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');const saved=validateWorld(await record(page));expect(saved.birds[0].needs.food).toBe(value);expect(saved.birds[0].needs.energy).toBe(value);expect(saved.lifecycle.birds[0].death).toBeNull();await menu(page);await expect(page.locator('[data-care-base]')).toBeEnabled();await page.locator('[data-care-base]').click();await expect(page.locator('[data-care-base]')).toBeDisabled();await expect.poll(async()=>(await record(page)).decor.points).toBe(20+30*(days+1));}
 });
 test('two tabs cannot duplicate the daily household base',async({page,context})=>{

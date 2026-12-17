@@ -105,7 +105,15 @@ for(const id of ['b2','b3','b4','b5','b6','b7','b9','b10'])test(`profile A rende
   for(const b of before.birds.filter(b=>b.id===id)){f.open(b.id);expectProfile(f.root,b);assert.equal(f.root.querySelector('.game-profile-heading h3').childElementCount,0);
     assert.equal(f.root.querySelector('.game-profile-about .game-profile-now strong').textContent,ACTIONS[b.action.kind]);
     f.root.querySelector('[data-game-open-bird]').click();
-    assert.equal(f.root.querySelector('#game-talk-call').disabled,b.home==='departed'||!['juvenile','adult'].includes(b.stage)||b.needs.energy>=100);
+    if(isAlive(before,b)&&b.home!=='departed'&&['egg','chick'].includes(b.stage)){
+      const sheet=f.root.querySelector('.game-bird-sheet');
+      // Unavailable adult interactions are now genuinely absent, not hidden
+      // enabled controls. Name/identity, health and the existing routes remain.
+      for(const selector of ['#game-talk-call','#game-care-feed','#game-care-pet','[data-game-talk]','.game-sheet-talk','[data-care-guidance]'])assert.equal(sheet.querySelector(selector),null,selector);
+      assert.equal(sheet.querySelector('.game-nest-watch-next strong').textContent,b.stage==='egg'?'ひな':'幼鳥');
+      assert.equal(sheet.querySelector('.game-nest-watch-art .game-sprite').dataset.stage,b.stage);
+      for(const selector of ['[data-game-panel="profile"]','[data-game-panel="family"]','#game-sheet-health','[data-game-panel="settings"]','[data-bird-step="-1"]','[data-bird-step="1"]'])assert.equal(sheet.querySelector(selector).disabled,false,selector);
+    }else assert.equal(f.root.querySelector('#game-talk-call').disabled,b.home==='departed'||!['juvenile','adult'].includes(b.stage)||b.needs.energy>=100);
     f.root.querySelector('#game-sheet-close').click();
   }
   assert.deepEqual(await f.read(),before);

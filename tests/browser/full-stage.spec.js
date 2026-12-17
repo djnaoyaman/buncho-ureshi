@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { GARDENS } from '../../src/data/gardens.js';
 // Live game nodes are replaced on normal heartbeat renders. Measure the next attached node.
 async function measuredBox(locator){let box;await expect.poll(async()=>{box=await locator.boundingBox();return !!box;}).toBe(true);return box;}
 async function ready(page, openControls = true) {
@@ -39,8 +40,8 @@ async function reachable(page,bird,top,bottom,birdSelector) {
   await bird.click({trial:true});
 }
 for(const [width,height] of [[320,568],[390,844],[844,390]]) {
-  test(`full-stage house and twelve gardens ${width}x${height}`,async({page},testInfo)=>{
-    test.setTimeout(90000); await page.setViewportSize({width,height}); await ready(page);
+  test(`full-stage house and all 35 gardens ${width}x${height}`,async({page},testInfo)=>{
+    test.setTimeout(180000); await page.setViewportSize({width,height}); await page.emulateMedia({reducedMotion:"reduce"}); await ready(page);
     for (let i = 0; i < 2; i++) {
       const opener = page.locator('.game-bottom-dock [data-game-open-menu]');
       await opener.click();
@@ -81,7 +82,16 @@ for(const [width,height] of [[320,568],[390,844],[844,390]]) {
     await page.locator('.game-status [data-game-action=pause]').click();
     const bird=page.locator('.game-room-bird.is-selected'),habitat=page.locator('.game-main .game-habitat img');
     await cover(page,habitat);
-    expect((await measuredBox(page.locator('.game-scene-toolbar .game-bird-carousel'))).height).toBeLessThanOrEqual(60);
+    const carousel=page.locator('.game-scene-toolbar .game-bird-carousel');
+    // The approved tall portrait toolbar is 64px, with space for the native
+    // 44px arrows and name. Do not let a compact strip cover the room actors.
+    const carouselBox=await measuredBox(carousel);
+    expect(carouselBox.height).toBeLessThanOrEqual(width===390?64:60);
+    expect(carouselBox.height).toBeGreaterThanOrEqual(44);
+    expect(await carousel.evaluate(el=>{
+      const r=el.getBoundingClientRect(),overlap=b=>Math.min(r.right,b.right)-Math.max(r.left,b.left)>1&&Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top)>1;
+      return [...document.querySelectorAll('.game-room-bird,.game-field-nav button,.game-bottom-dock button,.game-garden-care')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').every(e=>!overlap(e.getBoundingClientRect()));
+    })).toBe(true);
     expect(await page.locator('#game-open-bird').evaluate(el=>getComputedStyle(el).borderTopLeftRadius)).not.toBe('6px');
     await reachable(page,bird,page.locator('.game-field-nav'),page.locator('.game-bottom-dock'),'.game-room-bird.is-selected');
     await noScroll(page); await page.screenshot({path:testInfo.outputPath(`house-${width}x${height}.png`)});
@@ -92,19 +102,41 @@ for(const [width,height] of [[320,568],[390,844],[844,390]]) {
     await page.locator('.game-field-nav [data-game-panel=outdoors]').click();
     await expect(page.locator('.game-panel-overlay')).toHaveAttribute('data-scene','true');
     await expect(page.locator('[data-game-close-panel]')).toHaveText('おうちへ');
-    const selector=page.locator('.finch-garden-selector');
-    await expect(selector.locator('[data-garden-select]')).toHaveCount(12);
-    const ids=await selector.locator('[data-garden-select]').evaluateAll(es=>es.map(e=>e.dataset.gardenSelect));
-    for(const id of ids){
-      await selector.locator(`[data-garden-select="${id}"]`).click();
-      await expect(selector.locator(`[data-garden-select="${id}"]`)).toHaveAttribute('aria-current','page');
-      const selectedBackground = await selector.locator(`[data-garden-select="${id}"]`).evaluate(el => getComputedStyle(el).background);
-      const neighborBackground = await selector.locator('[data-garden-select]:not([aria-current=page])').first().evaluate(el => getComputedStyle(el).background);
-      expect(selectedBackground).not.toBe(neighborBackground);
-      await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-garden-id',id);
-      await cover(page,page.locator('.finch-garden-slide').first().locator('.finch-garden-background'));
-      await noScroll(page);
+    const selector=page.locator('.finch-garden-selector'),center=selector.locator('[data-jog-center]'),stage=page.locator('.finch-garden-stage:visible'),next=page.locator('[data-garden-scroll=next]'),previous=page.locator('[data-garden-scroll=previous]');
+    // The approved jog has one selected button and two non-interactive
+    // neighboring labels. Actually visit each of the 35 places, not merely
+    // enumerate the old 12 fixed buttons or inspect a preview.
+    await expect(selector.locator('[data-garden-select]')).toHaveCount(1);
+    const ids=GARDENS.map(g=>g.id);expect(ids).toHaveLength(35);
+    const start=ids.indexOf(await center.getAttribute('data-garden-select'));expect(start).toBeGreaterThanOrEqual(0);
+    const visited=[];
+    const target=async(el)=>{
+      const r=await measuredBox(el);expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
+      expect(r.x).toBeGreaterThanOrEqual(0);expect(r.y).toBeGreaterThanOrEqual(0);expect(r.x+r.width).toBeLessThanOrEqual(width+1);expect(r.y+r.height).toBeLessThanOrEqual(height+1);
+      expect(await el.evaluate(e=>{const b=e.getBoundingClientRect();return e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));})).toBe(true);
+      await el.click({trial:true});
+    };
+    for(let i=0;i<ids.length;i++){
+      const index=(start+i)%ids.length,id=ids[index],garden=GARDENS[index];
+      if(i)await next.click();
+      await expect(center).toHaveAttribute('data-garden-select',id);
+      await expect(center).toHaveAttribute('aria-current','page');
+      await expect(center).toHaveAccessibleName(`${garden.name}、${index+1} / 35。現在の庭`);
+      await expect(center).toHaveText(garden.name);
+      await expect(selector.locator('[data-jog-before]')).toHaveText(GARDENS[(index+34)%35].name);
+      await expect(selector.locator('[data-jog-after]')).toHaveText(GARDENS[(index+1)%35].name);
+      await expect(stage).toHaveAttribute('data-garden-id',id);
+      await expect(page.locator('.game-encounter-host')).toHaveAttribute('aria-busy','false');
+      if(i===ids.length-1){const ending=page.getByRole('dialog',{name:'どこへ行っても、帰る場所'});await expect(ending).toBeVisible();await ending.getByRole('button',{name:'エンディングを閉じる'}).click();await expect(ending).not.toBeVisible();}
+      await target(center);await target(next);await target(previous);await center.click();
+      const savedId=await page.evaluate(()=>new Promise((resolve,reject)=>{const q=indexedDB.open('buncho-ureshi-garden-v1',1);q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result,t=db.transaction('world'),r=t.objectStore('world').get('current');t.oncomplete=()=>{db.close();resolve(r.result.encounters.garden.id);};t.onerror=()=>reject(t.error);};}));
+      expect(savedId).toBe(id);
+      const background=stage.locator('.finch-garden-background');
+      await cover(page,background);
+      expect(await background.evaluate(image=>({src:new URL(image.currentSrc).pathname,w:image.naturalWidth,h:image.naturalHeight}))).toEqual({src:expect.stringContaining('/'+garden.background.src),w:garden.background.width,h:garden.background.height});
+      await noScroll(page);visited.push(id);
     }
+    expect(new Set(visited)).toEqual(new Set(ids));
     await reachable(page,page.locator('.finch-garden-slide').first().locator('.finch-garden-friend').first(),selector,page.locator('.finch-garden-dock'),'.finch-garden-slide .finch-garden-friend');
     await page.screenshot({path:testInfo.outputPath(`garden-${width}x${height}.png`)});
     await page.locator('[data-game-close-panel]').click();
@@ -137,16 +169,17 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
         const rect = el.getBoundingClientRect();
         const walletRect = document.querySelector('.game-field-bar .game-wallet').getBoundingClientRect();
         const style = getComputedStyle(el);
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const textRects = [...range.getClientRects()];
+        const label=el.querySelector('.game-route-label');
+        const ls=getComputedStyle(label),lr=label.getBoundingClientRect(),icon=getComputedStyle(el,'::before');
+        // The approved route is an illustrated book button with a clipped
+        // accessible label. Test real visual bounds, not the invisible text's
+        // unpainted Range rectangles, including at 200% text size.
+        const accessibleLabelClipped=label.textContent==='文鳥図鑑'&&lr.width<=1&&lr.height<=1&&ls.overflow==='hidden'&&ls.clipPath==='inset(50%)';
+        const iconFits=icon.display!=='none'&&icon.maskImage!=='none'&&parseFloat(icon.width)>=20&&parseFloat(icon.height)>=20&&parseFloat(icon.width)<=rect.width-parseFloat(style.borderLeftWidth)-parseFloat(style.borderRightWidth)&&parseFloat(icon.height)<=rect.height-parseFloat(style.borderTopWidth)-parseFloat(style.borderBottomWidth);
         return {
           x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom,
           width: rect.width, height: rect.height,
-          lineCount: new Set(textRects.map(r => Math.round(r.top))).size,
-          textFits: textRects.every(r => r.left >= rect.left + parseFloat(style.borderLeftWidth)
-            && r.right <= rect.right - parseFloat(style.borderRightWidth)
-            && r.top >= rect.top && r.bottom <= rect.bottom),
+          accessibleLabelClipped,iconFits,
           overlapsWallet: rect.left < walletRect.right && rect.right > walletRect.left
             && rect.top < walletRect.bottom && rect.bottom > walletRect.top,
           receivesPointer: el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
@@ -158,8 +191,8 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
       expect(geometry.y).toBeGreaterThanOrEqual(0);
       expect(geometry.right).toBeLessThanOrEqual(width);
       expect(geometry.bottom).toBeLessThanOrEqual(height);
-      expect(geometry.lineCount).toBe(1);
-      expect(geometry.textFits).toBe(true);
+      expect(geometry.accessibleLabelClipped).toBe(true);
+      expect(geometry.iconFits).toBe(true);
       expect(geometry.overlapsWallet).toBe(false);
       expect(geometry.receivesPointer).toBe(true);
       await exit.click({ trial: true });
@@ -191,7 +224,10 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
     async function closed() {
       await expect(page.locator('body')).toHaveAttribute('data-scene-controls', 'closed');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(toggle).toHaveText('ふれ合う');
+      await expect(toggle).toHaveAttribute('title','ふれ合う');
+      await expect(toggle.locator('svg[data-scene-mode-icon=touch]')).toBeVisible();
+      await expect(toggle.locator('svg[data-scene-mode-icon=touch]')).toHaveAttribute('aria-hidden','true');
+      await expect(toggle.locator('svg[data-scene-mode-icon=watch]')).toHaveCount(0);
       await expect(toggle).toHaveAccessibleName('ふれ合う · 操作メニューを開く');
       for (const selector of chrome) await expect(page.locator(selector)).toBeHidden();
     }
@@ -226,7 +262,10 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
     await page.keyboard.press('Enter');
     await expect(toggle).toBeFocused();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(toggle).toHaveText('よく見る');
+    await expect(toggle).toHaveAttribute('title','よく見る');
+    await expect(toggle.locator('svg[data-scene-mode-icon=watch]')).toBeVisible();
+    await expect(toggle.locator('svg[data-scene-mode-icon=watch]')).toHaveAttribute('aria-hidden','true');
+    await expect(toggle.locator('svg[data-scene-mode-icon=touch]')).toHaveCount(0);
     await expect(toggle).toHaveAccessibleName('よく見る · 操作をたたんで景色を見る');
     await expect(page.locator('body')).toHaveAttribute('data-scene-controls', 'open');
     await expect(page.locator('.game-field-nav')).toBeVisible();
@@ -275,7 +314,22 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
     await expect(page.locator('.finch-garden-household')).toBeFocused();
     await toggle.click();
     await expect(page.locator('.finch-garden-selector')).toBeVisible();
-    await page.locator('[data-garden-select=mizukagami]').click();
+    // The current garden selector exposes one native jog center, not all
+    // destinations as direct buttons. Travel by real, bounded controls.
+    const gardenIds=GARDENS.map(g=>g.id),center=page.locator('[data-jog-center]');
+    let current=gardenIds.indexOf(await center.getAttribute('data-garden-select'));
+    const destination=gardenIds.indexOf('mizukagami');
+    expect(current).toBeGreaterThanOrEqual(0);expect(destination).toBeGreaterThanOrEqual(0);
+    const step=(destination-current+gardenIds.length)%gardenIds.length<=gardenIds.length/2?1:-1;
+    const arrow=page.locator(`[data-garden-scroll=${step===1?'next':'previous'}]`);
+    await target(arrow,`[data-garden-scroll=${step===1?'next':'previous'}]`);
+    while(current!==destination){
+      current=(current+step+gardenIds.length)%gardenIds.length;
+      await arrow.click();await expect(center).toHaveAttribute('data-garden-select',gardenIds[current]);
+      await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-garden-id',gardenIds[current]);
+      await expect(page.locator('.game-encounter-host')).toHaveAttribute('aria-busy','false');
+    }
+    await target(center,'[data-jog-center]'); await center.click();
     await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-garden-id', 'mizukagami');
     await toggle.click();
     await page.locator('[data-game-close-panel]').click();
@@ -359,7 +413,7 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
     await expect(opener).toBeFocused();
   });
 
-  test(`centered welcome dismisses without resetting the saved world ${width}`, async ({page}, info) => {
+  test(`unobstructive welcome dismisses without resetting the saved world ${width}`, async ({page}, info) => {
     await page.setViewportSize({width, height});
     // Each Playwright page has an isolated fresh context. Freeze wall time only,
     // so the paused save can be compared without heartbeat time changes.
@@ -397,7 +451,15 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
     await expect(page.locator('body')).toHaveAttribute('data-scene-controls', 'closed');
     const rect = await measuredBox(welcome);
     expect(Math.abs(rect.x + rect.width / 2 - width / 2)).toBeLessThanOrEqual(2);
-    expect(Math.abs(rect.y + rect.height / 2 - height / 2)).toBeLessThanOrEqual(2);
+    // Return letters now deliberately find clear space rather than cover the
+    // bird at the vertical centre. Require the actual painted letter to avoid
+    // all visible birds and controls while staying in the safe viewport.
+    await expect.poll(()=>welcome.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      const visible=node=>{const b=node.getBoundingClientRect(),s=getComputedStyle(node);return b.width>0&&b.height>0&&s.visibility!=='hidden'&&s.display!=='none';};
+      const overlap=b=>Math.max(0,Math.min(r.right,b.right)-Math.max(r.left,b.left))*Math.max(0,Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top));
+      return [...document.querySelectorAll('.game-room-bird,.game-home-role,.game-scene-toolbar button,.game-field-nav button,.game-bottom-dock button,.game-scene-controls-toggle,.game-world-exit,.life-game-notice button')].filter(visible).filter(node=>overlap(node.getBoundingClientRect())>1).map(node=>node.id||node.dataset.birdId||node.className);
+    })).toEqual([]);
     expect(rect.width).toBeGreaterThan(rect.height);
     expect(rect.x).toBeGreaterThanOrEqual(0);
     expect(rect.x + rect.width).toBeLessThanOrEqual(width);
@@ -408,7 +470,7 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
     expect(closeRect.height).toBeGreaterThanOrEqual(44);
     await close.click({trial:true});
     await noScroll(page);
-    await page.screenshot({path: info.outputPath(`welcome-centered-${width}.png`)});
+    await page.screenshot({path: info.outputPath(`welcome-unobstructed-${width}.png`)});
     // A pending greeting belongs to home, not above the outdoor scene.
     await page.locator('.game-scene-controls-toggle').click();
     await page.locator('.game-field-nav [data-game-panel=outdoors]').click();
@@ -451,7 +513,7 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
 }
 
 for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
-  test(`scene caption remains readable outside the terrain ${width}x${height}`, async ({page}, info) => {
+  test(`selected bird identity and action remain readable through room and care ${width}x${height}`, async ({page}, info) => {
     await page.setViewportSize({width, height});
     await page.emulateMedia({reducedMotion: 'reduce'});
     await page.addInitScript(() => { Date.now = () => 1793683200000; });
@@ -493,11 +555,55 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
     async function readable(expectedBird, state) {
       await expect(page.locator('body')).toHaveAttribute('data-scene-controls', state);
       await expect(caption).toHaveCount(1);
-      await expect(page.locator('.game-main > .game-scene-caption')).toBeVisible();
+      await expect(page.locator('.game-main > .game-scene-caption')).toHaveCount(1);
       await expect(page.locator('.game-room .game-scene-caption')).toHaveCount(0);
       await expect(caption.locator('strong')).toHaveText(expectedBird.name);
       await expect(caption.locator(':scope > span').first()).toHaveText(expectedBird.action);
-      await expect(page.locator('.game-room-bird.is-selected')).toHaveAttribute('data-bird-id', expectedBird.id);
+      const selected=page.locator('.game-room-bird.is-selected'),badge=selected.locator('.game-home-role');
+      await expect(selected).toHaveAttribute('data-bird-id', expectedBird.id);
+      const spoken=await selected.getAttribute('aria-label');expect(spoken).toContain(expectedBird.name);expect(spoken).toContain(expectedBird.action);
+      // Each actual bird now has a visual identity badge. A very long name may
+      // use an explicit ellipsis on crowded perches; ensure the first glyph
+      // is actually painted, the full name is still in the native button,
+      // and its full readable name and action are one real tap away.
+      await expect(badge).toBeVisible();await expect(badge).toContainText(expectedBird.name);
+      const painted=await selected.evaluate(b=>{
+        const label=b.querySelector('.game-home-role-label'),badge=label.parentElement,r=label.getBoundingClientRect(),br=badge.getBoundingClientRect(),bird=b.getBoundingClientRect();
+        const name=label.lastChild,range=document.createRange();range.setStart(name,0);range.setEnd(name,1);const first=range.getBoundingClientRect();
+        const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
+        const overlap=o=>Math.min(br.right,o.right)-Math.max(br.left,o.left)>1&&Math.min(br.bottom,o.bottom)-Math.max(br.top,o.top)>1;
+        const others=[...document.querySelectorAll('.game-room-bird,.game-home-role,.game-scene-toolbar,.game-field-nav,.game-bottom-dock,.game-field-bar .game-wallet,.game-scene-controls-toggle')].filter(e=>!b.contains(e)&&visible(e));
+        return {firstFits:first.left>=r.left-1&&first.right<=r.right+1,fullFits:label.scrollWidth<=label.clientWidth+1,ellipsis:getComputedStyle(label).textOverflow==='ellipsis'&&getComputedStyle(label).overflowX==='hidden',bounds:br.left>=-1&&br.top>=0&&br.right<=innerWidth+1&&br.bottom<=innerHeight+1,hit:bird.width>=44&&bird.height>=44&&b.contains(document.elementFromPoint(bird.x+bird.width/2,bird.y+bird.height/2)),obstructions:others.filter(e=>overlap(e.getBoundingClientRect())).map(e=>e.className)};
+      });
+      expect(painted.firstFits).toBe(true);expect(painted.bounds).toBe(true);expect(painted.hit).toBe(true);expect(painted.obstructions).toEqual([]);
+      if(!painted.fullFits)expect(painted.ellipsis).toBe(true);
+      if(state==='open'){
+        const face=page.locator('.game-scene-toolbar .game-bird-carousel-face');await expect(face).toBeVisible();await expect(face).toHaveAttribute('data-bird-id',expectedBird.id);await expect(face.locator('strong')).toHaveText(expectedBird.name);
+        expect(await face.locator('strong').evaluate(el=>{const r=el.getBoundingClientRect(),range=document.createRange();range.setStart(el.firstChild,0);range.setEnd(el.firstChild,1);const first=range.getBoundingClientRect();return r.width>0&&first.left>=r.left-1&&first.right<=r.right+1&&r.left>=0&&r.right<=innerWidth&&(el.textContent.length>4||el.scrollWidth<=el.clientWidth+1);})).toBe(true);
+      }
+      if(!await caption.isVisible()){
+        await selected.click();const sheet=page.locator('.game-bird-sheet'),title=sheet.locator('#game-sheet-title');await expect(sheet).toBeVisible();await expect(title).toHaveText(expectedBird.name);await expect(sheet.locator('#game-sheet-title + p')).toContainText(expectedBird.action);
+        // Glyph metrics may extend beyond a visible-overflow line box.
+        // Test the actual clipping ancestors and neighboring controls instead.
+        expect(await title.evaluate(el=>{
+          const r=el.getBoundingClientRect(),range=document.createRange();
+          range.selectNodeContents(el);
+          const rects=[...range.getClientRects()];
+          const status=el.nextElementSibling.getBoundingClientRect(),close=el.closest('dialog').querySelector('[data-game-close-bird]').getBoundingClientRect();
+          const intersects=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+          return rects.length>0&&rects.every(t=>{
+            if(t.left<r.left-1||t.right>r.right+1||t.left<0||t.right>innerWidth+1||t.top<0||t.bottom>innerHeight+1||intersects(t,status)||intersects(t,close))return false;
+            for(let a=el;a;a=a.parentElement){
+              const cs=getComputedStyle(a),b=a.getBoundingClientRect(),left=b.left+a.clientLeft,top=b.top+a.clientTop;
+              if(cs.overflowX!=='visible'&&(t.left<left-1||t.right>left+a.clientWidth+1))return false;
+              if(cs.overflowY!=='visible'&&(t.top<top-1||t.bottom>top+a.clientHeight+1))return false;
+            }
+            return true;
+          });
+        })).toBe(true);
+        await sheet.locator('[data-game-close-bird]').click();await expect(sheet).toBeHidden();await expect(page.locator('body')).toHaveAttribute('data-scene-controls',state);
+        await noScroll(page);return;
+      }
       const geometry = await caption.evaluate(el => {
         const r = el.getBoundingClientRect();
         const neighbors = ['.game-bottom-dock', '.game-field-nav', '.game-field-bar .game-wallet', '.game-room-bird', '.game-scene-toolbar', '.game-scene-controls-toggle'];

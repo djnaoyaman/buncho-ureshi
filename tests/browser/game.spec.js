@@ -220,7 +220,11 @@ advancedHistoryTest('verification control matches autonomous engine generations,
   await expect(page.locator('.game-family-legend')).toContainText('親子');
   await page.locator('[data-game-details="family-text"] > summary').click();
   await expect(page.locator('[data-game-details="family-text"] li')).toHaveCount(allBirds(world).length);
-  expect(await page.locator('[data-game-details="family-text"] [data-family-focus]').evaluateAll(es=>es.map(e=>[e.dataset.familyFocus,e.textContent]))).toEqual(allBirds(world).map(b=>[b.id,b.name]));
+  // The current roster includes stage and relationships, while the identity
+  // remains the full strong name. Verify every required field, not the concatenation.
+  const familyRows=allBirds(world),nameOf=id=>familyRows.find(b=>b.id===id)?.name||'文鳥';
+  const colorLabels={white:'白文鳥',sakura:'桜文鳥',cinnamon:'シナモン',silver:'シルバー'};
+  expect(await page.locator('[data-game-details="family-text"] [data-family-focus]').evaluateAll(es=>es.map(e=>[e.dataset.familyFocus,e.querySelector('strong')?.textContent,e.querySelector('small')?.textContent,e.querySelector('span')?.textContent]))).toEqual(familyRows.map(b=>[b.id,b.name,colorLabels[b.color]+'・'+STAGES[b.stage],(b.parents.length?'親 '+b.parents.map(nameOf).join(' と '):'庭の外から来た文鳥')+(b.partner?'／つがい '+nameOf(b.partner):'')]));
   await tab(page, 'roster');
   await expect(page.locator('.game-roster [data-game-select]')).toHaveCount(allBirds(world).length);
   await tab(page, 'diary');
@@ -580,6 +584,15 @@ for (const residents of [1, 10]) test(`${residents === 1 ? 'initial one-bird' : 
     await expect(page.locator('.game-room-bird')).toHaveCount(compact?1:residents);
     await decodeScene(page);
     await expect.poll(() => page.locator('.game-room img').evaluateAll(images=>images.every(img=>img.complete&&img.naturalWidth>0))).toBe(true);
+    // The reviewed crowded-phone layout has two perches of four and
+    // a two-bird floor rail. Derive the expected contacts independently
+    // of the rendered styles, retaining the original 2px anchor tolerance.
+    const packedRail=residents===10&&width<=400&&orientation==='portrait';
+    if(packedRail)await expect(page.locator('.game-room')).toHaveAttribute('data-portrait-packing','rail');
+    const expectedPositions=packedRail?Object.fromEntries(seeded.birds.map((b,i)=>{
+      const row=Math.floor(i/4),count=row===2?2:4,col=i%4;
+      return [b.id,{x:.025+.95*(col+.5)/count,y:[.371,.552,.79][row]}];
+    })):compact?Object.fromEntries(seeded.birds.map(b=>[b.id,{...fieldPositions([b],width<=600?'tall':'wide','home').get(b.id),x:.5}])):Object.fromEntries(fieldPositions(seeded.birds,width<=600?'tall':'wide','home'));
     const assertGeometry=async()=>{await expect.poll(() => page.evaluate(({ residents, viewportWidth, compact, expectedPositions, assetGeometry }) => {
       const roomElement=document.querySelector('.game-room'),room=roomElement.getBoundingClientRect(),errors=[];
       const tall=viewportWidth<=600,ratio=tall?.75:1.6,stage=document.querySelector('.game-main').getBoundingClientRect(),dock=document.querySelector('.game-bottom-dock').getBoundingClientRect();
@@ -624,7 +637,7 @@ for (const residents of [1, 10]) test(`${residents === 1 ? 'initial one-bird' : 
       if(getComputedStyle(roomElement).display==='grid')errors.push('rejected grid returned');
       if(document.documentElement.scrollWidth>innerWidth+1)errors.push('document overflow');
       return errors;
-    },{residents,viewportWidth:width,compact,expectedPositions:compact?Object.fromEntries(seeded.birds.map(b=>[b.id,{...fieldPositions([b],width<=600?'tall':'wide','home').get(b.id),x:.5}])):Object.fromEntries(fieldPositions(seeded.birds,width<=600?'tall':'wide','home')),assetGeometry:ALL_SPRITE_ASSETS}),{message:`${residents} birds, ${width}px ${orientation}: decoded, bounded, proportional scene`}).toEqual([]);};
+    },{residents,viewportWidth:width,compact,expectedPositions,assetGeometry:ALL_SPRITE_ASSETS}),{message:`${residents} birds, ${width}px ${orientation}: decoded, bounded, proportional scene`}).toEqual([]);};
     await assertGeometry();
     if(compact){
       // Every saved bird remains reachable through actual 44px controls even
@@ -677,7 +690,12 @@ test('all color stages decode and nest-bound young remain reachable through the 
     await chooseBird(page,b.id);
     await expect(page.locator('.game-scene-caption strong')).toHaveText(b.name);
     await openBird(page);await expect(page.locator('#game-sheet-title')).toHaveText(b.name);
-    if(['egg','chick'].includes(b.stage)){await expect(page.locator('[data-game-care="feed"]')).toBeDisabled();await expect(page.locator('[data-game-care="pet"]')).toBeDisabled();}
+    if(['egg','chick'].includes(b.stage)){
+      await expect(page.locator('.game-bird-sheet [data-game-care],.game-bird-sheet [data-game-talk]')).toHaveCount(0);
+      await expect(page.locator('.game-nest-watch-art .game-sprite')).toHaveAttribute('data-stage',b.stage);
+      await expect(page.locator('.game-bird-sheet [data-game-panel="profile"]')).toBeEnabled();
+      await expect(page.locator('.game-bird-sheet [data-game-panel="family"]')).toBeEnabled();
+    }
     await closeBird(page);
   }
   for(const [width,height] of [[320,568],[375,667],[375,1000],[430,880],[1440,1000]]){
