@@ -1,16 +1,20 @@
 {
-  "base": "c8d5b359edb61e10d59bd066bef820b04667bbe8",
+  "base": "5252931b1b7c78f23b95cc360823f4bf3155491a",
   "tests": [
-    "tests/browser/home-ultrashort-controls.spec.js",
-    "tests/browser/drop-access.spec.js",
+    "tests/browser/home-tight-family.spec.js",
     "tests/browser/home-visits.spec.js",
-    "tests/browser/home-identity-labels.spec.js",
-    "tests/browser/home-camera.spec.js",
-    "tests/browser/home-upper-perch-controls.spec.js",
+    "tests/browser/nestling-visibility.spec.js",
+    "tests/browser/home-ultrashort-controls.spec.js",
     "tests/browser/home-compact-layout.spec.js",
-    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/home-upper-perch-controls.spec.js",
+    "tests/browser/home-camera.spec.js",
+    "tests/browser/drop-access.spec.js",
+    "tests/browser/home-identity-labels.spec.js",
     "tests/browser/home-cleaning-layout.spec.js",
-    "tests/browser/home-care-response.spec.js"
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/life-menu-icons.spec.js",
+    "tests/browser/household-income.spec.js"
   ],
-  "reason": "高さ230〜299pxの横型おうちで中央の選択文鳥を隠していた操作列を左右へ。巣の卵/ひなと他種客がいない既存compactのみに適用、はじめての友だちをよぶ既存ボタンは無効な1羽切替枠を活用。320×240/390×260/480×280×1/6/12羽、44px以上の実中央/上下左右hit、IDと全名前、ふれあい・回転・文字32px、初回友だち実招待の正規エンジン全保存を照合。前回短画面の拾い物検査の鳥hit除外を撤廃し、全IDの鳥/拾い物と別タブ・パンを再検査。既存の見送り、名札、カメラと卵ひなの表示、通常の操作/案内、掃除/反応も維持。CSSのみ、ゲームコード・時計・乱数・通貨・画像・血縁不変。"
+  "reason": "320〜600×230〜340pxの横型compactおうちで、巣や他種客がいる時に操作列が文鳥を覆う問題を修正。既存操作を上下44pxの列へ、来客を幅・件数に応じて1〜2列に配置し巣を空ける。狭幅で他種客の全種名と触れる鳥を維持し、残高は既存メニューに表示。健康・追悼通知は従来優先し別レイアウト。狭い縦320×480で掃除を画面内へ。4サイズ×4構成・3つの境界寸法・最長6種名で全成人鳥の5点hit、名札と他の鳥の非重複、巣の5点、全既存操作、個体名・図鑑への実tap、32px文字・回転、短い縦画面、全保存一致を検査。既存来客/見送り/健康・追悼、巣、短画面、compact、止まり木、カメラ、落とし物、名札、掃除、初回、反応、メニュー/残高も再検査。エンジン・保存・時計・乱数・通貨・画像不変。"
 }

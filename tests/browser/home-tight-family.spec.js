@@ -1,0 +1,113 @@
+import {test,expect} from '@playwright/test';
+import {createWorld,createBird,validateWorld,economyToken,renameBird} from '../../src/engine.js';
+import {encounterSystem} from '../../src/encounters.js';
+const NOW=Date.UTC(2026,11,17,1,0),room='.game-main .game-room[data-field="home"]';
+test.use({hasTouch:true});
+async function record(page,w){return page.evaluate(value=>new Promise((resolve,reject)=>{const q=indexedDB.open('buncho-ureshi-garden-v1',1);q.onupgradeneeded=()=>q.result.createObjectStore('world');q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result,t=db.transaction('world',value?'readwrite':'readonly'),s=t.objectStore('world'),r=value?s.put(value,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(r.result)};t.onerror=t.onabort=()=>reject(t.error)};}),w);}
+function fixture(young,guests,longNames=false){
+ const w=createWorld(NOW,708),self=w.birds[0];renameBird(w,self.id,'ながいなまえのことりさん');
+ const other=createBird(w,{home:'resident',stage:'adult',sex:self.sex==='female'?'male':'female',name:self.name});
+ for(let i=0;i<young;i++)createBird(w,{home:'resident',stage:i%2?'egg':'chick',name:`こども${i+1}`,parents:[self.id,other.id],generation:1});
+ for(const e of (longNames?[...encounterSystem.catalog].sort((a,b)=>b.name.length-a.name.length):encounterSystem.catalog).slice(0,guests)){w.encounters.discoveries.push({id:e.id,firstTick:0,lastTick:0,visits:10,instanceId:w.encounters.nextId++});encounterSystem.inviteCage(w,e.id,economyToken(w));}
+ w.tick=2;w.paused=true;w.settings.motion=false;w.settings.careSound=false;return validateWorld(w);
+}
+async function setup(page,width,height,young,guests,font=16,longNames=false){
+ const w=fixture(young,guests,longNames);
+ await page.setViewportSize({width,height});await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(now=>{Date.now=()=>now;localStorage.setItem('buncho.analytics.disabled','1');localStorage.setItem('buncho.music.v1','{"enabled":false}');localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');},NOW);
+ await page.goto('');await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ if(await page.locator('#game-welcome-close').isVisible())await page.locator('#game-welcome-close').tap();
+ if(font!==16)await page.evaluate(value=>{document.documentElement.style.fontSize=value+'px';window.dispatchEvent(new Event('resize'));},font);
+ return w;
+}
+async function controls(page,open){
+ const toggle=page.locator('.game-scene-controls-toggle');if((await toggle.getAttribute('aria-expanded')==='true')!==open)await toggle.tap();
+ await expect(toggle).toHaveAttribute('aria-expanded',String(open));
+}
+async function geometry(page,w,{tight,selected=w.birds[0].id,open=true}={}){
+ const young=w.birds.filter(b=>['egg','chick'].includes(b.stage)),foreign=w.encounters.cageVisitors.map(v=>v.id);
+ await expect(page.locator(room)).toHaveAttribute('data-tight-family',String(tight));
+ const selectedBird=w.birds.find(b=>b.id===selected);
+ const adultIDs=w.birds.filter(b=>!['egg','chick'].includes(b.stage)).map(b=>b.id);
+ const compact=await page.locator(room).getAttribute('data-compact')==='true';
+ const active=compact?(['egg','chick'].includes(selectedBird.stage)?[]:[selected]):adultIDs;
+ const expected=[...active,...foreign].sort();
+ await expect.poll(async()=>page.evaluate(async({expected,youngIDs,open,guestNames,checkGuestNames})=>{
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  const qs=s=>[...document.querySelectorAll(s)],visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'};
+  const bounds=b=>b.x>=-1&&b.y>=-1&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1;
+  const miss=(e,points)=>{const b=e.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;return points.some(([dx,dy])=>!e.contains(document.elementFromPoint(x+dx,y+dy)));};
+  const adults=qs('.game-room[data-field="home"] .game-room-bird:not(.game-nestling)').filter(visible);
+  const failures=[];
+  if(JSON.stringify(adults.map(e=>e.dataset.birdId||e.dataset.cageGuest).sort())!==JSON.stringify(expected))failures.push('actor IDs');
+  for(const e of adults){const r=e.getBoundingClientRect(),id=e.dataset.birdId||e.dataset.cageGuest;if(r.width<44||r.height<44||!bounds(r)||miss(e,[[0,0],[18,0],[-18,0],[0,18],[0,-18]]))failures.push('actor '+id);}
+  if(checkGuestNames&&document.querySelector('.game-room[data-tight-family="true"][data-many-guests="true"]')&&innerWidth<480){
+   for(const e of adults.filter(e=>e.dataset.cageGuest)){
+    const label=e.querySelector(':scope>span:not(.game-home-role,.finch-media)');
+    if(!label||!visible(label)||label.textContent!==guestNames[e.dataset.cageGuest]||label.scrollWidth>label.clientWidth+1||label.scrollHeight>label.clientHeight+1||!bounds(label.getBoundingClientRect()))failures.push('guest label '+e.dataset.cageGuest);
+   }
+  }
+  if(checkGuestNames&&innerWidth<480&&document.querySelector('.game-room[data-tight-family="true"][data-many-guests="true"]')){
+   const boxes=adults.map(e=>{const rs=[e,...e.querySelectorAll(':scope>span')].filter(visible).map(n=>n.getBoundingClientRect());return {id:e.dataset.birdId||e.dataset.cageGuest,left:Math.min(...rs.map(r=>r.left)),right:Math.max(...rs.map(r=>r.right)),top:Math.min(...rs.map(r=>r.top)),bottom:Math.max(...rs.map(r=>r.bottom))};});
+   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
+    const a=boxes[i],b=boxes[j],area=Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+    if(area>1)failures.push('overlapping actors and labels '+a.id+'/'+b.id);
+   }
+  }
+  const y=qs('.game-room[data-field="home"] .game-nestling').filter(visible);
+  if(JSON.stringify(y.map(n=>n.dataset.birdId).sort())!==JSON.stringify(youngIDs.slice().sort()))failures.push('young IDs');
+  for(const e of y){const r=e.querySelector('.game-sprite').getBoundingClientRect();if(!bounds(r)||r.width<=0||r.height<=0)failures.push('young bounds '+e.dataset.birdId);
+   for(const [fx,fy] of [[.5,.5],[.2,.2],[.8,.2],[.2,.8],[.8,.8]]){const h=document.elementFromPoint(r.x+r.width*fx,r.y+r.height*fy);if(!h||h.closest('button,.game-scene-toolbar,.game-field-nav,.game-bottom-dock,.game-owner-companion,.life-game-notice,.game-heading,.game-world-exit'))failures.push('young covered '+e.dataset.birdId);}
+  }
+  const selector='.game-scene-toolbar button:not(:disabled),.game-field-nav button,.game-bottom-dock button,.game-scene-controls-toggle,.game-main>.game-heading button,.game-world-exit';
+  const buttons=qs(selector).filter(visible);
+  if(buttons.length!==(open?13:2))failures.push('control count '+buttons.length);
+  for(const e of buttons){const r=e.getBoundingClientRect();if(r.width<44||r.height<44||!bounds(r)||miss(e,[[0,0]]))failures.push('control '+(e.id||e.dataset.gamePanel||e.dataset.gameCare||e.dataset.birdStep||e.textContent));}
+  if(document.documentElement.scrollWidth>innerWidth+1)failures.push('horizontal overflow');
+  return failures;
+ },{expected,youngIDs:young.map(b=>b.id),open,checkGuestNames:tight,guestNames:Object.fromEntries(encounterSystem.catalog.map(e=>[e.id,e.name]))}),{timeout:5000,message:'All exposed actors and every existing control have a real, independent touch target; all nestlings stay visible'}).toEqual([]);
+}
+async function choose(page,id){
+ const face=page.locator('.game-scene-toolbar .game-bird-carousel-face');
+ for(let i=0;i<16&&await face.getAttribute('data-bird-id')!==id;i++)await page.locator('.game-scene-toolbar [data-bird-step="1"]').tap();
+ await expect(face).toHaveAttribute('data-bird-id',id);
+}
+async function visit(page,id){
+ await page.locator(`[data-cage-guest="${id}"]`).tap();
+ await expect(page.locator(`[data-encounter-dismiss-cage="${id}"]`)).toBeVisible();
+ await page.locator('[data-game-close-panel]').tap();
+ await controls(page,true);
+}
+for(const [width,height] of [[320,240],[390,260],[480,280],[568,320]])for(const [young,guests] of [[3,0],[0,2],[0,6],[3,6]])test(`tight home ${width}×${height}: ${young} young and ${guests} guests retain individual touch targets and names`,async({page},info)=>{
+ const w=await setup(page,width,height,young,guests);
+ await controls(page,false);await geometry(page,w,{tight:true,open:false});
+ await controls(page,true);await geometry(page,w,{tight:true});
+ const self=w.birds[0];await page.locator(room+` [data-game-scene-select][data-bird-id="${self.id}"]`).tap();await expect(page.locator('#game-sheet-title')).toHaveText(self.name);
+ await expect(page.locator('.game-care-pet-bird')).toHaveAttribute('data-care-bird-id',self.id);
+ await page.locator('#game-sheet-close').tap();await controls(page,true);
+ if(young){const target=w.birds.find(b=>b.stage==='chick');await choose(page,target.id);await geometry(page,w,{tight:true,selected:target.id});await page.locator('#game-open-bird').tap();await expect(page.locator('#game-sheet-title')).toHaveText(target.name);await page.locator('#game-sheet-close').tap();await controls(page,true);await choose(page,self.id);}
+ for(const v of w.encounters.cageVisitors)await visit(page,v.id);
+ await geometry(page,w,{tight:true});await info.attach('tight-family',{body:await page.screenshot(),contentType:'image/png'});
+ expect(await record(page)).toEqual(w);
+});
+for(const [width,height] of [[320,230],[479,280],[600,340]])test(`dense home at layout boundary ${width}×${height}`,async({page},info)=>{
+ const w=await setup(page,width,height,3,6);await controls(page,false);await geometry(page,w,{tight:true,open:false});await controls(page,true);await geometry(page,w,{tight:true});await info.attach('tight-family-boundary',{body:await page.screenshot(),contentType:'image/png'});expect(await record(page)).toEqual(w);
+});
+test('the six longest guest names stay visible at the shortest dense family home',async({page},info)=>{
+ const w=await setup(page,320,230,3,6,16,true);await controls(page,false);await geometry(page,w,{tight:true,open:false});await controls(page,true);await geometry(page,w,{tight:true});
+ const target=w.birds.find(b=>b.stage==='chick');await choose(page,target.id);await geometry(page,w,{tight:true,selected:target.id});for(const v of w.encounters.cageVisitors)await visit(page,v.id);await geometry(page,w,{tight:true,selected:target.id});
+ await info.attach('long-guest-names',{body:await page.screenshot(),contentType:'image/png'});expect(await record(page)).toEqual(w);
+});
+for(const [width,height] of [[320,240],[390,260]])test(`large text and rotation retain all guest IDs, exact wallet and selected family name ${width}×${height}`,async({page},info)=>{
+ const w=await setup(page,width,height,3,6,32);await controls(page,true);await geometry(page,w,{tight:true});
+ const target=w.birds[1];await choose(page,target.id);await geometry(page,w,{tight:true,selected:target.id});
+ await page.locator('#game-nav-open').tap();const menu=page.locator('.game-secondary-menu[open]');await expect(menu.locator('.game-tight-wallet')).toBeVisible();await expect(menu.locator('.game-tight-wallet')).toHaveAccessibleName(`${w.decor.points.toLocaleString('ja-JP')} Gems、${w.economy.gold.toLocaleString('ja-JP')} Gold`);
+ await menu.locator('.game-menu-close').tap();await geometry(page,w,{tight:true,selected:target.id});
+ await page.setViewportSize({width:390,height:844});await geometry(page,w,{tight:false,selected:target.id});
+ await page.setViewportSize({width,height});await geometry(page,w,{tight:true,selected:target.id});
+ await page.locator(room+` [data-game-scene-select][data-bird-id="${target.id}"]`).tap();await expect(page.locator('#game-sheet-title')).toHaveText(target.name);await expect(page.locator('.game-care-pet-bird')).toHaveAttribute('data-care-bird-id',target.id);await page.locator('#game-sheet-close').tap();
+ await info.attach('tight-large-text',{body:await page.screenshot(),contentType:'image/png'});expect(await record(page)).toEqual(w);
+});
+for(const [young,guests] of [[3,0],[0,2],[3,6]])test(`short portrait 320×480 keeps the cleaning and family targets inside the viewport, ${young}/${guests}`,async({page})=>{
+ const w=await setup(page,320,480,young,guests);await controls(page,false);await geometry(page,w,{tight:false,open:false});await controls(page,true);await geometry(page,w,{tight:false});expect(await record(page)).toEqual(w);
+});

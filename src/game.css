@@ -3185,3 +3185,105 @@ body[data-world="buncho"] .game-bottom-dock[data-home-dock="true"]>#game-nav-ope
   min-height:48px;padding:4px;font-size:clamp(13px,.82rem,16px);line-height:1.2;text-align:center;
  }
 }
+
+/* The dense compact home uses two short control rails outside the actors.
+   The existing actions, labels, route, menu and save remain the same. */
+.game-app .game-tight-wallet{display:none}
+@media(min-width:320px) and (max-width:600px) and (min-height:230px) and (max-height:340px) and (orientation:landscape){
+ body[data-world="buncho"]:has(.game-room[data-field="home"][data-tight-family="true"]){
+  --tight-nest-gap:0px;
+  --tight-dock:clamp(182px,54vw,300px);
+  --tight-right:calc(2px + env(safe-area-inset-right,0px));
+  --tight-left:calc(2px + env(safe-area-inset-left,0px));
+  --tight-bottom:calc(2px + env(safe-area-inset-bottom,0px));
+  --tight-top:calc(2px + env(safe-area-inset-top,0px));
+ }
+ body[data-world="buncho"]:has(.game-room[data-field="home"][data-tight-family="true"][data-has-nestlings="true"]){--tight-nest-gap:clamp(0px,calc((100vw - 410px)*.86),118px)}
+ body[data-world="buncho"][data-scene-controls="open"]:has(.game-app[data-panel="garden"] .game-room[data-tight-family="true"]) :is(.game-world-title,.game-field-bar){display:none!important}
+ body[data-world="buncho"][data-scene-controls="open"]:has(.game-app[data-panel="garden"] .game-room[data-tight-family="true"]) .game-scene-controls-toggle{
+  top:var(--tight-top)!important;left:var(--tight-left)!important;right:auto!important;bottom:auto!important;width:44px;min-width:44px;height:44px;min-height:44px;padding:4px;
+ }
+ body[data-world="buncho"][data-scene-controls="closed"]:has(.game-app[data-panel="garden"] .game-room[data-tight-family="true"]) .game-scene-controls-toggle{
+  top:var(--tight-top)!important;left:calc(50% - 22px)!important;right:auto!important;bottom:auto!important;width:44px;min-width:44px;height:44px;min-height:44px;padding:4px;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-field-nav{
+  top:var(--tight-top);left:calc(45px + var(--tight-left));right:calc(135px + var(--tight-right) + var(--tight-nest-gap));bottom:auto;transform:none;width:auto;min-height:44px;height:44px;margin:0;padding:0;gap:1px;grid-template-columns:repeat(3,minmax(44px,1fr));
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-field-nav button{
+  width:100%;min-width:44px;height:44px;min-height:44px;padding:1px;font-size:clamp(11px,.75rem,13px);line-height:1.15;gap:2px;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-main>.game-heading{
+  top:var(--tight-top);left:auto;right:calc(45px + var(--tight-right) + var(--tight-nest-gap));bottom:auto;transform:none;width:44px;min-width:44px;height:44px;margin:0;padding:0;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-main>.game-heading button{
+  min-width:44px;width:44px;min-height:44px;height:44px;padding:1px;font-size:11px;line-height:1.1;white-space:normal;overflow-wrap:anywhere;align-content:center;
+ }
+ body[data-world="buncho"]:has(.game-app[data-panel="garden"] .game-room[data-tight-family="true"]) .site-header .game-world-exit{
+  top:var(--tight-top)!important;right:var(--tight-right)!important;min-width:44px;width:44px!important;min-height:44px;height:44px!important;padding:4px!important;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-scene-toolbar{
+  top:auto;left:var(--tight-left);right:calc(var(--tight-dock) + var(--tight-right) + 2px);bottom:var(--tight-bottom);transform:none;width:auto;max-width:none;height:44px;min-height:44px;max-height:none;margin:0;padding:0;pointer-events:none;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-scene-toolbar .game-bird-carousel{
+  width:100%;min-width:0;height:44px;min-height:44px;margin:0;padding:0;display:block;position:relative;inset:auto;background:#fffaf1;pointer-events:auto;border:1px solid #ccbea1;border-radius:14px;box-shadow:none;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-scene-toolbar .game-bird-carousel [data-bird-step]{
+  top:0;bottom:auto;transform:none;width:44px;min-width:44px;height:44px;min-height:44px;padding:2px;margin:0;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-scene-toolbar [data-bird-step="-1"]{left:0;right:auto}
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-scene-toolbar [data-bird-step="1"]{right:0;left:auto}
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-scene-toolbar .game-bird-carousel-face{
+  top:0;bottom:0;left:44px;right:44px;width:auto;max-width:none;min-width:0;padding:1px;transform:none;display:flex;align-items:center;justify-content:center;visibility:visible;background:none;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-scene-toolbar .game-bird-carousel-face .game-mini-bird{display:none}
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-scene-toolbar .game-bird-carousel-face strong{
+  font-size:clamp(12px,.76rem,16px);line-height:1.05;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-height:42px;text-align:center;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-scene-toolbar .game-garden-care{
+  position:fixed;top:var(--tight-top);bottom:auto;left:auto;right:calc(90px + var(--tight-right) + var(--tight-nest-gap));transform:none;width:44px;max-width:44px;height:44px;min-height:44px;margin:0;padding:0;pointer-events:auto;display:block!important;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-scene-toolbar .game-garden-care button{
+  position:absolute;inset:0;margin:0;width:44px;min-width:44px;height:44px;min-height:44px;padding:1px;font-size:11px;line-height:1.1;white-space:normal;overflow-wrap:anywhere;align-content:center;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-bottom-dock[data-home-dock="true"]{
+  left:auto;right:var(--tight-right);bottom:var(--tight-bottom);transform:none;width:var(--tight-dock);max-width:none;height:44px;grid-template-columns:repeat(4,minmax(44px,1fr));padding:0;gap:1px;margin:0;grid-template-rows:44px;border-radius:12px;background:#fffaf0;border:0;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-bottom-dock[data-home-dock="true"]>:is(button,#game-open-bird,#game-nav-open){
+  width:100%;min-width:44px;min-height:44px!important;height:44px!important;max-height:44px!important;padding:1px!important;gap:0!important;border-radius:9px!important;background:#fffaf0!important;border:1px solid #d4c29e!important;box-shadow:none!important;justify-content:center;align-items:center;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-bottom-dock[data-home-dock="true"]>button::before,
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-bottom-dock[data-home-dock="true"]>button::after{display:none}
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-bottom-dock[data-home-dock="true"]>button>span{
+  font-size:clamp(11px,.75rem,14px);line-height:1.1;white-space:normal;overflow-wrap:anywhere;min-height:0;max-height:42px;text-align:center;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-bottom-dock[data-home-dock="true"]>#game-nav-open[data-drop-overflow]::before{display:block;font-size:11px;line-height:1;min-height:0}
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-main>.game-scene-caption{display:none}
+ body[data-world="buncho"] .game-app:has(.game-room[data-tight-family="true"]) .game-secondary-menu .game-tight-wallet{display:block;margin:0 0 8px;color:#486044;font-size:1rem;font-weight:700;text-align:right}
+}
+@media(min-width:320px) and (max-width:430px) and (min-height:230px) and (max-height:340px) and (orientation:landscape){
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-tight-family="true"]) .game-field-nav .game-nav-miniature{display:none}
+}
+@media(min-width:320px) and (max-width:479px) and (min-height:230px) and (max-height:340px) and (orientation:landscape){
+ body[data-world="buncho"] .game-main .game-room[data-tight-family="true"][data-many-guests="true"] .game-room-bird:not(.game-nestling){width:44px;min-width:44px;height:44px;min-height:44px}
+ .game-app .game-room[data-tight-family="true"][data-many-guests="true"] .game-room-bird:not(.game-nestling)>.game-sprite{width:37px;margin-inline:auto}
+ .game-app .game-room[data-tight-family="true"][data-many-guests="true"] .finch-cage-guest>.finch-media{width:38px!important;margin-inline:auto}
+ .game-app .game-room[data-tight-family="true"][data-many-guests="true"] .finch-cage-guest>.finch-art{width:38px;max-height:44px;object-fit:contain;margin-inline:auto}
+ .game-app .game-room[data-tight-family="true"][data-many-guests="true"] .game-room-bird>.game-home-role{top:100%;font-size:11px;line-height:1.05;padding:1px 2px}
+ .game-app .game-room[data-tight-family="true"][data-many-guests="true"] .finch-cage-guest>span:not(.game-home-role,.finch-media){
+  top:100%;width:min(76px,calc(25vw - 4px));max-width:none;box-sizing:border-box;padding:0 2px 1px;font-size:11px;line-height:12px;text-align:center;white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;
+ }
+ .game-app .game-room[data-tight-family="true"][data-many-guests="true"] .finch-cage-guest>.game-home-role{
+  left:calc(50% - 30px);top:calc(100% - 12px);z-index:1;width:10px;max-width:10px;border:0;background:none;box-shadow:none;padding:1px 0;gap:0;
+ }
+ .game-app .game-room[data-tight-family="true"][data-many-guests="true"] .finch-cage-guest>.game-home-role .game-home-role-label{display:none}
+ .game-app .game-room[data-tight-family="true"][data-many-guests="true"] .finch-cage-guest>.game-home-role svg{width:10px;height:10px}
+}
+
+/* A short portrait has room below the focused bird, not beyond the right edge. */
+@media(min-width:320px) and (max-width:360px) and (min-height:341px) and (max-height:500px) and (orientation:portrait){
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-compact="true"]) .game-scene-toolbar{
+  top:auto;left:8px;right:8px;bottom:50px;transform:none;width:auto;height:48px;max-height:none;
+ }
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-compact="true"]) .game-scene-toolbar .game-bird-carousel{width:calc(100% - 64px)}
+ body[data-world="buncho"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-compact="true"]) .game-scene-toolbar .game-garden-care{left:auto;right:0;top:auto;bottom:0;max-width:60px;width:60px}
+}

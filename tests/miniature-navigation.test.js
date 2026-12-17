@@ -2,6 +2,20 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ const tight=JSON.parse(readFileSync(new URL('../docs/qa/tight-family-scope.json',import.meta.url),'utf8')).cssAppend;
+ // Only the reviewed tight-family home and narrow portrait suffix may use
+ // these selectors; do not relax any earlier miniature decoration guard.
+ assert.ok(tight&&source.endsWith(tight));
+ assert.ok(!tight.includes('garden-story')&&!tight.includes('finch-garden'));
+ const tightSelectors=[...tight.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{/g)].map(m=>m[1].trim()).filter(s=>!s.startsWith('@media'));
+ assert.equal(tightSelectors.length,41);
+ for(const selector of tightSelectors){
+  if(selector==='.game-app .game-tight-wallet')continue;
+  assert.ok(selector.includes('.game-room[data-tight-family="true"]')||selector.includes('.game-room[data-field="home"][data-tight-family="true"]')||selector.includes('.game-room[data-field="home"][data-compact="true"]'),selector);
+  for(const branch of selector.split(',\n'))assert.ok(branch.includes('[data-tight-family="true"]')||branch.includes('[data-field="home"][data-compact="true"]'),branch);
+  if(selector.includes('[data-field="home"][data-compact="true"]'))assert.ok(selector.includes('.game-scene-toolbar'),selector);
+ }
+ source=source.slice(0,-tight.length);
  const short=JSON.parse(readFileSync(new URL('../docs/qa/short-home-scope.json',import.meta.url),'utf8')).cssAppend;
  // Preserve every prior guard and allow only these exact isolated home rules.
  assert.ok(short&&source.endsWith(short));

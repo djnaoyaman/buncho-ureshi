@@ -805,8 +805,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const closing=homeVisitsClosed(world)&&cageVisitorCount(world)===0;
     return `<button type="button" id="game-home-close" data-home-close title="来客全員を見送り、翌日0時（日本時間）まで自動来訪をお休みします。家族や思い出は残ります。" ${closing?'disabled':''}>${closing?'きょうの 来客は おやすみ中':'お客さんを みおくる'}</button><p class="game-small">お客さん全員が帰り、午前０時（日本時間）まで新しい来客をお休みします。遊びを終えるだけなら、そのまま閉じて大丈夫です。</p>`;
   }
-  function secondaryMenu(){
-    return `<details class="game-secondary-menu" data-game-details="navigation"><summary id="game-nav-summary">文鳥のこと・家族・記録</summary><div class="game-menu-heading"><strong>暮らし</strong><button class="game-menu-close" data-game-close-menu aria-label="メニューをとじる">とじる</button></div>${dropMenu()}<nav class="game-tabs" aria-label="文鳥ぐらしのメニュー">${LIFE_MENU_ITEMS.map(([id,label])=>`<button id="game-menu-${id}" data-game-panel="${id}" aria-pressed="${panel===id}">${renderLifeMenuIcon(id)}<span>${label}</span></button>`).join('')}</nav>${familyCareMenu()}${householdIncome()}${renderNextEnjoyments(world)}<div class="game-menu-home-actions">${homeCloseControl()}</div></details>`;
+  function secondaryMenu(tightFamily=false){
+    return `<details class="game-secondary-menu" data-game-details="navigation"><summary id="game-nav-summary">文鳥のこと・家族・記録</summary><div class="game-menu-heading"><strong>暮らし</strong><button class="game-menu-close" data-game-close-menu aria-label="メニューをとじる">とじる</button></div>${tightFamily?`<div class="game-tight-wallet" role="group" aria-label="${world.decor.points.toLocaleString('ja-JP')} Gems、${world.economy.gold.toLocaleString('ja-JP')} Gold">${formatGameAmount(world.decor.points)} Gems · ${formatGameAmount(world.economy.gold)} Gold</div>`:''}${dropMenu()}<nav class="game-tabs" aria-label="文鳥ぐらしのメニュー">${LIFE_MENU_ITEMS.map(([id,label])=>`<button id="game-menu-${id}" data-game-panel="${id}" aria-pressed="${panel===id}">${renderLifeMenuIcon(id)}<span>${label}</span></button>`).join('')}</nav>${familyCareMenu()}${householdIncome()}${renderNextEnjoyments(world)}<div class="game-menu-home-actions">${homeCloseControl()}</div></details>`;
   }
   function lifeNotice(){
     const sick=allBirds(world).filter(b=>b.home==='resident'&&lifeStatus(world,b)?.condition),dead=world.lifecycle.birds.filter(s=>s.death);
@@ -1187,12 +1187,28 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // Compact mode may simplify adult perches, but must not hide newborns.
     const shown=compactLayout?.matches?active.filter(b=>b.id===current?.id||(hasNestlings&&['egg','chick'].includes(b.stage))):active;
     const cageGuests=world.field.place==='home'?encounterCageActors(world):[],actors=[...shown,...cageGuests];
+    const tightFamily=world.field.place==='home'&&!!compactLayout?.matches&&(hasNestlings||cageGuests.length>0)&&
+      camera.width>=320&&camera.width<=600&&camera.height>=230&&camera.height<=340&&camera.width>camera.height&&
+      !!globalThis.matchMedia?.('(min-width:320px) and (max-width:600px) and (min-height:230px) and (max-height:340px) and (orientation:landscape)').matches&&!lifeNotice();
     const positions=visibleFieldPositions(actors,'wide',world.field.place,!!scene),mobilePositions=visibleFieldPositions(actors,'tall',world.field.place,!!scene);
     // Short screens crop the upper perches. Keep the selected family bird and
     // its invited guests together on the existing lower, visible floor contacts.
     if(compactLayout?.matches&&cageGuests.length)for(const [kind,map] of [['wide',positions],['tall',mobilePositions]]){
       const geometry=roomGeometry(kind),fraction=geometry.width/geometry.planeWidth;
-      if(cageGuests.length<=2){
+      if(tightFamily){
+        // At most seven mature actors share the actually visible part of the
+        // stage. Reserve the occupied nest's upper-right corner on two rows.
+        const perched=actors.filter(actor=>map.get(actor.id)?.interactive);
+        const oneRow=geometry.width>=480||perched.length<=4;
+        const firstCount=oneRow?perched.length:Math.min(hasNestlings?3:4,perched.length);
+        const rows=oneRow?[perched]:[perched.slice(0,firstCount),perched.slice(firstCount)];
+        rows.forEach((row,index)=>row.forEach((actor,i)=>{
+          const xArea=!oneRow&&hasNestlings&&index===0?.75:1;
+          const x=xArea*(i+.5)/row.length;
+          const foot=oneRow?geometry.height*.68:index===0?Math.max(90,geometry.height*.40-2):Math.min(geometry.height*.70,geometry.height-71);
+          map.set(actor.id,{...map.get(actor.id),x:geometry.left/geometry.planeWidth+x*fraction,y:(foot-geometry.top)/geometry.planeHeight});
+        }));
+      }else if(cageGuests.length<=2){
         const household=visibleFieldPositions(shown,kind,world.field.place);
         for(const b of shown)if(household.get(b.id)?.interactive)map.set(b.id,{...household.get(b.id),x:geometry.left/geometry.planeWidth+.5*fraction});
         cageGuests.forEach((guest,i)=>{const x=cageGuests.length===1?.75:i===0?.25:.75;map.set(guest.id,{...map.get(guest.id),x:geometry.left/geometry.planeWidth+x*fraction,y:.79});});
@@ -1201,7 +1217,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         perched.forEach((actor,i)=>{const row=Math.floor(i/columns),count=Math.min(columns,perched.length-row*columns),x=(i%columns+1)/(count+1),foot=rows===1?geometry.height*(geometry.width<=600&&geometry.height<=280 ? .57 : .68):geometry.height*.46+row*Math.max(90,geometry.height*.23);map.set(actor.id,{...map.get(actor.id),x:geometry.left/geometry.planeWidth+x*fraction,y:(Math.min(geometry.height-26,foot)-geometry.top)/geometry.planeHeight});});
       }
     }
-    return `${fieldNavigation()}<div class="game-room" style="--nest-camera-pan:${camera.pan}px;--nest-bowl-shift:${camera.bowlShift}px${scene?`;--home-camera-delta:${homeDelta}px`:''}" data-atmosphere="${atmosphere.state}" data-atmosphere-motion="${atmosphere.animate}" data-home-response="${atmosphere.visible?currentHomeResponse()?.kind||'':''}" data-home-response-phase="${currentHomeResponse()?.phase||''}" data-selected-atmosphere="${atmosphere.selectedState}" data-has-nestlings="${hasNestlings}" data-nest-bowl-shift="${camera.bowlShift>0}" data-compact="${!!compactLayout?.matches}" data-many-guests="${cageGuests.length>2}" data-home-crowded="${world.field.place==='home'&&(actors.filter(actor=>!['egg','chick'].includes(actor.stage)).length>8||(compactLayout?.matches&&cageGuests.length>0))}" data-field="${world.field.place}" data-friend-cage="${cage?.id??''}"${cage?' data-friend-camera':''} aria-label="${escape(fieldTitle())}。イラストのゲーム用風景です。">
+    return `${fieldNavigation()}<div class="game-room" style="--nest-camera-pan:${camera.pan}px;--nest-bowl-shift:${camera.bowlShift}px${scene?`;--home-camera-delta:${homeDelta}px`:''}" data-atmosphere="${atmosphere.state}" data-atmosphere-motion="${atmosphere.animate}" data-home-response="${atmosphere.visible?currentHomeResponse()?.kind||'':''}" data-home-response-phase="${currentHomeResponse()?.phase||''}" data-selected-atmosphere="${atmosphere.selectedState}" data-has-nestlings="${hasNestlings}" data-nest-bowl-shift="${camera.bowlShift>0}" data-compact="${!!compactLayout?.matches}" data-tight-family="${tightFamily}" data-many-guests="${cageGuests.length>2}" data-home-crowded="${world.field.place==='home'&&(actors.filter(actor=>!['egg','chick'].includes(actor.stage)).length>8||(compactLayout?.matches&&cageGuests.length>0))}" data-field="${world.field.place}" data-friend-cage="${cage?.id??''}"${cage?' data-friend-camera':''} aria-label="${escape(fieldTitle())}。イラストのゲーム用風景です。">
       ${world.field.place==='home'?renderHomeScene({base:GAME_ART,furniture:sceneFurniture(null,true,atmosphere.visible?atmosphere:null),atmosphere}):world.field.place==='friend'?`<picture class="game-habitat"><img src="${GAME_ART}${cage.file}" alt="" aria-hidden="true" width="1600" height="1000" decoding="async"></picture>`:`<picture class="game-habitat"><source media="(max-width: 600px)" srcset="${GAME_ART}field-park-tall.webp"><img src="${GAME_ART}field-park-wide.webp" alt="" aria-hidden="true" width="1600" height="1000" decoding="async"></picture>`}
       ${gemCollectibles()}<span class="game-floor-soil" style="--care-soil-opacity:${careFloorOpacity(getCleanliness(world)).toFixed(3)}" aria-hidden="true"></span>
       ${shown.map(b=>{
@@ -1215,7 +1231,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
 
     </div>
     ${scene? `<button type="button" class="game-home-camera-reset" data-home-camera-reset ${homePan==null?'hidden':''}>${hasNestlings?'巣へ戻る':'元の位置へ'}</button>`:''}
-    <div class="game-scene-toolbar"><div class="game-scene-picker game-bird-carousel" aria-label="スワイプで文鳥を選ぶ">${birdSwitchControls()}<div class="game-bird-carousel-face" data-bird-id="${current?.id||''}">${current?smallBird(current):''}<div><strong>${current?escape(current.name):''}</strong><small>${current?colorName[current.color]+'・'+STAGES[current.stage]:''}</small></div></div></div>${world.field.place==='home'?gardenCare():''}</div>${secondaryMenu()}${bottomDock()}`;
+    <div class="game-scene-toolbar"><div class="game-scene-picker game-bird-carousel" aria-label="スワイプで文鳥を選ぶ">${birdSwitchControls()}<div class="game-bird-carousel-face" data-bird-id="${current?.id||''}">${current?smallBird(current):''}<div><strong>${current?escape(current.name):''}</strong><small>${current?colorName[current.color]+'・'+STAGES[current.stage]:''}</small></div></div></div>${world.field.place==='home'?gardenCare():''}</div>${secondaryMenu(tightFamily)}${bottomDock()}`;
   }
   function profile() {
     const b=chosen(),nameSuggestion=suggestLegacyNumberedNames(world).find(item=>item.birdId===b.id),parentNames=b.parents.map(id=>birdName(world,id)),last=world.events.slice().reverse().find(e=>e.ids.includes(b.id));
