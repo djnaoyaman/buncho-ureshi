@@ -77,7 +77,10 @@ function personality(b){return `${b.personality.curiosity>60?'好奇心いっぱ
 function expectProfile(root,b){
   const profile=root.querySelector('.game-profile-card-screen');assert.ok(profile);
   assert.equal(profile.querySelector('.game-profile-heading h3').textContent,b.name);
-  assert.ok(profile.querySelector('.game-profile-identity').textContent.includes(personality(b)));
+  const about=profile.querySelector('.game-profile-about');assert.ok(about);
+  assert.equal(about.querySelector('.game-profile-personality').textContent,personality(b));
+  // The same personal facts are retained, but after the first actions and explicit name form.
+  for(const selector of ['.game-profile-heading','.game-profile-actions','.game-name-form'])assert.ok(profile.querySelector(selector).compareDocumentPosition(about)&4,selector);
   assert.ok(profile.querySelector('.game-profile-likes').textContent.includes(b.preference));
   assert.equal(profile.querySelector('#game-name').value,b.name);
   assert.equal(profile.querySelector('#game-name').dataset.gameDraftBird,b.id);
@@ -100,7 +103,7 @@ for(const kind of ['fresh','manual-omochi'])test(`profile A uses real ${kind} id
 for(const id of ['b2','b3','b4','b5','b6','b7','b9','b10'])test(`profile A renders valid ${id} stage/home identity without mutating the world`,async t=>{
   const f=await setup(t,'mixed'),before=await f.read();
   for(const b of before.birds.filter(b=>b.id===id)){f.open(b.id);expectProfile(f.root,b);assert.equal(f.root.querySelector('.game-profile-heading h3').childElementCount,0);
-    assert.ok(f.root.querySelector('.game-profile-identity').textContent.includes(ACTIONS[b.action.kind]));
+    assert.equal(f.root.querySelector('.game-profile-about .game-profile-now strong').textContent,ACTIONS[b.action.kind]);
     f.root.querySelector('[data-game-open-bird]').click();
     assert.equal(f.root.querySelector('#game-talk-call').disabled,b.home==='departed'||!['juvenile','adult'].includes(b.stage)||b.needs.energy>=100);
     f.root.querySelector('#game-sheet-close').click();
