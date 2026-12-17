@@ -1,7 +1,42 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createHash} from 'node:crypto';
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // The reviewed event notice block deliberately styles only its own cards.
+ // Prove the exact append and its selectors, then run every earlier guard on
+ // the byte-identical stylesheet they previously certified.
+ const notices=JSON.parse(readFileSync(new URL('../docs/qa/home-event-notices-scope.json',import.meta.url),'utf8'));
+ const edge=notices.changedSource['src/game.css'],edits=notices.sourceEdits['src/game.css'];
+ const sha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(sha(source),edge.after);
+ assert.equal(edits.length,1);
+ const {before,after}=edits[0];
+ assert.ok(before&&after.startsWith(before)&&source.endsWith(after));
+ const append=after.slice(before.length);
+ assert.ok(append&&!append.includes('garden-story')&&!append.includes('finch-garden'));
+ const rules=[...append.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>[m[1].trim(),m[2].trim()]);
+ assert.equal(rules.length,11);
+ const prefix='body[data-world="buncho"]';
+ assert.deepEqual(rules.map(([selector])=>selector),[
+  prefix+' .game-app .game-main',
+  prefix+' .game-app .game-main > :is([data-adoption-open],.game-auto-gift)[data-notice-compact]',
+  prefix+' .game-menu-notices[hidden]',
+  prefix+' .game-menu-notices',
+  prefix+' .game-menu-notices > :is(.game-auto-gift,.game-adoption-invitation)',
+  prefix+' .game-menu-notices > .game-auto-gift',
+  prefix+' .game-menu-notices button > span',
+  prefix+' .game-menu-notices button > svg',
+  prefix+'[data-scene-controls="closed"]:has(.game-app[data-panel="garden"] .game-menu-notices:not([hidden])) .game-scene-controls-toggle::after',
+  prefix+' .game-auto-gift .game-gift-menu-label',
+  prefix+' .game-menu-notices .game-auto-gift .game-gift-menu-label'
+ ]);
+ // The only broad selector is a declaration of four notice insets, not a style change.
+ assert.deepEqual(rules[0][1].split(';').map(s=>s.trim()).filter(Boolean),[
+  '--notice-safe-left:env(safe-area-inset-left,0px)','--notice-safe-right:env(safe-area-inset-right,0px)',
+  '--notice-safe-top:env(safe-area-inset-top,0px)','--notice-safe-bottom:env(safe-area-inset-bottom,0px)'
+ ]);
+ source=source.slice(0,-after.length)+before;
+ assert.equal(sha(source),edge.before);
  const returnClearance=JSON.parse(readFileSync(new URL('../docs/qa/return-clearance-scope.json',import.meta.url),'utf8')).cssAppend;
  assert.ok(returnClearance&&source.endsWith(returnClearance));
  assert.ok(!returnClearance.includes('garden-story')&&!returnClearance.includes('finch-garden'));

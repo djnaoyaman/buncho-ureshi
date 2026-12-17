@@ -1,5 +1,5 @@
 {
-  "base": "265934d832750e72d8859d452c7ef7834b0c01df",
+  "base": "bfa081e347cfc6139d443126cee210bd51abc08f",
   "tests": [
     "tests/browser/home-tight-family.spec.js",
     "tests/browser/return-family.spec.js",
@@ -18,5 +18,5 @@
     "tests/browser/home-upper-perch-controls.spec.js",
     "tests/browser/message-controls.spec.js"
   ],
-  "reason": "32px拡大で自然発生の相談・贈り物が鳥のタップを遮っていた。既存安全配置→縮形→同じボタンを既存メニューへ退避。実自然5状態×3幅、混雑10羽/長名/10落とし物、短横、健康/巣/長財布/再訪手紙同時、実モーション・別タブ1tick全経路／操作切替/再読込/相談取消/受領・拾得1回・全保存一致を追加し、元12spec＋極短/止まり木/メッセージを両ブラウザ。名前/ID/血縁/時刻/乱数/通貨/画像/実処理無変更。"
+  "reason": "未公開の相談・贈り物の修正を引継ぎ、旧ミニチュア装飾のCSS保護検査が末尾追加で失敗したため、通知専用11規則と共通の4変数のみ確認し、直前のCSSを厳密に復元して従来の全検査を維持。実行コード・保護716バイト台帳無変更。未公開の通知29件を含む同じ16spec/275件をChrome・WebKitで実行し全Node・実配信784件を確認する。"
 }
