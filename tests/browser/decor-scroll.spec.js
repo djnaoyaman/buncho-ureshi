@@ -76,6 +76,6 @@ for(const [width,height] of [[320,240],[320,568],[390,664],[390,844],[844,390],[
  }
  await shelfEnd(page,info,`decor-${height}x${width}-rotation-or-resume`);
  await reachable(page.locator('[data-game-close-panel]'));await page.locator('[data-game-close-panel]').tap();await expect(page.locator('.game-panel-overlay')).not.toBeVisible();
- await page.locator('.game-bottom-dock [data-game-panel="decorate"]').tap();await shelfEnd(page,info,`decor-${height}x${width}-reopened`);
+ await page.locator('.game-bottom-dock [data-game-panel="decorate"]').tap();await page.locator('[data-decor-filter="all"]').tap();await shelfEnd(page,info,`decor-${height}x${width}-reopened`);
  expect(await page.evaluate(()=>({x:scrollX,y:scrollY,w:document.documentElement.scrollWidth<=innerWidth+1,h:document.documentElement.scrollHeight<=innerHeight+1}))).toEqual({x:0,y:0,w:true,h:true});
 });

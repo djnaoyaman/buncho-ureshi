@@ -227,7 +227,7 @@ for(const size of sizes){
  test(`Color Play gacha keeps one draw, cost and exact result at ${size.join('x')}`,async({page},info)=>{
   await setup(page,size);await page.locator('.game-scene-controls-toggle').click();
   const entry=page.locator('.game-bottom-dock [data-game-panel=decorate]');await fit(entry);await expect(entry).toContainText('おかざり');await entry.click();
-  await expect(page.locator('.game-decoration .game-section-title h3')).toHaveText('お飾りガチャ');await expect(page.locator('.game-decor-intro > p')).toHaveText('台とおかざりをえらんでね。');
+  await expect(page.locator('.game-decoration .game-section-title h3')).toHaveText('おうちをかざる');await page.locator('[data-decor-filter=all]').click();await expect(page.locator('.game-decoration .game-section-title h3')).toHaveText('お飾りガチャ');await expect(page.locator('.game-decor-intro > p')).toHaveText('台とおかざりをえらんでね。');
   const draw=page.locator('[data-decor-draw=perch]');await fit(draw);await expect(draw).toContainText('ガチャをまわす');await expect(draw).toHaveAttribute('data-draw-cost','20');await expect(draw).toContainText('20 Gems');
   await capture(page,info,'gacha-machine',size);const before=await record(page),expected=structuredClone(before);drawDecoration(expected,'perch');
   if(info.project.use.hasTouch)await draw.tap();else await draw.click();
@@ -264,7 +264,7 @@ for(const size of [[320,240],[390,844],[1280,800]])test(`Color Play groups three
 
 for(const height of [420,568])test(`Color Play short phone keeps gacha filters initially visible at 320x${height}`,async({page},info)=>{
  await setup(page,[320,height]);await page.locator('.game-scene-controls-toggle').click();await page.locator('.game-bottom-dock [data-game-panel=decorate]').click();
- await expect(page.locator('[data-decor-filter=all]')).toBeInViewport({ratio:1});await expect(page.locator('[data-decor-draw=perch]')).toBeInViewport();
+ await expect(page.locator('[data-decor-filter=all]')).toBeInViewport({ratio:1});await page.locator('[data-decor-filter=all]').click();await expect(page.locator('[data-decor-draw=perch]')).toBeInViewport();
  await info.attach(`gacha-short-320x${height}`,{body:await page.screenshot(),contentType:'image/png'});
  await fit(page.locator('[data-decor-draw=perch]'));await fit(page.locator('[data-game-details=draw-odds] > summary'));
 });

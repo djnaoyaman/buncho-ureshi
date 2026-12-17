@@ -29,7 +29,7 @@ for(const [width,height] of [[320,568],[360,640],[390,844],[430,932]])test(`home
   for(const button of await dock.locator(':scope > button').all())await button.tap({trial:true});
   await info.attach('room-labels-'+size,{body:await page.screenshot({path:info.outputPath('room-'+size+'.png'),scale:'css'}),contentType:'image/png'});
  }
- await dock.locator('[data-game-panel=decorate]').tap();await expect(page.locator('.game-decoration h3')).toHaveText('お飾りガチャ');
+ await dock.locator('[data-game-panel=decorate]').tap();await expect(page.locator('.game-decoration h3')).toHaveText('おうちをかざる');await page.locator('[data-decor-filter=all]').tap();await expect(page.locator('.game-decoration h3')).toHaveText('お飾りガチャ');
  await page.locator('[data-game-close-panel]').tap();await dock.locator('[data-game-panel=family]').tap();await expect(page.locator('.game-family-tree')).toBeVisible();
  await page.locator('[data-game-close-panel]').tap();await dock.locator('#game-nav-open').tap();await expect(page.locator('.game-secondary-menu')).toHaveAttribute('open','');
  expect(await record(page)).toEqual(before);

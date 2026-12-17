@@ -9,7 +9,7 @@ function fixture({lowLevel=false,complete=false}={}){
  for(const {id:tier} of lowLevel?DECOR_TIERS.slice(0,1):DECOR_TIERS)for(const {id:color} of DECOR_COLORS){const id=`perch-${color}-${tier}`;if((complete||id!=='perch-aqua-special')&&!w.decor.inventory.some(i=>i.id===id))w.decor.inventory.push({id,slot:'perch',color,tier});}
  return w;
 }
-async function open(page){await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await page.locator('.game-scene-controls-toggle').click();await page.locator('.game-bottom-dock [data-game-panel=decorate]').click();await expect(page.locator('[data-decor-draw=perch]')).toBeVisible();}
+async function open(page){await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await page.locator('.game-scene-controls-toggle').click();await page.locator('.game-bottom-dock [data-game-panel=decorate]').click();await page.locator('[data-decor-filter="all"]').click();await expect(page.locator('[data-decor-draw=perch]')).toBeVisible();}
 async function start(page,w,size={width:390,height:844}){await page.setViewportSize(size);await page.addInitScript(now=>{Date.now=()=>now;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},NOW);await page.goto('');await record(page,w);await page.goto('game/');await open(page);}
 const status=page=>page.locator('[data-decor-guarantee]');
 const draw=page=>page.locator('[data-decor-draw=perch]');
@@ -20,7 +20,7 @@ test('duplicate progress survives category, close and reload; one guaranteed dra
  await expect(page.locator('[data-draw-result-close]')).toHaveText('とじる');await expect(page.locator('[data-draw-result-close]')).toHaveAccessibleName('とじる');
  await page.locator('[data-draw-result-close]').click();await expect(page.locator('.game-draw-result')).toHaveCount(0);expect((await record(page)).decor).toEqual(saved.decor);
  await page.locator('[data-decor-slot=toy]').click();await expect(status(page)).toHaveAttribute('data-decor-guarantee','0');await page.locator('[data-decor-slot=perch]').click();await expect(status(page)).toHaveAttribute('data-decor-guarantee','ready');
- await page.locator('[data-game-close-panel]').click();await page.locator('.game-bottom-dock [data-game-panel=decorate]').click();await expect(status(page)).toHaveAttribute('data-decor-guarantee','ready');
+ await page.locator('[data-game-close-panel]').click();await page.locator('.game-bottom-dock [data-game-panel=decorate]').click();await page.locator('[data-decor-filter="all"]').click();await expect(status(page)).toHaveAttribute('data-decor-guarantee','ready');
  // Advance only this synthetic save's cooldown, leaving progression and inventory intact.
  saved=await record(page);saved.tick++;saved.revision++;await record(page,saved);await page.reload();await open(page);await expect(status(page)).toHaveAttribute('data-decor-guarantee','ready');await expect(draw(page)).toBeEnabled();
  await page.locator('[data-game-details=draw-odds]>summary').click();await expect(page.locator('[data-game-details=draw-odds]')).toContainText('きらめき 100%');await page.locator('[data-game-details=draw-odds]>summary').click();

@@ -19,6 +19,8 @@ test('optimized protection chain still validates the genuine complete history',t
 });
 for(const [label,path,rewrite] of [
  ['latest protected runtime bytes','src/game.js',text=>text+'\n// synthetic tamper\n'],
+ ['latest protected presentation bytes','src/game.css',text=>text+'\n/* synthetic tamper */\n'],
+ ['latest reversible presentation edge','docs/qa/decor-owned-first-scope.json',text=>{const doc=JSON.parse(text);doc.cssAppend+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['older protected runtime bytes','src/preservation-box.js',text=>text+'\n// synthetic tamper\n'],
  ['reconstructed previous version','docs/qa/return-clearance-scope.json',text=>{const doc=JSON.parse(text);doc.jsEdits[0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
  ['earlier ledger edge','docs/qa/talk-retry-scope.json',text=>{const doc=JSON.parse(text);doc.changedSource['src/preservation-box.js'].before='0'.repeat(64);return JSON.stringify(doc);}]

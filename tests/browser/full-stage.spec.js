@@ -690,7 +690,7 @@ for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
 test('draw result is centered and care opens full screen on a compact viewport',async({page},testInfo)=>{
  await page.setViewportSize({width:390,height:600});await ready(page);
  await page.locator('.game-status [data-game-action=pause]').click();
- await page.locator('.game-bottom-dock [data-game-panel=decorate]').click();
+ await page.locator('.game-bottom-dock [data-game-panel=decorate]').click();await page.locator('[data-decor-filter="all"]').click();
  await page.locator('[data-decor-draw]').click();
  const result=page.locator('.game-draw-result');await expect(result).toBeVisible();
  const box=await measuredBox(result);expect(Math.abs(box.x+box.width/2-195)).toBeLessThan(2);expect(Math.abs(box.y+box.height/2-300)).toBeLessThan(2);expect(box.height).toBeLessThan(600);

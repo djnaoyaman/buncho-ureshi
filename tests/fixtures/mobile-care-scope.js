@@ -23,6 +23,36 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const decorOwned=JSON.parse(read('docs/qa/decor-owned-first-scope.json'));
+assert.equal(decorOwned.baseCommit,'95f27cf57cee96d9cbf910650c35e3187913c170');
+assert.deepEqual(Object.keys(decorOwned.changedSource),['src/game.js','src/game.css']);
+assert.deepEqual(Object.keys(decorOwned.sourceEdits),['src/game.js']);
+const beforeDecor=new Map();
+for(const [file,edge] of Object.entries(decorOwned.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ let source=read(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ if(file==='src/game.css'){
+  assert.ok(decorOwned.cssAppend&&source.endsWith(decorOwned.cssAppend));
+  source=source.slice(0,-decorOwned.cssAppend.length);
+ }else{
+  for(const edit of [...decorOwned.sourceEdits[file]].reverse()){
+   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+   assert.equal(source.split(edit.after).length,2,file);
+   source=source.replace(edit.after,edit.before);
+  }
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeDecor.set(file,source);
+}
+function afterDecor(file,prior){
+ const edge=decorOwned.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const saveRecovery=JSON.parse(read('docs/qa/save-recovery-scope.json'));
 assert.equal(saveRecovery.baseCommit,'243fa1c18ddc568abca82808d5332e6423693cd2');
 assert.deepEqual(Object.keys(saveRecovery.changedSource),['src/game.js','src/preservation-box.js','src/preservation-box.css']);
@@ -31,7 +61,7 @@ const beforeRecovery=new Map();
 for(const [file,edge] of Object.entries(saveRecovery.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=read(file).toString('utf8');
+ let source=beforeDecor.get(file)??read(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  for(const edit of [...saveRecovery.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
@@ -43,16 +73,16 @@ for(const [file,edge] of Object.entries(saveRecovery.changedSource)){
 }
 function afterSaveRecovery(file,prior){
  const edge=saveRecovery.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterDecor(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(beforeDecor.get(file)??read(file)),edge.after,file);
+ return afterDecor(file,edge.after);
 }
 const roomNameClearance=JSON.parse(read('docs/qa/room-name-clearance-scope.json'));
 assert.equal(roomNameClearance.baseCommit,'a0825d25618cf3584c11516e36c9c428a746b282');
 assert.deepEqual(Object.keys(roomNameClearance.changedSource),['src/game.css']);
 const roomNameFile='src/game.css',roomNameEdge=roomNameClearance.changedSource[roomNameFile];
-const roomNameSource=read(roomNameFile).toString('utf8');
+const roomNameSource=beforeDecor.get(roomNameFile)??read(roomNameFile).toString('utf8');
 assert.equal(sha(roomNameSource),roomNameEdge.after);
 assert.ok(roomNameClearance.cssAppend&&roomNameSource.endsWith(roomNameClearance.cssAppend));
 const beforeRoomName=roomNameSource.slice(0,-roomNameClearance.cssAppend.length);
@@ -60,8 +90,8 @@ assert.equal(sha(beforeRoomName),roomNameEdge.before);
 function afterRoomNameClearance(file,prior){
  if(file!==roomNameFile)return afterSaveRecovery(file,prior);
  assert.equal(prior,roomNameEdge.before);
- assert.equal(sha(read(file)),roomNameEdge.after);
- return roomNameEdge.after;
+ assert.equal(sha(beforeDecor.get(file)??read(file)),roomNameEdge.after);
+ return afterDecor(file,roomNameEdge.after);
 }
 const guideClearance=JSON.parse(read('docs/qa/first-care-clearance-scope.json'));
 assert.equal(guideClearance.baseCommit,'6d6a91926ed3af06418216681acde9abdcc463d4');
@@ -956,7 +986,11 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
- // Undo the verified badge spacing edge before the existing guide and watch edges.
+ // Undo the latest verified presentation edge, then the name, guide and watch edges.
+ assert.equal(sha(source),decorOwned.changedSource[file].after);
+ assert.ok(source.endsWith(decorOwned.cssAppend));
+ source=source.slice(0,-decorOwned.cssAppend.length);
+ assert.equal(sha(source),decorOwned.changedSource[file].before);
  assert.equal(sha(source),roomNameEdge.after);
  assert.ok(source.endsWith(roomNameClearance.cssAppend));
  source=source.slice(0,-roomNameClearance.cssAppend.length);

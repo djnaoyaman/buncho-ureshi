@@ -37,7 +37,7 @@ test('mountGame double press, result close/cancel, stale offer, preview and relo
  const h=await fixture(t),world=h.initial;world.decor.points=world.decor.lifetimePoints=1000;
  await rawWorld(h.indexedDB,world);await h.mount();
  const read=()=>rawWorld(h.indexedDB);
- h.root.querySelector('[data-game-panel="decorate"]').click();
+ h.root.querySelector('[data-game-panel="decorate"]').click();h.root.querySelector('[data-decor-filter=all]').click();
  const draw=()=>h.root.querySelector('[data-decor-draw]');
  assert.equal(draw().disabled,false);
  draw().click();draw().click();
@@ -58,8 +58,8 @@ test('mountGame double press, result close/cancel, stale offer, preview and relo
  assert.equal((await read()).decor.draws,4);
  h.root.querySelector('[data-draw-result-preview]').click();
  await until(()=>!h.root.querySelector('.game-draw-result'),'preview dismisses result');
- assert.equal(draw().disabled,false);
- h.stop();await h.mount();h.root.querySelector('[data-game-panel="decorate"]').click();
+ assert.equal(draw(),null,'preview returns to owned furnishings');h.root.querySelector('[data-decor-filter=all]').click();assert.equal(draw().disabled,false);
+ h.stop();await h.mount();h.root.querySelector('[data-game-panel="decorate"]').click();h.root.querySelector('[data-decor-filter=all]').click();
  assert.equal(draw().disabled,false);validateWorld(await read());
 });
 
@@ -74,7 +74,7 @@ async function lastPerch(t,points,choice='round',streak=2,missing=1){
  validateWorld(w);await rawWorld(h.indexedDB,w);
  h.window.localStorage.setItem('buncho.gacha-machine.v1',choice);await h.mount();
  const find=s=>h.root.querySelector(s);
- find('[data-game-panel="decorate"]').click();
+ find('[data-game-panel="decorate"]').click();find('[data-decor-filter=all]').click();
  return {h,find,read:()=>rawWorld(h.indexedDB),draw:()=>find('[data-decor-draw]')};
 }
 for(const choice of ['house','cloud','round'])test('a guaranteed last item costs 20 without replacing the saved '+choice+' preference',async t=>{

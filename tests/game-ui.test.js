@@ -405,7 +405,7 @@ test('field travel and return preserve story and real visitors in the same scene
  const w=await rawWorld(f.indexedDB);assert.equal(w.birds[0].name,'最初の庭');assert(w.decor.points>=20);assert.equal(w.version,SAVE_VERSION);
 });
 test('draw is one transaction on double click; preview cancellation and equip preserve inventory',async t=>{
- const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();
+ const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();
  f.root.querySelector('[data-decor-slot="swing"]').click();const draw=f.root.querySelector('[data-decor-draw]');draw.click();draw.click();
  await until(()=>!!f.root.querySelector('.game-draw-result'),'draw result');let w=await rawWorld(f.indexedDB);assert.equal(w.decor.draws,1);assert(w.decor.points<=8);
  const item=w.decor.inventory.find(i=>i.slot==='swing'&&i.id!==w.decor.equipped.swing);
@@ -413,7 +413,7 @@ test('draw is one transaction on double click; preview cancellation and equip pr
  f.root.querySelector('[data-field-travel="home"]').click();await until(()=>!!f.root.querySelector('.game-room'),'return after decorating');w=await rawWorld(f.indexedDB);assert.equal(f.root.querySelector('[data-equipped-slot="swing"]').dataset.equippedItem,w.decor.equipped.swing);
 });
 test('draw result opens a dismissible modal and does not reopen on refresh',async t=>{
- const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();
+ const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();
  f.root.querySelector('[data-decor-draw]').click();await until(()=>f.root.querySelector('.game-draw-result')?.open,'draw modal opened');
  const dialog=f.root.querySelector('.game-draw-result');assert.equal(dialog.getAttribute('aria-labelledby'),'game-draw-result-title');
  const before=await rawWorld(f.indexedDB);assert.equal(dialog.querySelector('[data-draw-result-close]').textContent,'とじる');
@@ -423,7 +423,7 @@ test('draw result opens a dismissible modal and does not reopen on refresh',asyn
  await [...f.timers.values()][0]();assert.equal(f.root.querySelector('.game-draw-result'),null);
 });
 test('route teardown closes the draw result modal',async t=>{
- const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();
+ const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();
  f.root.querySelector('[data-decor-draw]').click();await until(()=>f.root.querySelector('.game-draw-result')?.open,'draw modal opened');
  const dialog=f.root.querySelector('.game-draw-result');f.stop();assert.equal(dialog.open,false);assert.equal(dialog.isConnected,false);
 });
@@ -438,7 +438,7 @@ test('navigation away during a field transaction cannot reopen its old panel',as
 });
 
 test('pending draw cannot replace a newer category or preview choice',async t=>{
- const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-slot="toy"]').click();
+ const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();f.root.querySelector('[data-decor-slot="toy"]').click();
  f.root.querySelector('[data-decor-draw="toy"]').click();f.root.querySelector('[data-decor-slot="perch"]').click();
  await until(async()=> (await rawWorld(f.indexedDB)).decor.draws===1,'toy draw committed');await sleep(20);
  assert.equal(f.root.querySelector('[data-decor-slot][aria-pressed="true"]').dataset.decorSlot,'perch');assert.match(f.root.querySelector('.game-decor-preview').dataset.previewItem,/^perch-/);assert.equal(f.root.querySelector('.game-draw-result'),null);
@@ -449,7 +449,7 @@ test('one primary nav and a secondary disclosure preserve keyboard close focus',
  const f=await fixture(t);await f.mount();assert.equal(f.root.querySelectorAll('.game-field-nav').length,1);assert.equal(f.root.querySelectorAll('.game-field-nav button').length,3);
  let menu=f.root.querySelector('.game-secondary-menu');assert.equal(menu.open,false);assert(f.root.querySelector('.game-room').compareDocumentPosition(menu)&4);menu.open=true;menu.querySelector('[data-game-panel="family"]').focus();menu.dispatchEvent(new f.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert.equal(menu.open,false);assert.equal(f.window.document.activeElement.id,'game-nav-open');
  menu.open=true;menu.querySelector('[data-game-close-menu]').click();assert.equal(menu.open,false);assert.equal(f.window.document.activeElement.id,'game-nav-open');
- f.root.querySelector('[data-game-panel="decorate"]').click();assert.equal(f.root.querySelectorAll('.game-field-nav').length,1);assert.equal(f.root.querySelectorAll('[data-field-travel="home"]').length,1);assert(f.root.querySelector('.game-decoration'));
+ f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();assert.equal(f.root.querySelectorAll('.game-field-nav').length,1);assert.equal(f.root.querySelectorAll('[data-field-travel="home"]').length,1);assert(f.root.querySelector('.game-decoration'));
 });
 
 test('bird sheet Tab loop excludes closed disclosure descendants and wraps visible controls',async t=>{
@@ -493,7 +493,7 @@ test('deferred sheet close restoration never steals a newer intentional focus',a
 });
 
 test('future collection previews all24 variants without granting or equipping unowned items',async t=>{
- const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();
+ const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();
  assert.equal(f.root.querySelectorAll('[data-decor-preview]').length,24);assert.equal(f.root.querySelectorAll('[data-decor-preview][data-owned="true"]').length,1);
  f.root.querySelector('[data-decor-preview="perch-rose-special"]').click();assert.equal(f.root.querySelector('.game-decor-preview').dataset.previewItem,'perch-rose-special');assert.equal(f.root.querySelector('[data-decor-equip]'),null);assert.match(f.root.querySelector('.game-decor-preview').textContent,/Lv.6/);
  assert.equal((await rawWorld(f.indexedDB)).decor.equipped.perch,'perch-mint-cozy');assert.equal((await rawWorld(f.indexedDB)).decor.inventory.length,9);
@@ -515,7 +515,7 @@ test('stale rendered dropping cannot redeem after peer update even while poll de
  const button=f.root.querySelector('[data-gem-collect]');assert(button);const before=await rawWorld(f.indexedDB);button.dispatchEvent(new f.window.PointerEvent('pointerdown',{bubbles:true,pointerId:14}));
  await store.transact(w=>{renameBird(w,'b1','更新された鳥');return w;});await [...f.timers.values()][0]();assert.equal(button.isConnected,true);button.click();await sleep(30);
  assert.equal((await rawWorld(f.indexedDB)).decor.points,before.decor.points);assert.equal(f.root.querySelector('.game-gem-reward'),null);f.window.document.dispatchEvent(new f.window.PointerEvent('pointerup',{bubbles:true,pointerId:14}));
- const fresh=f.root.querySelector('[data-gem-collect]');fresh.click();fresh.click();await until(async()=>!(await rawWorld(f.indexedDB)).gems.droppings.length,'drop removed');await sleep(20);assert.equal((await rawWorld(f.indexedDB)).decor.points,before.decor.points+8);assert.match(f.root.querySelector('.game-gem-reward').textContent,/\+8 Gem/);assert.equal(f.window.document.activeElement.dataset.gameCare,'clean');f.root.querySelector('[data-game-panel="decorate"]').click();assert.equal(f.root.querySelector('.game-gem-reward'),null,'newer navigation dismisses reward from prior scene');
+ const fresh=f.root.querySelector('[data-gem-collect]');fresh.click();fresh.click();await until(async()=>!(await rawWorld(f.indexedDB)).gems.droppings.length,'drop removed');await sleep(20);assert.equal((await rawWorld(f.indexedDB)).decor.points,before.decor.points+8);assert.match(f.root.querySelector('.game-gem-reward').textContent,/\+8 Gem/);assert.equal(f.window.document.activeElement.dataset.gameCare,'clean');f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();assert.equal(f.root.querySelector('.game-gem-reward'),null,'newer navigation dismisses reward from prior scene');
 });
 
 test('family graph selection recenters and restores keyboard focus to the selected bird',async t=>{const f=await fixture(t),store=await f.otherTab();await store.transact(w=>{w.paused=false;advanceTicks(w,1);w.paused=true;return w;});await f.mount();f.root.querySelector('[data-game-panel="family"]').click();f.root.querySelector('[data-game-details="family-text"]').open=true;const other=f.root.querySelector('[data-game-details="family-text"] [data-family-focus="b2"]');other.focus();other.click();assert.equal(f.window.document.activeElement.dataset.familyFocus,'b2');assert(f.window.document.activeElement.classList.contains('is-focus'));});
@@ -523,7 +523,7 @@ test('family graph selection recenters and restores keyboard focus to the select
 test('automatic gift and Gold purchase use rendered revision and commit once on repeated taps',async t=>{
  const f=await fixture(t),store=await f.otherTab();await store.transact(w=>{w.economy.pending={id:'gift-1',amount:12};w.economy.nextGift=2;w.economy.reserved=12;w.economy.gold=16;w.economy.lifetimeGold=16;bumpRevision(w);return w;});await f.mount();
  const gift=f.root.querySelector('[data-auto-gift]');assert(gift);gift.click();gift.click();await until(async()=>!(await rawWorld(f.indexedDB)).economy.pending,'gift consumed');assert.equal((await rawWorld(f.indexedDB)).decor.points,32);
- f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-preview="perch-rose-cozy"]').click();const buy=f.root.querySelector('[data-gold-buy]');assert(buy);buy.click();buy.click();await until(async()=>(await rawWorld(f.indexedDB)).economy.gold===0,'Gold debit');const w=await rawWorld(f.indexedDB);assert.equal(w.decor.inventory.filter(x=>x.id==='perch-rose-cozy').length,1);assert.equal(w.decor.equipped.perch,'perch-mint-cozy','purchase is not silent equip');assert.equal(w.decor.points,32,'Gold purchase preserves Gems');
+ f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();f.root.querySelector('[data-decor-preview="perch-rose-cozy"]').click();const buy=f.root.querySelector('[data-gold-buy]');assert(buy);buy.click();buy.click();await until(async()=>(await rawWorld(f.indexedDB)).economy.gold===0,'Gold debit');const w=await rawWorld(f.indexedDB);assert.equal(w.decor.inventory.filter(x=>x.id==='perch-rose-cozy').length,1);assert.equal(w.decor.equipped.perch,'perch-mint-cozy','purchase is not silent equip');assert.equal(w.decor.points,32,'Gold purchase preserves Gems');
 });
 
 test('twelve gardens persist distinct selection and close without changing household or owner settings',async t=>{
@@ -544,7 +544,7 @@ test('garden manual social reward is one per real care window across twelve gard
 });
 
 test('decoration category and collection scroll survive preview, cancellation and background refresh',async t=>{
- const f=await fixture(t);f.initial.decor.inventory.push({id:'toy-rose-cozy',slot:'toy',color:'rose',tier:'cozy'});await rawWorld(f.indexedDB,f.initial);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();
+ const f=await fixture(t);f.initial.decor.inventory.push({id:'toy-rose-cozy',slot:'toy',color:'rose',tier:'cozy'});await rawWorld(f.indexedDB,f.initial);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();
  const slots=()=>f.root.querySelector('.game-decor-slots'),collection=()=>f.root.querySelector('.game-collection');
  slots().scrollLeft=310;f.root.querySelector('[data-decor-slot="toy"]').click();
  assert.equal(slots().scrollLeft,310,'choosing a later category must not jump to the first category');
@@ -561,7 +561,7 @@ test('decoration category and collection scroll survive preview, cancellation an
 
 test('new decoration choices clear old equipment feedback and change only the requested slot',async t=>{
  const f=await fixture(t);const world=await rawWorld(f.indexedDB);world.decor.inventory.push({id:'greens-rose-cozy',slot:'greens',color:'rose',tier:'cozy'});await rawWorld(f.indexedDB,world);await f.mount();
- f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-slot="greens"]').click();f.root.querySelector('[data-decor-preview="greens-rose-cozy"]').click();
+ f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();f.root.querySelector('[data-decor-slot="greens"]').click();f.root.querySelector('[data-decor-preview="greens-rose-cozy"]').click();
  f.root.querySelector('[data-decor-equip]').click();await until(()=>f.root.querySelector('.game-overlay-message')?.textContent.includes('飾ったよ'),'equip feedback');
  const equipped=await rawWorld(f.indexedDB);assert.deepEqual(equipped.decor.equipped,{...world.decor.equipped,greens:'greens-rose-cozy'});
  f.root.querySelector('[data-decor-slot="water"]').click();assert.ok(!f.root.querySelector('.game-overlay-message'),'old category success must not describe the new selection: '+f.root.querySelector('.game-overlay-message')?.textContent);
@@ -670,7 +670,7 @@ test('settings switch focus survives the real music shell leaving and rejoining 
 for(const machine of GACHA_MACHINES)for(const delta of [-1,0,1])test(`gacha ${machine.id}: displayed charge, refund and shortage at price ${delta>=0?'+':''}${delta}`,async t=>{
  const f=await fixture(t);f.initial.decor.lifetimePoints=1000;f.initial.decor.points=machine.cost+delta;
  await rawWorld(f.indexedDB,f.initial);await f.mount();const before=await rawWorld(f.indexedDB);
- f.root.querySelector('[data-game-panel="decorate"]').click();
+ f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();
  f.root.querySelector(`[data-gacha-machine="${machine.id}"]`).click();
  assert.equal(f.root.querySelector('.game-gacha-cost').textContent,`1回 · ${machine.cost} Gems`);
  assert.ok(f.root.querySelector('[data-game-details="draw-odds"]').textContent.includes(`同じおかざりが出たら、${machine.refund} Gemsがもどります。`));
@@ -681,7 +681,7 @@ for(const machine of GACHA_MACHINES)for(const delta of [-1,0,1])test(`gacha ${ma
 });
 
 for(const slot of ['perch','swing'])test(`draw preview guide preserves the saved world and focuses the selected ${slot}`,async t=>{
- const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector(`[data-decor-slot="${slot}"]`).click();
+ const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();f.root.querySelector(`[data-decor-slot="${slot}"]`).click();
  f.root.querySelector('[data-decor-draw]').click();await until(()=>f.root.querySelector('.game-draw-result')?.open,'draw result');
  const before=await rawWorld(f.indexedDB),itemId=f.root.querySelector('.game-decor-preview').dataset.previewItem,item=before.decor.inventory.find(i=>i.id===itemId);
  f.root.querySelector('[data-draw-result-preview]').click();
@@ -712,7 +712,7 @@ test('background poll retains the open life menu reading position and nested dis
 });
 test('background poll retains the scrolling odds disclosure while collection and save stay unchanged',async t=>{
  const now=Date.now();t.mock.method(Date,'now',()=>now);
- const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();const odds=f.root.querySelector('[data-game-details="draw-odds"]');odds.open=true;odds.scrollTop=210;
+ const f=await fixture(t);await f.mount();f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();const odds=f.root.querySelector('[data-game-details="draw-odds"]');odds.open=true;odds.scrollTop=210;
  const peer=await rawWorld(f.indexedDB);bumpRevision(peer);await rawWorld(f.indexedDB,peer);await [...f.timers.values()][0]();assert.equal(f.root.querySelector('[data-game-details="draw-odds"]').scrollTop,210);assert.deepEqual(await rawWorld(f.indexedDB),peer);
 });
 
@@ -739,7 +739,7 @@ test('decoration shares the home backdrop and changes only the temporary candida
  const picture=f.root.querySelector('.game-main .game-room [data-home-background]').outerHTML;
  const ids=scope=>Object.fromEntries([...scope.querySelectorAll('[data-equipped-slot]')].map(e=>[e.dataset.equippedSlot,e.dataset.equippedItem]));
  const home=ids(f.root.querySelector('.game-main .game-room')),before=await rawWorld(f.indexedDB);
- f.root.querySelector('[data-game-panel="decorate"]').click();
+ f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();
  const preview=()=>f.root.querySelector('.game-home-preview-viewport');
  assert.equal(preview().querySelector('[data-home-background]').outerHTML,picture);
  assert.deepEqual(ids(preview()),home);
@@ -773,7 +773,7 @@ test('child readable settings and gacha explain rules in steps without changing 
  assert.match(settings.textContent,/約5時間36分/);assert.match(settings.textContent,/約11時間12分/);assert.match(settings.textContent,/約3.5日/);
  assert.match(settings.textContent,/少なくとも24時間/);assert.match(settings.textContent,/卵は12分、ひなは24分/);
  assert.ok(settings.querySelector('rt[aria-hidden="true"]'));
- f.root.querySelector('[data-game-close-panel]').click();f.root.querySelector('[data-game-panel="decorate"]').click();
+ f.root.querySelector('[data-game-close-panel]').click();f.root.querySelector('[data-game-panel="decorate"]').click();f.root.querySelector('[data-decor-filter=all]').click();
  const guide=f.root.querySelector('[data-game-details="draw-odds"]');
  assert.match(guide.textContent,/2回つづけて/);assert.match(guide.textContent,/まだ持っていないもの/);assert.match(guide.textContent,/それぞれ12.5%/);
  assert.match(guide.textContent,/何回まわせば出る、という約束ではありません/);
