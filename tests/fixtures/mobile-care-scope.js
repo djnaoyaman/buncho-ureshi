@@ -23,15 +23,40 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const returnClearance=JSON.parse(read('docs/qa/return-clearance-scope.json'));
+assert.equal(returnClearance.baseCommit,'7ef39a43a938cb5ebaf900ebaefb8535c9f2b9e5');
+assert.deepEqual(Object.keys(returnClearance.changedSource),['src/game.js', 'src/game.css', 'src/home-autonomy.js']);
+for(const [file,edge] of Object.entries(returnClearance.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+let beforeReturnClearance=read('src/game.js').toString('utf8');
+for(const edit of [...returnClearance.jsEdits].reverse()){
+ assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+ assert.equal(beforeReturnClearance.split(edit.after).length,2);
+ beforeReturnClearance=beforeReturnClearance.replace(edit.after,edit.before);
+}
+assert.equal(sha(beforeReturnClearance),returnClearance.changedSource['src/game.js'].before);
+const autonomy=read('src/home-autonomy.js').toString('utf8'),autonomyEdit=returnClearance.autonomyEdit;
+assert.equal(autonomy.split(autonomyEdit.after).length,2);
+assert.equal(sha(autonomy.replace(autonomyEdit.after,autonomyEdit.before)),returnClearance.changedSource['src/home-autonomy.js'].before);
+function afterReturnClearance(file,prior){
+ const edge=returnClearance.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const microPortrait=JSON.parse(read('docs/qa/micro-portrait-scope.json'));
 assert.equal(microPortrait.baseCommit,'eba140cbe8d7cd9cdb18526a7657922034a68cd8');
 assert.deepEqual(Object.keys(microPortrait.changedSource),['src/game.js', 'src/game.css']);
 for(const [file,edge] of Object.entries(microPortrait.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterReturnClearance(file,edge.after),file);
 }
-let beforeMicroPortrait=read('src/game.js').toString('utf8');
+let beforeMicroPortrait=beforeReturnClearance;
 for(const edit of [...microPortrait.jsEdits].reverse()){
  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
  assert.equal(beforeMicroPortrait.split(edit.after).length,2);
@@ -40,10 +65,10 @@ for(const edit of [...microPortrait.jsEdits].reverse()){
 assert.equal(sha(beforeMicroPortrait),microPortrait.changedSource['src/game.js'].before);
 function afterMicroPortrait(file,prior){
  const edge=microPortrait.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterReturnClearance(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterReturnClearance(file,edge.after),file);
+ return afterReturnClearance(file,edge.after);
 }
 const packedPortrait=JSON.parse(read('docs/qa/packed-portrait-scope.json'));
 assert.equal(packedPortrait.baseCommit,'c3b3894378fcb8e8f831de130f98c346f65a5646');
@@ -574,6 +599,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),returnClearance.changedSource[file].after);
+ assert.ok(returnClearance.cssAppend.length&&source.endsWith(returnClearance.cssAppend));
+ source=source.slice(0,-returnClearance.cssAppend.length);
+ assert.equal(sha(source),returnClearance.changedSource[file].before);
  assert.equal(sha(source),microPortrait.changedSource[file].after);
  assert.ok(microPortrait.cssAppend.length&&source.endsWith(microPortrait.cssAppend));
  source=source.slice(0,-microPortrait.cssAppend.length);

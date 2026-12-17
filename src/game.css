@@ -3526,3 +3526,33 @@ body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="gard
 body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-controls="split"][data-portrait-packing="micro"]) .game-bottom-dock[data-home-dock="true"]>button>span{font-size:clamp(12px,.75rem,15px);line-height:1.3;white-space:normal;overflow-wrap:anywhere;min-height:0;text-align:center}
 body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-controls="split"][data-portrait-packing="micro"]) .game-bottom-dock[data-home-dock="true"]>#game-nav-open[data-drop-overflow]::before{display:block;height:12px;flex-basis:12px;font-size:11px;line-height:1;min-height:0}
 body[data-world="buncho"][data-scene-controls="closed"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"][data-portrait-controls="split"][data-portrait-packing="micro"]) .game-world-title{max-width:28%;top:calc(4px + env(safe-area-inset-top,0px))}
+
+/* Return letters are optional, not a cover over the family or navigation. */
+body[data-world="buncho"] .game-app .game-main > .game-welcome{
+ --letter-safe-top:env(safe-area-inset-top,0px);--letter-safe-right:env(safe-area-inset-right,0px);--letter-safe-bottom:env(safe-area-inset-bottom,0px);--letter-safe-left:env(safe-area-inset-left,0px);
+}
+body[data-world="buncho"] .game-app .game-welcome #game-welcome-read,
+body[data-world="buncho"] .game-app .game-main .game-menu-letter{display:none}
+body[data-world="buncho"] .game-app .game-main > .game-welcome[data-welcome-compact]:not([data-welcome-reading]){
+ width:max-content;max-width:calc(100% - 16px);min-height:44px;max-height:none;padding:0;gap:2px;display:flex;align-items:center;overflow:visible;border-radius:16px;box-shadow:0 3px 8px #604b3d33;
+}
+body[data-world="buncho"] .game-app .game-welcome[data-welcome-compact] .game-letter-body,
+body[data-world="buncho"] .game-app .game-welcome[data-welcome-compact] .game-reunion-welcome{display:none}
+body[data-world="buncho"] .game-app .game-welcome[data-welcome-compact] .game-return-actions{margin:0;display:flex}
+body[data-world="buncho"] .game-app .game-welcome[data-welcome-compact] :is(#game-welcome-read,#game-welcome-close){
+ display:block;min-width:44px;max-width:none;min-height:44px;height:44px;width:auto;flex:none;padding:3px 6px;margin:0;border:0;box-shadow:none;border-radius:14px;font-size:clamp(14px,.7rem,22px);line-height:1.2;white-space:nowrap;color:#274e3f;background:#fffdf4;
+}
+body[data-world="buncho"] .game-app .game-welcome[data-welcome-compact] #game-welcome-close{background:#e9eddc}
+body[data-world="buncho"] .game-app .game-welcome[data-welcome-peek-only] .game-return-actions,
+body[data-world="buncho"] .game-app .game-main > .game-welcome[data-welcome-compact][data-welcome-no-space]{display:none!important}
+body[data-world="buncho"]:has(.game-main>.game-welcome[data-welcome-title-yield]) .game-world-title{visibility:hidden}
+body[data-world="buncho"] .game-app .game-main:has(>.game-welcome[data-welcome-no-space]) .game-menu-letter{
+ display:block;width:100%;min-height:44px;margin:4px 0 8px;background:#fffdf4;color:#274e3f;border:1px solid #d4c7a9;
+}
+body[data-world="buncho"] .game-app .game-main > .game-welcome[data-welcome-reading]{
+ position:absolute;inset:calc(12px + var(--letter-safe-top)) max(10px,var(--letter-safe-right)) calc(12px + var(--letter-safe-bottom)) max(10px,var(--letter-safe-left));
+ width:min(420px,calc(100% - max(10px,var(--letter-safe-left)) - max(10px,var(--letter-safe-right))));height:max-content;max-height:calc(100% - 24px - var(--letter-safe-top) - var(--letter-safe-bottom));margin:auto;display:flex;flex-direction:column;padding:12px;overflow:hidden;z-index:90;
+}
+body[data-world="buncho"] .game-app .game-welcome[data-welcome-reading] .game-letter-body{min-height:0;overflow:auto;overscroll-behavior:contain}
+body[data-world="buncho"] .game-app .game-welcome[data-welcome-reading] .game-return-actions{flex:none;margin:8px 0 2px}
+body[data-world="buncho"] .game-app .game-welcome[data-welcome-reading] .game-return-actions>button{font-size:clamp(16px,.85rem,26px);min-height:44px}

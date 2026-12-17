@@ -1,5 +1,5 @@
 {
-  "base": "eba140cbe8d7cd9cdb18526a7657922034a68cd8",
+  "base": "7ef39a43a938cb5ebaf900ebaefb8535c9f2b9e5",
   "tests": [
     "tests/browser/home-tight-family.spec.js",
     "tests/browser/home-visits.spec.js",
@@ -17,7 +17,11 @@
     "tests/browser/household-income.spec.js",
     "tests/browser/life-care.spec.js",
     "tests/browser/life-menu-memory-first.spec.js",
-    "tests/browser/home-autonomy.spec.js"
+    "tests/browser/home-autonomy.spec.js",
+    "tests/browser/return-family.spec.js",
+    "tests/browser/compact-room-controls.spec.js",
+    "tests/browser/save-protection.spec.js",
+    "tests/browser/diary-deferred.spec.js"
   ],
-  "reason": "直前main eba140cの320–400幅・501–550高の縦向き最大家族で、巣が320×501/520/550で1/3、390×501/550で0/3しか見えず、390×501観察だけ16羽中15羽しか中心hitしない。13羽以上の短縦split限定で既存3接点に配分、実巣投影の空間を確保し床は6羽まで。長い客名を広い上段に、既存44px操作・32px文字拡大・9桁残高、開閉同一、卵ひな1〜3羽・自然客/異種混在、全個体実tap、回転、合成保存完全一致を検証。以前の17specと全合格条件を維持し短縦最大家族12ケースを追加。表示のみ、生命・時計・乱数・通貨・保存・画像不変。"
+  "reason": "直前main 7ef39a4の35分留守の合成監査で320×568の通常文字・1羽は操作中文鳥0/1・操作10/11、32pxでは操作7/11・閉状態の手紙操作3件の中央tap不可、4家族+2客32pxで開1/6・操作8/13。手紙が安全帯に収まる時だけ全文、入らない時おてがみ/とじる44pxへ縮退、最大混雑だけ手紙入口をロゴ位置か既存メニューへ。明示して読むと全文・留守記録・招待・閉じるの操作をスクロール外に保持。実際のしぐさ経路も手紙を避ける。既存17specにreturn-family（既存5+新10、実tap・文字32px・模擬safe area・全家族/巣/移動・回転・再読・保存全体一致と正規の招待/明示ackのみ）、compact-room-controls、save-protection、diary-deferredを加え、既存の検査は変更せず維持。表示のみ、家族/保存/生命/時刻/乱数/経済/日記/記念品/画像の変更なし。"
 }
