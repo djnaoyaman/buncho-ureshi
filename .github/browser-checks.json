@@ -1,18 +1,8 @@
 {
-  "base": "12670f4c2fe17e8b346ecffd79442f63e6e3a5c0",
+  "base": "7f08390e71d1378d2fa2049ab3da12dc5da57c99",
   "tests": [
-    "tests/browser/home-tight-family.spec.js",
-    "tests/browser/return-family.spec.js",
-    "tests/browser/home-visits.spec.js",
-    "tests/browser/home-identity-labels.spec.js",
-    "tests/browser/drop-access.spec.js",
-    "tests/browser/nestling-visibility.spec.js",
-    "tests/browser/home-camera.spec.js",
-    "tests/browser/home-autonomy.spec.js",
-    "tests/browser/home-idle-personality.spec.js",
-    "tests/browser/home-cleaning-layout.spec.js",
-    "tests/browser/compact-room-controls.spec.js",
-    "tests/browser/first-care-guide.spec.js"
+    "tests/browser/care.spec.js",
+    "tests/browser/fields.spec.js"
   ],
-  "reason": "12670f4の公式Chrome全206合格、WebKit第3laneでresize中に測定元roomがDOMから差し替わるテスト競合（closest null）を特定。2フレーム後に現存room/鳥/吹き出しを同じ同期処理内で取得し、未描画は失敗値・再観測。元seed・全6幅・距離比<.35・吹き出し<60px/画面内・全保存完全一致を維持し、表示幅/高さ正を追加。先行の未公開12specを一切削減せず両ブラウザ全206件再実行。実行コード・ゲーム保存・素材・保護履歴は一切無変更。"
+  "reason": "旧手動57件を削除せず現行承認仕様に追随。旧版15固定・旧上限なしGem・旧12庭/閉じた操作・旧2秒イントロ・旧なで画像・勝者タブ固定の実不整合を修復。v1/v2/現行の復元と全保存・名前/時計/乱数/Gem/Gold、1日10追加/24h30減衰、同時ガチャの真の勝者のみロックと全保存1回、35庭の実ジョグ・同行・記念作品を閉じる、実なで操作と横スワイプ、実画像・44px・家族関係を全件確認。明示2specを両ブラウザ。既存57件維持、現行実行コード/画像/保護履歴無変更、局所Chrome57/57・競合5/5。"
 }

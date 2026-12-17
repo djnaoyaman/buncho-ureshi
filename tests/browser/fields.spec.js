@@ -1,6 +1,7 @@
 import {stripGrowthPace} from '../fixtures/growth-legacy.js';
 import {test,expect} from '@playwright/test';
-import {createWorld,createBird,advanceTicks,validateWorld,readCompatibleWorld,feedBird,DECOR_SLOTS,DECOR_COLORS,DECOR_TIERS,drawDecoration} from '../../src/engine.js';
+import {GARDENS} from '../../src/data/gardens.js';
+import {createWorld,createBird,advanceTicks,validateWorld,readCompatibleWorld,feedBird,DECOR_SLOTS,DECOR_COLORS,DECOR_TIERS,drawDecoration,collectDropping,SAVE_VERSION,prepareWorldReplacement,serializeWorld} from '../../src/engine.js';
 const DB_NAME = 'buncho-ureshi-garden-v1';
 const fixedNow = Date.UTC(2026, 10, 2, 12, 0, 0);
 async function decodeScene(page) {
@@ -72,6 +73,7 @@ async function openGame(page, query = '') {
 async function tab(page, name) {
   if(await page.locator('.game-bird-sheet').isVisible())await page.locator('[data-game-close-bird]').click();
   if(await page.locator('.game-panel-overlay').isVisible())await page.locator('[data-game-close-panel]').click();
+  const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
   const direct = name==='garden' ? '.game-field-nav [data-field-travel="home"]'
     : ['decorate','family'].includes(name) ? `.game-bottom-dock [data-game-panel="${name}"]`
     : ['friends','outdoors'].includes(name) ? `.game-field-nav [data-game-panel="${name}"]` : null;
@@ -117,15 +119,42 @@ test('first session shows a home, welcome points and all nine decoration slots',
  expect((await readWorld(page)).decor.points).toBe(20);await expect(page.locator('.game-furnishing')).toHaveCount(9);
  await tab(page,'decorate');await expect(page.locator('[data-decor-slot]')).toHaveCount(9);
  for(const slot of DECOR_SLOTS){await page.locator(`[data-decor-slot="${slot.id}"]`).click();await expect(page.locator(`[data-decor-draw="${slot.id}"]`)).toBeEnabled();}
- await page.locator('[data-game-details="draw-odds"] summary').click();await expect(page.locator('[data-game-details="draw-odds"]')).toContainText('お金・広告・購入はありません');
+ await page.locator('[data-game-details="draw-odds"] summary').click();const odds=page.locator('[data-game-details="draw-odds"]');
+ for(const promise of ['本物のお金は使いません','広告こうこくを見ることも','Gemsを買うこともありません'])await expect(odds).toContainText(promise);
 });
 
-test('home twelve gardens and known friend visits retain family and persist travel',async({page})=>{
+test('home all 35 gardens and known friend visits retain family and persist travel',async({page})=>{
+ test.setTimeout(180000);
  const w=createWorld(fixedNow);advanceTicks(w,1);const host=w.birds[1];host.home='departed';const chick=createBird(w,{home:'resident',stage:'chick'});w.paused=true;
  await seedWorld(page,w);await openGame(page);await expect(page.locator(`.game-room [data-bird-id="${chick.id}"]`)).toHaveCount(1);
- await tab(page,'outdoors');await expect(page.locator('.finch-garden-selector [data-garden-select]')).toHaveCount(12);
- await page.locator('.finch-garden-selector [data-garden-select="mizukagami"]').click();await expect(page.locator('.finch-garden-scenery')).toHaveAttribute('data-garden-id','mizukagami');
- await expect(page.locator('.finch-companion-walk')).toContainText(w.birds[0].name);await expect(page.locator('.finch-companion-walk')).not.toContainText(chick.name);
+ await tab(page,'outdoors');
+ const dial=page.locator('[data-garden-jog]'),center=dial.locator('[data-jog-center]'),stage=page.locator('.finch-garden-stage:visible'),next=page.locator('[data-garden-scroll="next"]');
+ await expect(dial.locator('[data-garden-select]')).toHaveCount(1);
+ const gardenIds=GARDENS.map(g=>g.id);expect(gardenIds).toHaveLength(35);
+ const start=gardenIds.indexOf(await center.getAttribute('data-garden-select'));expect(start).toBeGreaterThanOrEqual(0);
+ const visited=[];
+ const check=async(index,completion=false)=>{
+  const id=gardenIds[index];await expect(center).toHaveAttribute('data-garden-select',id);await expect(stage).toHaveAttribute('data-garden-id',id);
+  await expect(page.locator('.game-encounter-host')).toHaveAttribute('aria-busy','false');
+  if(completion){const ending=page.getByRole('dialog',{name:'どこへ行っても、帰る場所'});await expect(ending).toBeVisible();await ending.getByRole('button',{name:'エンディングを閉じる'}).click();await expect(ending).not.toBeVisible();}
+  const box=await center.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);
+  await expect(center).toBeEnabled();await center.click();
+  expect((await readWorld(page)).encounters.garden.id).toBe(id);
+ };
+ for(let i=0;i<gardenIds.length;i++){const index=(start+i)%gardenIds.length;if(i)await next.click();await check(index,i===gardenIds.length-1);visited.push(gardenIds[index]);}
+ expect(new Set(visited)).toEqual(new Set(gardenIds));
+ let current=(start+gardenIds.length-1)%gardenIds.length;while(gardenIds[current]!=='mizukagami'){current=(current+1)%gardenIds.length;await next.click();await check(current);}
+ await expect(page.locator('.finch-garden-scenery')).toHaveAttribute('data-garden-id','mizukagami');
+ await expect(stage.locator('[data-garden-household]')).toHaveCount(0);
+ await page.locator('[data-garden-details="companions"]>summary').click();
+ await page.locator('[data-garden-accompany="true"]').click();
+ await expect(page.locator(`[data-garden-companion="${chick.id}"]`)).toHaveCount(0);
+ await page.locator('[data-garden-companion="b1"]').click();
+ await expect(page.locator('[data-garden-companion="b1"]')).toHaveAttribute('aria-pressed','true');
+ await page.locator('[data-garden-companions-save]').click();await expect(page.locator('.finch-companion-feedback')).toContainText('覚えたよ');
+ await page.locator('[data-garden-details="companions"]>summary').click();await page.locator('[data-game-close-panel]').click();
+ await expect(page.locator('.game-panel-overlay')).not.toBeVisible();
+ await tab(page,'outdoors');await expect(stage.locator('[data-garden-household="b1"]')).toBeVisible();await expect(stage.locator(`[data-garden-household="${chick.id}"]`)).toHaveCount(0);
  const gardenSave=await readWorld(page);expect(gardenSave.encounters.garden.id).toBe('mizukagami');expect(gardenSave.worldId).toBe(w.worldId);expect(gardenSave.birds).toEqual(w.birds);
  await page.reload();await expect(page.locator('.game-app')).toBeVisible();expect((await readWorld(page)).encounters.garden.id).toBe('mizukagami');await tab(page,'outdoors');await expect(page.locator('.finch-garden-scenery')).toHaveAttribute('data-garden-id','mizukagami');
  await tab(page,'garden');await expect(page.locator('.game-room')).toHaveAttribute('data-field','home');expect((await readWorld(page)).encounters.garden.open).toBe(false);
@@ -148,17 +177,32 @@ test('preview cancel and equip are separate; rich colors and unlocked finishes s
 test('draw repeated clicks and concurrent tabs charge exactly once; preview does not auto equip',async({page,context})=>{
  const w=createWorld(fixedNow);w.paused=true;w.decor.points=w.decor.lifetimePoints=400;const expected=structuredClone(w),result=drawDecoration(expected,'toy');
  await seedWorld(page,w);await openGame(page);const second=await context.newPage();await openGame(second);await tab(page,'decorate');await tab(second,'decorate');await page.locator('[data-decor-slot="toy"]').click();await second.locator('[data-decor-slot="toy"]').click();
- await Promise.all([page,second].map(p=>p.locator('[data-decor-draw="toy"]').evaluate(button=>{button.click();button.click();button.click();})));
- await expect.poll(async()=> (await readWorld(page)).decor.draws).toBe(1);const saved=validateWorld(await readWorld(page));expect(saved.decor).toEqual(expected.decor);expect(saved.decor.equipped.toy).toBe('toy-mint-cozy');await expect(page.locator('[data-decor-draw="toy"]')).toBeDisabled();expect(result.item.slot).toBe('toy');await second.close();
+ const pages=[page,second],draw=p=>p.locator('[data-decor-draw="toy"]'),dialog=p=>p.locator('.game-draw-result[open]');
+ await holdWorldWrites(page);
+ try{
+  await Promise.all(pages.map(p=>draw(p).evaluate(button=>{button.click();button.click();button.click();})));
+  for(const p of pages)await expect(dialog(p)).toHaveCount(0);
+ }finally{await page.evaluate(()=>window.__releaseGemWrite());}
+ await expect.poll(async()=> (await readWorld(page)).decor.draws).toBe(1);
+ const saved=validateWorld(await readWorld(page));expect(saved).toEqual(expected);expect(saved.decor.equipped.toy).toBe('toy-mint-cozy');expect(result.item.slot).toBe('toy');
+ // Either tab may win the transaction; the winner alone must remain locked
+ // behind its result. The synchronized loser may offer a deliberate new draw.
+ await expect.poll(async()=> (await Promise.all(pages.map(p=>dialog(p).count()))).reduce((a,b)=>a+b,0)).toBe(1);
+ const winner=await dialog(page).isVisible()?page:second,loser=winner===page?second:page;
+ await expect(draw(winner)).toBeDisabled();await expect(dialog(loser)).toHaveCount(0);
+ await expect(draw(loser)).toBeEnabled();await expect(draw(loser)).toHaveAttribute('data-draw-revision',String(saved.revision));
+ await expect(winner.locator('[data-preview-item]')).toHaveAttribute('data-preview-item',result.item.id);
+ await dialog(winner).locator('[data-draw-result-close]').click();await expect(dialog(winner)).toHaveCount(0);
+ expect(await readWorld(page)).toEqual(saved);await second.close();
 });
 
-test('v2 import cancellation preserves state; accepted migration keeps birds diary care and exports v14',async({page})=>{
+test('v2 import cancellation preserves state; accepted migration keeps birds diary care and exports current version',async({page})=>{
  const old=createWorld(fixedNow);advanceTicks(old,80);old.paused=true;old.birds[0].name='大切なおもち';old.version=2;stripGrowthPace(old);for(const key of ['clock','archive','journal'])delete old[key];for(const event of old.events)event.at=old.epoch+event.tick*15000;delete old.decor?.duplicateStreaks;delete old.encounters;delete old.economy;delete old.lifecycle;delete old.protagonist;delete old.adoption;delete old.settings.adoptionMode;delete old.field;delete old.decor;delete old.gems;delete old.careSchedule;for(const b of old.birds){delete b.gemCare;delete b.naming;}
  validateWorld(readCompatibleWorld(old,fixedNow));
  await openGame(page);await page.locator('.game-scene-controls-toggle').click();await tab(page,'settings');const before=await readWorld(page);const file={name:'old-world-v2.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))};
- await openManagement(page);page.once('dialog',dialog=>dialog.dismiss());await page.locator('#game-import').setInputFiles(file);await expect.poll(async()=> (await readWorld(page)).worldId).toBe(before.worldId);expect((await readWorld(page)).birds).toEqual(before.birds);
- await openManagement(page);page.once('dialog',dialog=>dialog.accept());await page.locator('#game-import').setInputFiles(file);await expect(page.locator('.game-message')).toContainText('復元しました');const saved=validateWorld(await readWorld(page));expect(saved.version).toBe(15);expect(saved.birds.map(({gemCare,naming,growthPace,...bird})=>bird)).toEqual(old.birds);expect(saved.events).toEqual(old.events);expect(saved.care).toEqual(old.care);expect(saved.decor.points).toBe(20);
- await openManagement(page);const download=page.waitForEvent('download');await page.locator('[data-game-action="export"]').click();expect(JSON.parse(await readDownload(await download)).decor).toEqual(saved.decor);
+ await openManagement(page);page.once('dialog',dialog=>dialog.dismiss());await page.locator('#game-import').setInputFiles(file);await expect(page.locator('#game-import')).toHaveValue('');expect(await readWorld(page)).toEqual(before);
+ await openManagement(page);page.once('dialog',dialog=>dialog.accept());await page.locator('#game-import').setInputFiles(file);await expect(page.locator('.game-message')).toContainText('復元しました');const saved=validateWorld(await readWorld(page));expect(saved.version).toBe(SAVE_VERSION);expect(saved).toEqual(prepareWorldReplacement(before,readCompatibleWorld(old,fixedNow),fixedNow,saved.worldId));expect(saved.worldId).not.toBe(before.worldId);expect(saved.worldId).not.toBe(old.worldId);expect(saved.birds.map(({gemCare,naming,growthPace,foodGrowth,...bird})=>bird)).toEqual(old.birds);expect(saved.events).toEqual(old.events);expect(saved.care).toEqual(old.care);expect(saved.decor.points).toBe(20);
+ await openManagement(page);const download=page.waitForEvent('download');await page.locator('[data-game-action="export"]').click();expect(await readDownload(await download)).toBe(serializeWorld(saved));expect(await readWorld(page)).toEqual(saved);
 });
 
 for(const width of [390,1440])test(`illustrated home garden friend and rich decor actual pixels at ${width}px`,async({page},info)=>{
@@ -198,6 +242,7 @@ test('first session and twelve long-name birds retain readable mobile viewport a
 
 test('secondary drawer opens and closes by real keyboard controls without losing focus or scrolling the scene',async({page})=>{
  await page.setViewportSize({width:390,height:1000});await openGame(page);await decodeScene(page);
+ await page.locator('.game-scene-controls-toggle').click();
  await expect(page.locator('.game-field-nav')).toHaveCount(1);await expect(page.locator('.game-field-nav button')).toHaveCount(3);
  const menu=page.locator('.game-secondary-menu'),summary=page.locator('.game-bottom-dock [data-game-open-menu]');await expect(menu).not.toHaveAttribute('open','');await expect(menu.locator('[data-game-panel="family"]')).not.toBeVisible();
  await summary.click();await expect(menu.locator('[data-game-panel="family"]')).toBeVisible();await menu.locator('[data-game-panel="family"]').focus();const before=await page.evaluate(()=>scrollY);await page.keyboard.press('Escape');await expect(summary).toBeFocused();await expect(menu).not.toHaveAttribute('open','');expect(Math.abs((await page.evaluate(()=>scrollY))-before)).toBeLessThan(4);
@@ -213,7 +258,7 @@ for(const size of [{width:320,height:568},{width:390,height:844},{width:1440,hei
  await expect(page.locator('.game-panel .game-profile')).toHaveCount(0);
  const bird=page.locator('[data-game-scene-select][data-bird-id="b1"]');await bird.scrollIntoViewIfNeeded();const before=await page.evaluate(()=>scrollY);
  await bird.click();const sheet=page.locator('.game-bird-sheet');await expect(sheet).toBeVisible();await expect(sheet).toHaveAttribute('open','');await expect(page.locator('#game-sheet-close')).toBeFocused();
- const primary=sheet.locator('.game-care-actions button');await expect(primary).toHaveCount(3);
+ const primary=sheet.locator('.game-care-actions button, .game-care-pet-bird');await expect(primary).toHaveCount(3);
  expect(await primary.evaluateAll(buttons=>buttons.every(b=>{const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.top>=0&&r.bottom<=innerHeight;}))).toBe(true);
  await page.locator('[data-game-care="feed"]').click();await expect(page.locator('[data-game-fullness]')).toHaveText('60 / 100');await expect(page.locator('.game-care-feedback')).toBeVisible();
  expect(Math.abs(await page.evaluate(()=>scrollY)-before)).toBeLessThan(4);
@@ -248,7 +293,7 @@ async function holdWorldWrites(page){await page.evaluate(dbName=>new Promise((re
 function collectibleWorld(){const w=createWorld(fixedNow);w.birds[0].needs.food=80;feedBird(w,'b1',fixedNow);advanceTicks(w,2);w.paused=true;expect(w.gems.droppings.length).toBeGreaterThan(0);return validateWorld(w);}
 
 test('Gem collection waits for committed save and repeated clicks cannot pay twice',async({page})=>{
- const w=collectibleWorld(),drop=w.gems.droppings[0],before=w.decor.points;await seedWorld(page,w);await openGame(page);
+ const w=collectibleWorld(),drop=w.gems.droppings[0],before=w.decor.points;expect(w.careRules.extraUsed).toBe(6);const expected=structuredClone(w),award=collectDropping(expected,drop.id,w.revision,fixedNow);expect(award.gemAward).toBe(4);await seedWorld(page,w);await openGame(page);
  const pickup=page.locator(`[data-gem-collect="${drop.id}"]`);await expect(pickup).toBeVisible();await expect(pickup).toHaveAttribute('data-gem-revision',String(w.revision));
  // Hold this test world's IndexedDB write lock without changing its record.
  // A committed-only reward must not appear while the real transaction waits.
@@ -256,14 +301,14 @@ test('Gem collection waits for committed save and repeated clicks cannot pay twi
  try{
   await pickup.dblclick();await expect(page.locator('.game-gem-reward')).toHaveCount(0);await expect(page.locator('[data-decor-points]')).toContainText(String(before));
  }finally{await page.evaluate(()=>window.__releaseGemWrite());}
- await expect.poll(async()=>(await readWorld(page)).decor.points).toBe(before+8);await expect(page.locator('.game-gem-reward')).toContainText('+8 Gem');await expect(pickup).toHaveCount(0);
- const saved=validateWorld(await readWorld(page));expect(saved.gems.droppings.some(d=>d.id===drop.id)).toBe(false);await page.reload();await expect(pickup).toHaveCount(0);expect((await readWorld(page)).decor.points).toBe(before+8);
+ await expect.poll(async()=>(await readWorld(page)).decor.points).toBe(before+4);await expect(page.locator('.game-gem-reward')).toContainText('+4 Gem');await expect(pickup).toHaveCount(0);
+ const saved=validateWorld(await readWorld(page));expect(saved.gems.droppings.some(d=>d.id===drop.id)).toBe(false);expect(saved).toEqual(expected);await page.reload();await expect(pickup).toHaveCount(0);expect((await readWorld(page)).decor.points).toBe(before+4);
 });
 
 test('two tabs collecting the same dropping get exactly one Gem reward',async({page,context})=>{
- const w=collectibleWorld(),drop=w.gems.droppings[0],before=w.decor.points;await seedWorld(page,w);const second=await context.newPage();await Promise.all([openGame(page),openGame(second)]);
+ const w=collectibleWorld(),drop=w.gems.droppings[0],before=w.decor.points;expect(w.careRules.extraUsed).toBe(6);const expected=structuredClone(w),award=collectDropping(expected,drop.id,w.revision,fixedNow);expect(award.gemAward).toBe(4);await seedWorld(page,w);const second=await context.newPage();await Promise.all([openGame(page),openGame(second)]);
  await holdWorldWrites(page);try{await Promise.all([page,second].map(p=>p.locator(`[data-gem-collect="${drop.id}"]`).click()));}finally{await page.evaluate(()=>window.__releaseGemWrite());}
- await expect.poll(async()=>(await readWorld(page)).decor.points).toBe(before+8);const saved=validateWorld(await readWorld(page));expect(saved.gems.droppings.some(d=>d.id===drop.id)).toBe(false);await second.close();
+ await expect.poll(async()=>(await readWorld(page)).decor.points).toBe(before+4);const saved=validateWorld(await readWorld(page));expect(saved.gems.droppings.some(d=>d.id===drop.id)).toBe(false);expect(saved).toEqual(expected);await second.close();
 });
 
 test('all nine slots show 24 future items without granting locked or unowned equipment',async({page})=>{
@@ -281,9 +326,9 @@ test('all nine slots show 24 future items without granting locked or unowned equ
 
 for(const width of [320,390,1440])test(`immersive Gem world, complete collection and profile A portrait card at ${width}px`,async({page},info)=>{
  const w=collectibleWorld();await seedWorld(page,w);await page.setViewportSize({width,height:1000});await page.emulateMedia({reducedMotion:'reduce'});await openGame(page);await decodeScene(page);
- await expect(page.locator('.game-field-nav button')).toHaveCount(3);await expect(page.locator('.game-bottom-dock [data-game-panel="decorate"]')).toBeVisible();await expect(page.locator('#game-scene-resident')).toHaveCount(0);
+ await expect(page.locator('.game-field-nav button')).toHaveCount(3);await page.locator('.game-scene-controls-toggle').click();await expect(page.locator('.game-bottom-dock [data-game-panel="decorate"]')).toBeVisible();await expect(page.locator('#game-scene-resident')).toHaveCount(0);
  if(info.project.name==='chrome')await info.attach(`gem-main-${width}`,{body:await page.screenshot({animations:'disabled'}),contentType:'image/png'});
- const pickup=page.locator('[data-gem-collect]').first(),before=(await readWorld(page)).decor.points;await pickup.click();await expect(page.locator('.game-gem-reward')).toContainText('+8 Gem');expect((await readWorld(page)).decor.points).toBe(before+8);
+ const pickup=page.locator('[data-gem-collect]').first(),before=(await readWorld(page)).decor.points;await pickup.click();await expect(page.locator('.game-gem-reward')).toContainText('+4 Gem');expect((await readWorld(page)).decor.points).toBe(before+4);
  if(info.project.name==='chrome')await info.attach(`gem-collect-${width}`,{body:await page.screenshot({animations:'disabled'}),contentType:'image/png'});
  await tab(page,'profile');await expect(page.locator('.game-profile-heading .game-mini-bird')).toBeVisible();
  await expect.poll(()=>page.locator('.game-profile-portrait img').evaluateAll(images=>images.length>0&&images.every(image=>image.complete&&image.naturalWidth>0))).toBe(true);
@@ -305,6 +350,7 @@ for(const width of [320,390,1440])test(`immersive Gem world, complete collection
 
 test('horizontal bird gestures and keyboard arrows preserve drafts while vertical movement does not switch birds',async({page})=>{
  const w=createWorld(fixedNow);createBird(w,{home:'resident',name:'こめ'});w.paused=true;await seedWorld(page,w);await page.setViewportSize({width:390,height:844});await openGame(page);await page.emulateMedia({reducedMotion:'reduce'});
+ await page.locator('.game-scene-controls-toggle').click();
  // Gesture click suppression uses real elapsed time. Restore a monotonic,
  // integer test clock here; the world stays paused throughout the interaction.
  await page.evaluate(()=>{const base=Date.now(),start=performance.now();Date.now=()=>base+Math.floor(performance.now()-start);});
@@ -313,7 +359,8 @@ test('horizontal bird gestures and keyboard arrows preserve drafts while vertica
  await gesture(face,4,-80);await expect(face).toHaveAttribute('data-bird-id','b2');
  const prev=page.locator('.game-bird-carousel [data-bird-step="-1"]');await prev.focus();await page.keyboard.press('Enter');await expect(face).toHaveAttribute('data-bird-id','b1');
  await tab(page,'profile');await page.locator('#game-name').fill('まだ保存しない名前');await gesture(page.locator('.game-profile-heading .game-mini-bird'),-80,2);await expect(page.locator('.game-profile-heading h3')).toHaveText('こめ');await page.locator('.game-profile [data-bird-step="-1"]').click();await expect(page.locator('#game-name')).toHaveValue('まだ保存しない名前');
- await page.locator('.game-profile [data-game-open-bird]').click();await page.locator('[data-game-details="sheet-talk"] > summary').click();await page.locator('#game-words').fill('まだ送らないことば');await gesture(page.locator('.game-sheet-heading .game-mini-bird'),-80,2);await expect(page.locator('#game-sheet-title')).toHaveText('こめ');await page.locator('.game-bird-sheet [data-bird-step="-1"]').click();await expect(page.locator('#game-words')).toHaveValue('まだ送らないことば');
+ await page.locator('.game-profile [data-game-open-bird]').click();await page.locator('[data-game-details="sheet-talk"] > summary').click();await page.locator('#game-words').fill('まだ送らないことば');// The care portrait is now a dedicated rub button; swipe the non-care heading instead.
+ await expect(page.locator('#game-care-pet')).toHaveAttribute('data-care-bird-id','b1');await gesture(page.locator('#game-sheet-title'),-80,2);await expect(page.locator('#game-sheet-title')).toHaveText('こめ');await page.locator('.game-bird-sheet [data-bird-step="-1"]').click();await expect(page.locator('#game-words')).toHaveValue('まだ送らないことば');
  expect((await readWorld(page)).birds.map(b=>b.name)).toEqual(w.birds.map(b=>b.name));await page.keyboard.press('Escape');await expect(page.locator('.game-bird-sheet')).not.toBeVisible();
 });
 
@@ -332,12 +379,22 @@ test('friend carousel centers with accessible arrows, allows vertical scrolling 
  await expect(page.locator(`[data-friend-card="${friends[1].id}"] [data-field-invite]`)).toBeDisabled();
 });
 
-test('approved title logo starts centered for two seconds once per game entry and respects reduced motion',async({page},info)=>{
- await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('game/');
- const intro=page.locator('.game-logo-intro');await expect(intro).toBeVisible();const started=Date.now();await expect(intro.locator('img')).toHaveAttribute('alt','おもちの文鳥ぐらし');expect(await intro.evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
- const box=await intro.locator('img').boundingBox();expect(Math.abs(box.x+box.width/2-195)).toBeLessThan(2);expect(Math.abs(box.y+box.height/2-422)).toBeLessThan(2);
- if(info.project.name==='chrome')await info.attach('gem-startup-logo-390',{body:await page.screenshot(),contentType:'image/png'});
- await expect(intro).toHaveCount(0);expect(Date.now()-started).toBeGreaterThan(1200);await tab(page,'outdoors');await expect(page.locator('.game-logo-intro')).toHaveCount(0);await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+test('approved startup title is centered without forced delay or motion on game entry',async({page},info)=>{
+ await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});
+ let release;const gate=new Promise(resolve=>{release=resolve;});await page.route('**/src/app.js*',async route=>{await gate;await route.continue();});
+ try {
+  await page.goto('game/',{waitUntil:'commit'});
+  await expect(page.locator('html')).toHaveAttribute('data-game-startup','pending');
+  const intro=page.locator('.game-startup'),image=intro.locator('h1 img');
+  await expect(intro).toBeVisible();await expect(image).toHaveAttribute('alt','おもちの文鳥ぐらし');
+  await expect.poll(()=>image.evaluate(img=>[img.naturalWidth,img.naturalHeight])).toEqual([2172,724]);
+  expect(await intro.evaluate(e=>getComputedStyle(e).animationName)).toBe('none');expect(await image.evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
+  const box=await image.boundingBox();expect(Math.abs(box.x+box.width/2-195)).toBeLessThan(2);expect(box.y).toBeGreaterThanOrEqual(0);expect(box.y+box.height).toBeLessThanOrEqual(844);
+  if(info.project.name==='chrome')await info.attach('gem-startup-logo-390',{body:await page.screenshot(),contentType:'image/png'});
+ } finally {release();}
+ await expect(page.locator('.game-room')).toBeVisible();await expect(page.locator('html')).not.toHaveAttribute('data-game-startup');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await expect(page.locator('.game-logo-intro')).toHaveCount(0);await tab(page,'outdoors');await expect(page.locator('.finch-garden-stage')).toBeVisible();
+ await page.waitForTimeout(2100);await expect(page.locator('.game-logo-intro')).toHaveCount(0);await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
 });
 // Append to tests/browser/fields.spec.js to reuse its supported seed/decode helpers.
 for(const width of [320,390])test(`furniture: eight actual forms keep mounted contacts with twelve birds at ${width}px`,async({page},info)=>{
