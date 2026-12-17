@@ -19,7 +19,18 @@ async function openControls(page){
 async function clearBird(page,id){
  const bird=page.locator(`.game-room button[data-bird-id="${id}"]`);
  await expect(bird).toBeVisible();
- const result=await bird.evaluate(e=>{const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return {width:r.width,height:r.height,clear:[[0,0],[20,0],[-20,0],[0,20],[0,-20]].every(([dx,dy])=>e.contains(document.elementFromPoint(x+dx,y+dy)))}});
+ // Resize and media-query handlers can replace the entire room between
+ // the visibility assertion and a locator's element-handle evaluation.
+ // Let the resized frame render, then resolve the live node and measure
+ // every point in one JS turn. Do not retry a failing size or hit test.
+ const result=await page.evaluate(async id=>{
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const e=document.querySelector(`.game-room button[data-bird-id="${id}"]`);
+  if(!e?.isConnected)return {width:0,height:0,clear:false,connected:false};
+  const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+  return {width:r.width,height:r.height,clear:[[0,0],[20,0],[-20,0],[0,20],[0,-20]].every(([dx,dy])=>e.contains(document.elementFromPoint(x+dx,y+dy))),connected:e.isConnected};
+ },id);
+ expect(result.connected).toBe(true);
  expect(result.width).toBeGreaterThanOrEqual(44);expect(result.height).toBeGreaterThanOrEqual(44);expect(result.clear).toBe(true);
  return bird;
 }
@@ -48,7 +59,7 @@ test('rotating between short and portrait views restores the large room and keep
  const current=w.birds[1];await clearBird(page,current.id);
  await page.setViewportSize({width:320,height:568});await expect(page.locator('.game-room button[data-bird-id]')).toHaveCount(6);await clearBird(page,current.id);
  await page.setViewportSize({width:568,height:320});await expect(page.locator('.game-room button[data-bird-id]')).toHaveCount(1);await clearBird(page,current.id);
- await page.setViewportSize({width:320,height:240});const bird=await clearBird(page,current.id);await bird.tap();await expect(page.locator('#game-sheet-title')).toHaveText(current.name);
+ await page.setViewportSize({width:320,height:240});await expect(page.locator('.game-room button[data-bird-id]')).toHaveCount(1);const bird=await clearBird(page,current.id);await clearControls(page);await bird.tap();await expect(page.locator('#game-sheet-title')).toHaveText(current.name);
  expect(await record(page)).toEqual(w);
 });
 

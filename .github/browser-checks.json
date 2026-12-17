@@ -1,5 +1,5 @@
 {
-  "base": "7a8d0c9d40b6713f34999faf7e955b83c54c98ed",
+  "base": "aa9428ecba01495200874be02909c5a7bbde8a1a",
   "tests": [
     "tests/browser/home-tight-family.spec.js",
     "tests/browser/home-visits.spec.js",
@@ -18,5 +18,5 @@
     "tests/browser/life-care.spec.js",
     "tests/browser/life-menu-memory-first.spec.js"
   ],
-  "reason": "前回main 7a8dの公式Chrome/WebKit run49978467634で同じ1ケース（401×501、10家族+6異種客、通知）のダイヤモンドフィンチ名が4行になり次の成鳥へ約6px重なることを確認、公開gateは停止。既存52pxの名札余裕を次列サイズ計算に確保し、名札幅+2pxを隣との間隔内で与える。元の201ケースを保持し当該ケースに字幅が広い4行の再現を追加、全個体・巣・全操作の5点hit、名前/ID/32px/回転/残高/合成保存を再検査。同一16specの201件（両エンジン）を再実施。表示のみ、生命・時計・乱数・通貨・保存・画像不変。"
+  "reason": "前回aa9428の公式Chrome201件全成功、WebKit 2-of-3の回転32pxケースで、568×320から320×240へ回転直後、visible assertionと別のelement handleの評価の間に既存resize/media query再描画が起こり幅0を取得した。回転後の描画フレームを2回待ち、live DOM解決と44px・5点hitの読み取りを同一JS turnで実施、切断を検査する。サイズ・hitの失敗はretryせず、最終回転後の個体数・全操作・実tap・合成保存も追加/維持。ゲーム実行コードとすべての保護対象・履歴は変更なし。前回と同一の16spec・201件をChrome/WebKitで再検査し、本番配信完了まで確認する。"
 }
