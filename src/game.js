@@ -48,7 +48,7 @@ import { chooseFamilyProtagonist, independenceCandidates, acceptIndependence, tr
 import { createCareAudio } from './care-audio.js';
 import { openGameStore,saveErrorKind } from './game-store.js';
 import { SPRITE_CONTACT } from './habitat-layout.js';
-import { homeCropOffset, homeRoomHopClear, homeRoomSweep, fieldPositions, furnitureSvg, furnitureSceneSvg, friendFurnishing, furnitureFormIndex, furnitureFormName } from './field-visuals.js';
+import { homeCropOffset, homeRoomHopClear, homeRoomSweep, fieldPositions, packedSocialRows, furnitureSvg, furnitureSceneSvg, friendFurnishing, furnitureFormIndex, furnitureFormName } from './field-visuals.js';
 import { poseGeometry, birdPose, createPoseClock, refreshPoseSubtrees } from './bird-poses.js';
 export function formatGameAmount(value){return value>=100000000?`${Math.floor(value/10000000)/10}億`:value>=10000?`${Math.floor(value/1000)/10}万`:value.toLocaleString('ja-JP');}
 const escape = text => String(text ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1244,7 +1244,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const guests=perched.filter(a=>cageGuests.includes(a)),residents=perched.filter(a=>!cageGuests.includes(a));
       const sorted=[...guests,...residents],count=sorted.length;
       const first=count<=12?4:Math.ceil(count/3),second=count<=12?4:Math.ceil((count-first)/2);
-      const rows=[sorted.slice(0,first),sorted.slice(first,first+second),sorted.slice(first+second)];
+      const rows=packedSocialRows([sorted.slice(0,first),sorted.slice(first,first+second),sorted.slice(first+second)],new Set(guests.map(guest=>guest.id)));
       const feet=[.371,.552,.79];
       rows.forEach((row,index)=>{
         const left=index===2?.11:.10,right=index===2?.77:index===1?(hasNestlings?.72:.80):.90;
@@ -1288,7 +1288,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const sorted=[...guests,...residents];
       const first=microPacking?4:sorted.length<=12?4:5,
         second=microPacking?(hasNestlings?Math.max(4,sorted.length-first-6):Math.ceil((sorted.length-first)/2)):sorted.length<=12?Math.min(4,sorted.length-first):hasNestlings?4:5;
-      const rows=[sorted.slice(0,first),sorted.slice(first,first+second),sorted.slice(first+second)];
+      const rows=packedSocialRows([sorted.slice(0,first),sorted.slice(first,first+second),sorted.slice(first+second)],new Set(guests.map(guest=>guest.id)),{minAdjacentRowSize:3});
       const feet=kind==='tall'?[.371,.552,.79]:[.379,.581,.79];
       // The front of the floor mat stays visible above the two low rails.
       // Lift the contact only within the existing floor, not the nest.

@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {createWorld,createBird,validateWorld,economyToken,renameBird} from '../../src/engine.js';
+import {createWorld,createBird,validateWorld,economyToken,renameBird,advanceTicks,fieldBirds} from '../../src/engine.js';
 import {encounterSystem} from '../../src/encounters.js';
 import {lifeStatus} from '../../src/life-care.js';
 const NOW=Date.UTC(2026,11,17,1,0),room='.game-main .game-room[data-field="home"]';
@@ -18,8 +18,9 @@ function fixture(young,guests,longNames=false,notice,adults=2,largeWallet=false,
  if(largeWallet){w.decor.points=999999999;w.decor.lifetimePoints=999999999;w.economy.gold=999999999;w.economy.lifetimeGold=999999999;}
  return validateWorld(w);
 }
-async function setup(page,width,height,young,guests,font=16,longNames=false,notice,adults=2,largeWallet=false,nativeVisitors=0){
+async function setup(page,width,height,young,guests,font=16,longNames=false,notice,adults=2,largeWallet=false,nativeVisitors=0,prepare=null){
  const w=fixture(young,guests,longNames,notice,adults,largeWallet,nativeVisitors);
+ if(prepare){prepare(w);validateWorld(w);}
  await page.setViewportSize({width,height});await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(now=>{Date.now=()=>now;localStorage.setItem('buncho.analytics.disabled','1');localStorage.setItem('buncho.music.v1','{"enabled":false}');localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');},NOW);
  await page.goto('');await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
@@ -310,4 +311,78 @@ test('packed portrait keeps quiet living gestures without displacing any bird',a
  await geometry(page,w,{tight:false,dense:true});
  expect(await boxes()).toEqual(initial);
  expect(await record(page)).toEqual(before);
+});
+
+
+// Packed layouts must not split visibly social birds to opposite rails.
+// The same physical contacts, guest order, touch surface and saved world
+// remain intact when actual reciprocal partners meet.
+for(const [width,height,adults,young,guests] of [[320,551,8,2,6],[320,501,10,0,6],[430,568,6,2,6],[390,844,6,0,5]])test(`packed play and bath partners stay together without losing touch contacts ${width}×${height}`,async({page})=>{
+ const pairs=[];
+ const w=await setup(page,width,height,young,guests,32,true,undefined,adults,false,0,world=>{
+  const grown=world.birds.filter(b=>b.stage==='adult');
+  for(const [i,kind] of [[0,'play'],[1,'bath']]){
+   const a=grown[i],b=grown[grown.length-1-i];
+   a.action={kind,target:b.id,startedTick:world.tick};b.action={kind,target:a.id,startedTick:world.tick};
+   pairs.push([a.id,b.id]);
+  }
+ });
+ const stored=await record(page);
+ for(const open of [false,true]){
+  await controls(page,open);await geometry(page,w,{tight:false,open,dense:true});
+  const points=await page.locator(room).evaluate((r,pairs)=>{
+   const width=r.getBoundingClientRect().width;
+   const p=id=>{const b=r.querySelector('[data-bird-id="'+id+'"]').getBoundingClientRect();return [b.x+b.width/2,b.bottom];};
+   return pairs.map(([a,b])=>{const [x,y]=p(a),[u,v]=p(b);return {distance:Math.hypot(x-u,y-v)/width,vertical:Math.abs(y-v)};});
+  },pairs);
+  for(const p of points){expect(p.distance).toBeLessThan(.35);expect(p.vertical).toBeLessThan(2);}
+ }
+ expect(await record(page)).toEqual(stored);
+});
+
+
+test('a pair on a two-contact floor moves to a near rail without losing the saved family',async({page})=>{
+ const pair=[];
+ const w=await setup(page,320,844,0,0,32,true,undefined,10,false,0,world=>{
+  const [a,b]=world.birds.slice(-2);
+  a.action={kind:'play',target:b.id,startedTick:world.tick};b.action={kind:'play',target:a.id,startedTick:world.tick};
+  pair.push(a.id,b.id);
+ });
+ const before=await record(page);
+ await controls(page,true);await geometry(page,w,{tight:false,open:true,dense:true});
+ const distance=await page.locator(room).evaluate((r,pair)=>{
+  const point=id=>{const b=r.querySelector('[data-bird-id="'+id+'"]').getBoundingClientRect();return [b.x+b.width/2,b.bottom];};
+  const [x,y]=point(pair[0]),[u,v]=point(pair[1]);return Math.hypot(x-u,y-v)/r.getBoundingClientRect().width;
+ },pair);
+ expect(distance).toBeLessThan(.35);expect(await record(page)).toEqual(before);
+});
+
+// The pre-existing broad game check exposed the actual regression. Keep
+// its synthetic engine seed in the focused room suite as well so both
+// official browsers verify the original pair, caption and distance.
+test('the original naturally generated social exchange stays nearby after rotation and resize',async({page})=>{
+ const stamp=Date.UTC(2026,10,2,12),w=createWorld(stamp,842911);
+ w.settings.adoptionMode='auto';advanceTicks(w,261);w.paused=true;validateWorld(w);
+ const active=fieldBirds(w);
+ const a=active.find(b=>['play','bath'].includes(b.action.kind)&&active.some(o=>o.id===b.action.target&&o.action.target===b.id&&o.action.kind===b.action.kind&&o.action.startedTick===b.action.startedTick));
+ expect(a,'fixture contains a reciprocal active social pair').toBeTruthy();
+ const b=active.find(o=>o.id===a.action.target),pair=[a.id,b.id];
+ expect(active).toHaveLength(11);
+ await page.setViewportSize({width:320,height:1000});await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(now=>{Date.now=()=>now;localStorage.setItem('buncho.analytics.disabled','1');localStorage.setItem('buncho.music.v1','{"enabled":false}');localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');},stamp);
+ await page.goto('');await record(page,w);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ if(await page.locator('#game-welcome-close').isVisible())await page.locator('#game-welcome-close').tap();
+ await controls(page,true);await choose(page,a.id);const stored=await record(page);
+ for(const width of [320,375,390,430,1440,320]){
+  await page.setViewportSize({width,height:1000});
+  await expect(page.locator('.game-scene-caption .game-bubble')).toHaveText('いっしょに♪');
+  await expect.poll(()=>page.locator(room).evaluate(async(r,pair)=>{
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+   const f=id=>{const b=r.querySelector('[data-bird-id="'+id+'"] .game-sprite').getBoundingClientRect();return [b.left+b.width*.54,b.top+b.height*.975];};
+   const [x,y]=f(pair[0]),[u,v]=f(pair[1]),caption=r.closest('.game-main').querySelector(':scope > .game-scene-caption').getBoundingClientRect();
+   return {near:Math.hypot(x-u,y-v)/r.getBoundingClientRect().width<.35,captionInside:caption.left>=0&&caption.top>=0&&caption.right<=innerWidth&&caption.bottom<=innerHeight,captionHeight:caption.height<60};
+  },pair)).toEqual({near:true,captionInside:true,captionHeight:true});
+ }
+ expect(await record(page)).toEqual(stored);
 });

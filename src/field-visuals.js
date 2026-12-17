@@ -116,6 +116,58 @@ export function fieldPositions(birds,variant='wide',place='home',projection=1) {
   return positions;
 }
 
+/** Keep actual reciprocal play/bath partners on consecutive contacts in
+ * the crowded home rows. Only swap native birds between existing contacts;
+ * visiting species keep their allotted cells, labels and row capacities.
+ * No saved bird order, clock or randomness is involved. */
+export function packedSocialRows(rows,guestIds,{minAdjacentRowSize=2}={}) {
+  const slots=rows.flat(),byId=new Map(slots.map((b,i)=>[b.id,i]));
+  const guestCells=new Set(slots.flatMap((b,i)=>guestIds.has(b.id)?[i]:[]));
+  const edges=[];let offset=0;
+  for(const row of rows){for(let i=0;i+1<row.length;i++)edges.push([offset+i,offset+i+1,row.length>=minAdjacentRowSize]);offset+=row.length;}
+  const pairs=[],used=new Set();
+  for(const b of slots){
+    if(guestIds.has(b.id)||used.has(b.id)||!['play','bath'].includes(b.action?.kind))continue;
+    const a=byId.get(b.id),z=byId.get(b.action.target),other=slots[z];
+    if(!other||a===z||guestIds.has(other.id)||used.has(other.id)||other.action?.target!==b.id||other.action.kind!==b.action.kind||other.action.startedTick!==b.action.startedTick)continue;
+    pairs.push([Math.min(a,z),Math.max(a,z)]);used.add(b.id);used.add(other.id);
+  }
+  if(!pairs.length)return rows;
+  const nearby=([a,b])=>edges.some(([i,j,near])=>near&&i===a&&j===b);
+  // Prefer pairs already together. A left-to-right matching of the free
+  // row segments gives the exact remaining capacity, including odd rows.
+  pairs.sort((a,b)=>Number(nearby(b))-Number(nearby(a))||a[0]-b[0]);
+  const capacity=(occupied,nearOnly=false)=>{
+    const taken=new Set(occupied);let n=0;
+    for(const [i,j,near] of edges)if((near||!nearOnly)&&!taken.has(i)&&!taken.has(j)){taken.add(i);taken.add(j);n++;}
+    return n;
+  };
+  const result=Array(slots.length),occupied=new Set(guestCells),placed=new Set();
+  for(const i of guestCells){result[i]=slots[i];placed.add(i);}
+  for(let k=0;k<pairs.length;k++){
+    const [a,b]=pairs[k],max=capacity(occupied);
+    if(!max)break;
+    const remaining=Math.min(max-1,pairs.length-k-1);
+    const fits=edges.filter(([i,j])=>!occupied.has(i)&&!occupied.has(j)&&capacity(new Set([...occupied,i,j]))>=remaining);
+    // Two-cell rails can put birds almost half a room apart. Keep as
+    // many pairs on closer contacts as possible, then minimize displacement.
+    const ranked=fits.map(([i,j,near])=>({
+      i,j,near:Number(near),
+      close:Number(near)+Math.min(remaining,capacity(new Set([...occupied,i,j]),true)),
+      movement:Math.abs(i-a)+Math.abs(j-b)
+    }));
+    ranked.sort((a,b)=>b.close-a.close||b.near-a.near||a.movement-b.movement);
+    const {i,j}=ranked[0];
+    result[i]=slots[a];result[j]=slots[b];occupied.add(i);occupied.add(j);placed.add(a);placed.add(b);
+  }
+  // Unaffected singles keep their own cells; only displaced birds fill holes.
+  for(let i=0;i<slots.length;i++)if(!occupied.has(i)&&!placed.has(i)){result[i]=slots[i];occupied.add(i);placed.add(i);}
+  const displaced=slots.filter((_,i)=>!placed.has(i));let n=0;
+  for(let i=0;i<result.length;i++)if(!result[i])result[i]=displaced[n++];
+  offset=0;
+  return rows.map(row=>{const next=result.slice(offset,offset+row.length);offset+=row.length;return next;});
+}
+
 /** A friend's room has its own repeatable taste, not a recolor of the player. */
 export function friendFurnishing(host,slot,colors,tiers) {
   const identity=Number(host.id.slice(1))+Math.round(host.personality.curiosity)+Math.round(host.personality.sociability);
