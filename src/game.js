@@ -368,8 +368,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const birds=room?.querySelectorAll('.game-room-bird:not(.game-nestling)');
     return birds?.length>1?[...birds].find(mealAnchor)?.dataset.birdId:null;
   };
-  const mealWaiting=node=>node?.dataset.action==='eat'&&!mealAnchor(node)&&!!node.closest('.game-room')?.querySelector('['+mealAnchorAttribute()+'="home-meal-contact"]');
-  const poseFor=(bird,positions,birds,groundedMeal=positions.get(bird.id)?.id==='home-meal-contact',waitingMeal=bird.action?.kind==='eat'&&!groundedMeal&&[...positions.values()].some(p=>p.id==='home-meal-contact'))=>{
+  const mealWaiting=node=>node?.dataset.action==='eat'&&!node.classList.contains('game-nestling')&&!mealAnchor(node)&&!!node.closest('.game-room')?.querySelector('['+mealAnchorAttribute()+'="home-meal-contact"]');
+  const poseFor=(bird,positions,birds,groundedMeal=positions.get(bird.id)?.id==='home-meal-contact',waitingMeal=bird.action?.kind==='eat'&&!['egg','chick'].includes(bird.stage)&&!groundedMeal&&[...positions.values()].some(p=>p.id==='home-meal-contact'))=>{
     const response=homeResponsePose(currentHomeResponse(),bird);
     if(response)return response;
     const pose=homeIdlePose(world,bird,poseClock.elapsed,homeAtmosphere(world,{selectedId:selected,panel,error:!!error,memory:store.mode==='memory',ending:!!endingPlayer?.active()}).visible,{positions,birds})||birdPose(bird,{worldId:world.worldId,elapsed:poseClock.elapsed,positions,birds});
@@ -1445,11 +1445,12 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // The sole adult's meal belongs to the equipped feeder, not the mat.
     // Match the existing SVG's vessel rim after its tier/form transforms.
     // Use one physical dining place in a small household, prioritizing the
-    // most recent real meal. Larger families, nests and guests keep their
-    // approved contacts. Never create a second saved feeder or meal.
+    // most recent real meal. Nestlings keep their woven-nest contacts;
+    // larger families and guests keep their approved layout. Never create
+    // a second saved feeder or meal.
     const matureForMeal=b=>['adult','juvenile'].includes(b.stage)&&b.home==='resident';
     const eating=actors.filter(b=>matureForMeal(b)&&b.action.kind==='eat');
-    if(world.field.place==='home'&&!compactLayout?.matches&&actors.length<=5&&actors.every(matureForMeal)&&eating.length){
+    if(world.field.place==='home'&&!compactLayout?.matches&&matureCount<=5&&!cageGuests.length&&actors.every(b=>matureForMeal(b)||b.home==='resident'&&['egg','chick'].includes(b.stage))&&eating.length){
       const newestTick=Math.max(...eating.map(b=>b.action.startedTick));
       const latestMeal=world.events.slice().reverse().find(e=>e.kind==='user-feed'&&e.tick===newestTick&&eating.some(b=>b.action.startedTick===newestTick&&e.ids.includes(b.id)));
       const bird=eating.find(b=>b.action.startedTick===newestTick&&latestMeal?.ids.includes(b.id))||eating.find(b=>b.action.startedTick===newestTick);
@@ -1459,7 +1460,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         const g=roomGeometry(kind,!!scene),pos=map.get(bird.id),tall=kind==='tall';
         const form=furnitureFormIndex(itemColor(item).hex),tier=DECOR_TIERS.findIndex(t=>t.id===item.tier)+1;
         const width=g.planeWidth*(tall?.14:.12),centerCrop=(g.planeWidth-g.width)/2,unit=width/200;
-        const cx=Math.max(centerCrop+width/2+2,Math.min(g.planeWidth*(tall?.26:.25),g.planeWidth-centerCrop-width/2-2));
+        const cx=Math.max(centerCrop+width/2+2,Math.min(g.planeWidth*(tall?.26:.25),g.planeWidth-centerCrop-width/2-2))+g.pan;
         // Right-hand rim of the original double bowl is a real food surface.
         const [bowlX,bowlY,rx,ry]=[[100,91,65,18.85],[100,90,58,15.84],[100,104,71,18.96],[100,89,58,15.84],[100,126,71,18.96],[100,76,60,17.4],[137,94.42,40.92,11.87],[100,65,39,11.28]][form];
         // Keep the visible bird proportional to the vessel, independently
@@ -1479,7 +1480,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         // short crop. Keep a single stable choice with the controls open or
         // closed. If the readable minimum cannot fit, retain the old contact.
         const sparseSplit=portraitControls==='split'&&portraitPacking==='normal';
-        const headerBottom=(sparseSplit?100:portraitPacking==='rail-short'?154:202)+safeInset;
+        const floorControls=portraitControls==='floor';
+        const headerBottom=(sparseSplit||floorControls?100:portraitPacking==='rail-short'?154:202)+safeInset;
         const headerLeft=Math.max(12,(g.width-600)/2);
         if(x-g.left+size*(1-SPRITE_CONTACT.x)>headerLeft-2){
           size=Math.min(size,(g.top+footY*g.planeHeight-headerBottom)*.85/SPRITE_CONTACT.y);
@@ -1491,14 +1493,17 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
           // of every other bird. Use vacated/unused physical contacts for
           // ordinary displaced birds; never break a bath/play pair.
           const bounds=p=>{
-            const w=Math.max(46,p.width*g.planeWidth),h=w/.85,fx=p.x*g.planeWidth-g.left,fy=p.y*g.planeHeight+g.top;
-            return {left:fx-w*.54-4,right:fx+w*.46+4,top:fy-h*.975-2,bottom:fy+h*.025+33};
+            // Nestlings have no 44px button or visible name badge. Reserve
+            // their real sprite and a margin, not a fictitious adult label.
+            const w=p.interactive?Math.max(46,p.width*g.planeWidth):p.width*g.planeWidth,h=w/.85,fx=p.x*g.planeWidth-g.left,fy=p.y*g.planeHeight+g.top;
+            return {left:fx-w*.54-4,right:fx+w*.46+4,top:fy-h*.975-2,bottom:fy+h*.025+(p.interactive?33:4)};
           };
           const overlap=(a,b)=>Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top);
           const chosen=bounds(contact),others=actors.filter(a=>a.id!==bird.id);
           const occupied=others.filter(a=>overlap(chosen,bounds(map.get(a.id))));
           if(!occupied.length){map.set(bird.id,contact);continue;}
-          if(occupied.some(a=>['bath','play'].includes(a.action.kind)))continue;
+          const movableForMeal=a=>matureForMeal(a)&&!['bath','play'].includes(a.action.kind);
+          if(occupied.some(a=>!movableForMeal(a)))continue;
           const fraction=g.width/g.planeWidth,headerRight=Math.min(g.width-12,(g.width+600)/2);
           const seats=[pos,...[.20,.40,.60,.78].map((xx,i)=>({id:'field-contact-'+i,x:g.left/g.planeWidth+xx*fraction,y:tall?.371:.379})),...(tall?[.22,.39,.56,.73]:[.29,.435,.58,.725]).map((xx,i)=>({id:'field-contact-'+(i+4),x:g.left/g.planeWidth+xx*fraction,y:tall?.552:.581})),
             ...[.21,.40,.59,.80].map((xx,i)=>({id:'field-contact-'+(i+8),x:g.left/g.planeWidth+xx*fraction,y:.79}))];
@@ -1515,7 +1520,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
               const options=[original,...seats];
               for(const w of widths)for(const seat of options){
                 const p={...original,id:seat.id,x:seat.x,y:seat.y,width:w/g.planeWidth},box=bounds(p);
-                if(box.left<0||box.right>g.width||box.bottom>g.height-(sparseSplit?110:90)||box.top<headerBottom&&box.right>headerLeft&&box.left<headerRight||fixed.some(b=>overlap(box,b)))continue;
+                if(box.left<0||box.right>g.width||box.bottom>g.height-(floorControls?158:sparseSplit?110:90)||box.top<headerBottom&&box.right>headerLeft&&box.left<headerRight||fixed.some(b=>overlap(box,b)))continue;
                 fixed.push(box);assignments.set(displaced.id,p);
                 if(fit(i+1))return true;
                 fixed.pop();assignments.delete(displaced.id);
@@ -1527,7 +1532,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
           // Prefer leaving every other bird where it was. In a narrow room,
           // allow the other ordinary birds to exchange unused native seats
           // if the smaller adjustment cannot leave their labels clear.
-          const assignments=placeOthers(occupied)||placeOthers(others.filter(a=>!['bath','play'].includes(a.action.kind)));
+          const assignments=placeOthers(occupied)||placeOthers(others.filter(movableForMeal));
           if(assignments){for(const [id,p] of assignments)map.set(id,p);map.set(bird.id,contact);}
         }
       }

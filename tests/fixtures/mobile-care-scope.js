@@ -23,6 +23,31 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const nestMealContact=JSON.parse(read('docs/qa/home-nest-meal-contact-scope.json'));
+assert.equal(nestMealContact.baseCommit,'ac4a2173091e5dd89d16725b18bfb93c7bda8d5f');
+assert.deepEqual(Object.keys(nestMealContact.changedSource),['src/game.js']);
+assert.deepEqual(Object.keys(nestMealContact.sourceEdits),Object.keys(nestMealContact.changedSource));
+const beforeNestMeal=new Map();
+for(const [file,edge] of Object.entries(nestMealContact.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ let source=read(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ for(const edit of [...nestMealContact.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeNestMeal.set(file,source);
+}
+function afterNestMealContact(file,prior){
+ const edge=nestMealContact.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const juvenileMealContact=JSON.parse(read('docs/qa/home-juvenile-meal-contact-scope.json'));
 assert.equal(juvenileMealContact.baseCommit,'c474254ade6ef80d6dd89dbcaee662514294881a');
 assert.deepEqual(Object.keys(juvenileMealContact.changedSource),['src/game.js']);
@@ -31,7 +56,7 @@ const beforeJuvenileMeal=new Map();
 for(const [file,edge] of Object.entries(juvenileMealContact.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=read(file).toString('utf8');
+ let source=beforeNestMeal.get(file)??read(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  for(const edit of [...juvenileMealContact.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
@@ -43,10 +68,11 @@ for(const [file,edge] of Object.entries(juvenileMealContact.changedSource)){
 }
 function afterJuvenileMealContact(file,prior){
  const edge=juvenileMealContact.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterNestMealContact(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ const final=afterNestMealContact(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const groupMealContact=JSON.parse(read('docs/qa/home-group-meal-contact-scope.json'));
 assert.equal(groupMealContact.baseCommit,'caef4c536d8a5082fc10895a5bd9e23355dec983');

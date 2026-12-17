@@ -1,5 +1,5 @@
 {
-  "base": "c474254ade6ef80d6dd89dbcaee662514294881a",
+  "base": "ac4a2173091e5dd89d16725b18bfb93c7bda8d5f",
   "tests": [
     "tests/browser/home-tight-family.spec.js",
     "tests/browser/return-family.spec.js",
@@ -25,7 +25,8 @@
     "tests/browser/home-care-response.spec.js",
     "tests/browser/home-meal-contact.spec.js",
     "tests/browser/home-group-meal-contact.spec.js",
-    "tests/browser/home-juvenile-meal-contact.spec.js"
+    "tests/browser/home-juvenile-meal-contact.spec.js",
+    "tests/browser/home-nest-meal-contact.spec.js"
   ],
-  "reason": "若鳥4色の既存右向きpeckを本物の餌皿の対向縁へ。成鳥と若鳥の1/2/5羽、4画面の32実給餌、8形×4羽色の32条件、16/32px・開閉・再読、名札・44px中心四点・実rimと粒、動き有無と操作位置・全保存一致。旧24specも部屋、初回、家族、巣、成鳥餌皿、水浴び、自律移動、通知、固定操作の回帰のため保持。若鳥の成長/餌効果、個体、保存、時計、乱数、通貨、素材は無変更。"
+  "reason": "巣の卵・ヒナの表示位置を固定したまま、成鳥・若鳥の実給餌に既存餌皿を使う。巣cameraと家具の補正、320px短画面の下側操作レール予約、密集時の安全な旧位置。1〜5成鳥/若鳥＋1〜5卵/ヒナの20条件・60実給餌、巣の実寸と固定位置、動き有無、16/32px、開閉、名前/44px、実rimと粒、再読、全保存一致。旧25specは全保持し、成鳥の巣同居caseを実rim・ヒナ表示へ強化。来客/compact/水浴び/遊び、個体/血縁/成長/保存/時計/乱数/通貨/素材は保護。"
 }
