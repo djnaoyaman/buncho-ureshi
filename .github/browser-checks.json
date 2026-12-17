@@ -1,5 +1,5 @@
 {
-  "base": "be66a1e8b56e323e701ed82f06ad0be7f5002c73",
+  "base": "cc7baa246426021a4c1a1e8606c267beb3cd7591",
   "tests": [
     "tests/browser/nestling-watch.spec.js",
     "tests/browser/nestling-visibility.spec.js",
@@ -19,5 +19,5 @@
     "tests/browser/home-ultrashort-controls.spec.js",
     "tests/browser/game.spec.js"
   ],
-  "reason": "直前mainはNode2678/2680・Chrome172/172合格、WebKit171/172（前回のスワイプ検査は合格）。旧掃除検査のWebKit 320pxで再描画中の取得済み要素から一時的にcomputed filterが空文字になったため、現在のDOMを同一同期処理で取得して合成2羽を確認し、掃除後の全ID・座標・画像・filterの厳密一致をpollする。空文字の許容・削除・skipなし。製品と保護716件の履歴は不変。未公開の見守りカードに必要な17spec全172件をChrome/WebKitで再実行し、公開バイトを全確認する。"
+  "reason": "直前mainはNode2680件（2678合格・既存2skip）、Chrome171/172・WebKit171/172。両エンジンの320px庭35か所検査で中心ヒット判定のみ失敗（公式Chromeのtraceでは対象取得から評価完了まで約164ms、終了画面でボタンは露出）。通常再描画が差し替える庭の現在ノードをブラウザ内の1同期処理で一意に取得し、接続・全寸法・画面内・中心ヒットを同時に厳密判定する。遮蔽・欠落は即失敗、既存trial clickと35か所の実訪問・保存照合・全17spec172件を維持。製品・保護716件の履歴不変。Chrome/WebKit両方と配信バイト検証を再実行。"
 }

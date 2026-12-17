@@ -110,10 +110,20 @@ for(const [width,height] of [[320,568],[390,844],[844,390]]) {
     const ids=GARDENS.map(g=>g.id);expect(ids).toHaveLength(35);
     const start=ids.indexOf(await center.getAttribute('data-garden-select'));expect(start).toBeGreaterThanOrEqual(0);
     const visited=[];
-    const target=async(el)=>{
-      const r=await measuredBox(el);expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
+    const target=async(el,selector)=>{
+      // A normal heartbeat replaces the encounter DOM. Resolve the current
+      // node, measure it and hit-test its center in the same browser task.
+      // An attached but obstructed target still fails immediately.
+      const r=await page.evaluate(selector=>{
+        const nodes=document.querySelectorAll(selector);
+        if(nodes.length!==1)return {count:nodes.length};
+        const e=nodes[0],b=e.getBoundingClientRect(),hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
+        return {count:nodes.length,connected:e.isConnected,x:b.x,y:b.y,width:b.width,height:b.height,hit:e.contains(hit),hitClass:hit?.className?.toString()};
+      },selector);
+      expect(r.count,selector).toBe(1);expect(r.connected,selector).toBe(true);
+      expect(r.width).toBeGreaterThanOrEqual(44);expect(r.height).toBeGreaterThanOrEqual(44);
       expect(r.x).toBeGreaterThanOrEqual(0);expect(r.y).toBeGreaterThanOrEqual(0);expect(r.x+r.width).toBeLessThanOrEqual(width+1);expect(r.y+r.height).toBeLessThanOrEqual(height+1);
-      expect(await el.evaluate(e=>{const b=e.getBoundingClientRect();return e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));})).toBe(true);
+      expect(r.hit,JSON.stringify({selector,...r})).toBe(true);
       await el.click({trial:true});
     };
     for(let i=0;i<ids.length;i++){
@@ -128,7 +138,7 @@ for(const [width,height] of [[320,568],[390,844],[844,390]]) {
       await expect(stage).toHaveAttribute('data-garden-id',id);
       await expect(page.locator('.game-encounter-host')).toHaveAttribute('aria-busy','false');
       if(i===ids.length-1){const ending=page.getByRole('dialog',{name:'どこへ行っても、帰る場所'});await expect(ending).toBeVisible();await ending.getByRole('button',{name:'エンディングを閉じる'}).click();await expect(ending).not.toBeVisible();}
-      await target(center);await target(next);await target(previous);await center.click();
+      await target(center,'.finch-garden-selector [data-jog-center]');await target(next,'[data-garden-scroll=next]');await target(previous,'[data-garden-scroll=previous]');await center.click();
       const savedId=await page.evaluate(()=>new Promise((resolve,reject)=>{const q=indexedDB.open('buncho-ureshi-garden-v1',1);q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result,t=db.transaction('world'),r=t.objectStore('world').get('current');t.oncomplete=()=>{db.close();resolve(r.result.encounters.garden.id);};t.onerror=()=>reject(t.error);};}));
       expect(savedId).toBe(id);
       const background=stage.locator('.finch-garden-background');
