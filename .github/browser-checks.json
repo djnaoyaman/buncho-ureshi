@@ -1,15 +1,25 @@
 {
-  "base": "243fa1c18ddc568abca82808d5332e6423693cd2",
+  "base": "95f27cf57cee96d9cbf910650c35e3187913c170",
   "tests": [
-    "tests/browser/save-protection.spec.js",
-    "tests/browser/preservation-box.spec.js",
+    "tests/browser/decor-owned-first.spec.js",
+    "tests/browser/decor-guarantee.spec.js",
+    "tests/browser/decor-scroll.spec.js",
+    "tests/browser/decor-selection.spec.js",
+    "tests/browser/gacha-home-layout.spec.js",
+    "tests/browser/gacha-intro-layout.spec.js",
+    "tests/browser/gacha-machines.spec.js",
+    "tests/browser/cage-placement.spec.js",
+    "tests/browser/furniture-styles.spec.js",
+    "tests/browser/feedback-timeout.spec.js",
     "tests/browser/color-play.spec.js",
-    "tests/browser/household-income.spec.js",
-    "tests/browser/message-controls.spec.js",
-    "tests/browser/game-tablet-layout.spec.js",
-    "tests/browser/mobile-readable.spec.js",
-    "tests/browser/game-startup.spec.js",
-    "tests/browser/compact-music-settings.spec.js"
+    "tests/browser/dock-readable.spec.js",
+    "tests/browser/fields.spec.js",
+    "tests/browser/full-stage.spec.js",
+    "tests/browser/reading-scroll.spec.js",
+    "tests/browser/game-viewport.spec.js",
+    "tests/browser/trial-smoke.spec.js",
+    "tests/browser/next-enjoyments.spec.js",
+    "tests/browser/game-startup.spec.js"
   ],
-  "reason": "管理を開いた後、復元が小画面・200%文字で遠い。保存・復元・読み込みを上部にまとめ、7種類の旧記録書き出しは別の開閉に統合。リセットは分離。4画面の実タップ、全7原本の完全一致、読み込み確認と取消、再読込、保存失敗、キーボード、表示の関連検査。既存検査は削除せず、保存・個体・時計・乱数・報酬の実装は不変。 管理の入れ子を直接指定する既存検査を維持し、旧原本の開閉と設定のスクロール維持を検査。旧Color Playの絵柄検査は後続home-bath-contact/packed-portraitの既存の薄クリーム色・44px以上のレール仕様に厳密対応。広範なmobile/lifecycle-v12の管理開閉も直下指定に修正し、今回の対象は同じ操作と原本を現行バージョンで検証する上記スイート。 音楽選択肢の旧16曲固定を、既存公開カタログの全39曲のID・順序一致と再生・音量・キー操作の検査に更新（音楽コードは変更なし）。"
+  "reason": "おかざりを手持ちから始める。購入画面は明示した選択でのみ開き、既存の24種類カタログ・台・確率・保証・決済を維持。既存のガチャ・全カタログ検査には新たに必要な実操作を加え、旧検査の結果・購入・形状・スクロール・フォーカスの合格条件は維持。現在のドック表記を確認。新規の手持ち入口は小画面、文字拡大、無音、動き低減、試し置き・取消・再訪時と装備時の合成セーブの完全比較を追加。部屋投影、家具、設定、起動、フィールド回帰も検査。"
 }
