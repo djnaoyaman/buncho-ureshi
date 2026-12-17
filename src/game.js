@@ -1189,7 +1189,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const cageGuests=world.field.place==='home'?encounterCageActors(world):[],actors=[...shown,...cageGuests];
     const tightFamily=world.field.place==='home'&&!!compactLayout?.matches&&(hasNestlings||cageGuests.length>0)&&
       camera.width>=320&&camera.width<=600&&camera.height>=230&&camera.height<=340&&camera.width>camera.height&&
-      !!globalThis.matchMedia?.('(min-width:320px) and (max-width:600px) and (min-height:230px) and (max-height:340px) and (orientation:landscape)').matches&&!lifeNotice();
+      !!globalThis.matchMedia?.('(min-width:320px) and (max-width:600px) and (min-height:230px) and (max-height:340px) and (orientation:landscape)').matches;
     const positions=visibleFieldPositions(actors,'wide',world.field.place,!!scene),mobilePositions=visibleFieldPositions(actors,'tall',world.field.place,!!scene);
     // Short screens crop the upper perches. Keep the selected family bird and
     // its invited guests together on the existing lower, visible floor contacts.

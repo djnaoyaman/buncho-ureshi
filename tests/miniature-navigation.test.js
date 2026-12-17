@@ -2,6 +2,17 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ const healthHome=JSON.parse(readFileSync(new URL('../docs/qa/health-home-scope.json',import.meta.url),'utf8')).cssAppend;
+ // Keep the notice and all related layout overrides inside the actual home.
+ assert.ok(healthHome&&source.endsWith(healthHome));
+ assert.ok(!healthHome.includes('garden-story')&&!healthHome.includes('finch-garden'));
+ const noticeSelectors=[...healthHome.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{/g)].map(m=>m[1].trim()).filter(s=>!s.startsWith('@media'));
+ assert.equal(noticeSelectors.length,10);
+ for(const selector of noticeSelectors){
+  assert.ok(selector.includes('body[data-world="buncho"]')&&selector.includes('.game-app[data-panel="garden"]')&&selector.includes('.life-game-notice'),selector);
+  assert.ok(selector.includes('.game-room[data-field="home"]')||selector.includes('.game-room[data-tight-family="true"]'),selector);
+ }
+ source=source.slice(0,-healthHome.length);
  const tight=JSON.parse(readFileSync(new URL('../docs/qa/tight-family-scope.json',import.meta.url),'utf8')).cssAppend;
  // Only the reviewed tight-family home and narrow portrait suffix may use
  // these selectors; do not relax any earlier miniature decoration guard.

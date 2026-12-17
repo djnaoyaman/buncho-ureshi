@@ -23,15 +23,37 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const healthHome=JSON.parse(read('docs/qa/health-home-scope.json'));
+assert.equal(healthHome.baseCommit,'13957ca31b03135fdcb1240390d65f870619a41e');
+assert.deepEqual(Object.keys(healthHome.changedSource),['src/game.js', 'src/game.css']);
+for(const [file,edge] of Object.entries(healthHome.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+let beforeHealthHome=read('src/game.js').toString('utf8');
+for(const edit of [...healthHome.jsEdits].reverse()){
+ assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+ assert.equal(beforeHealthHome.split(edit.after).length,2);
+ beforeHealthHome=beforeHealthHome.replace(edit.after,edit.before);
+}
+assert.equal(sha(beforeHealthHome),healthHome.changedSource['src/game.js'].before);
+function afterHealthHome(file,prior){
+ const edge=healthHome.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const tightFamily=JSON.parse(read('docs/qa/tight-family-scope.json'));
 assert.equal(tightFamily.baseCommit,'5252931b1b7c78f23b95cc360823f4bf3155491a');
 assert.deepEqual(Object.keys(tightFamily.changedSource),['src/game.js', 'src/game.css']);
 for(const [file,edge] of Object.entries(tightFamily.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterHealthHome(file,edge.after),file);
 }
-let beforeTightFamily=read('src/game.js').toString('utf8');
+let beforeTightFamily=beforeHealthHome;
 for(const edit of [...tightFamily.jsEdits].reverse()){
  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
  assert.equal(beforeTightFamily.split(edit.after).length,2);
@@ -40,10 +62,10 @@ for(const edit of [...tightFamily.jsEdits].reverse()){
 assert.equal(sha(beforeTightFamily),tightFamily.changedSource['src/game.js'].before);
 function afterTightFamily(file,prior){
  const edge=tightFamily.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterHealthHome(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterHealthHome(file,edge.after),file);
+ return afterHealthHome(file,edge.after);
 }
 const shortHome=JSON.parse(read('docs/qa/short-home-scope.json'));
 assert.equal(shortHome.baseCommit,'c8d5b359edb61e10d59bd066bef820b04667bbe8');
@@ -442,6 +464,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),healthHome.changedSource[file].after);
+ assert.ok(healthHome.cssAppend.length&&source.endsWith(healthHome.cssAppend));
+ source=source.slice(0,-healthHome.cssAppend.length);
+ assert.equal(sha(source),healthHome.changedSource[file].before);
  assert.equal(sha(source),tightFamily.changedSource[file].after);
  assert.ok(tightFamily.cssAppend.length&&source.endsWith(tightFamily.cssAppend));
  source=source.slice(0,-tightFamily.cssAppend.length);

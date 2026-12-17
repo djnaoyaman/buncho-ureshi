@@ -1,5 +1,5 @@
 {
-  "base": "5252931b1b7c78f23b95cc360823f4bf3155491a",
+  "base": "13957ca31b03135fdcb1240390d65f870619a41e",
   "tests": [
     "tests/browser/home-tight-family.spec.js",
     "tests/browser/home-visits.spec.js",
@@ -14,7 +14,9 @@
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/home-care-response.spec.js",
     "tests/browser/life-menu-icons.spec.js",
-    "tests/browser/household-income.spec.js"
+    "tests/browser/household-income.spec.js",
+    "tests/browser/life-care.spec.js",
+    "tests/browser/life-menu-memory-first.spec.js"
   ],
-  "reason": "320〜600×230〜340pxの横型compactおうちで、巣や他種客がいる時に操作列が文鳥を覆う問題を修正。既存操作を上下44pxの列へ、来客を幅・件数に応じて1〜2列に配置し巣を空ける。狭幅で他種客の全種名と触れる鳥を維持し、残高は既存メニューに表示。健康・追悼通知は従来優先し別レイアウト。狭い縦320×480で掃除を画面内へ。4サイズ×4構成・3つの境界寸法・最長6種名で全成人鳥の5点hit、名札と他の鳥の非重複、巣の5点、全既存操作、個体名・図鑑への実tap、32px文字・回転、短い縦画面、全保存一致を検査。既存来客/見送り/健康・追悼、巣、短画面、compact、止まり木、カメラ、落とし物、名札、掃除、初回、反応、メニュー/残高も再検査。エンジン・保存・時計・乱数・通貨・画像不変。"
+  "reason": "小さいおうちで病院・思い出の通知が移動操作や文鳥・巣を覆う問題を修正。501px以上の狭幅では通知を移動列の独立枠へ、320〜600×230〜340pxの混在家族横画面は既存の密集対応レイアウトを通知時にも適用し、現在地のおうちの重複入口だけを通知に置換。閉時もタイトル・出口・開閉・通知の非重複を維持。8新ケースで合成2成鳥・卵ひな3・異種客6の全成鳥5点、巣5点、通知5点・全既存操作、病院/追悼の実tapと健康優先・メニューから追悼・32px文字・回転・全保存一致を検査。既存混在/見送り・巣・短画面・compact・止まり木・カメラ・落とし物・名札・掃除・初回・反応・メニュー/残高、健康/追悼/生活記録を再検査。生命ルール・エンジン・保存・時計・乱数・通貨・画像不変。"
 }
