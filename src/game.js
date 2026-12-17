@@ -1211,7 +1211,13 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         const left=index===2?.11:.10,right=index===2?.77:index===1?(hasNestlings?.72:.80):.90;
         const cell=(right-left)*g.width/row.length;
         const foot=g.top+feet[index]*g.planeHeight;
-        const size=Math.max(44,Math.min(62,cell-5,index===0?(foot-49)*.85:62));
+        // Japanese species names can use four lines in a narrow cell,
+        // depending on the system font. Reserve their full 52px band before
+        // sizing the next row's art; keep every native target at least 44px.
+        const aboveHasGuests=index>0&&rows[index-1].some(actor=>guests.includes(actor));
+        const separation=index>0?(feet[index]-feet[index-1])*g.planeHeight:0;
+        const verticalLimit=index===0?(foot-49)*.85:aboveHasGuests?(separation-52)*.85+4:62;
+        const size=Math.max(45,Math.min(62,cell-5,verticalLimit));
         row.forEach((actor,i)=>{
           const x=count<=12?[[.20,.40,.60,.78],[.22,.39,.56,hasNestlings?.68:.73],[.21,.40,.59,.76]][index][i]:left+(right-left)*(i+.5)/row.length;
           map.set(actor.id,{...map.get(actor.id),x:(g.left+x*g.width)/g.planeWidth,y:feet[index],width:size/g.planeWidth});

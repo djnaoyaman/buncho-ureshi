@@ -46,7 +46,7 @@ async function geometry(page,w,{tight,selected=w.birds[0].id,open=true,notice=fa
   const adults=qs('.game-room[data-field="home"] .game-room-bird:not(.game-nestling)').filter(visible);
   const failures=[];
   if(JSON.stringify(adults.map(e=>e.dataset.birdId||e.dataset.cageGuest).sort())!==JSON.stringify(expected))failures.push('actor IDs');
-  for(const e of adults){const r=e.getBoundingClientRect(),id=e.dataset.birdId||e.dataset.cageGuest;if(r.width<44||r.height<44||!bounds(r)||miss(e,[[0,0],[18,0],[-18,0],[0,18],[0,-18]]))failures.push('actor '+id);}
+  for(const e of adults){const r=e.getBoundingClientRect(),id=e.dataset.birdId||e.dataset.cageGuest;if(r.width<44||r.height<44||!bounds(r)||miss(e,[[0,0],[18,0],[-18,0],[0,18],[0,-18]]))failures.push('actor '+id+(dense?' '+JSON.stringify(r.toJSON()):''));}
   if(dense||(checkGuestNames&&document.querySelector('.game-room[data-tight-family="true"][data-many-guests="true"]')&&innerWidth<480)){
    for(const e of adults.filter(e=>e.dataset.cageGuest)){
     const label=e.querySelector(':scope>span:not(.game-home-role,.finch-media)');
@@ -195,6 +195,16 @@ for(const [width,height,adults,young,guests,kind,font] of [
  const boxes=()=>page.locator(room+' .game-room-bird').evaluateAll(ns=>ns.map(e=>e.getBoundingClientRect().toJSON()));
  const watching=await boxes();await check(true);expect(await boxes()).toEqual(watching);
  await expect(page.locator("[data-decor-points]")).toHaveAttribute("data-full-amount",String(w.decor.points));await expect(page.locator("[data-gold-balance]")).toHaveAttribute("data-full-amount",String(w.economy.gold));
+ // Reproduce the four-line label seen with the official Chrome font.
+ // Wider glyph metrics must never obscure the next row or truncate a name.
+ if(width===401){
+  const label=page.locator('[data-cage-guest="diamond-firetail"]>span:not(.game-home-role,.finch-media)');
+  await label.evaluate(e=>e.style.letterSpacing='2px');
+  await expect.poll(()=>label.evaluate(e=>e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(48);
+  await check(true);
+  await label.evaluate(e=>e.style.letterSpacing='');
+ }
+
  for(const bird of w.birds.filter(b=>b.home==='resident'&&b.stage==='adult')){
   const target=page.locator(room+` [data-game-scene-select][data-bird-id="${bird.id}"]`);
   await expect(target).toHaveAccessibleName(new RegExp(bird.name));

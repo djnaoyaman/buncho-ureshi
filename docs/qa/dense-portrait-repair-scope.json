@@ -1,0 +1,21 @@
+{
+  "baseCommit": "7a8d0c9d40b6713f34999faf7e955b83c54c98ed",
+  "purpose": "Repair the identical Chrome and WebKit 401×501 16-actor failure from run 49978467634: a four-line diamond-firetail species label intruded 6px into the next row in the official Japanese font. Reserve the entire four-line 52px band before sizing the next perch; retain each 44px native target, labels, contacts and all controls. Add a wider-glyph reproduction to the same case and retain all prior assertions.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "993f89dfdb6841d2113e2cd9cecef153f0a31771fb8b8e7b7708a9fcbb034f51",
+      "after": "c832a5997c5a9dc03132280f15f25ca366de1022effabeed3ba4f301966742ed"
+    },
+    "src/game.css": {
+      "before": "806672873df2c77ba5e281e45499937a5ee7171430cfc91c1e5cf1b3cf8dc935",
+      "after": "bfc76bbbcf78d305b5c09af764da502a218488cfe2466fe11ce71cd1d456470d"
+    }
+  },
+  "cssAppend": "\n/* A two-pixel wider label uses the spacing between dense actors, not the\n   next perch. Reserve vertical space in the projection as well, because\n   platform Japanese fonts wrap the longest species name differently. */\n.game-app .game-room[data-field=\"home\"][data-portrait-controls][data-portrait-controls=\"dense\"] .finch-cage-guest>span:not(.game-home-role,.finch-media){width:calc(100% + 2px)}\n",
+  "jsEdits": [
+    {
+      "before": "        const cell=(right-left)*g.width/row.length;\n        const foot=g.top+feet[index]*g.planeHeight;\n        const size=Math.max(44,Math.min(62,cell-5,index===0?(foot-49)*.85:62));\n        row.forEach((actor,i)=>{\n          const x=count<=12?[[.20,.40,.60,.78],[.22,.39,.56,hasNestlings?.68:.73],[.21,.40,.59,.76]][index][i]:left+(right-left)*(i+.5)/row.length;\n",
+      "after": "        const cell=(right-left)*g.width/row.length;\n        const foot=g.top+feet[index]*g.planeHeight;\n        // Japanese species names can use four lines in a narrow cell,\n        // depending on the system font. Reserve their full 52px band before\n        // sizing the next row's art; keep every native target at least 44px.\n        const aboveHasGuests=index>0&&rows[index-1].some(actor=>guests.includes(actor));\n        const separation=index>0?(feet[index]-feet[index-1])*g.planeHeight:0;\n        const verticalLimit=index===0?(foot-49)*.85:aboveHasGuests?(separation-52)*.85+4:62;\n        const size=Math.max(45,Math.min(62,cell-5,verticalLimit));\n        row.forEach((actor,i)=>{\n          const x=count<=12?[[.20,.40,.60,.78],[.22,.39,.56,hasNestlings?.68:.73],[.21,.40,.59,.76]][index][i]:left+(right-left)*(i+.5)/row.length;\n"
+    }
+  ]
+}

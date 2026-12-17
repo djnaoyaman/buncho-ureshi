@@ -2,6 +2,12 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ const denseRepair=JSON.parse(readFileSync(new URL('../docs/qa/dense-portrait-repair-scope.json',import.meta.url),'utf8')).cssAppend;
+ assert.ok(denseRepair&&source.endsWith(denseRepair));
+ const repairSelectors=[...denseRepair.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{/g)].map(m=>m[1].trim());
+ assert.equal(repairSelectors.length,1);
+ assert.ok(repairSelectors[0].includes('.game-room[data-field="home"][data-portrait-controls][data-portrait-controls="dense"] .finch-cage-guest>span'));
+ source=source.slice(0,-denseRepair.length);
  const densePortrait=JSON.parse(readFileSync(new URL('../docs/qa/dense-portrait-scope.json',import.meta.url),'utf8')).cssAppend;
  assert.ok(densePortrait&&source.endsWith(densePortrait));
  assert.ok(!densePortrait.includes('garden-story')&&!densePortrait.includes('finch-garden'));
