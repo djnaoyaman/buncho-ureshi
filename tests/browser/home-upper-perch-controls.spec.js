@@ -23,7 +23,7 @@ const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.m
 async function birdBoxes(page){
  return page.locator(room+' button[data-game-scene-select]').evaluateAll(nodes=>nodes.map(e=>{const b=e.getBoundingClientRect();return {id:e.dataset.birdId,box:b.toJSON(),hit:e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}}));
 }
-for(const [width,height,root,count] of [[320,568,16,2],[320,568,16,6],[320,568,16,10],[320,568,32,6],[320,568,32,10],[375,667,16,6],[390,844,16,6]])test(`family can still be seen and tapped with the controls open ${width}x${height}, ${root}px, ${count} birds`,async({page},info)=>{
+for(const [width,height,root,count] of [[320,568,16,2],[320,568,16,6],[320,568,16,10],[320,568,32,6],[320,568,32,10],[375,667,16,6],[390,844,16,6],[320,501,16,2],[320,501,32,6],[320,550,16,10],[390,501,32,10],[390,550,16,6],[430,568,16,6],[480,600,32,6],[600,650,16,6]])test(`family can still be seen and tapped with the controls open ${width}x${height}, ${root}px, ${count} birds`,async({page},info)=>{
  const w=await setup(page,width,height,count,root),toggle=page.locator('.game-scene-controls-toggle'),before=await record(page),rest=await birdBoxes(page);
  expect(rest.every(b=>b.hit)).toBe(true);
  await toggle.tap();await expect(toggle).toHaveAttribute('aria-expanded','true');
@@ -51,11 +51,11 @@ for(const [width,height,root,count] of [[320,568,16,2],[320,568,16,6],[320,568,1
  // The header stays out of the way when the child chooses to watch the room.
  await toggle.tap();await expect(toggle).toHaveAttribute('aria-expanded','false');expect(await birdBoxes(page)).toEqual(rest);
 });
-test('dirty home stays tappable, cleaning retains exact committed receipt and rotation keeps family',async({page})=>{
+for(const height of [568,501])test(`dirty home stays tappable, cleaning retains exact committed receipt and rotation keeps family 320×${height}`,async({page})=>{
  // Compare each real commit separately: the periodic observation legitimately clears
  // dirty exposure after cleaning, even while story time is paused.
  await page.clock.install({time:NOW});
- const w=await setup(page,320,568,6,16,15),toggle=page.locator('.game-scene-controls-toggle');
+ const w=await setup(page,320,height,6,16,15),toggle=page.locator('.game-scene-controls-toggle');
  await page.clock.pauseAt(NOW+60000);
  const before=await record(page);
  await toggle.tap();
@@ -68,9 +68,10 @@ test('dirty home stays tappable, cleaning retains exact committed receipt and ro
  await page.locator('[data-game-care=clean]').tap();await expect(page.locator('[data-game-cleanliness-value]')).toHaveText('100 / 100');
  await expect.poll(()=>record(page)).toEqual(expected);
  await expect(page.locator('.game-garden-care .game-care-feedback')).toBeVisible();
+ if(height===501){for(const n of await page.locator('.game-garden-care :is(.game-care-feedback,[data-care-receipt])').all()){await expect(n).toBeInViewport();expect(await n.evaluate(e=>{const a=e.getBoundingClientRect();return [...document.querySelectorAll('.game-scene-toolbar button,.game-field-nav button,.game-bottom-dock button,.game-scene-controls-toggle,.game-main>.game-heading button')].every(b=>{const r=b.getBoundingClientRect();return Math.min(a.right,r.right)-Math.max(a.left,r.left)<=1||Math.min(a.bottom,r.bottom)-Math.max(a.top,r.top)<=1;})})).toBe(true);}}
  expect((await birdBoxes(page)).every(b=>b.hit)).toBe(true);
  await page.setViewportSize({width:667,height:375});await expect(page.locator(room+' button[data-game-scene-select]')).toHaveCount(1);
- await page.setViewportSize({width:320,height:568});await expect(page.locator(room+' button[data-game-scene-select]')).toHaveCount(6);
+ await page.setViewportSize({width:320,height});await expect(page.locator(room+' button[data-game-scene-select]')).toHaveCount(6);
  expect((await birdBoxes(page)).every(b=>b.hit)).toBe(true);expect(await record(page)).toEqual(expected);
  const observed=structuredClone(expected);advanceObservedWorld(observed,NOW);
  expect(observed.revision).toBe(expected.revision+1);expect(observed.lifecycle.birds.every(b=>b.dirtySinceAt===null)).toBe(true);
