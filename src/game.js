@@ -376,7 +376,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // The mounted feeder sits to the left of its feeding contact. Keep the
     // existing native peck and left-facing frames, never mirror the artwork.
     if(waitingMeal&&pose==='peck')return 'rest';
-    return pose==='right'&&groundedMeal?'left':pose;
+    return groundedMeal?(bird.stage==='juvenile'&&pose==='left'?'right':bird.stage==='adult'&&pose==='right'?'left':pose):pose;
   };
   // Even an idle gesture must not show the birds that yielded the single
   // feeder pecking bare wood. Their real completed meal remains unchanged.
@@ -1447,8 +1447,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // Use one physical dining place in a small household, prioritizing the
     // most recent real meal. Larger families, nests and guests keep their
     // approved contacts. Never create a second saved feeder or meal.
-    const eating=actors.filter(b=>b.stage==='adult'&&b.home==='resident'&&b.action.kind==='eat');
-    if(world.field.place==='home'&&!compactLayout?.matches&&actors.length<=5&&actors.every(b=>b.stage==='adult'&&b.home==='resident')&&eating.length){
+    const matureForMeal=b=>['adult','juvenile'].includes(b.stage)&&b.home==='resident';
+    const eating=actors.filter(b=>matureForMeal(b)&&b.action.kind==='eat');
+    if(world.field.place==='home'&&!compactLayout?.matches&&actors.length<=5&&actors.every(matureForMeal)&&eating.length){
       const newestTick=Math.max(...eating.map(b=>b.action.startedTick));
       const latestMeal=world.events.slice().reverse().find(e=>e.kind==='user-feed'&&e.tick===newestTick&&eating.some(b=>b.action.startedTick===newestTick&&e.ids.includes(b.id)));
       const bird=eating.find(b=>b.action.startedTick===newestTick&&latestMeal?.ids.includes(b.id))||eating.find(b=>b.action.startedTick===newestTick);
@@ -1465,7 +1466,12 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         // of the readable native name and tap target on the narrow bowls.
         const artSize=Math.max(40,Math.min(pos.width*g.planeWidth,rx*unit*2.8));
         let size=Math.max(56,artSize);
-        const rimFraction=Math.max(.55,Math.min(.85,artSize/(rx*unit)*.40-.60));
+        const adultRimFraction=Math.max(.55,Math.min(.85,artSize/(rx*unit)*.40-.60));
+        // Native young-bird peck frames face right. Use the opposite rim or
+        // the nearest visible part of that same rim when the crop is narrow.
+        const minRimFraction=(g.left+size*SPRITE_CONTACT.x+2-cx-(bowlX-100)*unit)/(rx*unit);
+        const rimFraction=bird.stage==='juvenile'?Math.max(-adultRimFraction,minRimFraction):adultRimFraction;
+        if(Math.abs(rimFraction)>.95)continue;
         const rimX=bowlX+rx*rimFraction,rimY=bowlY+ry*Math.sqrt(1-rimFraction**2);
         const y=(tier===2?rimY*.88+6:rimY);
         const x=cx+(rimX-100)*unit,footY=(tall?.49:.50)+(y-170*.94)*unit/g.planeHeight;

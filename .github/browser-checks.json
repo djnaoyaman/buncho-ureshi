@@ -1,5 +1,5 @@
 {
-  "base": "caef4c536d8a5082fc10895a5bd9e23355dec983",
+  "base": "c474254ade6ef80d6dd89dbcaee662514294881a",
   "tests": [
     "tests/browser/home-tight-family.spec.js",
     "tests/browser/return-family.spec.js",
@@ -24,7 +24,8 @@
     "tests/browser/home-continuity.spec.js",
     "tests/browser/home-care-response.spec.js",
     "tests/browser/home-meal-contact.spec.js",
-    "tests/browser/home-group-meal-contact.spec.js"
+    "tests/browser/home-group-meal-contact.spec.js",
+    "tests/browser/home-juvenile-meal-contact.spec.js"
   ],
-  "reason": "2〜5羽の成鳥が実給餌したとき、最も新しい食事だけ実際の餌皿へ。ほかの鳥は既存接点を優先し、空き接点でも名前と44px操作を確保。食事中の他鳥が空の木をつつかず、合成保存全体と既存給餌結果が一致。12条件40回・8形状・16/32px・開閉・再読込を追加。前回の23specも部屋、複数羽、巣、初回、名前、水浴び、自律移動、通知、固定操作に直接関連するため保持。既存の家族非接点検査を実餌皿と全個体操作へ拡張、コンパクト・巣の旧配置は維持。エンジン・時計・乱数・通貨・素材無変更。"
+  "reason": "若鳥4色の既存右向きpeckを本物の餌皿の対向縁へ。成鳥と若鳥の1/2/5羽、4画面の32実給餌、8形×4羽色の32条件、16/32px・開閉・再読、名札・44px中心四点・実rimと粒、動き有無と操作位置・全保存一致。旧24specも部屋、初回、家族、巣、成鳥餌皿、水浴び、自律移動、通知、固定操作の回帰のため保持。若鳥の成長/餌効果、個体、保存、時計、乱数、通貨、素材は無変更。"
 }

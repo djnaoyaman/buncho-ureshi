@@ -1,0 +1,26 @@
+{
+  "baseCommit": "c474254ade6ef80d6dd89dbcaee662514294881a",
+  "purpose": "Use the four native right-facing juvenile peck frames at the opposite physical rim of the existing food bowl, or the nearest visible portion of that rim. Extend small shared dining to adult/juvenile residents while preserving name labels, touch, other contacts, bath/play pairs, nests, compact and larger households. Keep growth, all saved identity, family, clock, randomness, economy and art unchanged.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "cb9d199464693a03211818972dcbd1537b4625c88a46bcdafcb0fb9569df0130",
+      "after": "1582cbd594b3754a4cc08efab52beee854d09bdce2c49556445d715baa7ee41c"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "    // existing native peck and left-facing frames, never mirror the artwork.\n    if(waitingMeal&&pose==='peck')return 'rest';\n    return pose==='right'&&groundedMeal?'left':pose;\n  };\n  // Even an idle gesture must not show the birds that yielded the single\n",
+        "after": "    // existing native peck and left-facing frames, never mirror the artwork.\n    if(waitingMeal&&pose==='peck')return 'rest';\n    return groundedMeal?(bird.stage==='juvenile'&&pose==='left'?'right':bird.stage==='adult'&&pose==='right'?'left':pose):pose;\n  };\n  // Even an idle gesture must not show the birds that yielded the single\n"
+      },
+      {
+        "before": "    // most recent real meal. Larger families, nests and guests keep their\n    // approved contacts. Never create a second saved feeder or meal.\n    const eating=actors.filter(b=>b.stage==='adult'&&b.home==='resident'&&b.action.kind==='eat');\n    if(world.field.place==='home'&&!compactLayout?.matches&&actors.length<=5&&actors.every(b=>b.stage==='adult'&&b.home==='resident')&&eating.length){\n      const newestTick=Math.max(...eating.map(b=>b.action.startedTick));\n      const latestMeal=world.events.slice().reverse().find(e=>e.kind==='user-feed'&&e.tick===newestTick&&eating.some(b=>b.action.startedTick===newestTick&&e.ids.includes(b.id)));\n",
+        "after": "    // most recent real meal. Larger families, nests and guests keep their\n    // approved contacts. Never create a second saved feeder or meal.\n    const matureForMeal=b=>['adult','juvenile'].includes(b.stage)&&b.home==='resident';\n    const eating=actors.filter(b=>matureForMeal(b)&&b.action.kind==='eat');\n    if(world.field.place==='home'&&!compactLayout?.matches&&actors.length<=5&&actors.every(matureForMeal)&&eating.length){\n      const newestTick=Math.max(...eating.map(b=>b.action.startedTick));\n      const latestMeal=world.events.slice().reverse().find(e=>e.kind==='user-feed'&&e.tick===newestTick&&eating.some(b=>b.action.startedTick===newestTick&&e.ids.includes(b.id)));\n"
+      },
+      {
+        "before": "        const artSize=Math.max(40,Math.min(pos.width*g.planeWidth,rx*unit*2.8));\n        let size=Math.max(56,artSize);\n        const rimFraction=Math.max(.55,Math.min(.85,artSize/(rx*unit)*.40-.60));\n        const rimX=bowlX+rx*rimFraction,rimY=bowlY+ry*Math.sqrt(1-rimFraction**2);\n        const y=(tier===2?rimY*.88+6:rimY);\n",
+        "after": "        const artSize=Math.max(40,Math.min(pos.width*g.planeWidth,rx*unit*2.8));\n        let size=Math.max(56,artSize);\n        const adultRimFraction=Math.max(.55,Math.min(.85,artSize/(rx*unit)*.40-.60));\n        // Native young-bird peck frames face right. Use the opposite rim or\n        // the nearest visible part of that same rim when the crop is narrow.\n        const minRimFraction=(g.left+size*SPRITE_CONTACT.x+2-cx-(bowlX-100)*unit)/(rx*unit);\n        const rimFraction=bird.stage==='juvenile'?Math.max(-adultRimFraction,minRimFraction):adultRimFraction;\n        if(Math.abs(rimFraction)>.95)continue;\n        const rimX=bowlX+rx*rimFraction,rimY=bowlY+ry*Math.sqrt(1-rimFraction**2);\n        const y=(tier===2?rimY*.88+6:rimY);\n"
+      }
+    ]
+  }
+}
