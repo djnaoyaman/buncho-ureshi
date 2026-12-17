@@ -889,6 +889,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ // Undo only the latest verified watch-card edge before checking older CSS.
+ assert.equal(sha(source),nestWatch.changedSource[file].after);
+ source=beforeNestWatch.get(file);
+ assert.equal(sha(source),nestWatch.changedSource[file].before);
  assert.equal(sha(source),mealContact.changedSource[file].after);
  for(const edit of [...mealContact.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);

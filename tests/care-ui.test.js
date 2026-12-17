@@ -71,11 +71,28 @@ test('care UI delayed audio cannot survive selection, panel, world replacement o
   }
 });
 
-test('care UI eggs, chicks and departed birds get disabled buttons with explicit explanations',async t=>{
+test('care UI eggs and chicks remove unavailable actions; departed birds retain disabled actions and explicit explanations',async t=>{
   for(const options of [{stage:'egg'},{stage:'chick'},{home:'departed'}])await t.test(JSON.stringify(options),async t=>{
     const f=await fixture(t,options);await f.mount();if(options.home){f.root.querySelector('[data-game-panel="roster"]').click();f.root.querySelector('[data-game-select="b1"]').click();f.openCare();}
-    assert(f.root.querySelector('[data-game-care="feed"]').disabled);assert(f.root.querySelector('[data-game-care="pet"]').disabled);assert.match(f.root.querySelector('#game-care-explanation').textContent,options.home?/別の庭に巣立った/:/巣で育つ時間/);
-    const before=f.read();f.clickCare('feed');f.clickCare('pet');await f.settle();assert.deepEqual(f.read(),before);assert.equal(f.rig.starts,0);
+    const before=f.read(),sheet=()=>f.root.querySelector('.game-bird-sheet');
+    if(options.home){
+      assert(sheet().querySelector('[data-game-care="feed"]').disabled);assert(sheet().querySelector('[data-game-care="pet"]').disabled);assert.match(sheet().querySelector('#game-care-explanation').textContent,/別の庭に巣立った/);
+      f.clickCare('feed');f.clickCare('pet');await f.settle();
+    }else{
+      assert.match(sheet().querySelector('.game-sheet-heading p').textContent,/巣で育つ時間/);
+      assert.equal(sheet().querySelector('.game-nest-watch-next strong').textContent,options.stage==='egg'?'ひな':'幼鳥');
+      assert(sheet().querySelector('.game-nest-watch-art .game-sprite,.game-nest-watch-art .game-care-illustration'));
+      assert(sheet().querySelector('[data-game-panel="profile"]'));assert(sheet().querySelector('[data-game-panel="family"]'));
+      assert.equal(sheet().querySelectorAll('[data-game-care],[data-game-action],.game-sheet-talk').length,0);
+      // An obsolete enabled control for this same synthetic bird must still
+      // be rejected by the actual event handler/engine, not only by the UI.
+      for(const kind of ['feed','pet']){
+        const button=f.window.document.createElement('button');button.dataset.gameCare=kind;button.dataset.careBirdId='b1';
+        sheet().append(button);button.click();await f.settle();button.remove();
+        assert.deepEqual(f.read(),before);assert.equal(f.rig.starts,0);
+      }
+    }
+    assert.deepEqual(f.read(),before);assert.equal(f.rig.starts,0);
   });
 });
 

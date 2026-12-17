@@ -2,6 +2,22 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // Prove that the latest append targets only the nestling watch card, then
+ // restore the exact earlier stylesheet before all pre-existing assertions.
+ const watch=JSON.parse(readFileSync(new URL('../docs/qa/nestling-watch-scope.json',import.meta.url),'utf8'));
+ const watchEdge=watch.changedSource['src/game.css'],watchEdits=watch.sourceEdits['src/game.css'];
+ const watchSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(watchSha(source),watchEdge.after);
+ assert.equal(watchEdits.length,1);
+ const watchEdit=watchEdits[0];
+ assert.ok(watchEdit.before&&watchEdit.after.startsWith(watchEdit.before)&&source.endsWith(watchEdit.after));
+ const watchAppend=watchEdit.after.slice(watchEdit.before.length).replace(/\/\*[\s\S]*?\*\//g,'');
+ const watchRules=[...watchAppend.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
+ assert.equal(watchRules.length,18);
+ for(const selector of watchRules)assert.match(selector,/^(?:body\[data-world="buncho"\] \.game-app )?\.game-bird-sheet \.game-nest-watch(?:[\s.:>\[-]|$)/);
+ source=source.slice(0,-watchEdit.after.length)+watchEdit.before;
+ assert.equal(watchSha(source),watchEdge.before);
+
  // Certify the exact appended meal-only sprite transform, then retain
  // every prior miniature and room stylesheet assertion.
  const meal=JSON.parse(readFileSync(new URL('../docs/qa/home-meal-contact-scope.json',import.meta.url),'utf8'));
