@@ -12,7 +12,7 @@ async function insideViewport(locator,page){
  expect(box).not.toBeNull();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.y).toBeGreaterThanOrEqual(0);
  expect(box.x+box.width).toBeLessThanOrEqual(size.width);expect(box.y+box.height).toBeLessThanOrEqual(size.height);
 }
-for(const width of [320,390])test(`compact music controls and all 16 choices at ${width}px`,async({page},info)=>{
+for(const width of [320,390])test(`compact music controls and all 39 approved choices at ${width}px`,async({page},info)=>{
  await page.setViewportSize({width,height:width===320?568:844});
  await page.addInitScript(()=>localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false})));
  await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
@@ -21,7 +21,9 @@ for(const width of [320,390])test(`compact music controls and all 16 choices at 
  await expect(list).toBeHidden();await expect(chooser).toHaveAttribute('aria-expanded','false');
  await insideViewport(off,page);await insideViewport(volume,page);
  await info.attach(`music-collapsed-${width}`,{body:await page.screenshot(),contentType:'image/png'});
- await chooser.click();await expect(list).toBeVisible();await expect(list.locator('[data-music]')).toHaveCount(16);
+ await chooser.click();await expect(list).toBeVisible();await expect(list.locator('[data-music]')).toHaveCount(39);
+ // Four home themes and 35 approved garden themes are visible in exact order.
+ expect(await list.locator('[data-music]').evaluateAll(nodes=>nodes.map(node=>node.dataset.music))).toEqual(["meadow","orchard","lakeside","village","garden-komorebi","garden-mizukagami","garden-komugi","garden-hanadokei","garden-kazaguruma","garden-yuyake","garden-tsukiakari","garden-shrine-grove","garden-onsen","garden-java-rice","garden-bali-terrace","garden-paris-unrest","garden-bird-gouldian-finch","garden-bird-diamond-firetail","garden-bird-white-headed-munia","garden-bird-zebra-finch","garden-bird-red-avadavat","garden-bird-tricolored-munia","garden-bird-scaly-breasted-munia","garden-bird-black-rumped-waxbill","garden-bird-pin-tailed-whydah","garden-bird-long-tailed-paradise-whydah","garden-bird-red-crossbill","garden-bird-eurasian-siskin","garden-bird-eurasian-bullfinch","garden-bird-hawfinch","garden-bird-japanese-grosbeak","garden-bird-chinese-grosbeak","garden-bird-oriental-greenfinch","garden-bird-pine-grosbeak","garden-bird-common-redpoll","garden-bird-white-winged-crossbill","garden-bird-long-tailed-rosefinch","garden-bird-masked-finch","garden-bird-hooded-siskin"]);
  expect(await list.evaluate(el=>el.scrollHeight>el.clientHeight)).toBe(true);
  await insideViewport(off,page);await insideViewport(volume,page);
  await info.attach(`music-chooser-${width}`,{body:await page.screenshot(),contentType:'image/png'});
