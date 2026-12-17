@@ -1,8 +1,22 @@
 {
-  "base": "7f08390e71d1378d2fa2049ab3da12dc5da57c99",
+  "base": "265934d832750e72d8859d452c7ef7834b0c01df",
   "tests": [
-    "tests/browser/care.spec.js",
-    "tests/browser/fields.spec.js"
+    "tests/browser/home-tight-family.spec.js",
+    "tests/browser/return-family.spec.js",
+    "tests/browser/home-visits.spec.js",
+    "tests/browser/home-identity-labels.spec.js",
+    "tests/browser/drop-access.spec.js",
+    "tests/browser/nestling-visibility.spec.js",
+    "tests/browser/home-camera.spec.js",
+    "tests/browser/home-autonomy.spec.js",
+    "tests/browser/home-idle-personality.spec.js",
+    "tests/browser/home-cleaning-layout.spec.js",
+    "tests/browser/compact-room-controls.spec.js",
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/home-event-notices.spec.js",
+    "tests/browser/home-ultrashort-controls.spec.js",
+    "tests/browser/home-upper-perch-controls.spec.js",
+    "tests/browser/message-controls.spec.js"
   ],
-  "reason": "旧手動57件を削除せず現行承認仕様に追随。旧版15固定・旧上限なしGem・旧12庭/閉じた操作・旧2秒イントロ・旧なで画像・勝者タブ固定の実不整合を修復。v1/v2/現行の復元と全保存・名前/時計/乱数/Gem/Gold、1日10追加/24h30減衰、同時ガチャの真の勝者のみロックと全保存1回、35庭の実ジョグ・同行・記念作品を閉じる、実なで操作と横スワイプ、実画像・44px・家族関係を全件確認。明示2specを両ブラウザ。既存57件維持、現行実行コード/画像/保護履歴無変更、局所Chrome57/57・競合5/5。"
+  "reason": "32px拡大で自然発生の相談・贈り物が鳥のタップを遮っていた。既存安全配置→縮形→同じボタンを既存メニューへ退避。実自然5状態×3幅、混雑10羽/長名/10落とし物、短横、健康/巣/長財布/再訪手紙同時、実モーション・別タブ1tick全経路／操作切替/再読込/相談取消/受領・拾得1回・全保存一致を追加し、元12spec＋極短/止まり木/メッセージを両ブラウザ。名前/ID/血縁/時刻/乱数/通貨/画像/実処理無変更。"
 }

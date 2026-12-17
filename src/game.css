@@ -3556,3 +3556,36 @@ body[data-world="buncho"] .game-app .game-main > .game-welcome[data-welcome-read
 body[data-world="buncho"] .game-app .game-welcome[data-welcome-reading] .game-letter-body{min-height:0;overflow:auto;overscroll-behavior:contain}
 body[data-world="buncho"] .game-app .game-welcome[data-welcome-reading] .game-return-actions{flex:none;margin:8px 0 2px}
 body[data-world="buncho"] .game-app .game-welcome[data-welcome-reading] .game-return-actions>button{font-size:clamp(16px,.85rem,26px);min-height:44px}
+
+/* Mobile event notices: preserve full text and native hit area; try a compact
+   shape only when the usual card cannot fit between existing controls. */
+body[data-world="buncho"] .game-app .game-main{
+ --notice-safe-left:env(safe-area-inset-left,0px);--notice-safe-right:env(safe-area-inset-right,0px);
+ --notice-safe-top:env(safe-area-inset-top,0px);--notice-safe-bottom:env(safe-area-inset-bottom,0px);
+}
+body[data-world="buncho"] .game-app .game-main > :is([data-adoption-open],.game-auto-gift)[data-notice-compact] {
+ flex-direction:row; padding:4px 8px; min-height:44px;min-width:44px;max-width:min(48%,200px);
+ font-size:max(16px,.8rem);white-space:normal;
+}
+
+/* The same notices move into the existing menu, never an extra modal.
+   Names and amounts wrap at the reader's chosen size. */
+body[data-world="buncho"] .game-menu-notices[hidden]{display:none!important}
+body[data-world="buncho"] .game-menu-notices{display:grid;gap:8px;margin:0 0 14px}
+body[data-world="buncho"] .game-menu-notices > :is(.game-auto-gift,.game-adoption-invitation){
+ position:relative;inset:auto;display:flex;align-items:center;justify-content:flex-start;gap:10px;
+ box-sizing:border-box;width:100%;max-width:none;min-height:48px;margin:0;padding:9px 12px;
+ border:1px solid #d9c7a6;border-radius:14px;background:#fffaf0;color:#284e40;
+ font-size:max(16px,.9rem);font-weight:700;line-height:1.35;text-align:left;box-shadow:0 2px 0 #d8c9a9;
+}
+body[data-world="buncho"] .game-menu-notices > .game-auto-gift{background:#fff3d4;border-color:#dfbd78;color:#69422c}
+body[data-world="buncho"] .game-menu-notices button > span{min-width:0;font-size:inherit;overflow-wrap:anywhere}
+body[data-world="buncho"] .game-menu-notices button > svg{flex:none;pointer-events:none}
+body[data-world="buncho"][data-scene-controls="closed"]:has(.game-app[data-panel="garden"] .game-menu-notices:not([hidden])) .game-scene-controls-toggle::after{
+ content:"✉";position:absolute;top:2px;right:2px;display:grid;place-items:center;
+ width:19px;height:16px;font-size:12px;line-height:1;color:#5e4929;background:#fff4c8;border:1px solid #bda17b;
+ border-radius:5px;pointer-events:none;
+}
+
+body[data-world="buncho"] .game-auto-gift .game-gift-menu-label{display:none}
+body[data-world="buncho"] .game-menu-notices .game-auto-gift .game-gift-menu-label{display:block}

@@ -116,6 +116,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-music-scene',{detail:{worldId:world.worldId,gardenId:outside?world.encounters.garden.id:null,paused:world.paused,encounter:world.encounters.raptor?.active?'raptor':outside&&(crowMusicWarning||crowScene(world)?.phase==='visiting')?'crow':null}}));
   }
   let sheetOpen=false, sheetReturn=null, welcomeFocusKey=null,welcomeReadingKey=null;
+  let homeNoticeSweeps=[],homeNoticeSweepUntil=0;
   let adoptionDialogToken=null,adoptionBusy=false;
   let independenceDialogToken=null,independenceBusy=false;
   let successorDialogToken=null,successorBusy=false;
@@ -363,7 +364,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const observeGameView=()=>{holdPoses();if(!document.body.dataset.gameViewBlocked)updatePoses(true);};
   const poseFor=(bird,positions,birds)=>homeResponsePose(currentHomeResponse(),bird)||homeIdlePose(world,bird,poseClock.elapsed,homeAtmosphere(world,{selectedId:selected,panel,error:!!error,memory:store.mode==='memory',ending:!!endingPlayer?.active()}).visible,{positions,birds})||birdPose(bird,{worldId:world.worldId,elapsed:poseClock.elapsed,positions,birds});
   const homeAutonomy=createHomeAutonomy(root,{
-    allowed:()=>poseEnabled()&&world.field.place==='home'&&!sheetOpen&&!fieldPending&&!error&&!currentHomeResponse()&&!endingPlayer?.active()&&!root.querySelector('dialog[open]'),
+    allowed:()=>poseEnabled()&&world.field.place==='home'&&!sheetOpen&&!fieldPending&&!error&&!currentHomeResponse()&&!endingPlayer?.active()&&!root.querySelector('dialog[open],.game-secondary-menu[open]'),
     inputHeld:()=>!!homePointer||interactionActive(),
     cameraDragging:()=>!!homePointer?.drag,
     paintPose:(node,pose)=>{
@@ -514,7 +515,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   }
   function adoptionInvitation(){
     const request=world.adoption.pending,b=request&&findBird(world,request.birdId);
-    if(b)return `<button class="game-adoption-invitation" data-adoption-open><svg aria-hidden="true" width="27" height="25" viewBox="0 0 32 28" fill="none" stroke="#815338" stroke-width="1.65" stroke-linejoin="round"><g transform="rotate(-7 16 14)"><rect x="2.5" y="5.5" width="27" height="19" rx="4" fill="#ffedbd"/><path d="M4 23l10-9h4l10 9" stroke="#b68954"/><path d="M3.5 7 14 16q2 2 4 0l10.5-9" fill="#fff9e3"/><path d="M16 19c-11-6-2.4-10 0-6.4 2.4-3.6 11 .4 0 6.4Z" stroke="#a34730" fill="#ef8264"/></g></svg><span>${escape(b.name)}から相談</span></button>`;
+    if(b)return `<button type="button" id="game-adoption-open" class="game-adoption-invitation" data-adoption-open><svg aria-hidden="true" width="27" height="25" viewBox="0 0 32 28" fill="none" stroke="#815338" stroke-width="1.65" stroke-linejoin="round"><g transform="rotate(-7 16 14)"><rect x="2.5" y="5.5" width="27" height="19" rx="4" fill="#ffedbd"/><path d="M4 23l10-9h4l10 9" stroke="#b68954"/><path d="M3.5 7 14 16q2 2 4 0l10.5-9" fill="#fff9e3"/><path d="M16 19c-11-6-2.4-10 0-6.4 2.4-3.6 11 .4 0 6.4Z" stroke="#a34730" fill="#ef8264"/></g></svg><span>${escape(b.name)}から相談</span></button>`;
     if(panel==='garden'&&world.field.place==='home'&&!welcomeViewKey()&&!sheetOpen&&!firstCareText(false)){
       let bird;
       for(let i=world.journal.length-1;i>=0;i--){
@@ -601,7 +602,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   }
   async function adoptionDecision(button){
     if(adoptionBusy||!adoptionDialogToken||button.disabled)return;const token={...adoptionDialogToken},dialog=root.querySelector('.game-adoption-dialog');adoptionBusy=true;dialog.querySelectorAll('button').forEach(b=>b.disabled=true);let result;
-    try{const committed=await mutate(w=>{result=resolveAdoption(w,token.birdId,button.dataset.adoptionDecision,token);},'',()=>alive,{bump:false,advanceCurrent:false});if(committed){setMessage(result?.message||'');closeAdoptionDialog(false);render();root.querySelector('[data-game-open-menu]')?.focus({preventScroll:true});}else if(dialog.open)dialog.querySelector('[data-adoption-notice]').textContent=error;}
+    try{const committed=await mutate(w=>{result=resolveAdoption(w,token.birdId,button.dataset.adoptionDecision,token);},'',()=>alive,{bump:false,advanceCurrent:false});if(committed){setMessage(result?.message||'');closeAdoptionDialog(false);render();(root.querySelector('.game-secondary-menu[open] .game-menu-close')||root.querySelector('[data-game-open-menu]'))?.focus({preventScroll:true});}else if(dialog.open)dialog.querySelector('[data-adoption-notice]').textContent=error;}
     finally{adoptionBusy=false;dialog.querySelectorAll('button').forEach(b=>b.disabled=false);}
   }
   function independenceConsultations(){
@@ -806,7 +807,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     return `<button type="button" id="game-home-close" data-home-close title="来客全員を見送り、翌日0時（日本時間）まで自動来訪をお休みします。家族や思い出は残ります。" ${closing?'disabled':''}>${closing?'きょうの 来客は おやすみ中':'お客さんを みおくる'}</button><p class="game-small">お客さん全員が帰り、午前０時（日本時間）まで新しい来客をお休みします。遊びを終えるだけなら、そのまま閉じて大丈夫です。</p>`;
   }
   function secondaryMenu(tightFamily=false){
-    return `<details class="game-secondary-menu" data-game-details="navigation"><summary id="game-nav-summary">文鳥のこと・家族・記録</summary><div class="game-menu-heading"><strong>暮らし</strong><button class="game-menu-close" data-game-close-menu aria-label="メニューをとじる">とじる</button></div>${welcomeViewKey()&&panel==='garden'?'<button type="button" class="game-menu-letter" data-game-action="read-welcome">おかえりの おてがみ</button>':''}${tightFamily?`<div class="game-tight-wallet" role="group" aria-label="${world.decor.points.toLocaleString('ja-JP')} Gems、${world.economy.gold.toLocaleString('ja-JP')} Gold">${formatGameAmount(world.decor.points)} Gems · ${formatGameAmount(world.economy.gold)} Gold</div>`:''}${dropMenu()}<nav class="game-tabs" aria-label="文鳥ぐらしのメニュー">${LIFE_MENU_ITEMS.map(([id,label])=>`<button id="game-menu-${id}" data-game-panel="${id}" aria-pressed="${panel===id}">${renderLifeMenuIcon(id)}<span>${label}</span></button>`).join('')}</nav>${familyCareMenu()}${householdIncome()}${renderNextEnjoyments(world)}<div class="game-menu-home-actions">${homeCloseControl()}</div></details>`;
+    return `<details class="game-secondary-menu" data-game-details="navigation"><summary id="game-nav-summary">文鳥のこと・家族・記録</summary><div class="game-menu-heading"><strong>暮らし</strong><button class="game-menu-close" data-game-close-menu aria-label="メニューをとじる">とじる</button></div><div class="game-menu-notices" aria-label="おしらせ" role="group" hidden></div>${welcomeViewKey()&&panel==='garden'?'<button type="button" class="game-menu-letter" data-game-action="read-welcome">おかえりの おてがみ</button>':''}${tightFamily?`<div class="game-tight-wallet" role="group" aria-label="${world.decor.points.toLocaleString('ja-JP')} Gems、${world.economy.gold.toLocaleString('ja-JP')} Gold">${formatGameAmount(world.decor.points)} Gems · ${formatGameAmount(world.economy.gold)} Gold</div>`:''}${dropMenu()}<nav class="game-tabs" aria-label="文鳥ぐらしのメニュー">${LIFE_MENU_ITEMS.map(([id,label])=>`<button id="game-menu-${id}" data-game-panel="${id}" aria-pressed="${panel===id}">${renderLifeMenuIcon(id)}<span>${label}</span></button>`).join('')}</nav>${familyCareMenu()}${householdIncome()}${renderNextEnjoyments(world)}<div class="game-menu-home-actions">${homeCloseControl()}</div></details>`;
   }
   function lifeNotice(){
     const sick=allBirds(world).filter(b=>b.home==='resident'&&lifeStatus(world,b)?.condition),dead=world.lifecycle.birds.filter(s=>s.death);
@@ -929,7 +930,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   // Keep the destinations above optional rewards; neither disclosure changes the world.
   function householdIncome(){const base=careBaseStatus(world),status=householdIncomeStatus(world);return `<details class="game-menu-rewards" data-game-details="household-rewards"><summary id="game-household-summary">お世話のお礼</summary><section class="game-household-income" aria-label="お世話のお礼"><div><strong>きょうの30 Gems</strong><p>${escape(base.message)}</p><button type="button" data-care-base data-economy-world="${escape(world.worldId)}" data-economy-revision="${world.revision}" ${!base.ready||economyPending?'disabled':''}>30 Gemsをうけとる</button><p class="game-small">おせわのまえでも、うけとれるよ。家族のお世話は1羽ずつと同じ回復量・Gemsです。追加のお礼は家庭で1日あわせて10 Gemsまで。</p><strong>今日の暮らしと30 Gold</strong><p>${escape(status.message)}</p></div><button type="button" data-household-income data-economy-world="${escape(world.worldId)}" data-economy-revision="${world.revision}" ${!status.ready||economyPending?'disabled':''}>暮らしを確認して受け取る</button></section></details>`;}
   function familyCareMenu(){const feed=familyCareStatus(world,'feed'),pet=familyCareStatus(world,'pet');return `<div class="game-household-care" role="group" aria-label="家族のお世話"><button type="button" data-family-care="feed" data-economy-world="${escape(world.worldId)}" data-economy-revision="${world.revision}" ${!feed.ready||economyPending?'disabled':''}>家族にごはん</button><button type="button" data-family-care="pet" data-economy-world="${escape(world.worldId)}" data-economy-revision="${world.revision}" ${!pet.ready||economyPending?'disabled':''}>家族とふれ合う</button><small>${world.field.place==='home'?`ごはん ${feed.count}羽・ふれあい ${pet.count}羽。卵やひなは見守るよ。`:'家族のお世話は、おうちに戻ってから。'}</small></div>`;}
-  function automaticGift(){const gift=world.economy.pending;return (pairProposals(world).length?'<button class="game-pair-invitation" data-game-panel="family">新しいつがいの相談</button>':'')+(gift?`<button class="game-auto-gift" data-auto-gift="${escape(gift.id)}" data-economy-world="${escape(world.worldId)}" data-economy-revision="${world.revision}" aria-label="みんなからの贈り物 ${gift.amount} Gemsを受け取る"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 36 36" fill="none" stroke="#774832" stroke-width="1.7" stroke-linejoin="round"><path d="M18 11C7 12 5 4 10 3.5Q15 3 18 11Zm0 0C29 12 31 4 26 3.5Q21 3 18 11Z" fill="#fb9a7c"/><rect x="6" y="14" width="24" height="18" rx="3.5" fill="#ffda85"/><rect x="4" y="10.5" width="28" height="7" rx="2.5" fill="#ffeab5"/><path d="M15 10.5h6V32h-6z" fill="#ee8160"/><path d="M8 13.5h3" stroke="#fff" stroke-linecap="round"/></svg><span>${gift.amount} Gems</span></button>`:'');}
+  function automaticGift(){const gift=world.economy.pending;return (pairProposals(world).length?'<button class="game-pair-invitation" data-game-panel="family">新しいつがいの相談</button>':'')+(gift?`<button type="button" id="game-auto-gift" class="game-auto-gift" data-auto-gift="${escape(gift.id)}" data-economy-world="${escape(world.worldId)}" data-economy-revision="${world.revision}" aria-label="みんなからの贈り物 ${gift.amount} Gemsを受け取る"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 36 36" fill="none" stroke="#774832" stroke-width="1.7" stroke-linejoin="round"><path d="M18 11C7 12 5 4 10 3.5Q15 3 18 11Zm0 0C29 12 31 4 26 3.5Q21 3 18 11Z" fill="#fb9a7c"/><rect x="6" y="14" width="24" height="18" rx="3.5" fill="#ffda85"/><rect x="4" y="10.5" width="28" height="7" rx="2.5" fill="#ffeab5"/><path d="M15 10.5h6V32h-6z" fill="#ee8160"/><path d="M8 13.5h3" stroke="#fff" stroke-linecap="round"/></svg><span><span class="game-gift-menu-label">みんなからの贈り物</span>${gift.amount} Gems</span></button>`:'');}
   async function economyAction(button){
     if(economyPending||button.disabled)return;
     const clickedToken={worldId:button.dataset.economyWorld,revision:Number(button.dataset.economyRevision)};
@@ -941,7 +942,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     try{
       if(intent?.poll){token=await afterCarePoll(intent,()=>alive&&root.isConnected);if(!token)return;}
       const committed=await mutate(w=>{result=button.dataset.familyCare?careFamily(w,button.dataset.familyCare,token,gestureAt):button.hasAttribute('data-care-base')?claimCareBase(w,token):button.hasAttribute('data-household-income')?claimHouseholdIncome(w,token):button.dataset.autoGift?claimAutomaticGift(w,button.dataset.autoGift,token):buyOrdinaryFurniture(w,button.dataset.goldBuy,token);},'',()=>alive,{bump:false,advanceCurrent:false});
-      if(committed&&result){if(button.dataset.familyCare&&responseGeneration===careGeneration&&responseSelection===selected&&responsePanel===panel)startHomeResponse(result,{kind:button.dataset.familyCare});setMessage(result.message||'');render();showGemReward(result.gemAward,undefined,result.goldAward);if(!button.dataset.familyCare&&result.changed)root.querySelector((button.hasAttribute('data-care-base')||button.hasAttribute('data-household-income'))?'#game-household-summary':button.dataset.autoGift?'[data-game-open-menu]':'[data-decor-preview="'+button.dataset.goldBuy+'"]')?.focus({preventScroll:!button.matches('[data-care-base],[data-household-income]')});}
+      if(committed&&result){if(button.dataset.familyCare&&responseGeneration===careGeneration&&responseSelection===selected&&responsePanel===panel)startHomeResponse(result,{kind:button.dataset.familyCare});setMessage(result.message||'');render();showGemReward(result.gemAward,undefined,result.goldAward);if(!button.dataset.familyCare&&result.changed)root.querySelector((button.hasAttribute('data-care-base')||button.hasAttribute('data-household-income'))?'#game-household-summary':button.dataset.autoGift?(root.querySelector('.game-secondary-menu[open]')?'.game-secondary-menu[open] .game-menu-close':'[data-game-open-menu]'):'[data-decor-preview="'+button.dataset.goldBuy+'"]')?.focus({preventScroll:!button.matches('[data-care-base],[data-household-income]')});}
     }finally{if(intent)releaseCareIntent(intent);economyPending=false;if(alive){render();if(button.dataset.familyCare){(root.querySelector('[data-family-care="'+button.dataset.familyCare+'"]:not(:disabled)')||root.querySelector('[data-family-care]:not(:disabled)')||root.querySelector('.game-menu-rewards[open] [data-household-income]:not(:disabled)')||root.querySelector('#game-household-summary')||root.querySelector('.game-menu-close'))?.focus();}}}
   }
   function gemCollectibles(){
@@ -1007,7 +1008,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     inOrder(floor);inOrder(list);
     disclosure.hidden=!overflow;
     nav.toggleAttribute('data-drop-overflow',overflow);
-    if(overflow)nav.setAttribute('aria-label','メニュー・落としものを拾う');else nav.removeAttribute('aria-label');
+    updateHomeMenuLabel(nav);
     if(focusedDrop&&focusedDrop.parentElement===floor)focusedDrop.focus({preventScroll:true});
     else if(focusedDrop)(nav.getClientRects().length?nav:doc.querySelector('.game-scene-controls-toggle'))?.focus({preventScroll:true});
   }
@@ -1123,11 +1124,82 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     placeSceneCaption();
     root.querySelector('.game-main > .game-first-care button:not(.game-first-care-focus)')?.focus({preventScroll:true});
   }
+  function updateHomeMenuLabel(nav){
+    if(!nav)return;
+    const notices=nav.hasAttribute('data-notice-overflow'),drops=nav.hasAttribute('data-drop-overflow');
+    const label=['メニュー',...(notices?['おしらせ']:[]),...(drops?['落としものを拾う']:[])];
+    if(label.length>1)nav.setAttribute('aria-label',label.join('・'));else nav.removeAttribute('aria-label');
+    const text=nav.querySelector('span');if(text)text.textContent=notices?'おしらせ':'メニュー';
+  }
+  function updateNoticeCue(main,overflow){
+    const nav=main?.querySelector('#game-nav-open'),toggle=document.querySelector('.game-scene-controls-toggle');
+    nav?.toggleAttribute('data-notice-overflow',overflow);updateHomeMenuLabel(nav);
+    // The existing hand opens the normal controls. A small envelope within
+    // its own touch area points to the menu only when the room has no space.
+    if(toggle){
+      const suffix=' · メニューにおしらせ';
+      const label=toggle.getAttribute('aria-label')||'';
+      const base=label.endsWith(suffix)?label.slice(0,-suffix.length):label;
+      const show=overflow&&document.body.dataset.sceneControls==='closed';
+      if(base)toggle.setAttribute('aria-label',base+(show?suffix:''));
+    }
+  }
+  // Move the same native invitation/gift button, with its current token and
+  // label, to the existing menu if there is no bird-safe place for it.
+  function placeHomeNotices(main){
+    if(!main)return;
+    const menu=main.querySelector('.game-secondary-menu'),list=menu?.querySelector('.game-menu-notices');
+    if(!list)return;
+    const notices=[...main.querySelectorAll(':scope > :is([data-adoption-open],.game-auto-gift),.game-menu-notices > :is([data-adoption-open],.game-auto-gift)')]
+      .sort((a,b)=>Number(b.hasAttribute('data-auto-gift'))-Number(a.hasAttribute('data-auto-gift')));
+    const view=main.ownerDocument.defaultView,focus=main.ownerDocument.activeElement,focused=notices.includes(focus)?focus:null;
+    const mobile=!!view.matchMedia?.('(max-width:600px), (max-width:900px) and (max-height:500px)').matches&&!!main.querySelector('.game-room[data-field="home"]');
+    const reset=n=>{
+      for(const key of ['top','bottom','left','right'])n.style[key]='';
+      n.removeAttribute('data-notice-compact');
+    };
+    const move=(n,parent)=>{if(n.parentElement!==parent)parent.append(n);};
+    const finish=()=>{
+      list.hidden=!list.children.length;updateNoticeCue(main,!list.hidden);
+      if(focused){
+        if(focused.parentElement===main||menu.open)focused.focus({preventScroll:true});
+        else(document.body.dataset.sceneControls==='open'?main.querySelector('#game-nav-open'):document.querySelector('.game-scene-controls-toggle'))?.focus({preventScroll:true});
+      }
+    };
+    if(!notices.length){finish();return;}
+    // During an explicit menu visit use the same calm, readable rows even for
+    // notices which normally fit in the room. Keep their scroll/focus stable.
+    if(mobile&&menu.open){for(const n of notices){reset(n);move(n,list);}finish();return;}
+    const anchor=main.querySelector(':scope > .game-welcome,:scope > .game-message');
+    for(const n of notices){
+      reset(n);
+      if(n.parentElement!==main)main.insertBefore(n,n.hasAttribute('data-auto-gift')?main.querySelector(':scope > [data-adoption-open]')||anchor:anchor);
+    }
+    if(!mobile){finish();return;}
+    homeAutonomy.resetActive();
+    const frame=main.getBoundingClientRect();
+    if(!frame.width||!frame.height){finish();return;}
+    const css=view.getComputedStyle(main),inset=side=>Math.max(0,parseFloat(css.getPropertyValue('--notice-safe-'+side))||0);
+    const safe={left:Math.max(0,frame.left)+inset('left'),right:Math.min(view.innerWidth,frame.right)-inset('right'),top:Math.max(0,frame.top)+inset('top'),bottom:Math.min(view.innerHeight,frame.bottom)-inset('bottom')};
+    const visible=e=>e?.getClientRects().length&&view.getComputedStyle(e).visibility!=='hidden';
+    const obstacles=[...main.querySelectorAll('.game-room-bird,.game-home-role,.finch-cage-guest>span,.game-scene-toolbar,.game-garden-care,.game-bottom-dock,.game-field-nav,.game-field-bar,.game-main>.game-heading,.game-reunion-button,.game-pair-invitation,.game-main>.game-first-care,.game-main>.game-first-care-resume,.game-home-camera-reset,.life-game-notice,.game-save-strip,.game-message'),document.querySelector('.game-scene-controls-toggle'),document.querySelector('.game-world-title'),document.querySelector('.game-world-exit')].filter(visible).map(e=>e.getBoundingClientRect());
+    if(view.performance.now()<homeNoticeSweepUntil)obstacles.push(...homeNoticeSweeps);
+    for(const n of notices.filter(visible)){
+      let spot=firstCarePlacement(safe,n.getBoundingClientRect(),obstacles,{margin:8,clearance:4});
+      if(!spot){n.setAttribute('data-notice-compact','');spot=firstCarePlacement(safe,n.getBoundingClientRect(),obstacles,{margin:8,clearance:4});}
+      if(!spot){reset(n);move(n,list);continue;}
+      n.style.left=(spot.left-frame.left)+'px';n.style.top=(spot.top-frame.top)+'px';n.style.right=n.style.bottom='auto';
+      obstacles.push(n.getBoundingClientRect());
+    }
+    finish();
+  }
   // Keep the caption in a free viewport band, including crowded perch rows.
   function placeSceneCaption(){placeSceneText();placeGemDrops();}
   function placeSceneText(){
-    if(!alive||panel!=='garden')return;
+    if(!alive)return;
+    if(panel!=='garden'){updateNoticeCue(root.querySelector('.game-main'),false);return;}
     const caption=root.querySelector('.game-main>.game-scene-caption'),main=root.querySelector('.game-main');
+    placeHomeNotices(main);
     placeFirstCareGuide(main);
     const note=main?.querySelector(':scope > .game-welcome');
     if(note){homeAutonomy.resetActive();placeWelcomeNote(main,note);return;}
@@ -1557,8 +1629,12 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(focusBird&&!sheetOpen){const el=root.querySelector(`${focusRoster?'.game-roster-catalog ':''}button[data-game-select="${focusBird}"]`);el?.focus({preventScroll:true});}
     if(!opening&&!focusBird&&!focusDrop&&!focusId&&focusIndex>=0){const el=root.querySelectorAll('button,input,select,summary')[focusIndex];if(el&&el.tagName===focus.tagName&&el.textContent===focus.textContent)el.focus({preventScroll:true});}
     if(focusId){const el=root.querySelector(`#${focusId}`);if(el&&el.tagName===focus.tagName){if(focusValue!==null&&el.type!=='file')el.value=focusValue;el.focus({preventScroll:true});if(typeof selectionStart==='number'&&el.setSelectionRange)try{el.setSelectionRange(selectionStart,selectionEnd);}catch{}}}
+    // Keep optional notices outside the same full motion envelopes already
+    // used by drop placement, also during a control change mid-hop.
+    homeNoticeSweeps=homeBirdBoxes?.map(({box})=>({left:box.left-4,right:box.right+4,top:box.top-14,bottom:box.bottom+24}))||[];
+    homeNoticeSweepUntil=homeNoticeSweeps.length?root.ownerDocument.defaultView.performance.now()+450:0;
     placeSceneText();
-    placeGemDrops(homeBirdBoxes?.map(({box})=>({left:box.left-4,right:box.right+4,top:box.top-14,bottom:box.bottom+24})));
+    placeGemDrops(homeNoticeSweeps);
     if(focusDrop&&!opening&&!sheetOpen&&panel==='garden'){
       const pickup=[...root.querySelectorAll('[data-gem-collect]')].find(el=>el.dataset.gemCollect===focusDrop);
       if(pickup?.getClientRects().length)pickup.focus({preventScroll:true});
@@ -1652,7 +1728,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(committed)soundChoice=null; // failed mute remains muted in this view
     audio.setEnabled(careSoundEnabled());render();
   }
-  function closeGameMenu(){const menu=root.querySelector('.game-secondary-menu');if(!menu)return;menu.open=false;menu.scrollTop=0;placeGemDrops();(root.querySelector('[data-game-open-menu]')||menu.querySelector('summary')).focus({preventScroll:true});}
+  function closeGameMenu(){const menu=root.querySelector('.game-secondary-menu');if(!menu)return;menu.open=false;menu.scrollTop=0;placeSceneCaption();(root.querySelector('[data-game-open-menu]')||menu.querySelector('summary')).focus({preventScroll:true});}
   function menuKeydown(ev){
     if(ev.key==='Escape'&&ev.target.closest('.game-welcome')){ev.preventDefault();dismissWelcome();return;}
     if(ev.key==='Escape'&&panel==='outdoors'&&!sheetOpen){ev.preventDefault();closePanel();return;}
@@ -1850,7 +1926,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const target=sheetOpen?root.querySelector('#game-sheet-close'):root.querySelector(`button[data-game-scene-select][data-bird-id="${getProtagonistId(world)}"]`);
       target?.focus({preventScroll:true});return;
     }
-    if(button.hasAttribute('data-game-open-menu')){const menu=root.querySelector('.game-secondary-menu');menu.open=!menu.open;placeGemDrops();if(menu.open){menu.scrollTop=0;menu.querySelector('button')?.focus({preventScroll:true});}return;}
+    if(button.hasAttribute('data-game-open-menu')){const menu=root.querySelector('.game-secondary-menu');menu.open=!menu.open;placeSceneCaption();if(menu.open){menu.scrollTop=0;menu.querySelector('button')?.focus({preventScroll:true});}return;}
     if(button.hasAttribute('data-game-close-panel')){closePanel({returnHome:button.hasAttribute('data-home-icon')});return;}
     if(button.hasAttribute('data-game-close-bird')){closeBirdSheet();return;}
     if(button.hasAttribute('data-game-open-bird')){openBirdSheet(selected);return;}

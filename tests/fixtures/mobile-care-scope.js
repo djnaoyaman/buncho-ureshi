@@ -23,6 +23,31 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const homeEventNotices=JSON.parse(read('docs/qa/home-event-notices-scope.json'));
+assert.equal(homeEventNotices.baseCommit,'265934d832750e72d8859d452c7ef7834b0c01df');
+assert.deepEqual(Object.keys(homeEventNotices.changedSource),['src/game.js', 'src/game.css', 'src/home-autonomy.js']);
+assert.deepEqual(Object.keys(homeEventNotices.sourceEdits),Object.keys(homeEventNotices.changedSource));
+const beforeHomeEventNotices=new Map();
+for(const [file,edge] of Object.entries(homeEventNotices.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ let source=read(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ for(const edit of [...homeEventNotices.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeHomeEventNotices.set(file,source);
+}
+function afterHomeEventNotices(file,prior){
+ const edge=homeEventNotices.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const packedSocial=JSON.parse(read('docs/qa/packed-social-scope.json'));
 assert.equal(packedSocial.baseCommit,'119ec1d1e9851e94cc748b13083400b8f486fb5b');
 assert.deepEqual(Object.keys(packedSocial.changedSource),['src/game.js', 'src/field-visuals.js']);
@@ -31,7 +56,7 @@ const beforeSocial=new Map();
 for(const [file,edge] of Object.entries(packedSocial.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=read(file).toString('utf8');
+ let source=beforeHomeEventNotices.get(file)??read(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  for(const edit of [...packedSocial.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
@@ -43,10 +68,11 @@ for(const [file,edge] of Object.entries(packedSocial.changedSource)){
 }
 function afterPackedSocial(file,prior){
  const edge=packedSocial.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterHomeEventNotices(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ const final=afterHomeEventNotices(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const backupFirst=JSON.parse(read('docs/qa/backup-first-scope.json'));
 assert.equal(backupFirst.baseCommit,'a950fb7518b787d2c60428689eec86f81092eb88');
@@ -91,7 +117,7 @@ for(const edit of [...returnClearance.jsEdits].reverse()){
  beforeReturnClearance=beforeReturnClearance.replace(edit.after,edit.before);
 }
 assert.equal(sha(beforeReturnClearance),returnClearance.changedSource['src/game.js'].before);
-const autonomy=read('src/home-autonomy.js').toString('utf8'),autonomyEdit=returnClearance.autonomyEdit;
+const autonomy=beforeHomeEventNotices.get('src/home-autonomy.js'),autonomyEdit=returnClearance.autonomyEdit;
 assert.equal(autonomy.split(autonomyEdit.after).length,2);
 assert.equal(sha(autonomy.replace(autonomyEdit.after,autonomyEdit.before)),returnClearance.changedSource['src/home-autonomy.js'].before);
 function afterReturnClearance(file,prior){
@@ -681,6 +707,13 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),homeEventNotices.changedSource[file].after);
+ for(const edit of [...homeEventNotices.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),homeEventNotices.changedSource[file].before);
  assert.equal(sha(source),returnClearance.changedSource[file].after);
  assert.ok(returnClearance.cssAppend.length&&source.endsWith(returnClearance.cssAppend));
  source=source.slice(0,-returnClearance.cssAppend.length);
