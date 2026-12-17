@@ -1,5 +1,5 @@
 {
-  "base": "6681224cadf90d40de8777b35c108a53db8b11c9",
+  "base": "be66a1e8b56e323e701ed82f06ad0be7f5002c73",
   "tests": [
     "tests/browser/nestling-watch.spec.js",
     "tests/browser/nestling-visibility.spec.js",
@@ -19,5 +19,5 @@
     "tests/browser/home-ultrashort-controls.spec.js",
     "tests/browser/game.spec.js"
   ],
-  "reason": "直前mainのNode2678/2680合格、Chrome172/172合格、WebKit171/172。プロフィールの実スワイプ検査自身が背景pollにも合成時計を進め、経過時間の正規保存を誤検出。実pointer/click内のみジェスチャー時刻を進め、背景の世界時計は固定し、3秒pollを追加で越え全保存・選択ID・未保存名の完全一致を維持。製品・保護716・履歴不変。未公開の見守りカードに必要な17spec全172件をChrome/WebKitで再実行し、公開バイトを全確認する。"
+  "reason": "直前mainはNode2678/2680・Chrome172/172合格、WebKit171/172（前回のスワイプ検査は合格）。旧掃除検査のWebKit 320pxで再描画中の取得済み要素から一時的にcomputed filterが空文字になったため、現在のDOMを同一同期処理で取得して合成2羽を確認し、掃除後の全ID・座標・画像・filterの厳密一致をpollする。空文字の許容・削除・skipなし。製品と保護716件の履歴は不変。未公開の見守りカードに必要な17spec全172件をChrome/WebKitで再実行し、公開バイトを全確認する。"
 }
