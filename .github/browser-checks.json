@@ -1,5 +1,5 @@
 {
-  "base": "eaedfb83f36976c2f39bd64d84432604a7d88b90",
+  "base": "470b0b757c7b4e7c2d7e766ff9e61a549eccfa99",
   "tests": [
     "tests/browser/home-tight-family.spec.js",
     "tests/browser/return-family.spec.js",
@@ -22,7 +22,8 @@
     "tests/browser/home-atmosphere.spec.js",
     "tests/browser/home-compact-layout.spec.js",
     "tests/browser/home-continuity.spec.js",
-    "tests/browser/home-care-response.spec.js"
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/home-meal-contact.spec.js"
   ],
-  "reason": "1〜5羽のおうちで自然な水浴びが止まり木に出る問題を、実際の水皿と床の位置へ変更。相互ペアも隣接し、少数の操作レールを行動で動かさない。7画面×7自然状態、16/32px、開閉、44px中心と四点、名札、実タップ、8水皿、自然な開始/終了、全保存一致を追加。巣1・9羽出現時も親鳥・手の位置と実タップを守る8件追加、既存16specと部屋関連4specもChrome/WebKitで検査。幼鳥/来客/他の場所、個体/血縁/通貨/時計/乱数/素材無変更。"
+  "reason": "ひとりの成鳥が給餌のあと床/止まり木をつつく問題を、実際に装備した8形×3仕上げの餌皿の縁に変更。実タップ→1回の既存給餌→全保存一致・再読込、食事中の位置保持、16/32pxの名前・44px中心四点・開閉と固定レール、短い画面の安全な旧位置、巣/家族/コンパクトの既存配置を検証。前回の22specも部屋・餌・水浴び・初回・名前・自律移動・若鳥・通知・移動に関連するためChrome/WebKitで保持。ゲーム内時計/乱数/通貨/素材無変更。"
 }

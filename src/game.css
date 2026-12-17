@@ -3612,3 +3612,9 @@ body[data-world="buncho"] .game-menu-notices .game-auto-gift .game-gift-menu-lab
 body[data-world="buncho"][data-scene-controls="closed"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"][data-home-crowded="false"][data-portrait-controls="split"][data-portrait-packing="normal"]) .game-scene-controls-toggle{
  top:auto!important;bottom:calc(4px + env(safe-area-inset-bottom,0px))!important;left:max(4px,env(safe-area-inset-left,0px))!important;right:auto!important;width:44px;min-width:44px;height:52px;min-height:44px;padding:4px;
 }
+
+/* A tiny feeder still needs a full native name and touch target.
+   Scale only the meal sprite about its measured foot contact. */
+.game-app .game-room[data-field="home"] .game-room-bird:is([data-anchor="home-meal-contact"],[data-tall-anchor="home-meal-contact"])>.game-sprite{
+ transform:scale(var(--meal-art-scale,1));transform-origin:54% 97.5%;
+}

@@ -362,7 +362,15 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const suspendAtmosphere=()=>{pagePresent=false;syncCareLife();poseClock.hold();const room=root.querySelector('.game-room');if(room)room.dataset.atmosphereMotion='false';};
   const holdPoses=()=>{poseClock.hold();syncAtmosphereMotion();syncCareLife();if(document.hidden||document.body.dataset.gameViewBlocked)cancelCareEffects();};
   const observeGameView=()=>{holdPoses();if(!document.body.dataset.gameViewBlocked)updatePoses(true);};
-  const poseFor=(bird,positions,birds)=>homeResponsePose(currentHomeResponse(),bird)||homeIdlePose(world,bird,poseClock.elapsed,homeAtmosphere(world,{selectedId:selected,panel,error:!!error,memory:store.mode==='memory',ending:!!endingPlayer?.active()}).visible,{positions,birds})||birdPose(bird,{worldId:world.worldId,elapsed:poseClock.elapsed,positions,birds});
+  const mealAnchor=node=>node?.dataset[homeKind()==='tall'?'tallAnchor':'anchor']==='home-meal-contact';
+  const poseFor=(bird,positions,birds,groundedMeal=positions.get(bird.id)?.id==='home-meal-contact')=>{
+    const response=homeResponsePose(currentHomeResponse(),bird);
+    if(response)return response;
+    const pose=homeIdlePose(world,bird,poseClock.elapsed,homeAtmosphere(world,{selectedId:selected,panel,error:!!error,memory:store.mode==='memory',ending:!!endingPlayer?.active()}).visible,{positions,birds})||birdPose(bird,{worldId:world.worldId,elapsed:poseClock.elapsed,positions,birds});
+    // The mounted feeder sits to the left of its feeding contact. Keep the
+    // existing native peck and left-facing frames, never mirror the artwork.
+    return pose==='right'&&groundedMeal?'left':pose;
+  };
   const homeAutonomy=createHomeAutonomy(root,{
     allowed:()=>poseEnabled()&&world.field.place==='home'&&!sheetOpen&&!fieldPending&&!error&&!currentHomeResponse()&&!endingPlayer?.active()&&!root.querySelector('dialog[open],.game-secondary-menu[open]'),
     inputHeld:()=>!!homePointer||interactionActive(),
@@ -370,11 +378,14 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     paintPose:(node,pose)=>{
       const b=findBird(world,node.dataset.birdId);if(!b)return;
       const birds=fieldBirds(world),positions=fieldPositions(birds,homeKind(),'home');
-      refreshPoseSubtrees({ownerDocument:document,querySelectorAll:()=>[node]},[b],()=>pose||poseFor(b,positions,birds),birdSvg);
+      refreshPoseSubtrees({ownerDocument:document,querySelectorAll:()=>[node]},[b],()=>pose||poseFor(b,positions,birds,mealAnchor(node)),birdSvg);
     },
     contacts:(room,node,bird)=>{
       // Transfer the approved contact coordinates into the room's display
       // plane, including the current crop. Keep compact layouts on one row.
+      // A grounded meal already has a real rim contact; it may peck
+      // without hopping back to a perch or drifting off the food.
+      if(mealAnchor(node))return [];
       const tall=homeKind()==='tall',g=roomGeometry(homeKind(),true),r=room.getBoundingClientRect();
       const x=bird.left+bird.width*SPRITE_CONTACT.x,y=bird.top+bird.height*SPRITE_CONTACT.y;
       const xy=(fx,fy)=>({dx:r.left+(g.left+g.width*fx)*r.width/g.planeWidth-x,dy:r.top+r.height*fy-y});
@@ -394,7 +405,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function updatePoses(force=false){
     syncAtmosphereMotion();poseClock.advance(poseEnabled());if((!force&&!poseEnabled())||!alive||!root.isConnected||panel!=='garden')return;
     const allBirds=fieldBirds(world),birds=compactLayout?.matches?[allBirds.find(b=>b.id===selected)||allBirds[0]].filter(Boolean):allBirds,kind=poseLayout?.matches?'tall':'wide',cage=world.field.place==='friend'?friendCage(world,world.field.hostId):null,positions=cage?friendCagePositions(birds,cage):fieldPositions(birds,kind,world.field.place);
-    refreshPoseSubtrees(root,birds,bird=>{const node=root.querySelector('.game-room-bird[data-bird-id=\"'+bird.id+'\"]');return homeAutonomy.pose(node)||poseFor(bird,positions,birds);},birdSvg);
+    refreshPoseSubtrees(root,birds,bird=>{const node=root.querySelector('.game-room-bird[data-bird-id=\"'+bird.id+'\"]');return homeAutonomy.pose(node)||poseFor(bird,positions,birds,mealAnchor(node));},birdSvg);
     homeAutonomy.tick();
   }
   const reframePoses=()=>updatePoses(true);
@@ -1418,13 +1429,48 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         perched.forEach((actor,i)=>{const row=Math.floor(i/columns),count=Math.min(columns,perched.length-row*columns),x=(i%columns+1)/(count+1),foot=rows===1?geometry.height*(geometry.width<=600&&geometry.height<=280 ? .57 : .68):geometry.height*.46+row*Math.max(90,geometry.height*.23);map.set(actor.id,{...map.get(actor.id),x:geometry.left/geometry.planeWidth+x*fraction,y:(Math.min(geometry.height-26,foot)-geometry.top)/geometry.planeHeight});});
       }
     }
+    // The sole adult's meal belongs to the equipped feeder, not the mat.
+    // Match the existing SVG's vessel rim after its tier/form transforms.
+    // Leave compact, young, guest and multi-bird compositions unchanged.
+    if(world.field.place==='home'&&!compactLayout?.matches&&actors.length===1&&actors[0].stage==='adult'&&actors[0].home==='resident'&&actors[0].action.kind==='eat'){
+      const bird=actors[0],item=world.decor.inventory.find(i=>i.id===world.decor.equipped.feed);
+      const safeInset=Math.max(0,Number.parseFloat(root.ownerDocument.defaultView.getComputedStyle(root.querySelector('.game-main')||root).getPropertyValue('--notice-safe-top'))||0);
+      if(item)for(const [kind,map] of [['wide',positions],['tall',mobilePositions]]){
+        const g=roomGeometry(kind,!!scene),pos=map.get(bird.id),tall=kind==='tall';
+        const form=furnitureFormIndex(itemColor(item).hex),tier=DECOR_TIERS.findIndex(t=>t.id===item.tier)+1;
+        const width=g.planeWidth*(tall?.14:.12),centerCrop=(g.planeWidth-g.width)/2,unit=width/200;
+        const cx=Math.max(centerCrop+width/2+2,Math.min(g.planeWidth*(tall?.26:.25),g.planeWidth-centerCrop-width/2-2));
+        // Right-hand rim of the original double bowl is a real food surface.
+        const [bowlX,bowlY,rx,ry]=[[100,91,65,18.85],[100,90,58,15.84],[100,104,71,18.96],[100,89,58,15.84],[100,126,71,18.96],[100,76,60,17.4],[137,94.42,40.92,11.87],[100,65,39,11.28]][form];
+        // Keep the visible bird proportional to the vessel, independently
+        // of the readable native name and tap target on the narrow bowls.
+        const artSize=Math.max(40,Math.min(pos.width*g.planeWidth,rx*unit*2.8));
+        let size=Math.max(56,artSize);
+        const rimFraction=Math.max(.55,Math.min(.85,artSize/(rx*unit)*.40-.60));
+        const rimX=bowlX+rx*rimFraction,rimY=bowlY+ry*Math.sqrt(1-rimFraction**2);
+        const y=(tier===2?rimY*.88+6:rimY);
+        const x=cx+(rimX-100)*unit,footY=(tall?.49:.50)+(y-170*.94)*unit/g.planeHeight;
+        // Do not put the bird underneath the open navigation/picker in a
+        // short crop. Keep a single stable choice with the controls open or
+        // closed. If the readable minimum cannot fit, retain the old contact.
+        const headerBottom=(portraitPacking==='rail-short'?154:202)+safeInset;
+        const headerLeft=Math.max(12,(g.width-600)/2);
+        if(x-g.left+size*(1-SPRITE_CONTACT.x)>headerLeft-2){
+          size=Math.min(size,(g.top+footY*g.planeHeight-headerBottom)*.85/SPRITE_CONTACT.y);
+        }
+        if(size>=56&&x-g.left-size*SPRITE_CONTACT.x>=1&&x-g.left+size*(1-SPRITE_CONTACT.x)<=g.width-1){
+          map.set(bird.id,{...pos,id:'home-meal-contact',x:x/g.planeWidth,y:footY,width:size/g.planeWidth,mealScale:Math.min(1,artSize/size)});
+        }
+      }
+    }
     return `${fieldNavigation()}<div class="game-room" style="--nest-camera-pan:${camera.pan}px;--nest-bowl-shift:${camera.bowlShift}px${scene?`;--home-camera-delta:${homeDelta}px`:''}" data-atmosphere="${atmosphere.state}" data-atmosphere-motion="${atmosphere.animate}" data-home-response="${atmosphere.visible?currentHomeResponse()?.kind||'':''}" data-home-response-phase="${currentHomeResponse()?.phase||''}" data-selected-atmosphere="${atmosphere.selectedState}" data-has-nestlings="${hasNestlings}" data-nest-bowl-shift="${camera.bowlShift>0}" data-compact="${!!compactLayout?.matches}" data-tight-family="${tightFamily}" data-portrait-controls="${portraitControls}" data-portrait-packing="${portraitPacking}" data-many-guests="${cageGuests.length>2}" data-home-crowded="${world.field.place==='home'&&(actors.filter(actor=>!['egg','chick'].includes(actor.stage)).length>8||(compactLayout?.matches&&cageGuests.length>0))}" data-field="${world.field.place}" data-friend-cage="${cage?.id??''}"${cage?' data-friend-camera':''} aria-label="${escape(fieldTitle())}。イラストのゲーム用風景です。">
       ${world.field.place==='home'?renderHomeScene({base:GAME_ART,furniture:sceneFurniture(null,true,atmosphere.visible?atmosphere:null),atmosphere}):world.field.place==='friend'?`<picture class="game-habitat"><img src="${GAME_ART}${cage.file}" alt="" aria-hidden="true" width="1600" height="1000" decoding="async"></picture>`:`<picture class="game-habitat"><source media="(max-width: 600px)" srcset="${GAME_ART}field-park-tall.webp"><img src="${GAME_ART}field-park-wide.webp" alt="" aria-hidden="true" width="1600" height="1000" decoding="async"></picture>`}
       ${gemCollectibles()}<span class="game-floor-soil" style="--care-soil-opacity:${careFloorOpacity(getCleanliness(world)).toFixed(3)}" aria-hidden="true"></span>
       ${shown.map(b=>{
         const pos=positions.get(b.id),mobile=mobilePositions.get(b.id),isSelected=b.id===selected;
         const pose=poseFor(b,globalThis.matchMedia?.('(max-width: 600px)').matches?mobilePositions:positions,shown);
-        const style=`--bird-x:${(compactLayout?.matches&&!cageGuests.length&&pos.interactive?(roomGeometry('wide').left+roomGeometry('wide').width*.5)/roomGeometry('wide').planeWidth:pos.x)*100}%;--bird-y:${pos.y*100}%;--bird-width:${pos.width*100}%;--bird-depth:${Math.round(pos.y*100)};--bird-tall-x:${(compactLayout?.matches&&!cageGuests.length&&mobile.interactive?(roomGeometry('tall').left+roomGeometry('tall').width*.5)/roomGeometry('tall').planeWidth:mobile.x)*100}%;--bird-tall-y:${mobile.y*100}%;--bird-tall-width:${mobile.width*100}%;--bird-tall-depth:${Math.round(mobile.y*100)};--foot-x:${SPRITE_CONTACT.x*100}%;--foot-y:${SPRITE_CONTACT.y*100}%`;
+        const mealScale=(homeKind()==='tall'?mobile:pos).mealScale;
+        const style=`--bird-x:${(compactLayout?.matches&&!cageGuests.length&&pos.interactive?(roomGeometry('wide').left+roomGeometry('wide').width*.5)/roomGeometry('wide').planeWidth:pos.x)*100}%;--bird-y:${pos.y*100}%;--bird-width:${pos.width*100}%;--bird-depth:${Math.round(pos.y*100)};--bird-tall-x:${(compactLayout?.matches&&!cageGuests.length&&mobile.interactive?(roomGeometry('tall').left+roomGeometry('tall').width*.5)/roomGeometry('tall').planeWidth:mobile.x)*100}%;--bird-tall-y:${mobile.y*100}%;--bird-tall-width:${mobile.width*100}%;--bird-tall-depth:${Math.round(mobile.y*100)};--foot-x:${SPRITE_CONTACT.x*100}%;--foot-y:${SPRITE_CONTACT.y*100}%${mealScale==null?'':';--meal-art-scale:'+mealScale}`;
         const attrs=`class="game-room-bird ${isSelected?'is-selected':''} ${pos.interactive?'':'game-nestling'}" style="${style}" data-bird-id="${b.id}" data-anchor="${pos.id}" data-tall-anchor="${mobile.id}" data-action="${b.action.kind}"`;
         return pos.interactive?`<button ${attrs} type="button" data-game-select="${b.id}" data-game-scene-select aria-pressed="${isSelected}" aria-label="${escape(b.name)}、${homeRole(world,b)}、${STAGES[b.stage]}、${ACTIONS[b.action.kind]}">${birdSvg(b.color,b.stage,pose)}${homeBadge(homeRole(world,b),b.name,world.field.place==='home')}${careGesture&&careGesture.birdId===b.id&&careGesture.worldId===world.worldId?'<span class="game-care-cheer" aria-hidden="true">♪</span>':''}</button>`:`<span ${attrs} aria-hidden="true">${birdSvg(b.color,b.stage,pose,world.field.place==='home')}${homeBadge(homeRole(world,b),b.name,world.field.place==='home')}</span>`;
       }).join('')}

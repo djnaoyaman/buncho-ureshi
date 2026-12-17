@@ -2,6 +2,22 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // Certify the exact appended meal-only sprite transform, then retain
+ // every prior miniature and room stylesheet assertion.
+ const meal=JSON.parse(readFileSync(new URL('../docs/qa/home-meal-contact-scope.json',import.meta.url),'utf8'));
+ const mealEdge=meal.changedSource['src/game.css'],mealEdits=meal.sourceEdits['src/game.css'];
+ const mealSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(mealSha(source),mealEdge.after);
+ assert.equal(mealEdits.length,1);
+ const mealEdit=mealEdits[0];
+ assert.ok(mealEdit.before&&mealEdit.after.startsWith(mealEdit.before)&&source.endsWith(mealEdit.after));
+ const mealAppend=mealEdit.after.slice(mealEdit.before.length);
+ const mealRules=[...mealAppend.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>[m[1].trim(),m[2].trim()]);
+ assert.deepEqual(mealRules,[
+  ['.game-app .game-room[data-field="home"] .game-room-bird:is([data-anchor="home-meal-contact"],[data-tall-anchor="home-meal-contact"])>.game-sprite','transform:scale(var(--meal-art-scale,1));transform-origin:54% 97.5%;']
+ ]);
+ source=source.slice(0,-mealEdit.after.length)+mealEdit.before;
+ assert.equal(mealSha(source),mealEdge.before);
  // The two new sparse-home rules preserve a visible bath name and
  // a stable closed rail. Reverse this exact reviewed source edge first.
  const bath=JSON.parse(readFileSync(new URL('../docs/qa/home-bath-contact-scope.json',import.meta.url),'utf8'));
