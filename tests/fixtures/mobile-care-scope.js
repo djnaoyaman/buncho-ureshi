@@ -23,20 +23,35 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const familyReadable=JSON.parse(read('docs/qa/family-readable-scope.json'));
+assert.equal(familyReadable.baseCommit,'5a6f4944f3cb1a9a5ad404c086fc45810e33b928');
+assert.deepEqual(Object.keys(familyReadable.changedSource),['src/game.js', 'src/game.css']);
+for(const [file,edge] of Object.entries(familyReadable.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+function afterFamilyReadable(file,prior){
+ const edge=familyReadable.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const homeGoodbyePoll=JSON.parse(read('docs/qa/home-goodbye-poll-scope.json'));
 assert.equal(homeGoodbyePoll.baseCommit,'b1bcf1129d3302250d18f4f183258edba054a049');
 assert.deepEqual(Object.keys(homeGoodbyePoll.changedSource),['src/game.js']);
 for(const [file,edge] of Object.entries(homeGoodbyePoll.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterFamilyReadable(file,edge.after),file);
 }
 function afterHomeGoodbyePoll(file,prior){
  const edge=homeGoodbyePoll.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterFamilyReadable(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterFamilyReadable(file,edge.after),file);
+ return afterFamilyReadable(file,edge.after);
 }
 const homeUpperPerch=JSON.parse(read('docs/qa/home-upper-perch-controls-scope.json'));
 assert.equal(homeUpperPerch.baseCommit,'54f793b0bc8d64c33f01f60fbf130dcb72fb5ddf');
@@ -360,6 +375,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),familyReadable.changedSource[file].after);
+ assert.ok(familyReadable.cssAppend.length&&source.endsWith(familyReadable.cssAppend));
+ source=source.slice(0,-familyReadable.cssAppend.length);
+ assert.equal(sha(source),familyReadable.changedSource[file].before);
  assert.equal(sha(source),homeUpperPerch.changedSource[file].after);
  assert.ok(homeUpperPerch.cssAppend.length&&source.endsWith(homeUpperPerch.cssAppend));
  source=source.slice(0,-homeUpperPerch.cssAppend.length);

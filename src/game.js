@@ -1157,12 +1157,40 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const key=`${world.worldId}:${selected}`;if(relationshipFocusKey!==key){relationshipPage=0;relationshipFocusKey=key;}
     return renderRelationshipMap(world,selected,{page:relationshipPage,portrait:smallBird,label:relationshipLabel});
   }
+  function familyTextScale(){
+    const size=parseFloat(document.defaultView?.getComputedStyle(document.documentElement).fontSize)||16;
+    return Math.max(1,Math.min(2,size/16));
+  }
   function family() {
-    const graph=familyLayout(world,selected),focus=findBird(world,graph.focusId);if(!familyZoomManual&&root.clientWidth)familyZoom=Math.max(.9,Math.min(1,Math.round(root.clientWidth/Math.max(300,Math.min(graph.children.length,4)*140+40)*10)/10));
-    return `${pairConsultations()}<section class="game-family-tree game-family-cards-a">${protagonistStatus(world).waiting==='no-child'?renderProtagonistSummary(world):''}${independenceConsultations()}<div class="game-family-heading"><h3>${escape(focus.name)}の家系図</h3></div><p class="game-family-legend"><span>━━ 親子</span><span>┄┄ つがい</span><small>左右に動かして、家族を見よう</small></p><div class="game-family-pan" tabindex="0" aria-label="家族の図。左右にスクロールできます"><div class="game-family-stage" style="width:${graph.width*familyZoom}px;height:${graph.height*familyZoom}px"><div class="game-family-canvas" style="width:${graph.width}px;height:${graph.height}px;transform:scale(${familyZoom})"><svg class="game-family-lines" width="${graph.width}" height="${graph.height}" viewBox="0 0 ${graph.width} ${graph.height}" aria-hidden="true">${graph.edges.map(e=>`<path class="family-edge-${e.kind}" d="${e.path}"/>`).join('')}</svg>${graph.nodes.map(n=>{const b=findBird(world,n.id);return `<button class="game-family-node ${n.role==='focus'?'is-focus':''}" data-family-focus="${b.id}" data-family-role="${n.role}" aria-pressed="${n.role==='focus'}" style="left:${n.x-graph.cardW/2}px;top:${n.y}px" aria-label="${escape(b.name)}、${STAGES[b.stage]}。この文鳥の家族を見る">${n.role==='focus'?'<span class="game-family-selected" aria-hidden="true">✓</span>':''}${smallBird(b)}<strong>${escape(b.name)}</strong><small>${colorName[b.color]}・${STAGES[b.stage]}</small></button>`;}).join('')}</div></div></div><div class="game-family-zoom" aria-label="家系図の大きさ"><button data-family-zoom="-1" aria-label="家系図を縮小" ${familyZoom<=.7?'disabled':''}>−</button><output>${Math.round(familyZoom*100)}%</output><button data-family-zoom="1" aria-label="家系図を拡大" ${familyZoom>=1.2?'disabled':''}>＋</button></div><div class="game-profile-actions"><button data-game-panel="profile">${escape(focus.name)}の紹介</button><button data-game-art="${focus.id}">家族の記念カード</button></div><details data-game-details="family-text"><summary>家族をことばで読む・みんなの名簿</summary><ul>${allBirds(world).map(b=>`<li><button data-family-focus="${b.id}">${escape(b.name)}</button>：${b.parents.length?'親 '+b.parents.map(id=>escape(birdName(world,id))).join(' と '):'庭の外から来た文鳥'}${b.partner?'／つがい '+escape(birdName(world,b.partner)):''}</li>`).join('')}</ul><p class="game-small">実線は血縁、点線はつがい。近い親せき同士はつがいになりません。</p></details></section>`;
+    const graph=familyLayout(world,selected),focus=findBird(world,graph.focusId);
+    // The diagram follows the reader's text size, not the width of the family.
+    // Wide families remain pannable; automatic zoom must not make names tiny.
+    if(!familyZoomManual)familyZoom=1;
+    const displayScale=familyZoom*familyTextScale();
+    const roster=allBirds(world).map(b=>`<li><button data-family-focus="${b.id}" aria-pressed="${b.id===focus.id}"><strong>${escape(b.name)}</strong><small>${colorName[b.color]}・${STAGES[b.stage]}</small><span>${b.parents.length?'親 '+b.parents.map(id=>escape(birdName(world,id))).join(' と '):'庭の外から来た文鳥'}${b.partner?'／つがい '+escape(birdName(world,b.partner)):''}</span></button></li>`).join('');
+    return `<section class="game-family-tree game-family-cards-a">
+      <div class="game-family-heading"><h3>${escape(focus.name)}の家系図</h3></div>
+      <div class="game-family-tools">
+        <details data-game-details="family-text"><summary aria-label="家族の名簿">名前</summary><ul>${roster}</ul><p class="game-small">実線は血縁、点線はつがい。近い親せき同士はつがいになりません。</p></details>
+        <div class="game-profile-actions game-family-card-action"><button data-game-art="${focus.id}" aria-label="家族の記念カード">記念カード</button></div>
+      </div>
+      <p class="game-family-legend"><span>親子</span><span>つがい</span><small data-family-pan-hint hidden>↔ よこに見る</small></p>
+      <div class="game-family-pan" tabindex="0" aria-label="家族の図。左右にスクロールできます"><div class="game-family-stage" style="width:${graph.width*displayScale}px;height:${graph.height*displayScale}px"><div class="game-family-canvas" data-family-scale="${displayScale}" style="width:${graph.width}px;height:${graph.height}px;transform:scale(${displayScale})"><svg class="game-family-lines" width="${graph.width}" height="${graph.height}" viewBox="0 0 ${graph.width} ${graph.height}" aria-hidden="true">${graph.edges.map(e=>`<path class="family-edge-${e.kind}" d="${e.path}"/>`).join('')}</svg>${graph.nodes.map(n=>{const b=findBird(world,n.id);return `<button class="game-family-node ${n.role==='focus'?'is-focus':''}" data-family-focus="${b.id}" data-family-role="${n.role}" aria-pressed="${n.role==='focus'}" style="left:${n.x-graph.cardW/2}px;top:${n.y}px" aria-label="${escape(b.name)}、${STAGES[b.stage]}。この文鳥の家族を見る">${n.role==='focus'?'<span class="game-family-selected" aria-hidden="true">✓</span>':''}${smallBird(b)}<strong>${escape(b.name)}</strong><small>${colorName[b.color]}・${STAGES[b.stage]}</small></button>`;}).join('')}</div></div></div>
+      <div class="game-family-zoom" aria-label="家系図の大きさ"><button data-family-zoom="-1" aria-label="家系図を縮小" ${familyZoom<=.7?'disabled':''}>−</button><output>${Math.round(familyZoom*100)}%</output><button data-family-zoom="1" aria-label="家系図を拡大" ${familyZoom>=1.2?'disabled':''}>＋</button></div>
+      <div class="game-profile-actions"><button data-game-panel="profile">${escape(focus.name)}の紹介</button></div>
+      ${pairConsultations()}${protagonistStatus(world).waiting==='no-child'?renderProtagonistSummary(world):''}${independenceConsultations()}
+    </section>`;
   }
   function resizeFamily(){if(panel==='family'){render();centerFamily();}else if(panel==='garden'&&!interactionActive())render();}
-  function centerFamily(){const pan=root.querySelector('.game-family-pan'),canvas=root.querySelector('.game-family-canvas');if(pan&&canvas)pan.scrollLeft=Math.max(0,parseFloat(canvas.style.width)*familyZoom/2-pan.clientWidth/2);}
+  function centerFamily(){
+    const pan=root.querySelector('.game-family-pan'),canvas=root.querySelector('.game-family-canvas');
+    if(!pan||!canvas)return;
+    const scale=Number(canvas.dataset.familyScale)||familyZoom,width=parseFloat(canvas.style.width),focus=canvas.querySelector('.is-focus');
+    // At enlarged text sizes, center the selected card instead of the empty
+    // space between a pair. The unchanged diagram still pans to either edge.
+    const center=familyTextScale()>1&&focus?(parseFloat(focus.style.left)+focus.offsetWidth/2)*scale:width*scale/2;
+    pan.scrollLeft=Math.max(0,center-pan.clientWidth/2);
+  }
   function diary(fullLoaded) {
     const otherMemories=renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world)+renderShowcaseDiary(world);
     return renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`})+(world.away.reports.length?`<details class="game-away-history" data-game-details="away-history"><summary>留守の小さな記録（直近7日）</summary><ul class="game-away-reports">${world.away.reports.map(r=>`<li><time datetime="${r.day}">${r.day}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul></details>`:'');
@@ -1266,7 +1294,12 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(sheetOpen)sheet.scrollTop=oldSheetScroll;
     if(oldPanelScroll!==undefined&&panel!=='garden')overlay.querySelector(':scope > .game-panel').scrollTop=oldPanelScroll;
     if(oldFriendScroll!==undefined&&root.querySelector('.game-friend-houses'))root.querySelector('.game-friend-houses').scrollLeft=oldFriendScroll;
-    if(oldFamilyScroll&&root.querySelector('.game-family-pan')){const pan=root.querySelector('.game-family-pan');pan.scrollLeft=oldFamilyScroll.left;pan.scrollTop=oldFamilyScroll.top;}
+    const renderedFamilyPan=root.querySelector('.game-family-pan');
+    if(renderedFamilyPan){
+      const hint=root.querySelector('[data-family-pan-hint]');
+      if(hint)hint.hidden=renderedFamilyPan.scrollWidth<=renderedFamilyPan.clientWidth+1;
+      if(oldFamilyScroll){renderedFamilyPan.scrollLeft=oldFamilyScroll.left;renderedFamilyPan.scrollTop=oldFamilyScroll.top;}
+    }
     // Replacing the decoration DOM must not move the next item under a finger.
     // Keep both scroll tracks across preview, equip and background refresh.
     if(panel==='decorate'){
@@ -1560,7 +1593,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(button.dataset.adoptionDecision){await adoptionDecision(button);return;}
     if(button.dataset.adoptionMode){const token=economyToken(world);await mutate(w=>{setAdoptionMode(w,button.dataset.adoptionMode,token);},'',()=>alive,{bump:false,advanceCurrent:false});return;}
     if(button.dataset.friendStep){const track=root.querySelector('.game-friend-houses'),card=track?.querySelector('.game-friend-house');if(track&&card)track.scrollBy({left:Number(button.dataset.friendStep)*(card.getBoundingClientRect().width+16),behavior:reducedMotion?.matches?'instant':'smooth'});return;}
-    if(button.dataset.familyFocus){cancelCareEffects();selected=button.dataset.familyFocus;familyZoomManual=false;render();centerFamily();root.querySelector('.game-family-node.is-focus')?.focus({preventScroll:true});return;}
+    if(button.dataset.familyFocus){cancelCareEffects();selected=button.dataset.familyFocus;familyZoomManual=false;const roster=button.closest('[data-game-details=family-text]');if(roster)roster.open=false;render();centerFamily();const card=root.querySelector('.game-family-node.is-focus');card?.focus({preventScroll:true});if(roster||familyTextScale()>1)card?.scrollIntoView?.({block:'nearest',inline:'nearest'});return;}
     if(button.dataset.familyZoom){familyZoomManual=true;familyZoom=Math.max(.7,Math.min(1.2,Math.round((familyZoom+Number(button.dataset.familyZoom)*.1)*10)/10));render();centerFamily();return;}
     if(button.dataset.birdStep){switchBird(Number(button.dataset.birdStep));return;}
     if(button.dataset.gemCollect){await collectGem(button);return;}

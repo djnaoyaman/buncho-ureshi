@@ -49,7 +49,7 @@ for(const kind of ['single','pair-children','generations'])test(`${kind}: compac
    const shot=info.outputPath(`${kind}-${size.width}x${size.height}-orientation.png`);await page.screenshot({path:shot});await info.attach(`${kind}-${size.width}x${size.height}-orientation`,{path:shot,contentType:'image/png'});
    await page.setViewportSize({width:size.height,height:size.width});await expect(notice).not.toBeVisible();
   }
-  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));await zoom(page,100);await page.locator('.game-family-heading').scrollIntoViewIfNeeded();const g=await balanced(page,graph.height);expect(g.firstVisible).toBe(true);
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));await zoom(page,100);await page.locator('.game-family-heading').scrollIntoViewIfNeeded();const g=await balanced(page,graph.height);expect(g.firstVisible).toBe(true);if(g.panScrollWidth>g.panWidth+1)await expect(page.locator('[data-family-pan-hint]')).toBeVisible();else await expect(page.locator('[data-family-pan-hint]')).toBeHidden();
   const shot=info.outputPath(`${kind}-${size.width}x${size.height}-100.png`);await page.screenshot({path:shot});await info.attach(`${kind}-${size.width}x${size.height}-100`,{path:shot,contentType:'image/png'});
   for(const z of [70,120,100]){await zoom(page,z);await balanced(page,graph.height);}
  }

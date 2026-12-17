@@ -1,24 +1,15 @@
 {
-  "base": "b1bcf1129d3302250d18f4f183258edba054a049",
+  "base": "5a6f4944f3cb1a9a5ad404c086fc45810e33b928",
   "tests": [
-    "tests/browser/home-upper-perch-controls.spec.js",
-    "tests/browser/home-compact-layout.spec.js",
-    "tests/browser/home-identity-labels.spec.js",
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/dock-readable.spec.js",
+    "tests/browser/family-first-view.spec.js",
+    "tests/browser/family-alignment.spec.js",
+    "tests/browser/family-independence.spec.js",
+    "tests/browser/family-successor.spec.js",
+    "tests/browser/life-menu-memory-first.spec.js",
     "tests/browser/return-family.spec.js",
-    "tests/browser/first-care-guide.spec.js",
-    "tests/browser/home-cleaning-layout.spec.js",
-    "tests/browser/home-continuity.spec.js",
-    "tests/browser/home-visits.spec.js",
-    "tests/browser/home-camera.spec.js",
-    "tests/browser/home-autonomy.spec.js",
-    "tests/browser/home-atmosphere.spec.js",
-    "tests/browser/home-idle-personality.spec.js",
+    "tests/browser/studio-first-work.spec.js",
     "tests/browser/color-play.spec.js",
-    "tests/browser/garden-compact-rotation-identity.spec.js",
-    "tests/browser/garden-dock-readable.spec.js",
-    "tests/browser/life-menu-memory-first.spec.js"
+    "tests/browser/life-care.spec.js"
   ],
-  "reason": "前回WebKitの2失敗を修復。掃除直後と3000msの健康観察でdirtySinceAtが消える保存を実エンジンの全世界と別々に照合。1440幅Enterが観察処理と衝突し見送りを無視した実不具合を、同一pollの前後tokenだけ許容、別タブ・別庭・移動・連打を拒否して原処理を一度だけ実行。旧18ブラウザ検査161件を全件再実施し、旧保護条件は一切削らない。"
+  "reason": "家系図の親子・つがいと名前が先、任意相談は後。320/390幅・16/32px文字で鳥の姿と名前、長い同名、片親の異なる家族、44px実操作、実溢れ時のみ横移動の案内/倍率/キーボード・選んだIDから工房への全作品照合を追加。家系座標・辺・全セーブの不変、独り立ちと継承の合意、別タブ拒否、暮らし入口/再訪、記念カード、墓の家族保護を既存検査で維持。独り立ちの旧文言6件は直前版でも再現し、現在の親子・カップル・日記・持ち物の保持、移動人数、本人の同意と再訪注意を照合する。エンジン/保存/時計/乱数/通貨・画像は不変。"
 }

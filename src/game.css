@@ -2964,3 +2964,113 @@ body[data-world="buncho"] .finch-garden-selector-wrap .finch-garden-selector[dat
   line-height:1.15;align-self:center;
  }
 }
+
+/* Family album: actual relatives and their names come before optional
+   consultations. The graph keeps its original 112×132 coordinate system;
+   its display scale follows the reader's text size. */
+body[data-world="buncho"] .game-app[data-panel="family"] .game-panel-overlay:not([data-scene="true"]){
+ width:min(760px,calc(100% - 16px));
+}
+body[data-world="buncho"] .game-app[data-panel="family"] .game-panel-overlay>.game-panel{
+ padding:8px 10px 20px;
+}
+body[data-world="buncho"] .game-family-tree.game-family-cards-a{
+ margin:0 auto;max-width:700px;padding:10px;border-radius:18px;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-heading h3{
+ font-size:max(20px,1rem);line-height:1.2;margin:0 0 8px;overflow-wrap:anywhere;
+}
+body[data-world="buncho"] .game-family-cards-a .game-profile-actions{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;
+}
+body[data-world="buncho"] .game-family-cards-a .game-profile-actions button{
+ min-height:44px;font-size:1rem;padding:.25em .3em;line-height:1.2;overflow-wrap:anywhere;
+}
+body[data-world="buncho"] .game-family-cards-a .game-profile-actions button:first-child{
+ background:#fffcf5;min-height:44px;font-weight:600;
+}
+body[data-world="buncho"] .game-family-cards-a .game-profile-actions button:last-child{
+ background:#f7dc8d;font-weight:700;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-tools>details[data-game-details="family-text"]{
+ margin:0;border:1px solid #b8b49f;border-radius:12px;padding:0 6px;flex:1;min-width:0;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-tools>details[data-game-details="family-text"]>summary{
+ min-height:44px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:max(16px,.9rem);font-weight:700;line-height:1.2;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-tools>details[data-game-details="family-text"]>ul{
+ list-style:none;padding:0;margin:0 0 8px;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-tools>details[data-game-details="family-text"] li{
+ margin:6px 0;font-size:1rem;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-tools>details[data-game-details="family-text"] li button{
+ width:100%;min-height:44px;display:grid;gap:3px;text-align:start;padding:.4em;
+ border:1px solid #b8b49f;border-radius:12px;box-shadow:none;background:#fffcf5;overflow-wrap:anywhere;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-tools>details[data-game-details="family-text"] li button[aria-pressed="true"]{
+ background:#f7dc8d;border-color:#304f45;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-tools>details[data-game-details="family-text"] li button small,
+body[data-world="buncho"] .game-family-cards-a .game-family-tools>details[data-game-details="family-text"] li button span{
+ font-size:.875rem;line-height:1.3;color:#45594d;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-legend{
+ display:flex;flex-wrap:wrap;margin:8px 0 0;gap:2px 12px;font-size:.875rem;line-height:1.2;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-legend span{
+ display:inline-flex;align-items:center;gap:5px;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-legend [data-family-pan-hint]{
+ font-size:inherit;color:#52624f;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-legend span::before{
+ content:"";width:22px;border-top:2px solid currentColor;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-legend span:nth-child(2)::before{
+ border-top-style:dashed;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-pan{
+ margin-block:2px 8px;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-node{
+ padding:4px;gap:2px;border-radius:14px;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-node strong{
+ font-size:16px;line-height:1.12;max-width:100%;overflow-wrap:anywhere;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-node small{
+ font-size:12px;line-height:1.2;max-width:100%;overflow-wrap:anywhere;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-node .game-mini-bird{
+ width:48px;min-width:0;height:44px;flex:0 0 44px;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-selected{
+ width:20px;height:20px;font-size:14px;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-zoom{
+ margin:4px 0 10px;gap:8px;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-zoom button{
+ min-width:44px;min-height:44px;line-height:1.1;
+}
+
+body[data-world="buncho"] .game-family-cards-a .game-family-tools{
+ display:flex;flex-wrap:wrap;gap:8px;align-items:start;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-tools>details[open]{
+ flex:1 0 100%;order:2;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-tools>details>summary::after{
+ content:"▾";font-size:14px;
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-tools>details[open]>summary::after{
+ content:"▴";
+}
+body[data-world="buncho"] .game-family-cards-a .game-family-tools .game-family-card-action{
+ flex:1.85;min-width:0;
+}
+body[data-world="buncho"] .game-app .game-family-cards-a .game-family-card-action button[data-game-art]{
+ background:#f7dc8d;color:#304f45;font-weight:700;font-size:max(16px,.82rem);
+ width:100%;min-height:46px;line-height:1.2;padding:.24em .14em;margin:0;
+}
