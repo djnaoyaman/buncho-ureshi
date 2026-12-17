@@ -32,11 +32,23 @@ async function menu(page){
  return section;
 }
 async function sceneHits(page,ids){
- const drops=page.locator('.game-droppings [data-gem-collect]'),birds=page.locator('.game-room button[data-bird-id]');
- for(const drop of await drops.all())expect(await hasHit(drop),await drop.getAttribute('data-gem-collect')).toBe(true);
- for(const bird of await birds.all())expect(await hasHit(bird),await bird.getAttribute('data-bird-id')).toBe(true);
- const rendered=await page.locator('[data-gem-collect]').evaluateAll(es=>es.map(e=>e.dataset.gemCollect).sort());
- expect(rendered).toEqual([...ids].sort());
+ // Rotation can replace the scene and move a drop into the menu between two
+ // protocol calls. Measure all IDs and real hits in one live browser task,
+ // after the new frame, instead of indexing an obsolete pre-resize list.
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ const viewport=page.viewportSize();
+ await expect.poll(()=>page.evaluate(()=>{
+  const hit=(e,pickup=false)=>{
+   const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+   const points=pickup?[[0,0],[12,0],[-12,0],[0,12],[0,-12]]:[[0,0]];
+   return r.width>=44&&r.height>=44&&points.every(([dx,dy])=>e.contains(document.elementFromPoint(x+dx,y+dy)));
+  };
+  const drops=[...document.querySelectorAll('.game-droppings [data-gem-collect]')],birds=[...document.querySelectorAll('.game-room button[data-bird-id]')];
+  return {size:[innerWidth,innerHeight],ids:[...document.querySelectorAll('[data-gem-collect]')].map(e=>e.dataset.gemCollect).sort(),
+   birdCount:birds.length,badDrops:drops.filter(e=>!hit(e,true)).map(e=>e.dataset.gemCollect),badBirds:birds.filter(e=>!hit(e)).map(e=>e.dataset.birdId)};
+ }),{message:'Every mounted pickup ID and each visible bird must have its own live hit area in the resized frame'}).toEqual({
+  size:[viewport.width,viewport.height],ids:[...ids].sort(),birdCount:viewport.height<=500?1:ids.length,badDrops:[],badBirds:[]
+ });
 }
 test('crowded home has one button per saved ID; close/open, rotation and menu collection preserve all records',async({page},info)=>{
  const w=await start(page,320,568,12),ids=w.gems.droppings.map(d=>d.id);
