@@ -1,5 +1,5 @@
 {
-  "base": "119ec1d1e9851e94cc748b13083400b8f486fb5b",
+  "base": "12670f4c2fe17e8b346ecffd79442f63e6e3a5c0",
   "tests": [
     "tests/browser/home-tight-family.spec.js",
     "tests/browser/return-family.spec.js",
@@ -14,5 +14,5 @@
     "tests/browser/compact-room-controls.spec.js",
     "tests/browser/first-care-guide.spec.js"
   ],
-  "reason": "直前main 119ec1dのseed842911 tick261、11羽の実相互プレイb1/b12距離比320〜390pxで.613〜.638、既存条件<.35不達。dense/rail/micro/nestの既存枠で相互target・同kind・同tickの遊び/水浴びだけを近接、遠い2枠行を避け、客・巣・他の位置を優先維持。元seed・2組・2枠行の6件を追加、32px・44px/5点・全ID・名札・帰宅手紙・巣・カメラ・しぐさ・清掃・移動・保存完全一致を関連12specで両ブラウザ。元広範game.specも無変更（元近接検査局所合格）。保存/時刻/乱数/通貨/名前/血縁/日記/素材無変更。"
+  "reason": "12670f4の公式Chrome全206合格、WebKit第3laneでresize中に測定元roomがDOMから差し替わるテスト競合（closest null）を特定。2フレーム後に現存room/鳥/吹き出しを同じ同期処理内で取得し、未描画は失敗値・再観測。元seed・全6幅・距離比<.35・吹き出し<60px/画面内・全保存完全一致を維持し、表示幅/高さ正を追加。先行の未公開12specを一切削減せず両ブラウザ全206件再実行。実行コード・ゲーム保存・素材・保護履歴は一切無変更。"
 }

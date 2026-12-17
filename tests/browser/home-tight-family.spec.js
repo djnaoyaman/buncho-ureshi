@@ -377,12 +377,17 @@ test('the original naturally generated social exchange stays nearby after rotati
  for(const width of [320,375,390,430,1440,320]){
   await page.setViewportSize({width,height:1000});
   await expect(page.locator('.game-scene-caption .game-bubble')).toHaveText('いっしょに♪');
-  await expect.poll(()=>page.locator(room).evaluate(async(r,pair)=>{
+  await expect.poll(()=>page.evaluate(async({room,pair})=>{
+   // Resize can replace the room between animation frames in WebKit.
+   // Measure only the live room after both frames, not a retained node.
    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
-   const f=id=>{const b=r.querySelector('[data-bird-id="'+id+'"] .game-sprite').getBoundingClientRect();return [b.left+b.width*.54,b.top+b.height*.975];};
-   const [x,y]=f(pair[0]),[u,v]=f(pair[1]),caption=r.closest('.game-main').querySelector(':scope > .game-scene-caption').getBoundingClientRect();
-   return {near:Math.hypot(x-u,y-v)/r.getBoundingClientRect().width<.35,captionInside:caption.left>=0&&caption.top>=0&&caption.right<=innerWidth&&caption.bottom<=innerHeight,captionHeight:caption.height<60};
-  },pair)).toEqual({near:true,captionInside:true,captionHeight:true});
+   const r=document.querySelector(room),captionNode=r?.closest('.game-main')?.querySelector(':scope > .game-scene-caption');
+   const nodes=pair.map(id=>r?.querySelector('[data-bird-id="'+id+'"] .game-sprite'));
+   if(!r?.isConnected||!captionNode?.isConnected||nodes.some(node=>!node?.isConnected))return {near:false,captionInside:false,captionHeight:false};
+   const f=e=>{const b=e.getBoundingClientRect();return [b.left+b.width*.54,b.top+b.height*.975];};
+   const [x,y]=f(nodes[0]),[u,v]=f(nodes[1]),caption=captionNode.getBoundingClientRect(),width=r.getBoundingClientRect().width;
+   return {near:width>0&&Math.hypot(x-u,y-v)/width<.35,captionInside:caption.width>0&&caption.height>0&&caption.left>=0&&caption.top>=0&&caption.right<=innerWidth&&caption.bottom<=innerHeight,captionHeight:caption.height>0&&caption.height<60};
+  },{room,pair})).toEqual({near:true,captionInside:true,captionHeight:true});
  }
  expect(await record(page)).toEqual(stored);
 });
