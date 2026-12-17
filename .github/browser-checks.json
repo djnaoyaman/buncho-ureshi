@@ -1,12 +1,17 @@
 {
-  "base": "1ebf38b9bd43d84a053845d47e7bdf9a5686f5ed",
+  "base": "7e9e27d38939582d1bb52d2eb1e3881b9dab47d9",
   "tests": [
-    "tests/browser/profile-first-view.spec.js",
+    "tests/browser/drop-access.spec.js",
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/home-cleaning-layout.spec.js",
+    "tests/browser/home-camera.spec.js",
+    "tests/browser/home-autonomy.spec.js",
+    "tests/browser/home-upper-perch-controls.spec.js",
+    "tests/browser/home-compact-layout.spec.js",
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/life-menu-memory-first.spec.js",
     "tests/browser/home-visits.spec.js",
-    "tests/browser/color-play.spec.js",
-    "tests/browser/studio-first-work.spec.js",
-    "tests/browser/family-first-view.spec.js",
-    "tests/browser/family-alignment.spec.js"
+    "tests/browser/home-identity-labels.spec.js"
   ],
-  "reason": "紹介の文鳥の姿・実名、ふれあい、記念カード、明示的な名前保存を先頭へ集約。320/390幅と文字16/32px、1440幅で実タップ/44px、元の二列肖像と全画像復号、同名個体別のdraftと16字保存・再読込・スワイプ/矢印・訪問鳥候補名の取消と別タブの更新拒否・全保存/記念カードを照合。既存home訪問/見送り/改名、全画面の経路/操作/セーブ、家系図からの遷移と工房の作品undoを維持。保存・エンジン・時計・乱数・通貨・画像不変。広範なfields.spec.jsはそのまま保持し、現在のGems報酬と世話画面への古い期待は別途現行仕様と全記録で再照合する。前回Nodeの旧肖像内性格・現在動作の位置期待を、新しい紹介情報欄の実値と順序の厳密照合へ修正。旧13件の個体・命名・保存条件を維持。未実行だった同一86件を両ブラウザで実施。"
+  "reason": "落としものの44pxの実タップ領域を鳥・操作・案内を避ける床の空きへ配置。置けないIDは既存メニューの必要時だけの一覧に同一ボタンを移動。320×568で12羽/12個、全ID・鳥の実ヒット、開閉/回転/短い画面/PC/32px文字、実額の単一報酬・全記録・再読込・IndexedDB待機/同時タブを照合。既存の世話反応・掃除・カメラ移動・自主移動・止まり木・短い画面・初回案内・メニュー・訪問/見送り/個体ラベルを再検査。エンジン・保存・時計・乱数・通貨・画像不変。広範なfields.spec.jsは現行の広い画面操作と旧報酬期待の別検証まで保持し、今回の実額/二重操作は全記録で独立検証。"
 }

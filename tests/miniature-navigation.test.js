@@ -2,6 +2,14 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ const drop=JSON.parse(readFileSync(new URL('../docs/qa/drop-routing-scope.json',import.meta.url),'utf8')).cssAppend;
+ // The exact pickup-only suffix must not restyle the garden or ordinary menu.
+ assert.ok(drop&&source.endsWith(drop));
+ assert.ok(!drop.includes(':has(')&&!drop.includes('garden-story'));
+ const dropSelectors=[...drop.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{/g)].map(m=>m[1].trim());
+ assert.ok(dropSelectors.length>0);
+ for(const selector of dropSelectors)assert.match(selector,/^(?:\.game-droppings \.game-drop-name|body\[data-world="buncho"\] (?:\.game-menu-drops|\.game-drop-menu-list|\.game-bottom-dock\[data-home-dock="true"\]>#game-nav-open\[data-drop-overflow\]))/);
+ source=source.slice(0,-drop.length);
  const profile=JSON.parse(readFileSync(new URL('../docs/qa/profile-readable-scope.json',import.meta.url),'utf8')).cssAppend;
  // The reviewed profile-only suffix does not alter the miniature garden or family tools.
  assert.ok(profile&&source.endsWith(profile));

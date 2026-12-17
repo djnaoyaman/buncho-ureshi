@@ -1,0 +1,15 @@
+{
+  "baseCommit": "7e9e27d38939582d1bb52d2eb1e3881b9dab47d9",
+  "purpose": "Keep all existing pickup IDs accessible without hiding bird, controls or guides. Place 44px hits on free floor; move the same button into a conditional disclosure of the existing menu only when space runs out, or while menu is open. Remove the inaccurate fixed reward label and supersede prior pickup feedback with the actual committed receipt. Test 320x568 crowded 12 birds and 12 drops, open/closed, rotation, 320x240 and desktop, 32px text, muted/reduced motion, exact full saved world per drop, held IndexedDB lock and simultaneous tabs. No engine, storage, economy, clock, RNG, art or lineage change.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "52a4da078d0fc681d8c4da9c656892be5893063e8fd37d9bb613312b575cb3d8",
+      "after": "2e3b492f4c78c4a23fec33fc87608462f0b8a8d0ea0c504fec99e48b1e900bd9"
+    },
+    "src/game.css": {
+      "before": "9d739d6f23000e4cc36d9951e45a7b393fe7609585221f5ceee2a5ec4ef84bb2",
+      "after": "cf94a2ef240a8ef88b2b984e7b56273bb4c2caf6bc4b65aa98149c8dd30b5647"
+    }
+  },
+  "cssAppend": "\n/* Only the existing home pickup buttons move between the floor and its\n   optional menu disclosure. The room art, birds and dock keep their footprint. */\n.game-droppings .game-drop-name{display:none}\nbody[data-world=\"buncho\"] .game-menu-drops[hidden]{display:none!important}\nbody[data-world=\"buncho\"] .game-menu-drops{\n margin:0 0 12px;padding:0 8px 4px;border:1px solid #b8baaa;border-radius:16px;background:#fffaf0;color:#304f45;\n}\nbody[data-world=\"buncho\"] .game-menu-drops>summary{\n min-height:44px;box-sizing:border-box;padding:8px 4px;font-size:max(16px,.9rem);line-height:1.3;font-weight:700;cursor:pointer;overflow-wrap:anywhere;\n}\nbody[data-world=\"buncho\"] .game-drop-menu-list{display:grid;gap:6px;padding-bottom:4px}\nbody[data-world=\"buncho\"] .game-menu-drops .game-dropping{\n position:relative;left:auto!important;top:auto!important;transform:none;width:100%;height:auto;min-height:44px;\n display:flex;gap:10px;justify-content:flex-start;align-items:center;padding:8px 12px;border:1px solid #d8c29e;border-radius:12px;background:#f8efd9;color:#304f45;text-align:left;\n font-size:max(16px,.9rem);line-height:1.3;\n}\nbody[data-world=\"buncho\"] .game-menu-drops .game-dropping-art{flex:none}\nbody[data-world=\"buncho\"] .game-menu-drops .game-dropping-spark{display:none}\nbody[data-world=\"buncho\"] .game-menu-drops .game-drop-name{min-width:0;overflow-wrap:anywhere}\nbody[data-world=\"buncho\"] .game-bottom-dock[data-home-dock=\"true\"]>#game-nav-open[data-drop-overflow]::before{\n content:\"ひろう\";background:none;display:grid;place-content:center;overflow:hidden;color:#486044;font-weight:800;font-size:clamp(13px,.8rem,20px);line-height:1.05;\n}\n"
+}
