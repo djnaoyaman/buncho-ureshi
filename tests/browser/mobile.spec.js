@@ -139,7 +139,7 @@ async function gameTouchFlow(page, context, name) {
   await page.locator('.game-scene-controls-toggle').tap();
   if(!await page.locator('.game-tabs [data-game-panel="settings"]').isVisible())await page.locator('[data-game-open-menu]').tap();
   await page.locator('.game-tabs [data-game-panel="settings"]').tap();
-  await page.locator('[data-game-details="management"] summary').tap();
+  await page.locator('[data-game-details="management"] > summary').tap();
   const pending = page.waitForEvent('download');
   await page.locator('[data-game-action="export"]').tap();
   const world = parseSave((await downloadBytes(await pending)).toString('utf8'));

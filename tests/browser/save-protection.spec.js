@@ -89,7 +89,7 @@ test.describe('file replacement and undo remain explicit at the shortened preser
   expect(restored.events).toEqual(incoming.events);expect(restored.journal).toEqual(incoming.journal);
   expect(restored.tick).toBe(incoming.tick);expect(restored.seed).toBe(incoming.seed);
   expect(restored.decor).toEqual(incoming.decor);expect(restored.economy.gold).toBe(incoming.economy.gold);
-  if(!await management.evaluate(d=>d.open))await management.locator('summary').click();
+  if(!await management.evaluate(d=>d.open))await management.locator(':scope > summary').click();
   expect(await download(page)).toBe(serializeWorld(restored));
 
   page.once('dialog',d=>d.dismiss());
@@ -101,7 +101,7 @@ test.describe('file replacement and undo remain explicit at the shortened preser
   const undone=await record(page);
   expect(undone.worldId).not.toBe(restored.worldId);expect(undone.worldId).not.toBe(before.worldId);
   exact(undone,prepareWorldReplacement(restored,before,NOW,undone.worldId));
-  if(!await management.evaluate(d=>d.open))await management.locator('summary').click();
+  if(!await management.evaluate(d=>d.open))await management.locator(':scope > summary').click();
   expect(await download(page)).toBe(serializeWorld(undone));
  });
 });

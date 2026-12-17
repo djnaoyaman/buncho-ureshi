@@ -69,7 +69,7 @@ for (const size of sizes) test(`portrait tablet workspaces and enlarged text ${s
     const panel = page.locator('.game-panel-overlay'); await withinScreen(panel,size.width);
     expect((await panel.boundingBox()).width).toBeLessThanOrEqual(900);
     await expect(page.locator('#game-motion-switch')).toBeAttached();
-    await page.locator('.game-settings-management summary').tap();
+    await page.locator('.game-settings-management > summary').tap();
     const backup = page.locator('[data-game-action="export"]');
     await backup.focus(); await expect(backup).toBeInViewport();
     await page.locator('[data-game-close-panel]').focus();

@@ -97,14 +97,22 @@ for(const size of sizes){
   if(size[1]>500){await expect(navigation.locator('button').first()).toHaveCSS('font-size','14px');await expect(page.locator('.game-field-bar .game-wallet strong').first()).toHaveCSS('font-size',size[0]<=400?'14px':'17px');}
   for(const b of await page.locator('.game-bottom-dock > button').all())await fit(b);
   await capture(page,info,'home-controls',size);
-  // The approved miniature props replaced the old three solid fills.
-  // Keep exact per-destination artwork, the new painted label stand, and
-  // distinguish the four controls without relying on the old RGB fills.
+  // Keep the approved painted miniature stands on wide/landscape screens.
+  // The later home-bath-contact scope intentionally places these early-home
+  // birds on unobstructed trays and uses the compact portrait rail at <=400px
+  // (see packed-portrait-scope.json). Verify the two exact designed variants,
+  // not a choice of arbitrary styles. The destination art and 44px hit target
+  // checks remain in both variants.
+  const rail=size[0]<=400&&size[1]>=551&&size[1]>size[0];
+  if(rail)await expect(page.locator('.game-room')).toHaveAttribute('data-portrait-packing',size[1]<=740?'rail-short':'rail');
   for(const [selector,file] of [['[data-game-panel=decorate]','house-v1.png'],['#game-open-bird','bird-v1.png'],['[data-game-panel=family]','family-v1.png'],['#game-nav-open','menu-v1.png']]){
    const control=page.locator('.game-bottom-dock '+selector);
-   await expect(control).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-   const art=await control.evaluate(el=>({image:getComputedStyle(el,'::before').backgroundImage,label:getComputedStyle(el,'::after').backgroundImage}));
-   expect(art.image).toContain('/game-art/miniature-nav/'+file);expect(art.label).toContain('rgb(226, 186, 130)');
+   await expect(control).toHaveCSS('background-color',rail?'rgb(255, 250, 240)':'rgba(0, 0, 0, 0)');
+   const art=await control.evaluate(el=>({image:getComputedStyle(el,'::before').backgroundImage,iconDisplay:getComputedStyle(el,'::before').display,label:getComputedStyle(el,'::after').backgroundImage,labelDisplay:getComputedStyle(el,'::after').display}));
+   expect(art.image).toContain('/game-art/miniature-nav/'+file);expect(art.iconDisplay).toBe('block');
+   expect(art.label).toContain('rgb(226, 186, 130)');
+   if(rail){await expect(control).toHaveCSS('border-top-color','rgb(212, 194, 158)');await expect(control).toHaveCSS('border-top-left-radius','9px');expect(art.labelDisplay).toBe('none');}
+   else expect(art.labelDisplay).not.toBe('none');
   }
   await openMenu(page);await capture(page,info,'menu',size);
   const menuOrder=['family','diary','health','profile','relations','roster','notebook','memorial','settings','help'];

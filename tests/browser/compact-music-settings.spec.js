@@ -48,7 +48,7 @@ for(const viewport of [{width:320,height:568},{width:390,height:600},{width:844,
  // Polling replaces this node. Query and read within one page.evaluate task;
  // locator.evaluate can retain a detached handle and incorrectly return 0.
  const scrollTop=()=>page.evaluate(selector=>document.querySelector(selector).scrollTop,panelSelector);
- await page.locator('[data-game-details=management] summary').click();
+ await page.locator('[data-game-details=management] > summary').click();
  await expect(page.locator('[data-game-details=management]')).toHaveAttribute('open','');
  const before=await page.evaluate(selector=>{const el=document.querySelector(selector);el.scrollTop=el.scrollHeight;return el.scrollTop;},panelSelector);expect(before).toBeGreaterThan(100);
  await page.waitForTimeout(18000);
