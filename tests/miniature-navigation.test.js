@@ -1,3 +1,19 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
-test('miniature garden decorations do not restyle opened tools or event entrances',()=>{const css=readFileSync(new URL('../src/game.css',import.meta.url),'utf8').split('/* 10 小さな舞台:')[1];assert.ok(css);assert.ok(css.includes('details:not([open]) > summary'));assert.ok(!css.includes('garden-story'));assert.ok(!css.includes(':has('));assert.ok(css.includes('focus-visible'));assert.ok(css.includes('max-height:500px'));});
+test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
+ const source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ const home=JSON.parse(readFileSync(new URL('../docs/qa/home-upper-perch-controls-scope.json',import.meta.url),'utf8')).cssAppend;
+ // The separate, reviewed home-perch block is not miniature garden decoration.
+ // Require its entire exact suffix and keep the previous no-:has guard on every other rule.
+ assert.ok(home&&source.endsWith(home));
+ assert.ok(home.includes('Keep the upper perch visible'));
+ const selectors=[...home.matchAll(/([^{}]+)\{/g)].map(m=>m[1].trim()).filter(s=>s.includes(':has('));
+ assert.equal(selectors.length,11);
+ for(const selector of selectors){
+  assert.equal((selector.match(/:has\(/g)||[]).length,1);
+  assert.match(selector,/:has\((?:\.game-app\[data-panel="garden"\] )?\.game-room\[data-field="home"\]\)/);
+  assert.ok(selector.includes('body[data-world="buncho"]'));assert.ok(selector.includes('.game-app[data-panel="garden"]'));assert.ok(!selector.includes('garden-story'));
+ }
+ const css=source.slice(0,-home.length).split('/* 10 小さな舞台:')[1];
+ assert.ok(css);assert.ok(css.includes('details:not([open]) > summary'));assert.ok(!css.includes('garden-story'));assert.ok(!css.includes(':has('));assert.ok(css.includes('focus-visible'));assert.ok(css.includes('max-height:500px'));
+});
