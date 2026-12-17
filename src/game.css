@@ -3669,3 +3669,18 @@ body[data-world="buncho"][data-scene-controls="closed"] .game-app .game-main > .
   background:transparent; box-shadow:none; overflow:visible; max-height:none;
 }
 body[data-world="buncho"][data-scene-controls="closed"] .game-app .game-main > [data-guide-no-space] { visibility:hidden; }
+
+/* Use the small gap between sparse rail birds for four-character names.
+   On short two-row rooms the name's vertical padding, not its type size,
+   yields at larger text settings so the next bird stays clear. */
+.game-app .game-room[data-field="home"][data-home-crowded="false"][data-portrait-packing="rail-short"] .game-room-bird>.game-home-role[data-home-name][data-home-role="family"]{
+ max-width:min(104px,calc(100% + 8px));
+}
+@media (max-width:600px) and (min-height:501px) and (max-height:568px) and (orientation:portrait){
+ .game-app .game-room[data-field="home"][data-home-crowded="false"][data-portrait-packing="normal"] .game-room-bird>.game-home-role[data-home-name][data-home-role="family"]{
+  line-height:max(14.4px,1.05em);padding-block:clamp(0px,calc(4px - .125rem),2px);
+ }
+ .game-app .game-room[data-field="home"][data-home-crowded="false"][data-portrait-packing="normal"] .game-room-bird>.game-home-role[data-home-role="self"]{
+  padding-block:clamp(0px,calc(2px - .0625rem),1px);
+ }
+}

@@ -2,6 +2,14 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // Certify the exact limited badge spacing CSS; no other artwork or layout selectors.
+ const badge=JSON.parse(readFileSync(new URL('../docs/qa/room-name-clearance-scope.json',import.meta.url),'utf8'));
+ const badgeEdge=badge.changedSource['src/game.css'],badgeSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(badgeSha(source),badgeEdge.after);
+ assert.ok(source.endsWith(badge.cssAppend));
+ assert.equal(badge.cssAppend.replace(/\/\*[\s\S]*?\*\//g,'').trim(),".game-app .game-room[data-field=\"home\"][data-home-crowded=\"false\"][data-portrait-packing=\"rail-short\"] .game-room-bird>.game-home-role[data-home-name][data-home-role=\"family\"]{\n max-width:min(104px,calc(100% + 8px));\n}\n@media (max-width:600px) and (min-height:501px) and (max-height:568px) and (orientation:portrait){\n .game-app .game-room[data-field=\"home\"][data-home-crowded=\"false\"][data-portrait-packing=\"normal\"] .game-room-bird>.game-home-role[data-home-name][data-home-role=\"family\"]{\n  line-height:max(14.4px,1.05em);padding-block:clamp(0px,calc(4px - .125rem),2px);\n }\n .game-app .game-room[data-field=\"home\"][data-home-crowded=\"false\"][data-portrait-packing=\"normal\"] .game-room-bird>.game-home-role[data-home-role=\"self\"]{\n  padding-block:clamp(0px,calc(2px - .0625rem),1px);\n }\n}");
+ source=source.slice(0,-badge.cssAppend.length);
+ assert.equal(badgeSha(source),badgeEdge.before);
  // The quiet-scene guide uses only the two existing compact/no-space states.
  // Certify that narrow CSS scope and reverse the exact source edge.
  const clearance=JSON.parse(readFileSync(new URL('../docs/qa/first-care-clearance-scope.json',import.meta.url),'utf8'));

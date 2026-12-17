@@ -23,6 +23,21 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const roomNameClearance=JSON.parse(read('docs/qa/room-name-clearance-scope.json'));
+assert.equal(roomNameClearance.baseCommit,'a0825d25618cf3584c11516e36c9c428a746b282');
+assert.deepEqual(Object.keys(roomNameClearance.changedSource),['src/game.css']);
+const roomNameFile='src/game.css',roomNameEdge=roomNameClearance.changedSource[roomNameFile];
+const roomNameSource=read(roomNameFile).toString('utf8');
+assert.equal(sha(roomNameSource),roomNameEdge.after);
+assert.ok(roomNameClearance.cssAppend&&roomNameSource.endsWith(roomNameClearance.cssAppend));
+const beforeRoomName=roomNameSource.slice(0,-roomNameClearance.cssAppend.length);
+assert.equal(sha(beforeRoomName),roomNameEdge.before);
+function afterRoomNameClearance(file,prior){
+ if(file!==roomNameFile)return prior;
+ assert.equal(prior,roomNameEdge.before);
+ assert.equal(sha(read(file)),roomNameEdge.after);
+ return roomNameEdge.after;
+}
 const guideClearance=JSON.parse(read('docs/qa/first-care-clearance-scope.json'));
 assert.equal(guideClearance.baseCommit,'6d6a91926ed3af06418216681acde9abdcc463d4');
 assert.deepEqual(Object.keys(guideClearance.changedSource),['src/game.js', 'src/game.css', 'src/home-autonomy.js']);
@@ -31,7 +46,7 @@ const beforeGuideClearance=new Map();
 for(const [file,edge] of Object.entries(guideClearance.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=read(file).toString('utf8');
+ let source=file===roomNameFile?beforeRoomName:read(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  for(const edit of [...guideClearance.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
@@ -43,10 +58,11 @@ for(const [file,edge] of Object.entries(guideClearance.changedSource)){
 }
 function afterGuideClearance(file,prior){
  const edge=guideClearance.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterRoomNameClearance(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ const final=afterRoomNameClearance(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const nestWatch=JSON.parse(read('docs/qa/nestling-watch-scope.json'));
 assert.equal(nestWatch.baseCommit,'4aff4aaa1e9c34e91bd59cbc7ba227e620f628ce');
@@ -915,7 +931,11 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
- // Undo the verified guide-clearance edge, then the watch-card edge.
+ // Undo the verified badge spacing edge before the existing guide and watch edges.
+ assert.equal(sha(source),roomNameEdge.after);
+ assert.ok(source.endsWith(roomNameClearance.cssAppend));
+ source=source.slice(0,-roomNameClearance.cssAppend.length);
+ assert.equal(sha(source),roomNameEdge.before);
  assert.equal(sha(source),guideClearance.changedSource[file].after);
  source=beforeGuideClearance.get(file);
  assert.equal(sha(source),guideClearance.changedSource[file].before);
