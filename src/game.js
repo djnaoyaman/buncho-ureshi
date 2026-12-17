@@ -432,7 +432,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       updatePoses(true);homeResponseTimer=setTimeout(finish,2200);
     },1200);
   }
-  let pollFlight=null, pendingCareIntent=null;
+  let pollFlight=null, pendingCareIntent=null, homeGoodbyePending=false;
   const careSoundEnabled = () => soundChoice ?? explicitSound ?? true;
   function cancelCareEffects() {
     clearCareRub();pendingCareIntent=null;careGeneration++;clearCareFeedback();
@@ -1497,16 +1497,29 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const button=ev.target.closest('button');if(!button||!root.contains(button))return;
     if(button.hasAttribute('data-game-raptor-home')){await returnRaptorHome();return;}
     if(button.hasAttribute('data-home-goodbye')){
-      if(button.disabled||busy||world.field.place!=='home')return;
-      const birdId=button.dataset.homeGoodbye,token={worldId:button.dataset.goodbyeWorld,revision:Number(button.dataset.goodbyeRevision)},view=fieldViewRequest,inSheet=sheetOpen,sourcePanel=panel;
-      button.disabled=true;cancelCareEffects();let result;
+      if(button.disabled||homeGoodbyePending||(busy&&!pollFlight)||world.field.place!=='home')return;
+      const birdId=button.dataset.homeGoodbye,rendered={worldId:button.dataset.goodbyeWorld,revision:Number(button.dataset.goodbyeRevision)},view=fieldViewRequest,inSheet=sheetOpen,sourcePanel=panel,flight=pollFlight;
+      homeGoodbyePending=true;button.disabled=true;cancelCareEffects();
       const current=()=>alive&&view===fieldViewRequest&&selected===birdId&&sheetOpen===inSheet&&panel===sourcePanel;
-      const committed=await mutate(w=>{result=dismissHomeFriend(w,birdId,token);},'',current,{bump:false,advanceCurrent:false,renderAfter:false});
-      if(alive&&current()){
-        if(committed&&result?.changed){sheetOpen=false;sheetReturn=null;panel='garden';selected=getProtagonistId(world);fieldViewRequest++;}
-        if(committed&&result)setMessage(result.message);render();
-        if(committed&&result?.changed)(root.querySelector(`[data-game-scene-select][data-bird-id="${selected}"]`)||root.querySelector('#game-open-bird'))?.focus({preventScroll:true});
-      }
+      try{
+        let token=rendered,result;
+        // A tap or Enter during our own observation must not disappear.
+        // Accept only that exact poll's revision, never a peer's newer save.
+        if(flight){
+          await flight.promise;if(!current())return;
+          const before=flight.before,after=flight.after;
+          if(busy||!before||!after||before.worldId!==rendered.worldId||before.revision!==rendered.revision||after.worldId!==rendered.worldId||world.worldId!==after.worldId||world.revision!==after.revision){
+            setMessage('おうちが変わったよ。もう一度選んでね。');render();return;
+          }
+          token={worldId:after.worldId,revision:after.revision};
+        }
+        const committed=await mutate(w=>{result=dismissHomeFriend(w,birdId,token);},'',current,{bump:false,advanceCurrent:false,renderAfter:false});
+        if(alive&&current()){
+          if(committed&&result?.changed){sheetOpen=false;sheetReturn=null;panel='garden';selected=getProtagonistId(world);fieldViewRequest++;}
+          if(committed&&result)setMessage(result.message);render();
+          if(committed&&result?.changed)(root.querySelector(`[data-game-scene-select][data-bird-id="${selected}"]`)||root.querySelector('#game-open-bird'))?.focus({preventScroll:true});
+        }
+      }finally{homeGoodbyePending=false;}
       return;
     }
     if(button.hasAttribute('data-home-close')){

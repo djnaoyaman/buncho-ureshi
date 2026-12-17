@@ -8,7 +8,9 @@ import { mountGame } from '../src/game.js';
 import { mountGameMusic } from '../src/game-music-ui.js';
 import { openGameStore, DB_NAME } from '../src/game-store.js';
 import { arriveGardenRaptor, raptorToken } from '../src/garden-raptors.js';
-import { SAVE_VERSION, createWorld, renameBird, serializeWorld, bumpRevision, adoptBird, advanceTicks } from '../src/engine.js';
+import { SAVE_VERSION, createWorld, renameBird, serializeWorld, bumpRevision, adoptBird, advanceTicks, dismissHomeFriend, economyToken } from '../src/engine.js';
+import {advanceObservedWorld} from '../src/away-session.js';
+import {syncCollectionEndings} from '../src/collection-endings.js';
 
 // Real engine/store code in a DOM emulator, not browser or visual acceptance.
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -609,6 +611,34 @@ test('individual goodbye cancels on newer navigation and refuses a stale re-invi
  const f=await fixture(t),store=await f.otherTab();await store.transact(w=>{w.paused=false;advanceTicks(w,1);w.paused=true;return w;});await f.mount();const before=await store.transact(w=>w),guest=before.birds.find(b=>b.home==='visitor');
  f.root.querySelector(`[data-game-scene-select][data-bird-id="${guest.id}"]`).click();f.root.querySelector('[data-home-goodbye]').click();f.closeBird();await sleep(25);assert.deepEqual(await store.transact(w=>w),before);
  f.root.querySelector(`[data-game-scene-select][data-bird-id="${guest.id}"]`).click();await store.transact(w=>{bumpRevision(w);return w;});const updated=await store.transact(w=>w);f.root.querySelector('[data-home-goodbye]').click();await sleep(25);assert.deepEqual(await store.transact(w=>w),updated);assert.ok(f.root.querySelector('.game-bird-sheet[open]'));
+});
+
+test('one goodbye during our own health poll commits the exact selected guest after that observation',async t=>{
+ const f=await fixture(t);let now=f.initial.lastUpdated;t.mock.method(Date,'now',()=>now);
+ const store=await f.otherTab();await store.transact(w=>{w.paused=false;advanceTicks(w,1);w.paused=true;return w;});await f.mount();
+ const before=await store.transact(w=>w),guest=before.birds.find(b=>b.home==='visitor');assert.ok(guest);
+ f.root.querySelector(`[data-game-scene-select][data-bird-id="${guest.id}"]`).click();
+ const button=f.root.querySelector('[data-home-goodbye]'),poll=[...f.timers.values()][0];
+ now+=60000;const expected=structuredClone(before);advanceObservedWorld(expected,now);syncCollectionEndings(expected);
+ assert.notEqual(expected.revision,before.revision,'the observation really changes the care revision');
+ assert.ok(dismissHomeFriend(expected,guest.id,economyToken(expected),now).changed);syncCollectionEndings(expected);
+ const observation=poll();button.click();button.click();await observation;
+ for(let i=0;i<100&&f.root.querySelector('.game-bird-sheet[open]');i++)await sleep(3);
+ assert.equal(f.root.querySelector('.game-bird-sheet[open]'),null);assert.deepEqual(await store.transact(w=>w),expected);
+ assert.equal(f.window.document.activeElement.dataset.birdId,'b1');
+});
+test('a goodbye waiting for a poll never adopts a peer revision or survives closing the sheet',async t=>{
+ const f=await fixture(t);let now=f.initial.lastUpdated;t.mock.method(Date,'now',()=>now);
+ const store=await f.otherTab();await store.transact(w=>{w.paused=false;advanceTicks(w,1);w.paused=true;return w;});await f.mount();
+ const guest=(await store.transact(w=>w)).birds.find(b=>b.home==='visitor'),poll=[...f.timers.values()][0];
+ f.root.querySelector(`[data-game-scene-select][data-bird-id="${guest.id}"]`).click();
+ const peer=await store.transact(w=>{renameBird(w,guest.id,'新しい名前');bumpRevision(w);return w;});
+ const first=poll();f.root.querySelector('[data-home-goodbye]').click();await first;await sleep(20);
+ const expected=structuredClone(peer);advanceObservedWorld(expected,now);syncCollectionEndings(expected);
+ assert.deepEqual(await store.transact(w=>w),expected);assert.ok(f.root.querySelector('.game-bird-sheet[open]'));
+ now+=60000;const observed=structuredClone(expected);advanceObservedWorld(observed,now);syncCollectionEndings(observed);
+ const second=poll();f.root.querySelector('[data-home-goodbye]').click();f.closeBird();await second;await sleep(20);
+ assert.deepEqual(await store.transact(w=>w),observed);assert.equal(f.root.querySelector('.game-bird-sheet[open]'),null);
 });
 
 test('settings A keeps native switches, visible state and all existing management tools',async t=>{

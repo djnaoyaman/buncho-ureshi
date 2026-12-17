@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {createWorld,createBird,validateWorld,cleanGarden} from '../../src/engine.js';
+import {advanceObservedWorld} from '../../src/away-session.js';
 const NOW=Date.UTC(2026,11,17),room='.game-main .game-room[data-field=home]';
 test.use({hasTouch:true});
 async function record(page,world){
@@ -51,7 +52,11 @@ for(const [width,height,root,count] of [[320,568,16,2],[320,568,16,6],[320,568,1
  await toggle.tap();await expect(toggle).toHaveAttribute('aria-expanded','false');expect(await birdBoxes(page)).toEqual(rest);
 });
 test('dirty home stays tappable, cleaning retains exact committed receipt and rotation keeps family',async({page})=>{
+ // Compare each real commit separately: the periodic observation legitimately clears
+ // dirty exposure after cleaning, even while story time is paused.
+ await page.clock.install({time:NOW});
  const w=await setup(page,320,568,6,16,15),toggle=page.locator('.game-scene-controls-toggle');
+ await page.clock.pauseAt(NOW+60000);
  const before=await record(page);
  await toggle.tap();
  const note=page.locator('.game-clean-guidance');
@@ -67,4 +72,8 @@ test('dirty home stays tappable, cleaning retains exact committed receipt and ro
  await page.setViewportSize({width:667,height:375});await expect(page.locator(room+' button[data-game-scene-select]')).toHaveCount(1);
  await page.setViewportSize({width:320,height:568});await expect(page.locator(room+' button[data-game-scene-select]')).toHaveCount(6);
  expect((await birdBoxes(page)).every(b=>b.hit)).toBe(true);expect(await record(page)).toEqual(expected);
+ const observed=structuredClone(expected);advanceObservedWorld(observed,NOW);
+ expect(observed.revision).toBe(expected.revision+1);expect(observed.lifecycle.birds.every(b=>b.dirtySinceAt===null)).toBe(true);
+ await page.clock.runFor(3000);await expect.poll(()=>record(page)).toEqual(observed);
+ expect((await birdBoxes(page)).every(b=>b.hit)).toBe(true);
 });

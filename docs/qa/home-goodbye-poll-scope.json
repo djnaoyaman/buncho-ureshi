@@ -1,0 +1,10 @@
+{
+  "baseCommit": "b1bcf1129d3302250d18f4f183258edba054a049",
+  "purpose": "A selected visiting friend must not ignore a real click or Enter during the game’s own periodic observation. Allow only that exact observed revision, refuse peer/replaced worlds or stale view, serialize duplicate requests, keep original dismissHomeFriend engine token, all identity/history/clock/RNG. The dirty-clean rotation test separately proves the exact immediate commit and exact next lifecycle observation.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "5e6dda9b8498cfb1854bd960fb301d5d873f52b1468ce39c660c5850cc8111d3",
+      "after": "5944ce5c20694879237e3eed6a85ff41003b660a1cd07cb50578b3fed281b7c2"
+    }
+  }
+}
