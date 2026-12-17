@@ -3661,3 +3661,11 @@ body[data-world="buncho"] .game-app .game-bird-sheet .game-nest-watch-actions [d
   .game-bird-sheet .game-nest-watch-art{height:92px;}
   .game-bird-sheet .game-nest-watch-art>.game-sprite:not(.game-care-illustration){width:min(100%,78px);}
 }
+
+/* Closed rooms use the same compact guide whenever the full card would
+   overlap a bird. Keep the native action and large text. */
+body[data-world="buncho"][data-scene-controls="closed"] .game-app .game-main > .game-first-care[data-guide-compact] {
+  inline-size:max-content; max-width:calc(100% - 16px); border:0; padding:0;
+  background:transparent; box-shadow:none; overflow:visible; max-height:none;
+}
+body[data-world="buncho"][data-scene-controls="closed"] .game-app .game-main > [data-guide-no-space] { visibility:hidden; }

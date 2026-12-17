@@ -251,7 +251,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(!start||!currentHomeReset(start.button)||start.scene!==cameraScene()||ev.touches.length||ev.changedTouches.length!==1||!ev.cancelable)return;
     const t=ev.changedTouches[0],hit=root.ownerDocument.elementFromPoint(t.clientX,t.clientY);
     if(t.identifier!==start.id||resetTouchDistance(t,start)>10||!start.button.contains(hit))return;
-    ev.preventDefault();noteInteraction();liveHomeCamera(null);placeGemDrops();
+    ev.preventDefault();noteInteraction();liveHomeCamera(null);placeFirstCareGuide(root.querySelector('.game-main'));placeGemDrops();
   }
   const resetTouchBindings=[['touchstart',startResetTouch,{passive:true}],['touchmove',moveResetTouch,{passive:true}],
     ['touchend',endResetTouch,{passive:false}],['touchcancel',cancelResetTouch,{passive:true}]];
@@ -332,7 +332,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     clearTimeout(releaseTimer);
     // Native click/form submission follows pointerup; never replace its target
     // in the pointerup handler itself. Cancellation uses the same safe flush.
-    releaseTimer=setTimeout(()=>{if(alive&&refreshPending&&!busy&&!interactionActive())render();else if(alive){if(cameraMoved)placeGemDrops();syncFriendshipMovieOffer();}},0);
+    releaseTimer=setTimeout(()=>{if(alive&&refreshPending&&!busy&&!interactionActive())render();else if(alive){if(cameraMoved){placeFirstCareGuide(root.querySelector('.game-main'));placeGemDrops();}syncFriendshipMovieOffer();}},0);
   };
   let encounterRoot=null,encounterController=null,encounterMode=null;
   let relationshipPage=0,relationshipFocusKey='';
@@ -1130,34 +1130,66 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
     return projected;
   }
-  // An optional guide must not sit on top of navigation or another bird.
-  // Keep its usual place when the hand menu is closed; reposition only during
-  // the open controls. A small guide button is the fallback in short viewports.
+  // Check the quiet room as well as the open controls. A large optional
+  // card must not steal a bird's real tap area just because the hand is closed.
+  let guideReading=false;
   function placeFirstCareGuide(main){
     const guide=main?.querySelector(':scope > :is(.game-first-care,.game-first-care-resume)');
+    const open=document.body.dataset.sceneControls==='open';
+    if(!guide||open)guideReading=false;
     if(!guide)return;
-    const focused=guide.contains(document.activeElement),oldCompact=guide.hasAttribute('data-guide-compact');
+    homeAutonomy.resetActive();
+    const active=guide.contains(document.activeElement)?document.activeElement:null,oldCompact=guide.hasAttribute('data-guide-compact');
     for(const key of ['top','bottom','left','right'])guide.style[key]='';
     guide.removeAttribute('data-guide-compact');guide.removeAttribute('data-guide-no-space');
-    if(document.body.dataset.sceneControls!=='open'){
-      if(focused&&oldCompact)guide.querySelector('button:not(.game-first-care-focus)')?.focus({preventScroll:true});
-      return;
+    const compactButton=guide.querySelector('.game-first-care-focus');
+    if(compactButton){
+      compactButton.setAttribute('aria-label','おせわの あんない');
+      if(compactButton.textContent!=='おせわの あんない')compactButton.textContent='おせわの あんない';
     }
     const frame=main.getBoundingClientRect(),style=getComputedStyle(guide);
     const inset=side=>Math.max(0,parseFloat(style.getPropertyValue('--guide-safe-'+side))||0);
     const safeFrame={left:frame.left+inset('left'),right:frame.right-inset('right'),top:frame.top+inset('top'),bottom:frame.bottom-inset('bottom')};
-    const nodes=[...root.querySelectorAll('.game-room-bird,.game-home-role,.finch-cage-guest>span,.game-scene-toolbar,.game-garden-care,.game-bottom-dock,.game-field-nav,.game-field-bar,.game-main>.game-heading,.game-auto-gift,.game-adoption-invitation,.game-pair-invitation,.game-reunion-button'),document.querySelector('.game-scene-controls-toggle'),document.querySelector('.game-world-title')].filter(Boolean);
+    const toggle=document.querySelector('.game-scene-controls-toggle');
+    const restoreFocus=()=>{
+      if(!active)return;
+      const target=guide.hasAttribute('data-guide-no-space')?toggle:
+        guide.hasAttribute('data-guide-compact')?compactButton:
+        oldCompact?guide.querySelector('button:not(.game-first-care-focus)'):active;
+      target?.focus({preventScroll:true});
+    };
+    const nodes=[...root.querySelectorAll('.game-room-bird,.game-home-role,.finch-cage-guest>span,.game-scene-toolbar,.game-garden-care,.game-bottom-dock,.game-field-nav,.game-field-bar,.game-main>.game-heading,.game-auto-gift,.game-adoption-invitation,.game-pair-invitation,.game-reunion-button,.game-home-camera-reset,.life-game-notice,.game-save-strip,.game-message'),toggle,document.querySelector('.game-world-title'),document.querySelector('.game-world-exit')].filter(Boolean);
     const obstacles=nodes.filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden').map(el=>el.getBoundingClientRect());
-    let position=firstCarePlacement(safeFrame,guide.getBoundingClientRect(),obstacles);
+    if(root.ownerDocument.defaultView.performance.now()<homeNoticeSweepUntil)obstacles.push(...homeNoticeSweeps);
+    const preferred=guide.getBoundingClientRect();
+    // Preserve the familiar closed position if it is still clear. Explicit
+    // reading may use the existing full card when no safe passive spot fits.
+    const clear=!obstacles.some(b=>b.left<preferred.right&&b.right>preferred.left&&b.top<preferred.bottom&&b.bottom>preferred.top);
+    if(!open&&clear&&preferred.left>=safeFrame.left&&preferred.right<=safeFrame.right&&preferred.top>=safeFrame.top&&preferred.bottom<=safeFrame.bottom){
+      restoreFocus();
+      return;
+    }
+    let position=firstCarePlacement(safeFrame,preferred,obstacles);
+    if(!position&&guideReading&&guide.classList.contains('game-first-care')){
+      restoreFocus();
+      return;
+    }
     if(!position&&guide.classList.contains('game-first-care')){
       guide.setAttribute('data-guide-compact','');
       position=firstCarePlacement(safeFrame,guide.getBoundingClientRect(),obstacles);
+      // Keep the full accessible label, but use a short visible label when
+      // a large type size cannot fit the long compact button either.
+      if(!position&&compactButton){
+        compactButton.textContent='おせわ';
+        position=firstCarePlacement(safeFrame,guide.getBoundingClientRect(),obstacles);
+      }
     }
-    if(!position){guide.setAttribute('data-guide-no-space','');if(focused)document.querySelector('.game-scene-controls-toggle')?.focus({preventScroll:true});return;}
+    if(!position){guide.setAttribute('data-guide-no-space','');restoreFocus();return;}
     guide.style.left=`${position.left-frame.left}px`;guide.style.top=`${position.top-frame.top}px`;guide.style.right=guide.style.bottom='auto';
-    if(focused&&guide.hasAttribute('data-guide-compact')&&!oldCompact)guide.querySelector('.game-first-care-focus')?.focus({preventScroll:true});
+    restoreFocus();
   }
   function focusFirstCareGuide(){
+    guideReading=true;
     document.dispatchEvent(new document.defaultView.CustomEvent('buncho-hide-play-choices'));
     placeSceneCaption();
     root.querySelector('.game-main > .game-first-care button:not(.game-first-care-focus)')?.focus({preventScroll:true});
@@ -1630,7 +1662,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function settings() {return `<section class="game-settings game-switchbook"><h3 id="game-settings-title" tabindex="-1">暮らしの設定</h3><p class="game-settings-intro">いまの設定が、ひと目で。</p><div data-settings-music></div>${soundControl()}<label class="game-check game-motion-switch game-switch-card"><span class="game-switch-copy"><strong>文鳥の小さな動き</strong><span id="game-motion-state">${world.settings.motion?'動きを表示する':'動きを表示しない'}</span></span><input id="game-motion-switch" type="checkbox" role="switch" aria-label="文鳥の小さな動きを表示" aria-describedby="game-motion-state" data-game-motion ${world.settings.motion?'checked':''}><span class="game-switch-track" aria-hidden="true"></span></label><fieldset class="game-adoption-settings"><legend>友達のお迎え</legend><button id="game-adoption-ask" data-adoption-mode="ask" aria-pressed="${world.settings.adoptionMode==='ask'}"><span class="game-choice-check" aria-hidden="true">${world.settings.adoptionMode==='ask'?'✓':''}</span>そのつど選ぶ</button><button id="game-adoption-auto" data-adoption-mode="auto" aria-pressed="${world.settings.adoptionMode==='auto'}"><span class="game-choice-check" aria-hidden="true">${world.settings.adoptionMode==='auto'?'✓':''}</span>文鳥たちに任せる</button><small>どちらをえらんでも、友だちは遊びに来ます。ひとり立ちした仲間や「また遊ぼう」をえらんだ友だちは、勝手に家族にはなりません。</small></fieldset><details class="game-wallet-details" data-game-details="wallet"><summary>もちものの数</summary><p>Gems：${world.decor.points.toLocaleString('ja-JP')}<br>Gold：${world.economy.gold.toLocaleString('ja-JP')}</p></details><details class="game-settings-management" data-game-details="management"><summary>保存とリセット</summary>${renderPreservationBox(store.mode==='memory')}<button type="button" data-game-action="restore-before-import">ファイルを読み込む前の庭に戻す</button><button type="button" data-game-action="export-tour-migration">庭めぐり作品の追加前の保存を書き出す</button><button type="button" data-game-action="export-ending-migration">エンディング記録更新前の保存を書き出す</button><button type="button" data-game-action="export-care-migration">お世話ルール更新前の保存を書き出す</button><button type="button" data-game-action="export-away-migration">留守の記録更新前の保存を書き出す</button><button type="button" data-game-action="export-growth-migration">成長更新前の保存を書き出す</button><button type="button" data-game-action="export-household-migration">Gold更新前の保存を書き出す</button><button type="button" data-game-action="export-migration">時刻更新前の保存を書き出す</button></details><p class="game-care-disclosure">この声はゲームのために作った音です。本物のおもちの声ではありません。音をOFFにすると、鳴っている音もすぐに止まります。</p><p class="game-settings-time" data-game-time-state>${world.paused?'時間は、一時停止中':'時間は、のんびり進行中'}</p><button data-game-action="pause">${world.paused?'時間を動かす':'時間を一時停止'}</button><details data-game-details="save-help"><summary>保存と時間のしくみ</summary><section class="kids-guide"><h4>ゲームの時計</h4><p>本当の1分で、ゲームの中では1時間が進みます。本当の24分で、ゲームの1日です。</p><h4>卵から大人になるまで</h4><p>下の時間は、本当の時間です。ゲームの時間を止めている間は数えません。</p><ol class="kids-steps"><li>卵をうんでから約5時間36分で、ひなが生まれる</li><li>生まれてから約11時間12分で、巣から出る</li><li>生まれてから約3.5日で大人になり、子どもを作れるようになる</li></ol><p>ごはんによって、大人になるまでの時間が少し短くなります。くわしくは「ごはん」で見られます。</p><p>前のルールで育っていた子は、そのままの時間で育ちます。卵は12分、ひなは24分、巣を出た若い鳥は48分です。本物の鳥の育ち方や、子どもの育て方とはちがいます。</p></section><section class="kids-guide"><h4>画面を閉じている間</h4><p>年れいと成長は進みます。次に開いたときに、進んだ分がわかります。新しいお客さんは来ません。</p><p>30分以上お休みすると、家族や知っている友だちの様子が日記にとどくことがあります。日本時間で1日1件、最近の7日分までです。</p><p>この日記だけでGems・Goldや仲のよさがふえることはありません。新しく家族やカップルが決まることもありません。ゲームの時間を止めていた間や、このしくみができる前のお休みは、日記に残りません。</p><h4>時間を止めたとき</h4><p>物語の時間は止まります。でも、おなかと元気は、本当の時間でゆっくりへります。</p><h4>久しぶりに遊ぶとき</h4><p>留守にしたことだけで、鳥が亡くなることはありません。もどったときにごはんや病院が必要でも、その時から少なくとも24時間はお世話できます。</p><p><ruby>寿命<rt aria-hidden="true">じゅみょう</rt></ruby>（生きられる長さ）や事故には、別のルールがあります。</p></section><details><summary>保存のくわしいしくみ（大人の方へ）</summary><p>いくつものタブで開いても、保存は順番に行います。同じ時間が2回進まないようにしています。保存の形式は版${SAVE_VERSION}です。</p><p>使えることを確認した古い保存は、名前・家族・日記・Gem・おかざりを残して引きつぎます。新しいお世話の時刻や名前の情報も加えます。古い画面を開いたままなら、読み直してください。まだ使えない新しい版の保存は、書きかえずに止めます。</p></details><p>羽の色はゲームのためにえらんでいます。親の色が子に伝わる、本物の鳥のしくみを再現したものではありません。</p></details>${new URLSearchParams(location.search).get('qa')==='1'?'<details data-game-details="qa"><summary>検証用（通常の遊びには不要）</summary><button data-game-action="qa-step">1000時間を検証する</button><p>世代・家系・上限の確認用です。先に保存を書き出してください。</p></details>':''}</section>`;}
   function help() {if(carePracticeStep!==null)return renderCarePractice(carePracticeStep);return renderGameHelp({carePractice:true,holidayCoverageKnown:!careWindow(world.careSchedule.seenAt).coverageMessage})+(world.field.place==='home'?'<div class="game-first-care-entry"><button type="button" data-first-care="replay">さいしょの おせわを みる</button></div>':'');}
   function render() {
-    if(guideWorldId!==world.worldId){guideWorldId=world.worldId;firstGuide=createFirstCareGuide({storage:guideStorage,worldId:guideWorldId});}
+    if(guideWorldId!==world.worldId){guideReading=false;guideWorldId=world.worldId;firstGuide=createFirstCareGuide({storage:guideStorage,worldId:guideWorldId});}
     if(panel!=='family'&&independenceDialogToken)closeIndependenceDialog(false);
     if(successorDialogToken&&panel!==successorDialogToken.panel)closeSuccessorDialog(false);
     // Keep an in-flight stroke attached when an earlier reply/audio timer or
@@ -1673,6 +1705,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const oldBirdPositions=new Map([...root.querySelectorAll('.game-room-bird')].map(el=>[el.dataset.birdId,el.getBoundingClientRect()]));
     const focus=document.activeElement,focusDrop=sameView&&root.contains(focus)?focus.dataset?.gemCollect:null,focusBird=root.contains(focus)?focus.dataset?.gameSelect:null,focusIndex=root.contains(focus)?[...root.querySelectorAll('button,input,select,summary')].indexOf(focus):-1,focusId=root.contains(focus)?focus.id:null,focusValue=focusId&&'value'in focus&&(!focus.dataset.gameDraftBird||(focus.dataset.gameDraftBird===selected&&focus.dataset.gameDraftWorld===world.worldId&&drafts.get(draftKey())?.[focusId]!==undefined))?focus.value:null,selectionStart=focus?.selectionStart,selectionEnd=focus?.selectionEnd;
     const focusRoster=focusBird&&focus.classList.contains('game-roster-card');
+    const oldGuide=sameView?focus?.closest?.('.game-main > :is(.game-first-care,.game-first-care-resume)'):null;
+    const focusGuide=oldGuide?focus.dataset.firstCare:null;
+    const oldGuideScroll=oldGuide?.scrollTop;
     const panels={health:()=>renderLifeCarePanel(world,{birdSvg}),memorial:()=>renderMemorialPanel(world),outdoors:()=>'<div data-encounter-slot></div>',notebook:()=>'<div data-encounter-slot></div>',garden:()=>garden(),decorate:()=>decorationRoom(),friends:()=>friendRooms(),profile:()=>profile(),relations,family,diary:()=>diary(diaryFullLoaded),roster,settings,help};
     if(!root.querySelector('.game-main'))root.innerHTML='<div class="game-app"><div class="game-main"></div><dialog class="game-panel-overlay" aria-label="文鳥ぐらしの遊び"></dialog><dialog class="game-bird-sheet" aria-labelledby="game-sheet-title"></dialog></div>';
     root.querySelector('.game-app').dataset.panel=panel;
@@ -1786,6 +1821,16 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     homeNoticeSweeps=homeBirdBoxes?.map(({box})=>({left:box.left-4,right:box.right+4,top:box.top-14,bottom:box.bottom+24}))||[];
     homeNoticeSweepUntil=homeNoticeSweeps.length?root.ownerDocument.defaultView.performance.now()+450:0;
     placeSceneText();
+    if(focusGuide&&!opening&&!sheetOpen&&panel==='garden'){
+      const guide=root.querySelector('.game-main > :is(.game-first-care,.game-first-care-resume)');
+      if(guide){
+        const target=guide.hasAttribute('data-guide-no-space')?document.querySelector('.game-scene-controls-toggle'):
+          guide.hasAttribute('data-guide-compact')?guide.querySelector('.game-first-care-focus'):
+          ([...guide.querySelectorAll('button:not(.game-first-care-focus)')].find(button=>button.dataset.firstCare===focusGuide)||guide.querySelector('button:not(.game-first-care-focus)'));
+        target?.focus({preventScroll:true});
+        if(oldGuideScroll!==undefined&&guideReading)guide.scrollTop=oldGuideScroll;
+      }
+    }
     placeGemDrops(homeNoticeSweeps);
     if(focusDrop&&!opening&&!sheetOpen&&panel==='garden'){
       const pickup=[...root.querySelectorAll('[data-gem-collect]')].find(el=>el.dataset.gemCollect===focusDrop);
@@ -1964,7 +2009,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
 
     if(Date.now()<homeSuppress&&ev.detail!==0&&ev.target.closest?.(cameraRoomSelector)){ev.preventDefault();return;}
-    if(ev.target.closest?.('[data-home-camera-reset]')){liveHomeCamera(null);placeGemDrops();return;}
+    if(ev.target.closest?.('[data-home-camera-reset]')){liveHomeCamera(null);placeFirstCareGuide(root.querySelector('.game-main'));placeGemDrops();return;}
     if(Date.now()<suppressSwipeClickUntil){ev.preventDefault();return;}
     if(ev.target.matches('.game-bird-sheet')){const r=ev.target.getBoundingClientRect();if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)closeBirdSheet();return;}
     const button=ev.target.closest('button');if(!button||!root.contains(button))return;
@@ -2059,8 +2104,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       }
       if(action==='begin')firstGuide.begin();
       else if(action==='resume')firstGuide.resume();
-      else if(action==='hide')firstGuide.hide();
-      else if(action==='skip')firstGuide.dismiss();
+      else if(action==='hide'){guideReading=false;firstGuide.hide();}
+      else if(action==='skip'){guideReading=false;firstGuide.dismiss();}
       else if(action==='finish'){
         if(firstGuide.step!=='done'||panel!=='garden'||world.field.place!=='home')return;
         firstGuide.dismiss();

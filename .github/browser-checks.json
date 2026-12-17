@@ -1,23 +1,22 @@
 {
-  "base": "cc7baa246426021a4c1a1e8606c267beb3cd7591",
+  "base": "6d6a91926ed3af06418216681acde9abdcc463d4",
   "tests": [
-    "tests/browser/nestling-watch.spec.js",
-    "tests/browser/nestling-visibility.spec.js",
-    "tests/browser/care.spec.js",
-    "tests/browser/care-approved.spec.js",
-    "tests/browser/profile-first-view.spec.js",
-    "tests/browser/family-successor.spec.js",
-    "tests/browser/return-family.spec.js",
     "tests/browser/first-care-guide.spec.js",
-    "tests/browser/full-stage.spec.js",
+    "tests/browser/first-care-clearance.spec.js",
+    "tests/browser/home-autonomy.spec.js",
+    "tests/browser/home-camera.spec.js",
+    "tests/browser/home-event-notices.spec.js",
+    "tests/browser/home-ultrashort-controls.spec.js",
+    "tests/browser/home-cleaning-layout.spec.js",
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/profile-first-view.spec.js",
     "tests/browser/game-device-policy.spec.js",
-    "tests/browser/game-tablet-layout.spec.js",
     "tests/browser/game-startup.spec.js",
     "tests/browser/mobile-readable.spec.js",
-    "tests/browser/reading-scroll.spec.js",
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/home-ultrashort-controls.spec.js",
-    "tests/browser/game.spec.js"
+    "tests/browser/return-family.spec.js",
+    "tests/browser/full-stage.spec.js",
+    "tests/browser/care.spec.js",
+    "tests/browser/nestling-watch.spec.js"
   ],
-  "reason": "直前mainはNode2680件（2678合格・既存2skip）、Chrome171/172・WebKit171/172。両エンジンの320px庭35か所検査で中心ヒット判定のみ失敗（公式Chromeのtraceでは対象取得から評価完了まで約164ms、終了画面でボタンは露出）。通常再描画が差し替える庭の現在ノードをブラウザ内の1同期処理で一意に取得し、接続・全寸法・画面内・中心ヒットを同時に厳密判定する。遮蔽・欠落は即失敗、既存trial clickと35か所の実訪問・保存照合・全17spec172件を維持。製品・保護716件の履歴不変。Chrome/WebKit両方と配信バイト検証を再実行。"
+  "reason": "初回/再開ガイドが操作を閉じた200%文字の72診断中11条件で実個体のタップを遮ったため、開閉双方で既存の空き位置・短縮表示・明示展開を使い、フォーカス・実カメラ・自発動作経路も保護。6画面×2/3/6羽×通常/200%×開閉、実タップ・再開・終了・全保存一致、ガイド既存19件、動き/端末/部屋/通知/ケア/家族/起動の関連検査。先行見守りシートと全検査は保持。ルール・時計・乱数・保存・素材不変。"
 }

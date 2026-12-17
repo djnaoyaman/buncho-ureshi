@@ -23,15 +23,40 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const guideClearance=JSON.parse(read('docs/qa/first-care-clearance-scope.json'));
+assert.equal(guideClearance.baseCommit,'6d6a91926ed3af06418216681acde9abdcc463d4');
+assert.deepEqual(Object.keys(guideClearance.changedSource),['src/game.js', 'src/game.css', 'src/home-autonomy.js']);
+assert.deepEqual(Object.keys(guideClearance.sourceEdits),Object.keys(guideClearance.changedSource));
+const beforeGuideClearance=new Map();
+for(const [file,edge] of Object.entries(guideClearance.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ let source=read(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ for(const edit of [...guideClearance.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeGuideClearance.set(file,source);
+}
+function afterGuideClearance(file,prior){
+ const edge=guideClearance.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const nestWatch=JSON.parse(read('docs/qa/nestling-watch-scope.json'));
 assert.equal(nestWatch.baseCommit,'4aff4aaa1e9c34e91bd59cbc7ba227e620f628ce');
 assert.deepEqual(Object.keys(nestWatch.changedSource),['src/game.js', 'src/game.css']);
 assert.deepEqual(Object.keys(nestWatch.sourceEdits),Object.keys(nestWatch.changedSource));
-const beforeNestWatch=new Map();
+const beforeNestWatch=new Map(beforeGuideClearance);
 for(const [file,edge] of Object.entries(nestWatch.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=read(file).toString('utf8');
+ let source=beforeGuideClearance.get(file)??read(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  for(const edit of [...nestWatch.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
@@ -43,10 +68,11 @@ for(const [file,edge] of Object.entries(nestWatch.changedSource)){
 }
 function afterNestWatch(file,prior){
  const edge=nestWatch.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterGuideClearance(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ const final=afterGuideClearance(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const nestMealContact=JSON.parse(read('docs/qa/home-nest-meal-contact-scope.json'));
 assert.equal(nestMealContact.baseCommit,'ac4a2173091e5dd89d16725b18bfb93c7bda8d5f');
@@ -130,7 +156,7 @@ const mealContact=JSON.parse(read('docs/qa/home-meal-contact-scope.json'));
 assert.equal(mealContact.baseCommit,'470b0b757c7b4e7c2d7e766ff9e61a549eccfa99');
 assert.deepEqual(Object.keys(mealContact.changedSource),['src/game.js', 'src/game.css']);
 assert.deepEqual(Object.keys(mealContact.sourceEdits),Object.keys(mealContact.changedSource));
-const beforeMeal=new Map();
+const beforeMeal=new Map(beforeGroupMeal);
 for(const [file,edge] of Object.entries(mealContact.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
@@ -156,7 +182,7 @@ const bathContact=JSON.parse(read('docs/qa/home-bath-contact-scope.json'));
 assert.equal(bathContact.baseCommit,'eaedfb83f36976c2f39bd64d84432604a7d88b90');
 assert.deepEqual(Object.keys(bathContact.changedSource),['src/game.js', 'src/game.css', 'src/field-visuals.js']);
 assert.deepEqual(Object.keys(bathContact.sourceEdits),Object.keys(bathContact.changedSource));
-const beforeBath=new Map();
+const beforeBath=new Map(beforeMeal);
 for(const [file,edge] of Object.entries(bathContact.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
@@ -182,7 +208,7 @@ const selfNameRoom=JSON.parse(read('docs/qa/self-name-room-scope.json'));
 assert.equal(selfNameRoom.baseCommit,'ef0f52d27a1a6d320068a9168464382a49dd65db');
 assert.deepEqual(Object.keys(selfNameRoom.changedSource),['src/game.js', 'src/game.css']);
 assert.deepEqual(Object.keys(selfNameRoom.sourceEdits),Object.keys(selfNameRoom.changedSource));
-const beforeSelfNameRoom=new Map();
+const beforeSelfNameRoom=new Map(beforeBath);
 for(const [file,edge] of Object.entries(selfNameRoom.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
@@ -889,7 +915,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
- // Undo only the latest verified watch-card edge before checking older CSS.
+ // Undo the verified guide-clearance edge, then the watch-card edge.
+ assert.equal(sha(source),guideClearance.changedSource[file].after);
+ source=beforeGuideClearance.get(file);
+ assert.equal(sha(source),guideClearance.changedSource[file].before);
  assert.equal(sha(source),nestWatch.changedSource[file].after);
  source=beforeNestWatch.get(file);
  assert.equal(sha(source),nestWatch.changedSource[file].before);

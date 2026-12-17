@@ -95,7 +95,7 @@ export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintP
   // Liner and perch are support, not blocking boxes: their decorative SVG
   // bounds include the verified floor and perch contacts.
   const obstacles=[...room.querySelectorAll('.game-room-bird,.finch-cage-guest,[data-gem-collect],.game-furnishing:not(.furnishing-paper,.furnishing-perch)'),
-   ...frame.querySelectorAll('.game-bottom-dock,.game-field-nav,.game-field-bar,.game-scene-toolbar,.game-scene-caption,.game-welcome:not([data-welcome-no-space]),:scope > .game-auto-gift,:scope > [data-adoption-open]')];
+   ...frame.querySelectorAll('.game-bottom-dock,.game-field-nav,.game-field-bar,.game-scene-toolbar,.game-scene-caption,.game-welcome:not([data-welcome-no-space]),:scope > :is(.game-first-care,.game-first-care-resume):not([data-guide-no-space]),:scope > .game-auto-gift,:scope > [data-adoption-open]')];
   const startingAt=turn++,think=now();
   for(let i=0;i<nodes.length;i++){
    const node=nodes[(startingAt+i)%nodes.length],bird=node.getBoundingClientRect();

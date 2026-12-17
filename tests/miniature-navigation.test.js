@@ -2,6 +2,23 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // The quiet-scene guide uses only the two existing compact/no-space states.
+ // Certify that narrow CSS scope and reverse the exact source edge.
+ const clearance=JSON.parse(readFileSync(new URL('../docs/qa/first-care-clearance-scope.json',import.meta.url),'utf8'));
+ const clearanceEdge=clearance.changedSource['src/game.css'],clearanceEdits=clearance.sourceEdits['src/game.css'];
+ const clearanceSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(clearanceSha(source),clearanceEdge.after);
+ assert.equal(clearanceEdits.length,1);
+ const clearanceEdit=clearanceEdits[0];
+ assert.ok(clearanceEdit.before&&clearanceEdit.after.startsWith(clearanceEdit.before)&&source.endsWith(clearanceEdit.after));
+ const clearanceAppend=clearanceEdit.after.slice(clearanceEdit.before.length).replace(/\/\*[\s\S]*?\*\//g,'');
+ const clearanceRules=[...clearanceAppend.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
+ assert.deepEqual(clearanceRules,[
+  'body[data-world="buncho"][data-scene-controls="closed"] .game-app .game-main > .game-first-care[data-guide-compact]',
+  'body[data-world="buncho"][data-scene-controls="closed"] .game-app .game-main > [data-guide-no-space]'
+ ]);
+ source=source.slice(0,-clearanceEdit.after.length)+clearanceEdit.before;
+ assert.equal(clearanceSha(source),clearanceEdge.before);
  // Prove that the latest append targets only the nestling watch card, then
  // restore the exact earlier stylesheet before all pre-existing assertions.
  const watch=JSON.parse(readFileSync(new URL('../docs/qa/nestling-watch-scope.json',import.meta.url),'utf8'));
