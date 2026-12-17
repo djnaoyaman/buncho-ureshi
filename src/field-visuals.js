@@ -105,7 +105,30 @@ export function fieldPositions(birds,variant='wide',place='home',projection=1) {
   // Leave room below each bird for its role and visiting species name. Wide
   // rooms use tighter vertical rows, especially for grandfathered large families.
   const matureWidth=mature.length===1?(tall?.24:.17):tall?.16:mature.length>12?.06:mature.length>4?.09:.105;
-  mature.forEach((b,i)=>{const a=mature.length===1?contacts[9]:contacts[i];positions.set(b.id,{id:`field-contact-${i}`,x:a[0],y:a[1],width:matureWidth*(place==='home'&&b.stage==='juvenile'?.92:1),depth:1,zone:b.action.kind,interactive:true});});
+  // In the early, uncrowded home, a bath is a visit to the actual
+  // water bowl on the low tray, not a pose on the upper perch.
+  // Use only existing floor contacts. Keep a true reciprocal pair
+  // together nearest the bowl, and reserve the nest/guest layout.
+  const bathing=place==='home'&&mature.length<=5&&!young.length&&!mature.some(b=>b.entry)?mature.filter(b=>b.action.kind==='bath'):[];
+  const bathContacts=new Map();
+  if(bathing.length){
+    const together=[],pairedIds=new Set();
+    for(const bird of bathing){
+      if(pairedIds.has(bird.id))continue;
+      const peer=bathing.find(o=>o.id!==bird.id&&o.id===bird.action.target&&o.action.target===bird.id&&o.action.startedTick===bird.action.startedTick);
+      if(peer){together.push(bird,peer);pairedIds.add(bird.id);pairedIds.add(peer.id);}
+    }
+    const order=[...bathing.filter(b=>!pairedIds.has(b.id)),...together];
+    // Rarely all five bathe at once. Fit five neighboring points along
+    // the same tray rather than showing a bath high up on a perch.
+    order.forEach((b,i)=>bathContacts.set(b.id,bathing.length===5?{index:8+i,point:[.14+i*.18,.79]}:{index:12-order.length+i,point:contacts[12-order.length+i]}));
+  }
+  let ordinary=0;
+  mature.forEach(b=>{
+    const bath=bathContacts.get(b.id);
+    const index=bath?.index??(mature.length===1?9:ordinary++);
+    const a=bath?.point??contacts[index];positions.set(b.id,{id:`field-contact-${mature.length===1&&!bathContacts.size?0:index}`,x:a[0],y:a[1],width:matureWidth*(place==='home'&&b.stage==='juvenile'?.92:1),depth:1,zone:b.action.kind,interactive:true});
+  });
   if(place==='home'&&young.length){for(const [id,pos] of homeNestScale(young,tall,projection))positions.set(id,pos);return positions;}
   const nestY=tall?.578:.580,columns=Math.min(4,Math.max(2,young.length)),rows=Math.ceil(young.length/columns)||1;
   // The woven nest opening is part of the fixed backdrop, not the viewport.

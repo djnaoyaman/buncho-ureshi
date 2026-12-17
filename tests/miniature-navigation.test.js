@@ -2,6 +2,23 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // The two new sparse-home rules preserve a visible bath name and
+ // a stable closed rail. Reverse this exact reviewed source edge first.
+ const bath=JSON.parse(readFileSync(new URL('../docs/qa/home-bath-contact-scope.json',import.meta.url),'utf8'));
+ const bathEdge=bath.changedSource['src/game.css'],bathEdits=bath.sourceEdits['src/game.css'];
+ const bathSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(bathSha(source),bathEdge.after);
+ assert.equal(bathEdits.length,1);
+ const bathEdit=bathEdits[0];
+ assert.ok(bathEdit.before&&bathEdit.after.startsWith(bathEdit.before)&&source.endsWith(bathEdit.after));
+ const bathAppend=bathEdit.after.slice(bathEdit.before.length);
+ const bathRules=[...bathAppend.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>[m[1].trim(),m[2].trim()]);
+ assert.deepEqual(bathRules,[
+  ['.game-app .game-room[data-field="home"][data-home-crowded="false"][data-portrait-controls="split"][data-portrait-packing="normal"] .game-room-bird[data-action="bath"]>.game-home-role','top:auto;bottom:calc(100% + 2px);'],
+  ['body[data-world="buncho"][data-scene-controls="closed"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"][data-home-crowded="false"][data-portrait-controls="split"][data-portrait-packing="normal"]) .game-scene-controls-toggle','top:auto!important;bottom:calc(4px + env(safe-area-inset-bottom,0px))!important;left:max(4px,env(safe-area-inset-left,0px))!important;right:auto!important;width:44px;min-width:44px;height:52px;min-height:44px;padding:4px;']
+ ]);
+ source=source.slice(0,-bathEdit.after.length)+bathEdit.before;
+ assert.equal(bathSha(source),bathEdge.before);
  // Only the reviewed portrait name badge may follow the notice
  // suffix. Certify its exact bytes, media range and three name selectors,
  // then restore the immediately preceding notice stylesheet.

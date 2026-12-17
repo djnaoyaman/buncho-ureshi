@@ -1308,8 +1308,14 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // A single bird uses the real lower tray even before the first care.
     // Keep that contact unobstructed by the short portrait's floor controls.
     // Reuse the existing fixed rail layout; do not move the bird or save.
-    const firstFloor=shortPortrait&&matureCount===1&&!hasNestlings&&!cageGuests.length&&!compactLayout?.matches;
-    const portraitControls=shortPortrait&&!firstFloor?(!crowdedPortrait?'floor':globalThis.matchMedia?.('(max-width:400px) and (max-height:550px)').matches?'split':camera.width>400?'dense':'normal'):'normal';
+    const bathFloor=world.field.place==='home'&&!compactLayout?.matches&&!hasNestlings&&!cageGuests.length&&matureCount>=1&&matureCount<=5;
+    // A nest appearing beside the only grown bird must not move the hand
+    // or change that bird's already clear contact.
+    const singleNestFloor=world.field.place==='home'&&!compactLayout?.matches&&hasNestlings&&!cageGuests.length&&matureCount===1;
+    const firstFloor=shortPortrait&&(bathFloor||singleNestFloor)&&matureCount===1;
+    // Reserve the water tray even before a bath starts. Keep the one-bird
+    // entry layout and leave controls anchored throughout the activity.
+    const portraitControls=shortPortrait&&!firstFloor?(!crowdedPortrait&&!bathFloor?'floor':globalThis.matchMedia?.('(max-width:400px) and (max-height:550px)').matches?'split':camera.width>400&&!bathFloor?'dense':'normal'):'normal';
     const positions=visibleFieldPositions(actors,'wide',world.field.place,!!scene),mobilePositions=visibleFieldPositions(actors,'tall',world.field.place,!!scene);
     // In a broad short room, keep the existing three physical contacts and
     // fit mature birds between the header, the occupied nest and two low rails.
@@ -1348,14 +1354,14 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // Keep the same low rail on crowded narrow phones and packed nest
     // phones, rather than shifting a button back into a bird at a height
     // boundary. Tall screens may keep the spacious header and caption.
-    const railPacking=firstFloor||regularPortrait&&((camera.width<=400&&crowdedPortrait)||(camera.width<=600&&nestPacking));
+    const railPacking=firstFloor||regularPortrait&&((camera.width<=400&&(crowdedPortrait||bathFloor||singleNestFloor))||(camera.width<=600&&(nestPacking||bathFloor&&shortPortrait)));
     const shortRail=railPacking&&camera.height<=740;
     // The legacy maximum can cover the occupied nest on the short split
     // screen. Keep the split header, but give all birds three clear rows
     // and put the rest of the controls below the floor.
     const microPacking=portraitControls==='split'&&matureCount>12;
     const portraitPacking=microPacking?'micro':railPacking?(shortRail?'rail-short':'rail'):nestPacking?'nest':'normal';
-    if(portraitPacking!=='normal'&&!firstFloor)for(const [kind,map] of [['wide',positions],['tall',mobilePositions]]){
+    if(portraitPacking!=='normal'&&!bathFloor&&!singleNestFloor)for(const [kind,map] of [['wide',positions],['tall',mobilePositions]]){
       const g=roomGeometry(kind,!!scene),perched=actors.filter(a=>map.get(a.id)?.interactive);
       const guests=perched.filter(a=>cageGuests.includes(a)),residents=perched.filter(a=>!cageGuests.includes(a));
       // The widest row receives long species names first. This is purely

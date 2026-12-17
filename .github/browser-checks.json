@@ -1,5 +1,5 @@
 {
-  "base": "ef0f52d27a1a6d320068a9168464382a49dd65db",
+  "base": "eaedfb83f36976c2f39bd64d84432604a7d88b90",
   "tests": [
     "tests/browser/home-tight-family.spec.js",
     "tests/browser/return-family.spec.js",
@@ -16,7 +16,13 @@
     "tests/browser/home-event-notices.spec.js",
     "tests/browser/home-ultrashort-controls.spec.js",
     "tests/browser/home-upper-perch-controls.spec.js",
-    "tests/browser/message-controls.spec.js"
+    "tests/browser/message-controls.spec.js",
+    "tests/browser/home-bath-contact.spec.js",
+    "tests/browser/home-bath-transition.spec.js",
+    "tests/browser/home-atmosphere.spec.js",
+    "tests/browser/home-compact-layout.spec.js",
+    "tests/browser/home-continuity.spec.js",
+    "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "1羽の実改名後、320〜401px・高さ501〜560の開いた操作が鳥の44px内を覆う17/26幅を確認。少数の初回部屋に既存固定レールを使い床としぐさを保持し、全縦スマホの星名札から重複接頭辞のみ省略。通常3字全表示、32pxで先頭と全文への44px導線、自然初回2件追加、改名・開閉・5点タップ・全保存一致、既存16specを両ブラウザで検査。保存/ID/血縁/時刻/乱数/通貨/素材無変更。"
+  "reason": "1〜5羽のおうちで自然な水浴びが止まり木に出る問題を、実際の水皿と床の位置へ変更。相互ペアも隣接し、少数の操作レールを行動で動かさない。7画面×7自然状態、16/32px、開閉、44px中心と四点、名札、実タップ、8水皿、自然な開始/終了、全保存一致を追加。巣1・9羽出現時も親鳥・手の位置と実タップを守る8件追加、既存16specと部屋関連4specもChrome/WebKitで検査。幼鳥/来客/他の場所、個体/血縁/通貨/時計/乱数/素材無変更。"
 }

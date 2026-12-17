@@ -3600,3 +3600,15 @@ body[data-world="buncho"] .game-menu-notices .game-auto-gift .game-gift-menu-lab
  .game-app .game-room[data-field="home"] .game-home-role[data-home-role="self"] .game-home-self-prefix{display:none}
  .game-app .game-room[data-field="home"] .game-home-role[data-home-role="self"] svg{width:9px;height:9px}
 }
+
+/* The sparse split room has its controls just below the lower tray.
+   A bathing bird keeps its name above its own sprite, not under that rail. */
+.game-app .game-room[data-field="home"][data-home-crowded="false"][data-portrait-controls="split"][data-portrait-packing="normal"] .game-room-bird[data-action="bath"]>.game-home-role{
+ top:auto;bottom:calc(100% + 2px);
+}
+
+/* Closing the short split controls must not put the hand over the tray.
+   This remains fixed for every sparse-room activity. */
+body[data-world="buncho"][data-scene-controls="closed"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"][data-home-crowded="false"][data-portrait-controls="split"][data-portrait-packing="normal"]) .game-scene-controls-toggle{
+ top:auto!important;bottom:calc(4px + env(safe-area-inset-bottom,0px))!important;left:max(4px,env(safe-area-inset-left,0px))!important;right:auto!important;width:44px;min-width:44px;height:52px;min-height:44px;padding:4px;
+}
