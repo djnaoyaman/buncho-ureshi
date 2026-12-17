@@ -1,5 +1,5 @@
 {
-  "base": "1ce8d319887bd6ee379ce075c0f945781363a972",
+  "base": "6681224cadf90d40de8777b35c108a53db8b11c9",
   "tests": [
     "tests/browser/nestling-watch.spec.js",
     "tests/browser/nestling-visibility.spec.js",
@@ -19,5 +19,5 @@
     "tests/browser/home-ultrashort-controls.spec.js",
     "tests/browser/game.spec.js"
   ],
-  "reason": "直前mainの見守りカードは初回公式Nodeで旧検査3箇所が不整合。製品・セーブ・画像・保護履歴を変えず、卵/ヒナの無効ケアDOM不存在と擬似旧ボタンの実handler無変更、離別の従来disabledを検証。CSSは見守りカード追加の厳密逆変換とスコープ確認で既存庭/ミニチュア検査を全維持。未公開だった変更の17spec172ケースをそのままChrome/WebKitで全再検査し、公開バイト一致を必須とする。"
+  "reason": "直前mainのNode2678/2680合格、Chrome172/172合格、WebKit171/172。プロフィールの実スワイプ検査自身が背景pollにも合成時計を進め、経過時間の正規保存を誤検出。実pointer/click内のみジェスチャー時刻を進め、背景の世界時計は固定し、3秒pollを追加で越え全保存・選択ID・未保存名の完全一致を維持。製品・保護716・履歴不変。未公開の見守りカードに必要な17spec全172件をChrome/WebKitで再実行し、公開バイトを全確認する。"
 }

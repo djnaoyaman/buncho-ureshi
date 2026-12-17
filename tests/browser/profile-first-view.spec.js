@@ -95,14 +95,28 @@ test('legacy visiting bird name remains explicit and a stale suggestion cannot o
 
 test('portrait swipe and native arrows retain the selected bird draft without saving',async({page})=>{
  const w=fixture(6);await start(page,390,844,16,w);const p=profile(page),a=w.birds[0],b=w.birds[1];
- // A real pointer swipe uses the monotonic click-suppression clock.
- await page.evaluate(()=>{const base=Date.now(),start=performance.now();Date.now=()=>base+Math.floor(performance.now()-start);});
+ // A real pointer swipe uses a progressing gesture clock. Keep the
+ // synthetic world clock fixed for background saves, including WebKit's
+ // periodic polling, rather than advancing the whole simulated world.
+ await page.evaluate(()=>{
+  const base=Date.now(),start=performance.now();let inputEvent=false;
+  for(const type of ['pointerdown','pointerup','pointercancel','click']){
+   window.addEventListener(type,()=>{inputEvent=true;},true);
+   window.addEventListener(type,()=>{inputEvent=false;});
+  }
+  Date.now=()=>inputEvent?base+Math.floor(performance.now()-start):base;
+ });
+
  await nameField(page).fill('保存していない名前');
  const gesture=async(dx,dy)=>{const portrait=p.locator('.game-profile-portrait');await portrait.scrollIntoViewIfNeeded();const r=await portrait.boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y+dy,{steps:8});await page.mouse.up();await page.waitForTimeout(450);};
  await gesture(-80,2);await expect(nameField(page)).toHaveAttribute('data-game-draft-bird',b.id);await expect(nameField(page)).toHaveValue(b.name);
  await gesture(4,-80);await expect(nameField(page)).toHaveAttribute('data-game-draft-bird',b.id);
  await p.locator('[data-bird-step="-1"]').focus();await page.keyboard.press('Enter');
  await expect(nameField(page)).toHaveAttribute('data-game-draft-bird',a.id);await expect(nameField(page)).toHaveValue('保存していない名前');
+ // Also cross a real background polling interval with the world clock frozen.
+ await page.waitForTimeout(3200);
+ expect(await page.evaluate(()=>Date.now())).toBe(NOW);
+ await expect(nameField(page)).toHaveValue('保存していない名前');
  expect(await saved(page)).toEqual(w);
 });
 
