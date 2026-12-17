@@ -5,20 +5,21 @@ import {lifeStatus} from '../../src/life-care.js';
 const NOW=Date.UTC(2026,11,17,1,0),room='.game-main .game-room[data-field="home"]';
 test.use({hasTouch:true});
 async function record(page,w){return page.evaluate(value=>new Promise((resolve,reject)=>{const q=indexedDB.open('buncho-ureshi-garden-v1',1);q.onupgradeneeded=()=>q.result.createObjectStore('world');q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result,t=db.transaction('world',value?'readwrite':'readonly'),s=t.objectStore('world'),r=value?s.put(value,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(r.result)};t.onerror=t.onabort=()=>reject(t.error)};}),w);}
-function fixture(young,guests,longNames=false,notice,adults=2,largeWallet=false){
+function fixture(young,guests,longNames=false,notice,adults=2,largeWallet=false,nativeVisitors=0){
  const w=createWorld(NOW,708),self=w.birds[0];renameBird(w,self.id,'ながいなまえのことりさん');
  const other=createBird(w,{home:'resident',stage:'adult',sex:self.sex==='female'?'male':'female',name:self.name});
  for(let i=2;i<adults;i++)createBird(w,{home:'resident',stage:'adult',name:'ことり'+(i+1)});
  for(let i=0;i<young;i++)createBird(w,{home:'resident',stage:i%2?'egg':'chick',name:`こども${i+1}`,parents:[self.id,other.id],generation:1});
- for(const e of (longNames?[...encounterSystem.catalog].sort((a,b)=>b.name.length-a.name.length):encounterSystem.catalog).slice(0,guests)){w.encounters.discoveries.push({id:e.id,firstTick:0,lastTick:0,visits:10,instanceId:w.encounters.nextId++});encounterSystem.inviteCage(w,e.id,economyToken(w));}
+ for(let i=0;i<nativeVisitors;i++)createBird(w,{home:'visitor',stage:'adult',name:'ながいなまえのおともだち'+(i+1)});
+ for(const e of (longNames?[...encounterSystem.catalog].sort((a,b)=>b.name.length-a.name.length):encounterSystem.catalog).slice(0,guests-nativeVisitors)){w.encounters.discoveries.push({id:e.id,firstTick:0,lastTick:0,visits:10,instanceId:w.encounters.nextId++});encounterSystem.inviteCage(w,e.id,economyToken(w));}
  w.tick=2;w.paused=true;w.settings.motion=false;w.settings.careSound=false;
  if(notice==='health'||notice==='both')lifeStatus(w,self.id).condition={kind:'injury',sinceAt:NOW,deadlineAt:NOW+86400000};
  if(notice==='memorial'||notice==='both'){const departed=createBird(w,{home:'departed'});lifeStatus(w,departed).death={cause:'illness',at:NOW,tick:w.tick};}
  if(largeWallet){w.decor.points=999999999;w.decor.lifetimePoints=999999999;w.economy.gold=999999999;w.economy.lifetimeGold=999999999;}
  return validateWorld(w);
 }
-async function setup(page,width,height,young,guests,font=16,longNames=false,notice,adults=2,largeWallet=false){
- const w=fixture(young,guests,longNames,notice,adults,largeWallet);
+async function setup(page,width,height,young,guests,font=16,longNames=false,notice,adults=2,largeWallet=false,nativeVisitors=0){
+ const w=fixture(young,guests,longNames,notice,adults,largeWallet,nativeVisitors);
  await page.setViewportSize({width,height});await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(now=>{Date.now=()=>now;localStorage.setItem('buncho.analytics.disabled','1');localStorage.setItem('buncho.music.v1','{"enabled":false}');localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');},NOW);
  await page.goto('');await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
@@ -47,6 +48,10 @@ async function geometry(page,w,{tight,selected=w.birds[0].id,open=true,notice=fa
   const failures=[];
   if(JSON.stringify(adults.map(e=>e.dataset.birdId||e.dataset.cageGuest).sort())!==JSON.stringify(expected))failures.push('actor IDs');
   for(const e of adults){const r=e.getBoundingClientRect(),id=e.dataset.birdId||e.dataset.cageGuest;if(r.width<44||r.height<44||!bounds(r)||miss(e,[[0,0],[18,0],[-18,0],[0,18],[0,-18]]))failures.push('actor '+id+(dense?' '+JSON.stringify(r.toJSON()):''));}
+  if(document.querySelector('.game-room[data-portrait-packing]:not([data-portrait-packing="normal"])')){
+   const minimum=Math.max(12,parseFloat(getComputedStyle(document.documentElement).fontSize)*.75);
+   for(const e of adults){const label=e.querySelector('.game-home-role[data-home-name] .game-home-role-label');if(label&&parseFloat(getComputedStyle(label).fontSize)+.01<minimum)failures.push('family name text zoom '+e.dataset.birdId);}
+  }
   if(dense||(checkGuestNames&&document.querySelector('.game-room[data-tight-family="true"][data-many-guests="true"]')&&innerWidth<480)){
    for(const e of adults.filter(e=>e.dataset.cageGuest)){
     const label=e.querySelector(':scope>span:not(.game-home-role,.finch-media)');
@@ -217,4 +222,86 @@ for(const [width,height,adults,young,guests,kind,font] of [
  await check(true);
  if(font===32){await page.setViewportSize({width:390,height:844});await expect(page.locator(room)).toHaveAttribute('data-portrait-controls','normal');await page.setViewportSize({width,height});await check(true);}
  await info.attach('dense-portrait',{body:await page.screenshot(),contentType:'image/png'});expect(await record(page)).toEqual(w);
+});
+
+// Normal portrait crowding must not cover anyone in the nest or the four
+// existing destinations. Use the largest legacy family and all six guests.
+for(const [width,height,adults,young,kind,font,nativeVisitors=0] of [
+ [320,568,10,0,'both',16],[360,640,10,0,null,16],[390,551,7,3,'memorial',16],
+ [320,667,7,3,'health',32],[375,667,7,3,'both',16],
+ [390,844,7,3,'health',16],[430,932,7,3,'memorial',32],[768,1024,7,3,'both',16],
+ [320,601,9,1,'both',16],[320,568,7,3,'both',16],
+ [320,551,10,0,'both',32],[390,741,7,3,'health',32],[400,830,7,3,'both',16],[390,831,7,3,'health',32],[600,851,7,3,null,16],
+ [401,650,7,3,'both',32],[430,701,7,3,'health',32],[390,844,10,0,'both',32],[320,900,7,3,'both',16],[768,800,7,3,'both',32],
+ [320,568,10,0,'both',32,6],[390,667,7,3,'health',16,3],
+])test(`packed portrait protects the occupied nest and every bird ${width}×${height} ${adults}+${young} native guests ${nativeVisitors}`,async({page},info)=>{
+ const w=await setup(page,width,height,young,6,font,true,kind,adults,width===320,nativeVisitors),notice=!!kind;
+ const check=async(open)=>{
+  await controls(page,open);await expect(page.locator(room)).toHaveAttribute('data-portrait-packing',width<=600?(height<=740?'rail-short':'rail'):'nest');
+  await geometry(page,w,{tight:false,open,notice,dense:true});
+  if(open&&width<=600){
+   const bad=await page.evaluate(()=>{
+    const wallet=document.querySelector('.game-field-bar .game-wallet')?.getBoundingClientRect(),title=document.querySelector('.game-world-title img')?.getBoundingClientRect(),bad=[];
+    if(wallet&&title&&Math.max(0,Math.min(wallet.right,title.right)-Math.max(wallet.left,title.left))*Math.max(0,Math.min(wallet.bottom,title.bottom)-Math.max(wallet.top,title.top))>1)bad.push('wallet/title');
+    for(const button of document.querySelectorAll('.game-bottom-dock[data-home-dock="true"]>button')){
+     const label=button.querySelector('span'),r=label?.getBoundingClientRect(),b=button.getBoundingClientRect();
+     if(!r||!r.width||!r.height||label.scrollWidth>label.clientWidth+1||label.scrollHeight>label.clientHeight+1||r.left<b.left-1||r.right>b.right+1||r.top<b.top-1||r.bottom>b.bottom+1)bad.push(button.textContent.trim());
+    }
+    return bad;
+   });
+   expect(bad).toEqual([]);
+  }
+ };
+ await check(false);
+ const boxes=()=>page.locator(room+' .game-room-bird').evaluateAll(ns=>ns.map(e=>e.getBoundingClientRect().toJSON()));
+ const watching=await boxes();await check(true);expect(await boxes()).toEqual(watching);
+ await expect(page.locator("[data-decor-points]")).toHaveAttribute("data-full-amount",String(w.decor.points));await expect(page.locator("[data-gold-balance]")).toHaveAttribute("data-full-amount",String(w.economy.gold));
+ // Exercise the actual wide Japanese glyph metrics that previously caused
+ // two official browsers to fail; no target may rely on a clipped label.
+ if(width===320&&height===551){
+  const label=page.locator('[data-cage-guest="diamond-firetail"]>span:not(.game-home-role,.finch-media)');
+  await label.evaluate(e=>e.style.letterSpacing='2px');
+  await expect.poll(()=>label.evaluate(e=>e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(37);
+  await check(true);
+  await label.evaluate(e=>e.style.letterSpacing='');
+ }
+ for(const bird of w.birds.filter(b=>b.home!=='departed'&&b.stage==='adult')){
+  const target=page.locator(room+` [data-game-scene-select][data-bird-id="${bird.id}"]`);
+  await expect(target).toHaveAccessibleName(new RegExp(bird.name));
+  await target.tap();await expect(page.locator('.game-care-pet-bird')).toHaveAttribute('data-care-bird-id',bird.id);
+  await expect(page.locator('#game-sheet-title')).toHaveText(bird.name);
+  await page.locator('#game-sheet-close').tap();await controls(page,true);
+ }
+ for(const v of w.encounters.cageVisitors)await visit(page,v.id);
+ if(young){const target=w.birds.find(b=>b.stage==='chick');await choose(page,target.id);await page.locator('#game-open-bird').tap();await expect(page.locator('#game-sheet-title')).toHaveText(target.name);await page.locator('#game-sheet-close').tap();await controls(page,true);}
+ if(notice){await page.locator('.life-game-notice button').tap();await expect(page.locator(kind==='memorial'?'.life-memorial-panel .life-grave':'.life-care-panel .life-bird-card.is-unwell')).toHaveCount(1);await page.locator('[data-game-close-panel]').tap();}
+ await check(true);
+ if(font===32){
+  await page.setViewportSize({width:390,height:844});await geometry(page,w,{tight:false,notice,dense:true});
+  await page.setViewportSize({width,height});await check(true);
+ }
+ await info.attach('packed-portrait',{body:await page.screenshot(),contentType:'image/png'});
+ expect(await record(page)).toEqual(w);
+});
+
+
+// Packed perches have no safe extra flight lane. Keep the quiet native
+// gestures alive without translating a resident across a neighbor or nest.
+test('packed portrait keeps quiet living gestures without displacing any bird',async({page})=>{
+ const w=fixture(0,4,true,null,5);
+ w.paused=false;w.settings.motion=true;for(const bird of w.birds){bird.action.kind='rest';bird.action.target=null;}
+ validateWorld(w);
+ await page.setViewportSize({width:320,height:667});await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.addInitScript(now=>{Date.now=()=>now;localStorage.setItem('buncho.analytics.disabled','1');localStorage.setItem('buncho.music.v1','{"enabled":false}');localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');},NOW);
+ await page.goto('');await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ if(await page.locator('#game-welcome-close').isVisible())await page.locator('#game-welcome-close').tap();
+ await controls(page,true);await expect(page.locator(room)).toHaveAttribute('data-portrait-packing','rail-short');
+ await geometry(page,w,{tight:false,dense:true});
+ const native=page.locator(room+' [data-game-scene-select]');
+ const boxes=()=>native.evaluateAll(ns=>ns.map(e=>({id:e.dataset.birdId,rect:e.getBoundingClientRect().toJSON(),translate:e.style.translate})));
+ const initial=await boxes(),before=await record(page);
+ await expect.poll(()=>page.locator(room+' [data-game-scene-select][data-home-autonomy="peck"]').count(),{timeout:12000}).toBeGreaterThan(0);
+ await geometry(page,w,{tight:false,dense:true});
+ expect(await boxes()).toEqual(initial);
+ expect(await record(page)).toEqual(before);
 });

@@ -378,7 +378,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const x=bird.left+bird.width*SPRITE_CONTACT.x,y=bird.top+bird.height*SPRITE_CONTACT.y;
       const xy=(fx,fy)=>({dx:r.left+(g.left+g.width*fx)*r.width/g.planeWidth-x,dy:r.top+r.height*fy-y});
       const peers=[...room.querySelectorAll('.game-room-bird:not(.game-nestling)')];
-      const rows=compactLayout?.matches||peers.length>12?[]:[tall?.371:.379,tall?.552:.581,.79];
+      const rows=compactLayout?.matches||peers.length>12||(room.dataset.portraitPacking&&room.dataset.portraitPacking!=='normal')?[]:[tall?.371:.379,tall?.552:.581,.79];
       const row=rows.find(fy=>Math.abs(xy(.5,fy).dy)<4);
       if(row==null)return [];
       return rows.flatMap(fy=>{
@@ -1193,7 +1193,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // The short portrait has space for controls on the floor, unless a
     // third adult row occupies it. On the narrow boundary split the rails.
     const shortPortrait=world.field.place==='home'&&!!globalThis.matchMedia?.('(min-width:320px) and (max-width:600px) and (min-height:501px) and (max-height:560px) and (orientation:portrait), (min-width:401px) and (max-width:600px) and (min-height:561px) and (max-height:850px) and (min-aspect-ratio:13/20) and (orientation:portrait)').matches;
-    const crowdedPortrait=actors.filter(actor=>!['egg','chick'].includes(actor.stage)).length>8;
+    const matureCount=actors.filter(actor=>!['egg','chick'].includes(actor.stage)).length;
+    const crowdedPortrait=matureCount>8;
     const portraitControls=shortPortrait?(!crowdedPortrait?'floor':globalThis.matchMedia?.('(max-width:400px) and (max-height:550px)').matches?'split':camera.width>400?'dense':'normal'):'normal';
     const positions=visibleFieldPositions(actors,'wide',world.field.place,!!scene),mobilePositions=visibleFieldPositions(actors,'tall',world.field.place,!!scene);
     // In a broad short room, keep the existing three physical contacts and
@@ -1224,6 +1225,41 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         });
       });
     }
+    // Large families on a regular portrait used four rows, including a
+    // row passing through the nest. Keep the two calibrated perches and
+    // floor; reserve the actual projected nest before sizing the middle row.
+    const regularPortrait=portraitControls==='normal'&&world.field.place==='home'&&
+      !!globalThis.matchMedia?.('(min-width:320px) and (max-width:900px) and (min-height:551px) and (orientation:portrait)').matches;
+    const nestPacking=regularPortrait&&hasNestlings&&matureCount>12;
+    // Keep the same low rail on crowded narrow phones and packed nest
+    // phones, rather than shifting a button back into a bird at a height
+    // boundary. Tall screens may keep the spacious header and caption.
+    const railPacking=regularPortrait&&((camera.width<=400&&crowdedPortrait)||(camera.width<=600&&nestPacking));
+    const shortRail=railPacking&&camera.height<=740;
+    const portraitPacking=railPacking?(shortRail?'rail-short':'rail'):nestPacking?'nest':'normal';
+    if(portraitPacking!=='normal')for(const [kind,map] of [['wide',positions],['tall',mobilePositions]]){
+      const g=roomGeometry(kind,!!scene),perched=actors.filter(a=>map.get(a.id)?.interactive);
+      const guests=perched.filter(a=>cageGuests.includes(a)),residents=perched.filter(a=>!cageGuests.includes(a)),sorted=[...guests,...residents];
+      const first=sorted.length<=12?4:5,second=sorted.length<=12?Math.min(4,sorted.length-first):hasNestlings?4:5;
+      const rows=[sorted.slice(0,first),sorted.slice(first,first+second),sorted.slice(first+second)];
+      const feet=kind==='tall'?[.371,.552,.79]:[.379,.581,.79];
+      const nestLeft=Math.min(g.width,...[...map.values()].filter(p=>!p.interactive).map(p=>(p.x-p.width*.54)*g.planeWidth-g.left));
+      rows.forEach((row,index)=>{
+        if(!row.length)return;
+        const left=.025,right=index===1&&hasNestlings?Math.min(.74,(nestLeft-5)/g.width):.975;
+        const cell=(right-left)*g.width/row.length;
+        const separation=index>0?(feet[index]-feet[index-1])*g.planeHeight:0;
+        const aboveHasGuests=index>0&&rows[index-1].some(a=>guests.includes(a));
+        // The native family name honors text zoom (24px at a 32px
+        // root). Reserve its line and padding before the next contact.
+        const verticalLimit=index===0&&shortRail?(g.top+feet[index]*g.planeHeight-154)*.9:index>0?(separation-(aboveHasGuests?52:32))*.85+4:68;
+        const size=Math.max(45,Math.min(68,cell-5,verticalLimit));
+        row.forEach((actor,i)=>{
+          const x=left+(right-left)*(i+.5)/row.length;
+          map.set(actor.id,{...map.get(actor.id),x:(g.left+x*g.width)/g.planeWidth,y:feet[index],width:size/g.planeWidth});
+        });
+      });
+    }
     // Short screens crop the upper perches. Keep the selected family bird and
     // its invited guests together on the existing lower, visible floor contacts.
     if(compactLayout?.matches&&cageGuests.length)for(const [kind,map] of [['wide',positions],['tall',mobilePositions]]){
@@ -1250,7 +1286,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         perched.forEach((actor,i)=>{const row=Math.floor(i/columns),count=Math.min(columns,perched.length-row*columns),x=(i%columns+1)/(count+1),foot=rows===1?geometry.height*(geometry.width<=600&&geometry.height<=280 ? .57 : .68):geometry.height*.46+row*Math.max(90,geometry.height*.23);map.set(actor.id,{...map.get(actor.id),x:geometry.left/geometry.planeWidth+x*fraction,y:(Math.min(geometry.height-26,foot)-geometry.top)/geometry.planeHeight});});
       }
     }
-    return `${fieldNavigation()}<div class="game-room" style="--nest-camera-pan:${camera.pan}px;--nest-bowl-shift:${camera.bowlShift}px${scene?`;--home-camera-delta:${homeDelta}px`:''}" data-atmosphere="${atmosphere.state}" data-atmosphere-motion="${atmosphere.animate}" data-home-response="${atmosphere.visible?currentHomeResponse()?.kind||'':''}" data-home-response-phase="${currentHomeResponse()?.phase||''}" data-selected-atmosphere="${atmosphere.selectedState}" data-has-nestlings="${hasNestlings}" data-nest-bowl-shift="${camera.bowlShift>0}" data-compact="${!!compactLayout?.matches}" data-tight-family="${tightFamily}" data-portrait-controls="${portraitControls}" data-many-guests="${cageGuests.length>2}" data-home-crowded="${world.field.place==='home'&&(actors.filter(actor=>!['egg','chick'].includes(actor.stage)).length>8||(compactLayout?.matches&&cageGuests.length>0))}" data-field="${world.field.place}" data-friend-cage="${cage?.id??''}"${cage?' data-friend-camera':''} aria-label="${escape(fieldTitle())}。イラストのゲーム用風景です。">
+    return `${fieldNavigation()}<div class="game-room" style="--nest-camera-pan:${camera.pan}px;--nest-bowl-shift:${camera.bowlShift}px${scene?`;--home-camera-delta:${homeDelta}px`:''}" data-atmosphere="${atmosphere.state}" data-atmosphere-motion="${atmosphere.animate}" data-home-response="${atmosphere.visible?currentHomeResponse()?.kind||'':''}" data-home-response-phase="${currentHomeResponse()?.phase||''}" data-selected-atmosphere="${atmosphere.selectedState}" data-has-nestlings="${hasNestlings}" data-nest-bowl-shift="${camera.bowlShift>0}" data-compact="${!!compactLayout?.matches}" data-tight-family="${tightFamily}" data-portrait-controls="${portraitControls}" data-portrait-packing="${portraitPacking}" data-many-guests="${cageGuests.length>2}" data-home-crowded="${world.field.place==='home'&&(actors.filter(actor=>!['egg','chick'].includes(actor.stage)).length>8||(compactLayout?.matches&&cageGuests.length>0))}" data-field="${world.field.place}" data-friend-cage="${cage?.id??''}"${cage?' data-friend-camera':''} aria-label="${escape(fieldTitle())}。イラストのゲーム用風景です。">
       ${world.field.place==='home'?renderHomeScene({base:GAME_ART,furniture:sceneFurniture(null,true,atmosphere.visible?atmosphere:null),atmosphere}):world.field.place==='friend'?`<picture class="game-habitat"><img src="${GAME_ART}${cage.file}" alt="" aria-hidden="true" width="1600" height="1000" decoding="async"></picture>`:`<picture class="game-habitat"><source media="(max-width: 600px)" srcset="${GAME_ART}field-park-tall.webp"><img src="${GAME_ART}field-park-wide.webp" alt="" aria-hidden="true" width="1600" height="1000" decoding="async"></picture>`}
       ${gemCollectibles()}<span class="game-floor-soil" style="--care-soil-opacity:${careFloorOpacity(getCleanliness(world)).toFixed(3)}" aria-hidden="true"></span>
       ${shown.map(b=>{
@@ -1436,7 +1472,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       room.dataset.layout=tall?'tall':'wide';
     }
     const homeScene=room?.dataset.field==='home',homeFrame=homeScene?root.querySelector('.game-main')?.getBoundingClientRect():null;
-    homeAutonomy.sync(homeScene?room:null,homeScene?world.worldId+'|'+room.dataset.layout+'|'+room.clientWidth+'|'+room.clientHeight:null);
+    homeAutonomy.sync(homeScene?room:null,homeScene?world.worldId+'|'+room.dataset.layout+'|'+room.dataset.portraitPacking+'|'+room.clientWidth+'|'+room.clientHeight:null);
     let homeBirdBoxes=null;
     if(world.settings.motion&&!world.paused&&document.documentElement.dataset.motion!=='off'&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
       for(const el of root.querySelectorAll('.game-room-bird:not(.game-nestling)')){

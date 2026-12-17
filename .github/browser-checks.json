@@ -1,5 +1,5 @@
 {
-  "base": "aa9428ecba01495200874be02909c5a7bbde8a1a",
+  "base": "c3b3894378fcb8e8f831de130f98c346f65a5646",
   "tests": [
     "tests/browser/home-tight-family.spec.js",
     "tests/browser/home-visits.spec.js",
@@ -16,7 +16,8 @@
     "tests/browser/life-menu-icons.spec.js",
     "tests/browser/household-income.spec.js",
     "tests/browser/life-care.spec.js",
-    "tests/browser/life-menu-memory-first.spec.js"
+    "tests/browser/life-menu-memory-first.spec.js",
+    "tests/browser/home-autonomy.spec.js"
   ],
-  "reason": "前回aa9428の公式Chrome201件全成功、WebKit 2-of-3の回転32pxケースで、568×320から320×240へ回転直後、visible assertionと別のelement handleの評価の間に既存resize/media query再描画が起こり幅0を取得した。回転後の描画フレームを2回待ち、live DOM解決と44px・5点hitの読み取りを同一JS turnで実施、切断を検査する。サイズ・hitの失敗はretryせず、最終回転後の個体数・全操作・実tap・合成保存も追加/維持。ゲーム実行コードとすべての保護対象・履歴は変更なし。前回と同一の16spec・201件をChrome/WebKitで再検査し、本番配信完了まで確認する。"
+  "reason": "前回main c3b3（aa9428と同じ実行コード）の通常縦の合成10家族+6客で320×568操作中10/16しか5点hitせず、390×551で巣0/3、320×667で1/3、390×844・768×1024で2/3の巣が見える。通常縦551高以上の13羽以上+卵ひな（幅900まで）、320–400幅の9羽以上に限定し、上/中止まり木と床の既存3接点、実巣の投影、全44px操作・名札を確保、幅600以下の対象家庭は片手の下段（短め縦は通知・移動を独立44px列）。390×831の床名札と旧操作、401×650の上段遮りを再現。家族名札の文字拡大は従来の12px以上・32px root時24px以上を維持し32pxの名札帯を確保。元の16spec全ケースに、新しい合成境界、実tap・32px・回転・残高9桁・名札・巣・自然の客6羽/異種混在と合成保存、混雑時の接点移動なし・静かなしぐさ、少数個体の動きの非退行のhome-autonomyを追加。Chrome/WebKit対象17spec。表示のみ、生命・時計・乱数・通貨・保存・画像不変。"
 }

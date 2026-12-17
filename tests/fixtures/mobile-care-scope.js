@@ -23,15 +23,37 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const packedPortrait=JSON.parse(read('docs/qa/packed-portrait-scope.json'));
+assert.equal(packedPortrait.baseCommit,'c3b3894378fcb8e8f831de130f98c346f65a5646');
+assert.deepEqual(Object.keys(packedPortrait.changedSource),['src/game.js', 'src/game.css']);
+for(const [file,edge] of Object.entries(packedPortrait.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+let beforePackedPortrait=read('src/game.js').toString('utf8');
+for(const edit of [...packedPortrait.jsEdits].reverse()){
+ assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+ assert.equal(beforePackedPortrait.split(edit.after).length,2);
+ beforePackedPortrait=beforePackedPortrait.replace(edit.after,edit.before);
+}
+assert.equal(sha(beforePackedPortrait),packedPortrait.changedSource['src/game.js'].before);
+function afterPackedPortrait(file,prior){
+ const edge=packedPortrait.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const denseRepair=JSON.parse(read('docs/qa/dense-portrait-repair-scope.json'));
 assert.equal(denseRepair.baseCommit,'7a8d0c9d40b6713f34999faf7e955b83c54c98ed');
 assert.deepEqual(Object.keys(denseRepair.changedSource),['src/game.js', 'src/game.css']);
 for(const [file,edge] of Object.entries(denseRepair.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterPackedPortrait(file,edge.after),file);
 }
-let beforeDenseRepair=read('src/game.js').toString('utf8');
+let beforeDenseRepair=beforePackedPortrait;
 for(const edit of [...denseRepair.jsEdits].reverse()){
  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
  assert.equal(beforeDenseRepair.split(edit.after).length,2);
@@ -40,10 +62,10 @@ for(const edit of [...denseRepair.jsEdits].reverse()){
 assert.equal(sha(beforeDenseRepair),denseRepair.changedSource['src/game.js'].before);
 function afterDenseRepair(file,prior){
  const edge=denseRepair.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterPackedPortrait(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterPackedPortrait(file,edge.after),file);
+ return afterPackedPortrait(file,edge.after);
 }
 const densePortrait=JSON.parse(read('docs/qa/dense-portrait-scope.json'));
 assert.equal(densePortrait.baseCommit,'97e07591cfa6fdff5583d191bff7ac818e58398d');
@@ -530,6 +552,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),packedPortrait.changedSource[file].after);
+ assert.ok(packedPortrait.cssAppend.length&&source.endsWith(packedPortrait.cssAppend));
+ source=source.slice(0,-packedPortrait.cssAppend.length);
+ assert.equal(sha(source),packedPortrait.changedSource[file].before);
  assert.equal(sha(source),denseRepair.changedSource[file].after);
  assert.ok(denseRepair.cssAppend.length&&source.endsWith(denseRepair.cssAppend));
  source=source.slice(0,-denseRepair.cssAppend.length);
