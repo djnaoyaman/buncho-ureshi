@@ -1,5 +1,11 @@
 {
-  "base": "4f67bc1146a68cace2dca33af018f6d1f20d1890",
-  "tests": [],
-  "reason": "直前main 4f67bc1の全公式Chrome・WebKitと実配信の成功を確認後に限り採用。変更は読み取り専用の検査fixture内、同じ後続履歴検証の28か所の重複呼出しを1回にして同じassertと履歴・不一致時の失敗を維持。改変4ケースの拒否検査とHTTP失敗時の公開URLパス・ステータスだけの診断を追加。全Node・同一784配信ファイルの完全照合を維持する。ゲームの実行コード・画面・素材・保護ファイル・保存・エンジン・乱数等は無変更のためブラウザ再実行は不要。"
+  "base": "a950fb7518b787d2c60428689eec86f81092eb88",
+  "tests": [
+    "tests/browser/save-protection.spec.js",
+    "tests/browser/color-play.spec.js",
+    "tests/browser/household-income.spec.js",
+    "tests/browser/message-controls.spec.js",
+    "tests/browser/game-tablet-layout.spec.js"
+  ],
+  "reason": "直前main a950fb7で保存とリセット展開後の現保存書き出しは320×568通常16pxで695px、32pxで1752px、390×844でも682/1500px下。最初の表示4/4に既存の44px書出しを移し、読込警告を入力前、保管箱は後ろへ。合成現行・v10で実tap、JSON完全一致、読込/戻す取消と承認、容量・読込失敗、旧v12・リセット取消・保存通知・文字拡大を通る関連5specを両ブラウザで検査。広範手動旧検査は無変更、旧仕様不整合は別途修理。mobile.specのtouch2件は別の正規touch設定で局所確認。保存処理・生命・名前・血縁・時計・乱数・通貨・日記・美術無変更。"
 }

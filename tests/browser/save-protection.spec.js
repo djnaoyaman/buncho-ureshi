@@ -1,8 +1,9 @@
 import {test,expect} from '@playwright/test';
 import {fixture,NOW,exact} from '../fixtures/preservation.js';
-import {serializeWorld} from '../../src/engine.js';
+import {serializeWorld,readCompatibleWorld,prepareWorldReplacement,renameBird} from '../../src/engine.js';
+import legacyWorld from '../fixtures/v10-gacha-world.json' with {type:'json'};
 async function record(page,value){return page.evaluate(value=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('world',value?'readwrite':'readonly'),s=tx.objectStore('world'),q=value?s.put(value,'current'):s.get('current');tx.oncomplete=()=>{db.close();resolve(q.result);};tx.onerror=()=>reject(tx.error);};}),value);}
-async function start(page,width){await page.clock.install({time:NOW});await page.setViewportSize({width,height:width===402?874:740});await page.addInitScript(now=>{Date.now=()=>now;localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));},NOW);await page.goto('');const w=fixture();await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await page.clock.pauseAt(NOW+60000);if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')!=='true')await page.locator('.game-scene-controls-toggle').click();await page.locator('#game-nav-open').click();await page.locator('#game-menu-settings').click();await page.locator('[data-game-details=management]>summary').click();exact(await record(page),w);return w;}
+async function start(page,width,{height=width===402?874:740,font=16}={}){await page.clock.install({time:NOW});await page.setViewportSize({width,height});await page.addInitScript(now=>{Date.now=()=>now;localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));},NOW);await page.goto('');const w=fixture();await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await page.clock.pauseAt(NOW+60000);if(font!==16)await page.evaluate(value=>{document.documentElement.style.fontSize=value+'px';window.dispatchEvent(new Event('resize'));},font);if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')!=='true')await page.locator('.game-scene-controls-toggle').click();await page.locator('#game-nav-open').click();await page.locator('#game-menu-settings').click();await page.locator('[data-game-details=management]>summary').click();exact(await record(page),w);return w;}
 async function download(page){const pending=page.waitForEvent('download');await page.locator('[data-game-action=export]').click();const file=await pending,stream=await file.createReadStream(),parts=[];for await(const p of stream)parts.push(p);return Buffer.concat(parts).toString();}
 for(const width of [320,375,402])test(`last committed save can be exported after quota rejection at ${width}`,async({page})=>{
  const w=await start(page,width);await page.evaluate(()=>{window.__put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw new DOMException('test quota','QuotaExceededError');};});page.on('dialog',d=>d.accept());await page.locator('#game-import').setInputFiles({name:'incoming.json',mimeType:'application/json',buffer:Buffer.from(serializeWorld(fixture(500)))});await expect(page.locator('.game-overlay-message')).toContainText('test quota');exact(await record(page),w);
@@ -12,4 +13,95 @@ for(const width of [320,375,402])test(`last committed save can be exported after
 test('read failure reports no export and retry recovers without replacing the control',async({page})=>{
  const w=await start(page,375),button=await page.locator('[data-game-action=export]').elementHandle();let downloads=0;page.on('download',()=>downloads++);await page.evaluate(()=>{window.__get=IDBObjectStore.prototype.get;IDBObjectStore.prototype.get=function(){throw new DOMException('test read denied','SecurityError');};});await page.locator('[data-game-action=export]').click();await expect(page.locator('[data-preservation-export-status]')).toContainText('書き出せませんでした');expect(downloads).toBe(0);expect(await button.evaluate(n=>n.isConnected)).toBe(true);
  await page.evaluate(()=>{IDBObjectStore.prototype.get=window.__get;});expect(await download(page)).toBe(serializeWorld(w));exact(await record(page),w);expect(downloads).toBe(1);
+});
+
+
+test.describe('the current backup is a direct, fully tappable action immediately after opening management',()=>{
+ test.use({hasTouch:true,reducedMotion:'reduce'});
+ for(const [width,height,font] of [[320,568,16],[320,568,32],[390,844,16],[390,844,32]])test(`${width}×${height}, ${font}px text`,async({page})=>{
+  const initial=await start(page,width,{height,font});
+  const box=page.locator('[data-game-action=export]'),panel=page.locator('.game-panel');
+  const geometry=await box.evaluate(button=>{
+   const r=button.getBoundingClientRect(),p=button.closest('.game-panel').getBoundingClientRect(),summary=button.closest('details').querySelector('summary').getBoundingClientRect();
+   const points=[[.5,.5],[.18,.25],[.82,.25],[.18,.75],[.82,.75]];
+   return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,top:r.top,bottom:r.bottom,panelTop:p.top,panelBottom:p.bottom,afterSummary:r.top-summary.bottom,
+    hits:points.map(([x,y])=>button.contains(document.elementFromPoint(r.x+x*r.width,r.y+y*r.height))),
+    scrollLeft:document.documentElement.scrollWidth,windowWidth:innerWidth};
+  });
+  expect(geometry.w).toBeGreaterThanOrEqual(44);expect(geometry.h).toBeGreaterThanOrEqual(44);
+  expect(geometry.top).toBeGreaterThanOrEqual(geometry.panelTop);
+  expect(geometry.bottom).toBeLessThanOrEqual(geometry.panelBottom);
+  expect(geometry.afterSummary).toBeLessThanOrEqual(24);
+  expect(geometry.hits).toEqual([true,true,true,true,true]);
+  expect(geometry.scrollLeft).toBeLessThanOrEqual(geometry.windowWidth+1);
+  const before=await panel.evaluate(p=>p.scrollTop);
+  let dialogs=0;page.on('dialog',d=>{dialogs++;void d.dismiss();});
+  const pending=page.waitForEvent('download');
+  // Tap coordinates visible on first expansion, no locator auto-scroll.
+  await page.touchscreen.tap(geometry.x,geometry.y);
+  const file=await pending,stream=await file.createReadStream(),parts=[];for await(const chunk of stream)parts.push(chunk);
+  expect(Buffer.concat(parts).toString()).toBe(serializeWorld(initial));
+  await expect(page.locator('[data-preservation-export-status]')).toContainText('最後に保存できた庭');
+  expect(await panel.evaluate(p=>p.scrollTop)).toBe(before);
+  expect(dialogs).toBe(0);expect(await page.locator('.game-reset-dialog[open]').count()).toBe(0);
+  exact(await record(page),initial);
+  // File warning precedes the native control, still in the open management section.
+  const warning=page.locator('#game-preservation-warning'),input=page.locator('#game-import');
+  await warning.scrollIntoViewIfNeeded();await expect(warning).toContainText('今の庭と入れ替わります');
+  expect(await input.evaluate(input=>Boolean(document.getElementById('game-preservation-warning').compareDocumentPosition(input)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  expect((await input.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  exact(await record(page),initial);
+ });
+});
+
+
+test.describe('file replacement and undo remain explicit at the shortened preservation controls',()=>{
+ test.use({hasTouch:true,reducedMotion:'reduce'});
+ for(const source of ['current','legacy-v10'])test(source+' cancel, confirm and undo preserve the whole synthetic garden',async({page})=>{
+  const before=await start(page,320,{height:568,font:32});
+  const raw=source==='current'?fixture(500):structuredClone(legacyWorld);
+  if(source==='current')renameBird(raw,'b1','読み込む庭');
+  const incoming=readCompatibleWorld(raw,NOW);
+  const file={name:'synthetic-'+source+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(raw))};
+  const input=page.locator('#game-import'),management=page.locator('[data-game-details=management]');
+  await expect(page.locator('#game-preservation-warning')).toContainText('今の庭と入れ替わります');
+  let confirmation;
+  page.once('dialog',async d=>{confirmation=d.message();await d.dismiss();});
+  await input.setInputFiles(file);
+  await expect.poll(()=>confirmation).toContain('今の庭と入れ替えます');
+  expect(confirmation).toContain(before.birds[0].name);
+  expect(confirmation).toContain(incoming.birds[0].name);
+  await expect(input).toHaveValue('');
+  exact(await record(page),before);
+  expect(await download(page)).toBe(serializeWorld(before));
+
+  confirmation=undefined;
+  page.once('dialog',async d=>{confirmation=d.message();await d.accept();});
+  await input.setInputFiles(file);
+  await expect(page.locator('.game-overlay-message')).toContainText('保存ファイルから庭を復元しました');
+  expect(confirmation).toContain('今の庭と入れ替えます');
+  const restored=await record(page);
+  expect(restored.worldId).not.toBe(before.worldId);expect(restored.worldId).not.toBe(incoming.worldId);
+  exact(restored,prepareWorldReplacement(before,incoming,NOW,restored.worldId));
+  // Independent comparisons of the actual persisted identity and history,
+  // alongside the full replacement contract including rebased wall clocks.
+  expect(restored.birds.map(b=>[b.id,b.name,b.parents,b.partner])).toEqual(incoming.birds.map(b=>[b.id,b.name,b.parents,b.partner]));
+  expect(restored.events).toEqual(incoming.events);expect(restored.journal).toEqual(incoming.journal);
+  expect(restored.tick).toBe(incoming.tick);expect(restored.seed).toBe(incoming.seed);
+  expect(restored.decor).toEqual(incoming.decor);expect(restored.economy.gold).toBe(incoming.economy.gold);
+  if(!await management.evaluate(d=>d.open))await management.locator('summary').click();
+  expect(await download(page)).toBe(serializeWorld(restored));
+
+  page.once('dialog',d=>d.dismiss());
+  await page.locator('[data-game-action=restore-before-import]').click();
+  exact(await record(page),restored);
+  page.once('dialog',d=>d.accept());
+  await page.locator('[data-game-action=restore-before-import]').click();
+  await expect(page.locator('.game-overlay-message')).toContainText('読み込み前の庭に戻しました');
+  const undone=await record(page);
+  expect(undone.worldId).not.toBe(restored.worldId);expect(undone.worldId).not.toBe(before.worldId);
+  exact(undone,prepareWorldReplacement(restored,before,NOW,undone.worldId));
+  if(!await management.evaluate(d=>d.open))await management.locator('summary').click();
+  expect(await download(page)).toBe(serializeWorld(undone));
+ });
 });

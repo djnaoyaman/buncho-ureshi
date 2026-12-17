@@ -75,3 +75,23 @@ test('CSS remains scoped, wraps text, keeps native focus and art uncropped',asyn
   assert.doesNotMatch(css,/display:none|overflow:hidden|position:fixed|font-family/);
   assert.ok(css.split('\n').filter(l=>l.includes('{')&&!l.startsWith('@')).every(l=>l.startsWith('.game-preservation')));
 });
+
+test('current backup action leads the open management content; art and destructive actions do not delay it',t=>{
+  const d=dom(t),section=d.querySelector('.game-preservation'),exportButton=d.querySelector('[data-game-action=export]');
+  assert.equal(section.firstElementChild.firstElementChild,exportButton);
+  for(const selector of ['#game-preservation-warning','#game-import','.game-preservation-art','#game-reset-open']){
+    assert.ok(exportButton.compareDocumentPosition(d.querySelector(selector))&4,selector);
+  }
+  assert.match(section.textContent,/最後に保存できた庭を残します/);
+  assert.match(section.textContent,/未保存の変更は入りません/);
+  assert.match(section.textContent,/書き出しても時間は進みません/);
+});
+test('temporary play never promises durable or cross-device saving; recovery instructions remain',t=>{
+  const window=new Window({settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true}});
+  t.after(()=>window.happyDOM.abort());window.document.body.innerHTML=renderPreservationBox(true);
+  const text=window.document.body.textContent;
+  assert.match(text,/このタブだけで遊べます/);
+  assert.match(text,/閉じる前にファイルに残してね/);
+  assert.doesNotMatch(text,/この端末のこのブラウザに保存します/);
+  for(const phrase of ['ほかの端末へは自動で同期しません','リセットやブラウザのデータ削除をせず','その後の変更は合流しません'])assert.ok(text.includes(phrase));
+});

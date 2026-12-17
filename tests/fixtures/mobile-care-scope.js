@@ -23,6 +23,33 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const backupFirst=JSON.parse(read('docs/qa/backup-first-scope.json'));
+assert.equal(backupFirst.baseCommit,'a950fb7518b787d2c60428689eec86f81092eb88');
+assert.deepEqual(Object.keys(backupFirst.changedSource),['src/preservation-box.js', 'src/preservation-box.css']);
+assert.deepEqual(Object.keys(backupFirst.sourceEdits),Object.keys(backupFirst.changedSource));
+for(const [file,edge] of Object.entries(backupFirst.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ let source=read(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ for(const edit of [...backupFirst.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ if(file==='src/preservation-box.js'){
+  const marker='export function renderPreservationBox';
+  assert.equal(source.split(marker)[0],read(file).toString('utf8').split(marker)[0]);
+ }
+}
+function afterBackupFirst(file,prior){
+ const edge=backupFirst.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const returnClearance=JSON.parse(read('docs/qa/return-clearance-scope.json'));
 assert.equal(returnClearance.baseCommit,'7ef39a43a938cb5ebaf900ebaefb8535c9f2b9e5');
 assert.deepEqual(Object.keys(returnClearance.changedSource),['src/game.js', 'src/game.css', 'src/home-autonomy.js']);
@@ -43,10 +70,10 @@ assert.equal(autonomy.split(autonomyEdit.after).length,2);
 assert.equal(sha(autonomy.replace(autonomyEdit.after,autonomyEdit.before)),returnClearance.changedSource['src/home-autonomy.js'].before);
 function afterReturnClearance(file,prior){
  const edge=returnClearance.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterBackupFirst(file,prior);
  assert.equal(edge.before,prior,file);
  assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ return afterBackupFirst(file,edge.after);
 }
 const microPortrait=JSON.parse(read('docs/qa/micro-portrait-scope.json'));
 assert.equal(microPortrait.baseCommit,'eba140cbe8d7cd9cdb18526a7657922034a68cd8');
