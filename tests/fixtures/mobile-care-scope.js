@@ -23,20 +23,35 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const shortHome=JSON.parse(read('docs/qa/short-home-scope.json'));
+assert.equal(shortHome.baseCommit,'c8d5b359edb61e10d59bd066bef820b04667bbe8');
+assert.deepEqual(Object.keys(shortHome.changedSource),['src/game.css']);
+for(const [file,edge] of Object.entries(shortHome.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ assert.equal(sha(read(file)),edge.after,file);
+}
+function afterShortHome(file,prior){
+ const edge=shortHome.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const dropRouting=JSON.parse(read('docs/qa/drop-routing-scope.json'));
 assert.equal(dropRouting.baseCommit,'7e9e27d38939582d1bb52d2eb1e3881b9dab47d9');
 assert.deepEqual(Object.keys(dropRouting.changedSource),['src/game.js', 'src/game.css']);
 for(const [file,edge] of Object.entries(dropRouting.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),edge.after,file);
+ assert.equal(sha(read(file)),afterShortHome(file,edge.after),file);
 }
 function afterDropRouting(file,prior){
  const edge=dropRouting.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterShortHome(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(read(file)),afterShortHome(file,edge.after),file);
+ return afterShortHome(file,edge.after);
 }
 const profileReadable=JSON.parse(read('docs/qa/profile-readable-scope.json'));
 assert.equal(profileReadable.baseCommit,'52339f5eee3d29532502a088235823bf31069991');
@@ -405,6 +420,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),shortHome.changedSource[file].after);
+ assert.ok(shortHome.cssAppend.length&&source.endsWith(shortHome.cssAppend));
+ source=source.slice(0,-shortHome.cssAppend.length);
+ assert.equal(sha(source),shortHome.changedSource[file].before);
  assert.equal(sha(source),dropRouting.changedSource[file].after);
  assert.ok(dropRouting.cssAppend.length&&source.endsWith(dropRouting.cssAppend));
  source=source.slice(0,-dropRouting.cssAppend.length);

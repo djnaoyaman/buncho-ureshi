@@ -2,6 +2,19 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ const short=JSON.parse(readFileSync(new URL('../docs/qa/short-home-scope.json',import.meta.url),'utf8')).cssAppend;
+ // Preserve every prior guard and allow only these exact isolated home rules.
+ assert.ok(short&&source.endsWith(short));
+ assert.ok(!short.includes('garden-story')&&!short.includes('finch-garden'));
+ const shortSelectors=short.split('\n').filter(line=>line.trimStart().startsWith('body['));
+ assert.equal(shortSelectors.length,7);
+ for(const selector of shortSelectors){
+  assert.ok(selector.includes('body[data-world="buncho"]'));
+  assert.ok(selector.includes('.game-room[data-field="home"][data-compact="true"][data-home-crowded="false"][data-has-nestlings="false"]'));
+  assert.ok(selector.includes('.game-scene-toolbar')||selector.includes('.game-home-role')||selector.includes('.game-reunion-button[data-reunion="first"]'));
+  if(selector.includes(':has('))assert.ok(selector.includes('.game-app[data-panel="garden"]')&&selector.includes('.game-reunion-button[data-reunion="first"]'));
+ }
+ source=source.slice(0,-short.length);
  const drop=JSON.parse(readFileSync(new URL('../docs/qa/drop-routing-scope.json',import.meta.url),'utf8')).cssAppend;
  // The exact pickup-only suffix must not restyle the garden or ordinary menu.
  assert.ok(drop&&source.endsWith(drop));

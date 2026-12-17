@@ -1,17 +1,16 @@
 {
-  "base": "44aac1187ad99f6817502546b2fa3f57ff58f450",
+  "base": "c8d5b359edb61e10d59bd066bef820b04667bbe8",
   "tests": [
+    "tests/browser/home-ultrashort-controls.spec.js",
     "tests/browser/drop-access.spec.js",
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/home-cleaning-layout.spec.js",
+    "tests/browser/home-visits.spec.js",
+    "tests/browser/home-identity-labels.spec.js",
     "tests/browser/home-camera.spec.js",
-    "tests/browser/home-autonomy.spec.js",
     "tests/browser/home-upper-perch-controls.spec.js",
     "tests/browser/home-compact-layout.spec.js",
     "tests/browser/first-care-guide.spec.js",
-    "tests/browser/life-menu-memory-first.spec.js",
-    "tests/browser/home-visits.spec.js",
-    "tests/browser/home-identity-labels.spec.js"
+    "tests/browser/home-cleaning-layout.spec.js",
+    "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "落としものの44pxの実タップ領域を鳥・操作・案内を避ける床の空きへ配置。置けないIDは既存メニューの必要時だけの一覧に同一ボタンを移動。320×568で12羽/12個、全ID・鳥の実ヒット、開閉/回転/短い画面/PC/32px文字、実額の単一報酬・全記録・再読込・IndexedDB待機/同時タブを照合。既存の世話反応・掃除・カメラ移動・自主移動・止まり木・短い画面・初回案内・メニュー・訪問/見送り/個体ラベルを再検査。エンジン・保存・時計・乱数・通貨・画像不変。広範なfields.spec.jsは現行の広い画面操作と旧報酬期待の別検証まで保持し、今回の実額/二重操作は全記録で独立検証。 前回WebKitは320pxへ回転して床のボタンがメニューへ移る途中で旧nth locatorを再取得してtimeout。新しい描画フレームで全ID・表示鳥数・各44px実hit（拾いもの5点）を同一ブラウザtaskで厳密照合し、既存の全108件を両エンジンで再検査する。実行コード・保護履歴不変。"
+  "reason": "高さ230〜299pxの横型おうちで中央の選択文鳥を隠していた操作列を左右へ。巣の卵/ひなと他種客がいない既存compactのみに適用、はじめての友だちをよぶ既存ボタンは無効な1羽切替枠を活用。320×240/390×260/480×280×1/6/12羽、44px以上の実中央/上下左右hit、IDと全名前、ふれあい・回転・文字32px、初回友だち実招待の正規エンジン全保存を照合。前回短画面の拾い物検査の鳥hit除外を撤廃し、全IDの鳥/拾い物と別タブ・パンを再検査。既存の見送り、名札、カメラと卵ひなの表示、通常の操作/案内、掃除/反応も維持。CSSのみ、ゲームコード・時計・乱数・通貨・画像・血縁不変。"
 }

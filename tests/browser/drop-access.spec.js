@@ -80,10 +80,7 @@ for(const [width,height] of [[320,240],[844,390],[1440,900]])test(`every survivi
  const w=await start(page,width,height,12),ids=w.gems.droppings.map(d=>d.id);
  await controls(page,false);await sceneHits(page,ids);
  await controls(page,true);
- // On the pre-existing 240px-height compact layout the bird is behind
- // the controls; do not attribute that unrelated overlap to this pickup.
- if(height>240)await sceneHits(page,ids);
- else for(const drop of await page.locator('.game-droppings [data-gem-collect]').all())expect(await hasHit(drop)).toBe(true);
+ await sceneHits(page,ids);
  const section=await menu(page);await expect(section.locator('[data-gem-collect]')).toHaveCount(ids.length);
  for(const pickup of await section.locator('[data-gem-collect]').all()){await pickup.scrollIntoViewIfNeeded();expect(await hasHit(pickup),await pickup.getAttribute('data-gem-collect')).toBe(true);}
  await page.locator('.game-menu-close').scrollIntoViewIfNeeded();await page.locator('.game-menu-close').tap();
