@@ -14,7 +14,7 @@ async function setup(page,width=390,height=844){
  await page.setViewportSize({width,height});
  await page.addInitScript(now=>{Date.now=()=>now;Math.random=()=>.99;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},NOW);
 }
-for(const [width,height] of [[320,568],[430,880]])test(`real new save starts with Ed and resumes an optional first care at ${width}`,async({page})=>{
+for(const [width,height] of [[320,501],[360,550],[320,568],[430,880]])test(`real new save starts with Ed and resumes an optional first care at ${width}x${height}`,async({page})=>{
  await setup(page,width,height);await page.goto('game/');await ready(page);
  const offer=page.locator('[data-first-care-step=offer]'),bird=page.locator('button[data-game-scene-select][data-bird-id=b1]');
  await expect(offer).toContainText('エド');
@@ -42,6 +42,8 @@ for(const [width,height] of [[320,568],[430,880]])test(`real new save starts wit
  await sheet.locator('[data-first-care=finish]').click();
  await expect(toggle).toHaveAttribute('aria-expanded','true');
  await expect(page.locator('.game-main .game-field-nav [data-game-panel=outdoors]')).toBeFocused();
+ await expect.poll(()=>bird.evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44&&[[0,0],[18,0],[-18,0],[0,18],[0,-18]].every(([dx,dy])=>e.contains(document.elementFromPoint(r.x+r.width/2+dx,r.y+r.height/2+dy)));})).toBe(true);
+
  for(const destination of ['.game-field-nav [data-game-panel=outdoors]','.game-bottom-dock [data-game-panel=family]','#game-open-bird','#game-nav-open']){
   const button=page.locator('.game-main '+destination);
   await expect(button).toBeInViewport({ratio:.99});

@@ -3589,3 +3589,14 @@ body[data-world="buncho"][data-scene-controls="closed"]:has(.game-app[data-panel
 
 body[data-world="buncho"] .game-auto-gift .game-gift-menu-label{display:none}
 body[data-world="buncho"] .game-menu-notices .game-auto-gift .game-gift-menu-label{display:block}
+
+/* In the phone room the star already identifies the player. Give
+   the pet's name the whole badge instead of clipping it behind "自分＝".
+   The accessible bird button and complete text still identify the role. */
+@media(max-width:600px) and (min-height:501px) and (orientation:portrait){
+ .game-app .game-room[data-field="home"][data-home-crowded][data-portrait-packing] .game-room-bird>.game-home-role[data-home-role="self"]{
+  box-sizing:border-box;max-width:100%;font-size:max(12px,.75rem);line-height:1.05;padding:1px;gap:1px;
+ }
+ .game-app .game-room[data-field="home"] .game-home-role[data-home-role="self"] .game-home-self-prefix{display:none}
+ .game-app .game-room[data-field="home"] .game-home-role[data-home-role="self"] svg{width:9px;height:9px}
+}

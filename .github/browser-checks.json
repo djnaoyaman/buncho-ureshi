@@ -1,5 +1,5 @@
 {
-  "base": "bfa081e347cfc6139d443126cee210bd51abc08f",
+  "base": "ef0f52d27a1a6d320068a9168464382a49dd65db",
   "tests": [
     "tests/browser/home-tight-family.spec.js",
     "tests/browser/return-family.spec.js",
@@ -18,5 +18,5 @@
     "tests/browser/home-upper-perch-controls.spec.js",
     "tests/browser/message-controls.spec.js"
   ],
-  "reason": "未公開の相談・贈り物の修正を引継ぎ、旧ミニチュア装飾のCSS保護検査が末尾追加で失敗したため、通知専用11規則と共通の4変数のみ確認し、直前のCSSを厳密に復元して従来の全検査を維持。実行コード・保護716バイト台帳無変更。未公開の通知29件を含む同じ16spec/275件をChrome・WebKitで実行し全Node・実配信784件を確認する。"
+  "reason": "1羽の実改名後、320〜401px・高さ501〜560の開いた操作が鳥の44px内を覆う17/26幅を確認。少数の初回部屋に既存固定レールを使い床としぐさを保持し、全縦スマホの星名札から重複接頭辞のみ省略。通常3字全表示、32pxで先頭と全文への44px導線、自然初回2件追加、改名・開閉・5点タップ・全保存一致、既存16specを両ブラウザで検査。保存/ID/血縁/時刻/乱数/通貨/素材無変更。"
 }

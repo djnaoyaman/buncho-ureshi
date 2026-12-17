@@ -56,3 +56,39 @@ test('short desktop keeps the longer family name in the existing selector and ca
  await target.tap();await expect(page.locator('#game-sheet-title')).toContainText(bird.name);
  expect(await save(page)).toEqual(before);
 });
+
+// A phone used to spend the whole tiny yellow badge on "自分＝…",
+// hiding even every character of a three-letter player's name. The star is
+// already its distinct visual identifier; keep the role on the native button.
+for(const [width,height,size,count] of [
+ ...[[320,501,16],[320,568,16],[390,844,16],[430,568,16],[320,501,32],[320,568,32],[390,844,32]].map(v=>[...v,10]),
+ ...[1,3,6].flatMap(count=>[[320,501,16],[390,844,16],[430,650,16],[320,501,32],[390,844,32],[430,650,32]].map(v=>[...v,count])),
+ ...[[320,520],[320,550],[320,551],[320,560],[320,568],[320,600],[360,501],[360,550],[360,560],[390,501],[390,550],[390,560],[400,501],[400,550],[400,560],[401,501],[401,550],[401,560],[430,501],[430,550],[430,568],[480,501],[480,600],[600,650]].map(v=>[...v,32,1])
+])test(`phone gives the protagonist's readable name priority ${width}x${height} root ${size}, ${count} birds`,async({page},info)=>{
+ const w=await setup(page,width,height,count);
+ // Rename via the existing UI so the player identity/naming record stays valid.
+ const native=page.locator(room+' button[data-bird-id="b1"]');
+ await native.tap();await page.locator('.game-bird-sheet [data-game-panel="profile"]').tap();
+ await page.locator('#game-name').fill('おもち');await page.locator('[data-game-form="rename"] button[type="submit"]').tap();
+ await expect(page.locator('.game-profile-heading h3')).toHaveText('おもち');
+ await page.locator('[data-game-close-panel]').tap();await expect(native).toBeVisible();
+ if(size===32)await page.evaluate(()=>document.documentElement.style.fontSize='32px');
+ const before=await save(page);expect(before.birds[0].name).toBe('おもち');expect(before.protagonist).toEqual(w.protagonist);
+ const toggle=page.locator('.game-scene-controls-toggle');
+ if(await toggle.getAttribute('aria-expanded')==='true')await toggle.tap();
+ for(const controls of ['closed','open']){
+  if(controls==='open')await toggle.tap();await expect(page.locator('body')).toHaveAttribute('data-scene-controls',controls);
+  const badge=native.locator('.game-home-role');await expect(badge).toHaveText('自分＝おもち');await expect(badge.locator('.game-home-self-prefix')).toBeHidden();
+  await expect(badge.locator('svg')).toBeVisible();await expect(native).toHaveAttribute('aria-label',/^おもち、自分、/);
+  const measure=await native.evaluate(b=>{
+   const label=b.querySelector('.game-home-role-label'),r=label.getBoundingClientRect(),name=label.lastChild,range=document.createRange();
+   range.setStart(name,0);range.setEnd(name,name.length);const full=range.getBoundingClientRect();range.setEnd(name,1);const first=range.getBoundingClientRect();
+   const box=b.getBoundingClientRect(),badge=label.parentElement.getBoundingClientRect();
+   return {font:parseFloat(getComputedStyle(label).fontSize),available:label.clientWidth,required:label.scrollWidth,firstFits:first.left>=r.left-1&&first.right<=r.right+1,fullFits:full.left>=r.left-1&&full.right<=r.right+1,hit:[[0,0],[18,0],[-18,0],[0,18],[0,-18]].every(([dx,dy])=>b.contains(document.elementFromPoint(box.x+box.width/2+dx,box.y+box.height/2+dy))),w:box.width,h:box.height,contained:badge.left>=box.left-1&&badge.right<=box.right+1,visibleName:(()=>{const cx=badge.x+badge.width/2,cy=badge.y+badge.height/2;return ![...document.querySelectorAll('.game-scene-toolbar,.game-field-nav,.game-bottom-dock,.game-main>.game-heading')].some(e=>{const r=e.getBoundingClientRect();return e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).pointerEvents!=='none'&&cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom})})()};
+  });
+  expect(measure.font).toBeGreaterThanOrEqual(size===32?24:12);expect(measure.firstFits).toBe(true);expect(measure.hit).toBe(true);expect(measure.w).toBeGreaterThanOrEqual(44-.001);expect(measure.h).toBeGreaterThanOrEqual(44-.001);expect(measure.contained).toBe(true);if(count===1)expect(measure.visibleName).toBe(true);
+  if(size===16){expect(measure.fullFits).toBe(true);expect(measure.required).toBeLessThanOrEqual(measure.available+1);}
+ }
+ await native.tap();await expect(page.locator('#game-sheet-title')).toHaveText('おもち');expect(await save(page)).toEqual(before);
+ await info.attach('player-name-priority',{body:await page.screenshot(),contentType:'image/png'});
+});

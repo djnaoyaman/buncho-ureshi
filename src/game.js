@@ -57,7 +57,7 @@ const milestoneName = {welcome:'庭の暮らしが始まった',adopt:'庭に迎
 const homeName = {resident:'家族',visitor:'遊びに来たお友達',departed:'別の庭に暮らす仲間'};
 // The saved protagonist remains the player after renaming or selecting another bird.
 const homeRole = (world,bird) => bird.id===getProtagonistId(world)?'自分':bird.home==='resident'?'家族':'お友達';
-const homeBadge = (role,name='',showName=false) => {const self=role==='自分',family=role==='家族',named=showName&&!self&&!!name,label=self?`自分＝${name}`:named?name:role;return `<span class="game-home-role" data-home-role="${self?'self':family?'family':'friend'}"${named?' data-home-name':''} aria-hidden="true"><svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${self?'<path d="M10 2l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9L7.6 7Z"/>':family?'<path d="M2 9l8-6 8 6M4 8v9h12V8M8 17v-5h4v5"/>':'<path d="M4 15c-1-7 3-11 13-11 0 10-4 14-11 12M3 18L13 8"/>'}</svg><span class="game-home-role-label">${escape(label)}</span></span>`;};
+const homeBadge = (role,name='',showName=false) => {const self=role==='自分',family=role==='家族',named=showName&&!self&&!!name,label=self?`自分＝${name}`:named?name:role;return `<span class="game-home-role" data-home-role="${self?'self':family?'family':'friend'}"${named?' data-home-name':''} aria-hidden="true"><svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${self?'<path d="M10 2l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9L7.6 7Z"/>':family?'<path d="M2 9l8-6 8 6M4 8v9h12V8M8 17v-5h4v5"/>':'<path d="M4 15c-1-7 3-11 13-11 0 10-4 14-11 12M3 18L13 8"/>'}</svg><span class="game-home-role-label">${self?`<span class="game-home-self-prefix">自分＝</span>${escape(name)}`:escape(label)}</span></span>`;};
 const markCurrentTime = w => { const now=Date.now(); if(Number.isSafeInteger(now)&&now>=0&&now<=8640000000000000)w.lastUpdated=Math.max(w.lastUpdated,now); };
 const day = tick => `${Math.floor(tick / 24) + 1}日目 ${tick % 24}時`;
 const GAME_ART = new URL('../game-art/', import.meta.url).href;
@@ -379,7 +379,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const x=bird.left+bird.width*SPRITE_CONTACT.x,y=bird.top+bird.height*SPRITE_CONTACT.y;
       const xy=(fx,fy)=>({dx:r.left+(g.left+g.width*fx)*r.width/g.planeWidth-x,dy:r.top+r.height*fy-y});
       const peers=[...room.querySelectorAll('.game-room-bird:not(.game-nestling)')];
-      const rows=compactLayout?.matches||peers.length>12||(room.dataset.portraitPacking&&room.dataset.portraitPacking!=='normal')?[]:[tall?.371:.379,tall?.552:.581,.79];
+      const rows=compactLayout?.matches||peers.length>12||(room.dataset.portraitPacking&&room.dataset.portraitPacking!=='normal'&&room.dataset.homeCrowded==='true')?[]:[tall?.371:.379,tall?.552:.581,.79];
       const row=rows.find(fy=>Math.abs(xy(.5,fy).dy)<4);
       if(row==null)return [];
       return rows.flatMap(fy=>{
@@ -1305,7 +1305,11 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const shortPortrait=world.field.place==='home'&&!!globalThis.matchMedia?.('(min-width:320px) and (max-width:600px) and (min-height:501px) and (max-height:560px) and (orientation:portrait), (min-width:401px) and (max-width:600px) and (min-height:561px) and (max-height:850px) and (min-aspect-ratio:13/20) and (orientation:portrait)').matches;
     const matureCount=actors.filter(actor=>!['egg','chick'].includes(actor.stage)).length;
     const crowdedPortrait=matureCount>8;
-    const portraitControls=shortPortrait?(!crowdedPortrait?'floor':globalThis.matchMedia?.('(max-width:400px) and (max-height:550px)').matches?'split':camera.width>400?'dense':'normal'):'normal';
+    // A single bird uses the real lower tray even before the first care.
+    // Keep that contact unobstructed by the short portrait's floor controls.
+    // Reuse the existing fixed rail layout; do not move the bird or save.
+    const firstFloor=shortPortrait&&matureCount===1&&!hasNestlings&&!cageGuests.length&&!compactLayout?.matches;
+    const portraitControls=shortPortrait&&!firstFloor?(!crowdedPortrait?'floor':globalThis.matchMedia?.('(max-width:400px) and (max-height:550px)').matches?'split':camera.width>400?'dense':'normal'):'normal';
     const positions=visibleFieldPositions(actors,'wide',world.field.place,!!scene),mobilePositions=visibleFieldPositions(actors,'tall',world.field.place,!!scene);
     // In a broad short room, keep the existing three physical contacts and
     // fit mature birds between the header, the occupied nest and two low rails.
@@ -1344,14 +1348,14 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // Keep the same low rail on crowded narrow phones and packed nest
     // phones, rather than shifting a button back into a bird at a height
     // boundary. Tall screens may keep the spacious header and caption.
-    const railPacking=regularPortrait&&((camera.width<=400&&crowdedPortrait)||(camera.width<=600&&nestPacking));
+    const railPacking=firstFloor||regularPortrait&&((camera.width<=400&&crowdedPortrait)||(camera.width<=600&&nestPacking));
     const shortRail=railPacking&&camera.height<=740;
     // The legacy maximum can cover the occupied nest on the short split
     // screen. Keep the split header, but give all birds three clear rows
     // and put the rest of the controls below the floor.
     const microPacking=portraitControls==='split'&&matureCount>12;
     const portraitPacking=microPacking?'micro':railPacking?(shortRail?'rail-short':'rail'):nestPacking?'nest':'normal';
-    if(portraitPacking!=='normal')for(const [kind,map] of [['wide',positions],['tall',mobilePositions]]){
+    if(portraitPacking!=='normal'&&!firstFloor)for(const [kind,map] of [['wide',positions],['tall',mobilePositions]]){
       const g=roomGeometry(kind,!!scene),perched=actors.filter(a=>map.get(a.id)?.interactive);
       const guests=perched.filter(a=>cageGuests.includes(a)),residents=perched.filter(a=>!cageGuests.includes(a));
       // The widest row receives long species names first. This is purely

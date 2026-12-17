@@ -23,6 +23,31 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const selfNameRoom=JSON.parse(read('docs/qa/self-name-room-scope.json'));
+assert.equal(selfNameRoom.baseCommit,'ef0f52d27a1a6d320068a9168464382a49dd65db');
+assert.deepEqual(Object.keys(selfNameRoom.changedSource),['src/game.js', 'src/game.css']);
+assert.deepEqual(Object.keys(selfNameRoom.sourceEdits),Object.keys(selfNameRoom.changedSource));
+const beforeSelfNameRoom=new Map();
+for(const [file,edge] of Object.entries(selfNameRoom.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ let source=read(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ for(const edit of [...selfNameRoom.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeSelfNameRoom.set(file,source);
+}
+function afterSelfNameRoom(file,prior){
+ const edge=selfNameRoom.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const homeEventNotices=JSON.parse(read('docs/qa/home-event-notices-scope.json'));
 assert.equal(homeEventNotices.baseCommit,'265934d832750e72d8859d452c7ef7834b0c01df');
 assert.deepEqual(Object.keys(homeEventNotices.changedSource),['src/game.js', 'src/game.css', 'src/home-autonomy.js']);
@@ -31,7 +56,7 @@ const beforeHomeEventNotices=new Map();
 for(const [file,edge] of Object.entries(homeEventNotices.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=read(file).toString('utf8');
+ let source=beforeSelfNameRoom.get(file)??read(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  for(const edit of [...homeEventNotices.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
@@ -43,10 +68,11 @@ for(const [file,edge] of Object.entries(homeEventNotices.changedSource)){
 }
 function afterHomeEventNotices(file,prior){
  const edge=homeEventNotices.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterSelfNameRoom(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ const final=afterSelfNameRoom(file,edge.after);
+ assert.equal(sha(read(file)),final,file);
+ return final;
 }
 const packedSocial=JSON.parse(read('docs/qa/packed-social-scope.json'));
 assert.equal(packedSocial.baseCommit,'119ec1d1e9851e94cc748b13083400b8f486fb5b');
@@ -707,6 +733,13 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),selfNameRoom.changedSource[file].after);
+ for(const edit of [...selfNameRoom.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),selfNameRoom.changedSource[file].before);
  assert.equal(sha(source),homeEventNotices.changedSource[file].after);
  for(const edit of [...homeEventNotices.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);

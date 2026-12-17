@@ -2,6 +2,30 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // Only the reviewed portrait name badge may follow the notice
+ // suffix. Certify its exact bytes, media range and three name selectors,
+ // then restore the immediately preceding notice stylesheet.
+ const nameRoom=JSON.parse(readFileSync(new URL('../docs/qa/self-name-room-scope.json',import.meta.url),'utf8'));
+ const nameEdge=nameRoom.changedSource['src/game.css'],nameEdits=nameRoom.sourceEdits['src/game.css'];
+ const nameSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(nameSha(source),nameEdge.after);
+ assert.equal(nameEdits.length,1);
+ const nameEdit=nameEdits[0];
+ assert.ok(nameEdit.before&&nameEdit.after.startsWith(nameEdit.before)&&source.endsWith(nameEdit.after));
+ const nameAppend=nameEdit.after.slice(nameEdit.before.length);
+ const nameCss=nameAppend.replace(/\/\*[\s\S]*?\*\//g,'').trim();
+ const nameMedia='@media(max-width:600px) and (min-height:501px) and (orientation:portrait){';
+ assert.ok(nameCss.startsWith(nameMedia)&&nameCss.endsWith('}'));
+ const nameBody=nameCss.slice(nameMedia.length,-1);
+ const nameRules=[...nameBody.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
+ assert.deepEqual(nameRules,[
+  '.game-app .game-room[data-field="home"][data-home-crowded][data-portrait-packing] .game-room-bird>.game-home-role[data-home-role="self"]',
+  '.game-app .game-room[data-field="home"] .game-home-role[data-home-role="self"] .game-home-self-prefix',
+  '.game-app .game-room[data-field="home"] .game-home-role[data-home-role="self"] svg'
+ ]);
+ assert.ok(!nameAppend.includes('garden-story')&&!nameAppend.includes('finch-garden'));
+ source=source.slice(0,-nameEdit.after.length)+nameEdit.before;
+ assert.equal(nameSha(source),nameEdge.before);
  // The reviewed event notice block deliberately styles only its own cards.
  // Prove the exact append and its selectors, then run every earlier guard on
  // the byte-identical stylesheet they previously certified.
