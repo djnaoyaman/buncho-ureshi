@@ -1,15 +1,30 @@
 {
-  "base": "243fa1c18ddc568abca82808d5332e6423693cd2",
+  "base": "95f27cf57cee96d9cbf910650c35e3187913c170",
   "tests": [
-    "tests/browser/save-protection.spec.js",
-    "tests/browser/preservation-box.spec.js",
+    "tests/browser/decor-owned-first.spec.js",
+    "tests/browser/decor-guarantee.spec.js",
+    "tests/browser/decor-scroll.spec.js",
+    "tests/browser/decor-selection.spec.js",
+    "tests/browser/gacha-home-layout.spec.js",
+    "tests/browser/gacha-intro-layout.spec.js",
+    "tests/browser/gacha-machines.spec.js",
+    "tests/browser/cage-placement.spec.js",
+    "tests/browser/furniture-styles.spec.js",
+    "tests/browser/feedback-timeout.spec.js",
     "tests/browser/color-play.spec.js",
-    "tests/browser/household-income.spec.js",
-    "tests/browser/message-controls.spec.js",
-    "tests/browser/game-tablet-layout.spec.js",
-    "tests/browser/mobile-readable.spec.js",
+    "tests/browser/dock-readable.spec.js",
+    "tests/browser/fields.spec.js",
+    "tests/browser/full-stage.spec.js",
+    "tests/browser/reading-scroll.spec.js",
+    "tests/browser/game-viewport.spec.js",
+    "tests/browser/trial-smoke.spec.js",
+    "tests/browser/next-enjoyments.spec.js",
     "tests/browser/game-startup.spec.js",
-    "tests/browser/compact-music-settings.spec.js"
+    "tests/browser/room-name-clearance.spec.js",
+    "tests/browser/home-bath-contact.spec.js",
+    "tests/browser/home-compact-layout.spec.js",
+    "tests/browser/home-upper-perch-controls.spec.js",
+    "tests/browser/first-care-clearance.spec.js"
   ],
-  "reason": "管理を開いた後、復元が小画面・200%文字で遠い。保存・復元・読み込みを上部にまとめ、7種類の旧記録書き出しは別の開閉に統合。リセットは分離。4画面の実タップ、全7原本の完全一致、読み込み確認と取消、再読込、保存失敗、キーボード、表示の関連検査。既存検査は削除せず、保存・個体・時計・乱数・報酬の実装は不変。 管理の入れ子を直接指定する既存検査を維持し、旧原本の開閉と設定のスクロール維持を検査。旧Color Playの絵柄検査は後続home-bath-contact/packed-portraitの既存の薄クリーム色・44px以上のレール仕様に厳密対応。広範なmobile/lifecycle-v12の管理開閉も直下指定に修正し、今回の対象は同じ操作と原本を現行バージョンで検証する上記スイート。 音楽選択肢の旧16曲固定を、既存公開カタログの全39曲のID・順序一致と再生・音量・キー操作の検査に更新（音楽コードは変更なし）。"
+  "reason": "手持ち家具を初期表示し、購入は明示選択のみ。既存24種カタログ、抽選・保証・装備・部屋投影・決済を維持。手持ち入口、取消・再訪・装備の合成セーブ完全比較、無音・動き低減・文字拡大、320×420で抽選操作の初期表示を検査。旧ガチャ検査には購入画面への実操作を追加し合格条件は維持。管理summary・保証文言・旧root10から現行22/encounters16への差を現行mainに合わせ、旧訪問値と新訪問先初期値も検査。片手レールの通常文字15px・200%時30px以上を確保、拡大時は絵より文字幅を優先し、水浴びの鳥や名前と重なる左右の既存操作を最寄りの空きへ移す。既存49場面で全鳥・名前との非重なり、両操作44px以上・中心ヒット、安全な水浴び接触、通常文字配置を維持。家具、庭、起動、初回案内、フィールド回帰も確認。"
 }

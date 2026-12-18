@@ -7,7 +7,7 @@ for(const [width,height] of [[320,844],[375,844],[402,844],[320,420],[375,568],[
  await page.setViewportSize({width,height});await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(n=>{Date.now=()=>n;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));},NOW);
  await page.goto('');const w=createWorld(NOW);w.paused=true;w.decor.points=w.decor.lifetimePoints=100;await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await page.evaluate(()=>document.fonts.ready);
- const before=await record(page);const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();await page.locator('.game-bottom-dock [data-game-panel=decorate]').click();
+ const before=await record(page);const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();await page.locator('.game-bottom-dock [data-game-panel=decorate]').click();await page.locator('[data-decor-filter="all"]').click();
  const intro=page.locator('.game-decor-intro'),guide=intro.locator('.kids-steps');
  await expect(intro.locator('.game-wallet')).toBeInViewport();
  await page.screenshot({path:info.outputPath('gacha-intro.png')});await info.attach('gacha-intro',{path:info.outputPath('gacha-intro.png'),contentType:'image/png'});
@@ -21,5 +21,5 @@ for(const [width,height] of [[320,844],[375,844],[402,844],[320,420],[375,568],[
  for(const button of await page.locator('.game-gacha-machines button').all()){const box=await button.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeGreaterThanOrEqual(44);}
  const wallet=await intro.locator('.game-wallet').boundingBox();expect(wallet.x).toBeGreaterThanOrEqual(0);expect(wallet.x+wallet.width).toBeLessThanOrEqual(width);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(await record(page)).toEqual(before);
- for(let i=0;i<2;i++){await page.locator('[data-game-close-panel]').click();await expect(intro).toHaveCount(0);await page.locator('.game-bottom-dock [data-game-panel=decorate]').click();await expect(intro.locator('.game-wallet')).toBeInViewport();expect(await record(page)).toEqual(before);}
+ for(let i=0;i<2;i++){await page.locator('[data-game-close-panel]').click();await expect(intro).toHaveCount(0);await page.locator('.game-bottom-dock [data-game-panel=decorate]').click();await page.locator('[data-decor-filter="all"]').click();await expect(intro.locator('.game-wallet')).toBeInViewport();expect(await record(page)).toEqual(before);}
 });

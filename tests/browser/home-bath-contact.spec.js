@@ -33,6 +33,16 @@ for (const [seed,tick] of [[1,0],[1,2],[1,6],[1,30],[14,57],[4401,84],[11,117]])
     }
     const controls=[...document.querySelectorAll('.game-scene-controls-toggle,.game-world-exit,.game-scene-toolbar button,.game-field-nav button,.game-bottom-dock button,#game-nav-open')].filter(vis);
     for(const e of controls){const b=e.getBoundingClientRect();if(b.width<44||b.height<44||b.left<0||b.top<0||b.right>innerWidth+1||b.bottom>innerHeight+1||!e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))failure.push('control '+(e.id||e.dataset.gamePanel||e.textContent));}
+    if(document.body.dataset.sceneControls==='open'&&r.dataset.portraitPacking?.startsWith('rail')&&parseFloat(getComputedStyle(document.documentElement).fontSize)>16){
+     const sides=[...document.querySelectorAll('.game-scene-controls-toggle,.game-main>.game-heading button')].filter(vis);
+     const covers=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+     if(sides.length!==2)failure.push('rail side count '+sides.length);
+     for(const e of sides){
+      const b=e.getBoundingClientRect();
+      if(b.width<44||b.height<44||b.left<0||b.top<0||b.right>innerWidth+1||b.bottom>innerHeight+1||!e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))failure.push('rail side target '+e.textContent);
+      if(actors.flatMap(a=>[a,a.querySelector('.game-home-role')]).filter(Boolean).some(a=>covers(b,a.getBoundingClientRect())))failure.push('rail side covers bird or name '+e.textContent);
+     }
+    }
     if(ids.length){
      const notices=[...document.querySelectorAll('.game-main > :is(.game-auto-gift,[data-adoption-open],.game-welcome,.game-scene-caption)')].filter(vis);
      const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;

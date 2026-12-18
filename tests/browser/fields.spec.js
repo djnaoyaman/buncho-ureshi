@@ -77,7 +77,7 @@ async function tab(page, name) {
   const direct = name==='garden' ? '.game-field-nav [data-field-travel="home"]'
     : ['decorate','family'].includes(name) ? `.game-bottom-dock [data-game-panel="${name}"]`
     : ['friends','outdoors'].includes(name) ? `.game-field-nav [data-game-panel="${name}"]` : null;
-  if(direct)await page.locator(direct).click();
+  if(direct){await page.locator(direct).click();if(name==='decorate')await page.locator('[data-decor-filter=all]').click();}
   else {
     const menu=page.locator('.game-secondary-menu');
     if(!await menu.evaluate(el=>el.open))await page.locator('.game-bottom-dock [data-game-open-menu]').click();

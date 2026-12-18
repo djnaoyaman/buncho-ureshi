@@ -2,6 +2,21 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // Verify the latest decoration-only rules and restore the exact preceding
+ // stylesheet, keeping every prior scene/miniature selector guard intact.
+ const decor=JSON.parse(readFileSync(new URL('../docs/qa/decor-owned-first-scope.json',import.meta.url),'utf8'));
+ const decorEdge=decor.changedSource['src/game.css'],decorSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(decorSha(source),decorEdge.after);
+ assert.ok(decor.cssAppend&&source.endsWith(decor.cssAppend));
+ const decorRules=[...decor.cssAppend.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
+ assert.equal(decorRules.length,47);
+ for(const selector of decorRules.slice(0,40))assert.match(selector,/^body\[data-world="buncho"\] (?:\.game-app )?\.game-decoration\[data-decor-mode(?:="(?:owned|all)")?\]/);
+ const railBody='body[data-world="buncho"][data-scene-controls="open"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"][data-portrait-packing^="rail"])';
+ const railRoot='body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-packing^="rail"])';
+ const railDock=railRoot+' .game-bottom-dock[data-home-dock="true"]';
+ assert.deepEqual(decorRules.slice(40),[railBody,railDock,railDock+'>:is(button,#game-open-bird,#game-nav-open)',railDock+'>button>span',railDock+'>button::before',railBody+' .game-scene-controls-toggle',railRoot+' .game-main>.game-heading']);
+ source=source.slice(0,-decor.cssAppend.length);
+ assert.equal(decorSha(source),decorEdge.before);
  // Certify the exact limited badge spacing CSS; no other artwork or layout selectors.
  const badge=JSON.parse(readFileSync(new URL('../docs/qa/room-name-clearance-scope.json',import.meta.url),'utf8'));
  const badgeEdge=badge.changedSource['src/game.css'],badgeSha=text=>createHash('sha256').update(text).digest('hex');

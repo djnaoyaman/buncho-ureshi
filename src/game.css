@@ -3684,3 +3684,84 @@ body[data-world="buncho"][data-scene-controls="closed"] .game-app .game-main > [
   padding-block:clamp(0px,calc(2px - .0625rem),1px);
  }
 }
+
+
+/* The decoration door opens on the room and owned objects; buying is optional.
+   Keep one vertical scroll surface, the same home projection and 44px targets. */
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode] {grid-auto-rows:auto;grid-template-rows:none;gap:8px}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode]>.game-decor-filter {grid-row:1;gap:6px}
+body[data-world="buncho"] .game-decoration[data-decor-mode] .game-decor-filter button {min-height:44px;min-width:0;padding:6px 4px;font-size:max(14px,.875rem);line-height:1.25;white-space:normal;border-radius:12px}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-decor-slots {grid-row:2}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-decor-workbench {display:block;grid-row:3;overflow:visible}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"] .game-decor-preview {
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto auto auto 1fr auto;
+ gap:4px 10px;padding:10px;align-items:start;justify-content:start
+}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-preview>h4 {grid-column:1/-1;grid-row:1;font-size:max(15px,.94rem);text-align:left}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-home-preview-viewport {grid-column:1;grid-row:2/6;width:min(100%,calc(clamp(150px,30dvh,230px) * var(--home-preview-ratio)));align-self:center}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-preview>p:not(.game-preview-note) {grid-column:2;grid-row:2;margin:0;overflow-wrap:anywhere;font-size:max(14px,.875rem);line-height:1.4}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-preview>small {grid-column:2;grid-row:3;font-size:max(13px,.82rem)}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-preview-note {grid-column:2;grid-row:4;margin:0;font-size:max(13px,.82rem);line-height:1.4}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-preview>.game-preview-actions {grid-column:2;grid-row:5;display:flex;flex-wrap:wrap;gap:4px;position:static;padding:0}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-preview-actions button {min-width:44px;flex:1 1 100%;margin:0}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-decor-tiers {grid-row:4}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-collection-heading {grid-row:5}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-collection {grid-row:6}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-tiers button {min-height:44px;font-size:max(13px,.8125rem);line-height:1.25;white-space:normal}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-tiers small {display:block;margin:0;font-size:max(11px,.69rem)}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-owned-items button {min-height:72px;max-height:none}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-owned-items span {font-size:max(11px,.69rem)!important;white-space:normal;overflow-wrap:anywhere}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-owned-items small {font-size:max(11px,.69rem);white-space:normal}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-decor-intro {grid-row:2}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-gacha-machines {grid-row:3}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-gacha-feature {grid-row:4}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-decor-slots {grid-row:5}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-decor-workbench {grid-row:6}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-decor-tiers {grid-row:7}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-collection-heading {grid-row:8}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-collection {grid-row:9}
+@media(max-height:600px) {
+ body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"] {gap:4px}
+ body[data-world="buncho"] .game-decoration[data-decor-mode="all"] .game-decor-intro>.game-wallet {grid-row:2}
+ body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-gacha-machines {grid-row:3}
+ body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-decor-slots {grid-row:4}
+ body[data-world="buncho"] .game-decoration[data-decor-mode="all"] .game-decor-draw {grid-row:5}
+ body[data-world="buncho"] .game-decoration[data-decor-mode="all"] .game-decor-intro>p {grid-row:6}
+ body[data-world="buncho"] .game-decoration[data-decor-mode="all"] .game-decor-intro>.kids-steps {grid-row:7}
+ body[data-world="buncho"] .game-decoration[data-decor-mode="all"] .game-decor-preview {grid-row:8}
+ body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-decor-tiers {grid-row:9}
+ body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-collection-heading {grid-row:10}
+ body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-collection {grid-row:11}
+}
+
+/* A packed room keeps its physical bird contacts. At larger text sizes give
+   the four destinations the full rail width, moving the two side controls
+   to clear positions near it. At ordinary text size the original rail footprint stays. */
+body[data-world="buncho"][data-scene-controls="open"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"][data-portrait-packing^="rail"]) {
+ --readable-rail-height:max(52px,calc(2.25rem + 4px));
+ --readable-rail-edge:clamp(0px,calc(46px - (1rem - 16px) * 16),46px);
+ --readable-rail-lift:clamp(0px,calc((1rem - 16px) * 100),var(--readable-rail-height));
+}
+body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-packing^="rail"]) .game-bottom-dock[data-home-dock="true"] {
+ left:calc(max(4px,env(safe-area-inset-left,0px)) + var(--readable-rail-edge));
+ right:calc(max(4px,env(safe-area-inset-right,0px)) + var(--readable-rail-edge));
+ height:var(--readable-rail-height);grid-template-rows:var(--readable-rail-height);
+}
+body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-packing^="rail"]) .game-bottom-dock[data-home-dock="true"]>:is(button,#game-open-bird,#game-nav-open) {
+ height:var(--readable-rail-height)!important;max-height:var(--readable-rail-height)!important;
+}
+body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-packing^="rail"]) .game-bottom-dock[data-home-dock="true"]>button>span {
+ font-size:max(15px,.9375rem);line-height:1.04;white-space:normal;overflow-wrap:anywhere;min-height:0;
+}
+body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-packing^="rail"]) .game-bottom-dock[data-home-dock="true"]>button::before {
+ height:clamp(0px,calc(29px - 1.2rem),10px);flex-basis:clamp(0px,calc(29px - 1.2rem),10px);
+}
+body[data-world="buncho"][data-scene-controls="open"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"][data-portrait-packing^="rail"]) .game-scene-controls-toggle {
+ top:var(--readable-rail-top,auto)!important;left:var(--readable-rail-left,max(4px,env(safe-area-inset-left,0px)))!important;
+ bottom:var(--readable-rail-bottom,calc(4px + env(safe-area-inset-bottom,0px) + var(--readable-rail-lift)))!important;
+ right:var(--readable-rail-right,auto)!important;
+}
+body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-packing^="rail"]) .game-main>.game-heading {
+ top:var(--readable-rail-top,auto);left:var(--readable-rail-left,auto);right:var(--readable-rail-right,max(4px,env(safe-area-inset-right,0px)));
+ bottom:var(--readable-rail-bottom,calc(4px + env(safe-area-inset-bottom,0px) + var(--readable-rail-lift)));
+}
