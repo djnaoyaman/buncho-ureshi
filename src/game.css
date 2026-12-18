@@ -3736,7 +3736,7 @@ body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.gam
 
 /* A packed room keeps its physical bird contacts. At larger text sizes give
    the four destinations the full rail width, moving the two side controls
-   just above it. At ordinary text size the original rail footprint stays. */
+   to clear positions near it. At ordinary text size the original rail footprint stays. */
 body[data-world="buncho"][data-scene-controls="open"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"][data-portrait-packing^="rail"]) {
  --readable-rail-height:max(52px,calc(2.25rem + 4px));
  --readable-rail-edge:clamp(0px,calc(46px - (1rem - 16px) * 16),46px);
@@ -3757,8 +3757,11 @@ body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="gard
  height:clamp(0px,calc(29px - 1.2rem),10px);flex-basis:clamp(0px,calc(29px - 1.2rem),10px);
 }
 body[data-world="buncho"][data-scene-controls="open"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"][data-portrait-packing^="rail"]) .game-scene-controls-toggle {
- bottom:calc(4px + env(safe-area-inset-bottom,0px) + var(--readable-rail-lift))!important;
+ top:var(--readable-rail-top,auto)!important;left:var(--readable-rail-left,max(4px,env(safe-area-inset-left,0px)))!important;
+ bottom:var(--readable-rail-bottom,calc(4px + env(safe-area-inset-bottom,0px) + var(--readable-rail-lift)))!important;
+ right:var(--readable-rail-right,auto)!important;
 }
 body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-packing^="rail"]) .game-main>.game-heading {
- bottom:calc(4px + env(safe-area-inset-bottom,0px) + var(--readable-rail-lift));
+ top:var(--readable-rail-top,auto);left:var(--readable-rail-left,auto);right:var(--readable-rail-right,max(4px,env(safe-area-inset-right,0px)));
+ bottom:var(--readable-rail-bottom,calc(4px + env(safe-area-inset-bottom,0px) + var(--readable-rail-lift)));
 }

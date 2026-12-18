@@ -260,7 +260,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(!start||!currentHomeReset(start.button)||start.scene!==cameraScene()||ev.touches.length||ev.changedTouches.length!==1||!ev.cancelable)return;
     const t=ev.changedTouches[0],hit=root.ownerDocument.elementFromPoint(t.clientX,t.clientY);
     if(t.identifier!==start.id||resetTouchDistance(t,start)>10||!start.button.contains(hit))return;
-    ev.preventDefault();noteInteraction();liveHomeCamera(null);placeFirstCareGuide(root.querySelector('.game-main'));placeGemDrops();
+    ev.preventDefault();noteInteraction();liveHomeCamera(null);placeReadableRailControls(root.querySelector('.game-main'));placeFirstCareGuide(root.querySelector('.game-main'));placeGemDrops();
   }
   const resetTouchBindings=[['touchstart',startResetTouch,{passive:true}],['touchmove',moveResetTouch,{passive:true}],
     ['touchend',endResetTouch,{passive:false}],['touchcancel',cancelResetTouch,{passive:true}]];
@@ -341,7 +341,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     clearTimeout(releaseTimer);
     // Native click/form submission follows pointerup; never replace its target
     // in the pointerup handler itself. Cancellation uses the same safe flush.
-    releaseTimer=setTimeout(()=>{if(alive&&refreshPending&&!busy&&!interactionActive())render();else if(alive){if(cameraMoved){placeFirstCareGuide(root.querySelector('.game-main'));placeGemDrops();}syncFriendshipMovieOffer();}},0);
+    releaseTimer=setTimeout(()=>{if(alive&&refreshPending&&!busy&&!interactionActive())render();else if(alive){if(cameraMoved){placeReadableRailControls(root.querySelector('.game-main'));placeFirstCareGuide(root.querySelector('.game-main'));placeGemDrops();}syncFriendshipMovieOffer();}},0);
   };
   let encounterRoot=null,encounterController=null,encounterMode=null;
   let relationshipPage=0,relationshipFocusKey='';
@@ -1289,10 +1289,44 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   }
   // Keep the caption in a free viewport band, including crowded perch rows.
   function placeSceneCaption(){placeSceneText();placeGemDrops();}
+  // At enlarged text sizes the destinations use the full bottom rail.
+  // Keep the existing watch and pause buttons in the nearest free slots,
+  // never on a bird, its name, or another native control.
+  function placeReadableRailControls(main){
+    const toggle=document.querySelector('.game-scene-controls-toggle'),heading=main?.querySelector(':scope > .game-heading');
+    const sides=[toggle,heading].filter(Boolean);
+    for(const e of sides)for(const key of ['top','left','bottom','right'])e.style.removeProperty('--readable-rail-'+key);
+    const view=main?.ownerDocument.defaultView;
+    if(!view||panel!=='garden'||document.body.dataset.sceneControls!=='open'||
+       !main.querySelector('.game-room[data-field="home"][data-portrait-packing^="rail"]')||
+       parseFloat(view.getComputedStyle(document.documentElement).fontSize)<=16)return;
+    const frame=main.getBoundingClientRect(),css=view.getComputedStyle(main);
+    const inset=side=>Math.max(0,parseFloat(css.getPropertyValue('--notice-safe-'+side))||0);
+    const safe={left:Math.max(0,frame.left)+inset('left'),right:Math.min(view.innerWidth,frame.right)-inset('right'),top:Math.max(0,frame.top)+inset('top'),bottom:Math.min(view.innerHeight,frame.bottom)-inset('bottom')};
+    const visible=e=>e?.getClientRects().length&&view.getComputedStyle(e).visibility!=='hidden';
+    const blocks=[...main.querySelectorAll('.game-room-bird,.game-home-role,.finch-cage-guest>span,.game-scene-toolbar,.game-garden-care,.game-bottom-dock,.game-field-nav,.game-field-bar,.game-reunion-button,.game-pair-invitation,.game-home-camera-reset,.life-game-notice,.game-save-strip'),document.querySelector('.game-world-title'),document.querySelector('.game-world-exit')].filter(visible).map(e=>e.getBoundingClientRect());
+    if(view.performance.now()<homeNoticeSweepUntil)blocks.push(...homeNoticeSweeps);
+    const active=sides.filter(visible);
+    for(const e of active){
+      const box=e.getBoundingClientRect();
+      const obstacles=[...blocks,...active.filter(other=>other!==e).map(other=>other.getBoundingClientRect())];
+      // Preserve the preferred position when it already has a clear target.
+      if(!obstacles.some(r=>r.right>box.left&&r.left<box.right&&r.bottom>box.top&&r.top<box.bottom))continue;
+      const spot=firstCarePlacement(safe,box,obstacles,{margin:4,clearance:3});
+      if(!spot)continue;
+      const origin=e===toggle?{left:0,top:0}:frame;
+      e.style.setProperty('--readable-rail-top',(spot.top-origin.top)+'px');
+      e.style.setProperty('--readable-rail-left',(spot.left-origin.left)+'px');
+      e.style.setProperty('--readable-rail-bottom','auto');
+      e.style.setProperty('--readable-rail-right','auto');
+    }
+  }
   function placeSceneText(){
     if(!alive)return;
-    if(panel!=='garden'){updateNoticeCue(root.querySelector('.game-main'),false);return;}
-    const caption=root.querySelector('.game-main>.game-scene-caption'),main=root.querySelector('.game-main');
+    const main=root.querySelector('.game-main');
+    placeReadableRailControls(main);
+    if(panel!=='garden'){updateNoticeCue(main,false);return;}
+    const caption=root.querySelector('.game-main>.game-scene-caption');
     placeHomeNotices(main);
     placeFirstCareGuide(main);
     const note=main?.querySelector(':scope > .game-welcome');
@@ -2033,7 +2067,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
 
     if(Date.now()<homeSuppress&&ev.detail!==0&&ev.target.closest?.(cameraRoomSelector)){ev.preventDefault();return;}
-    if(ev.target.closest?.('[data-home-camera-reset]')){liveHomeCamera(null);placeFirstCareGuide(root.querySelector('.game-main'));placeGemDrops();return;}
+    if(ev.target.closest?.('[data-home-camera-reset]')){liveHomeCamera(null);placeReadableRailControls(root.querySelector('.game-main'));placeFirstCareGuide(root.querySelector('.game-main'));placeGemDrops();return;}
     if(Date.now()<suppressSwipeClickUntil){ev.preventDefault();return;}
     if(ev.target.matches('.game-bird-sheet')){const r=ev.target.getBoundingClientRect();if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)closeBirdSheet();return;}
     const button=ev.target.closest('button');if(!button||!root.contains(button))return;
