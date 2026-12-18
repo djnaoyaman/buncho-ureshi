@@ -9,7 +9,7 @@ test('miniature garden decorations do not restyle opened tools or event entrance
  assert.equal(decorSha(source),decorEdge.after);
  assert.ok(decor.cssAppend&&source.endsWith(decor.cssAppend));
  const decorRules=[...decor.cssAppend.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
- assert.equal(decorRules.length,39);
+ assert.equal(decorRules.length,40);
  for(const selector of decorRules)assert.match(selector,/^body\[data-world="buncho"\] (?:\.game-app )?\.game-decoration\[data-decor-mode(?:="(?:owned|all)")?\]/);
  source=source.slice(0,-decor.cssAppend.length);
  assert.equal(decorSha(source),decorEdge.before);

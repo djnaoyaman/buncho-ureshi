@@ -1,7 +1,7 @@
 import {withLegacyGrowth} from '../fixtures/growth-legacy.js';
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
-import {createWorld,DECOR_COLORS,DECOR_TIERS} from '../../src/engine.js';
+import {createWorld,DECOR_COLORS,DECOR_TIERS,SAVE_VERSION} from '../../src/engine.js';
 const NOW=Date.UTC(2026,10,6),DB='buncho-ureshi-garden-v1';
 async function record(page,value){return page.evaluate(({DB,value})=>new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('world',value?'readwrite':'readonly'),store=tx.objectStore('world'),request=value?store.put(value,'current'):store.get('current');tx.oncomplete=()=>{db.close();resolve(request.result);};tx.onerror=()=>{db.close();reject(tx.error);};};}),{DB,value});}
 function fixture({lowLevel=false,complete=false}={}){
@@ -24,7 +24,7 @@ test('duplicate progress survives category, close and reload; one guaranteed dra
  // Advance only this synthetic save's cooldown, leaving progression and inventory intact.
  saved=await record(page);saved.tick++;saved.revision++;await record(page,saved);await page.reload();await open(page);await expect(status(page)).toHaveAttribute('data-decor-guarantee','ready');await expect(draw(page)).toBeEnabled();
  await page.locator('[data-game-details=draw-odds]>summary').click();await expect(page.locator('[data-game-details=draw-odds]')).toContainText('きらめき 100%');await page.locator('[data-game-details=draw-odds]>summary').click();
- const before=await record(page);await draw(page).evaluate(el=>{el.click();el.click();});await expect(status(page)).toHaveAttribute('data-decor-guarantee','complete');await expect(draw(page)).toBeDisabled();await expect(draw(page)).toContainText('Gems消費なし');
+ const before=await record(page);await draw(page).evaluate(el=>{el.click();el.click();});await expect(status(page)).toHaveAttribute('data-decor-guarantee','complete');await expect(draw(page)).toBeDisabled();await expect(draw(page)).toContainText('コンプリート！Gemsはへらないよ');
  const after=await record(page);expect(after.decor.points).toBe(before.decor.points-20);expect(after.decor.draws).toBe(before.decor.draws+1);expect(after.decor.duplicateStreaks.perch).toBe(0);expect(after.decor.inventory.filter(i=>i.id==='perch-aqua-special')).toHaveLength(1);for(const key of ['birds','economy','lifecycle','protagonist','encounters'])expect(after[key],key).toEqual(before[key]);
  await page.reload();await open(page);await expect(status(page)).toHaveAttribute('data-decor-guarantee','complete');expect((await record(page)).decor).toEqual(after.decor);
 });
@@ -36,7 +36,13 @@ test('all unlocked items stop spending and the next level keeps saved protection
 });
 
 test('a deployed root10 save migrates without losing the current garden or collection',async({page})=>{
- const old=JSON.parse(readFileSync(new URL('../fixtures/v10-gacha-world.json',import.meta.url),'utf8'));await start(page,old);await expect(status(page)).toHaveAttribute('data-decor-guarantee','0');const saved=await record(page);expect(saved.version).toBe(15);expect(saved.encounters.version).toBe(13);expect(saved.decor.inventory).toEqual(old.decor.inventory);expect(saved.decor.points).toBe(old.decor.points);expect(saved.encounters).toEqual({...old.encounters,version:13});expect(saved.birds).toEqual(withLegacyGrowth(old.birds));expect(Object.values(saved.decor.duplicateStreaks)).toEqual(Array(9).fill(0));
+ const old=JSON.parse(readFileSync(new URL('../fixtures/v10-gacha-world.json',import.meta.url),'utf8'));await start(page,old);await expect(status(page)).toHaveAttribute('data-decor-guarantee','0');const saved=await record(page);expect(saved.version).toBe(SAVE_VERSION);expect(saved.encounters.version).toBe(16);expect(saved.decor.inventory).toEqual(old.decor.inventory);expect(saved.decor.points).toBe(old.decor.points);
+ // The existing v16 encounter migration adds garden destinations and the
+ // threat timestamp; all pre-existing encounters and visit counts stay exact.
+ const visits=saved.encounters.garden.visits;for(const [id,count] of Object.entries(old.encounters.garden.visits))expect(visits[id],id).toBe(count);
+ for(const [id,count] of Object.entries(visits))if(!Object.hasOwn(old.encounters.garden.visits,id))expect(count,id).toBe(0);
+ expect(Object.keys(visits).sort()).toEqual(Object.keys(createWorld(NOW,1).encounters.garden.visits).sort());
+ expect(saved.encounters).toEqual({...old.encounters,version:16,raptor:{...old.encounters.raptor,lastThreatAt:old.encounters.raptor.lastArrivalAt},garden:{...old.encounters.garden,visits}});expect(saved.birds).toEqual(withLegacyGrowth(old.birds));expect(Object.values(saved.decor.duplicateStreaks)).toEqual(Array(9).fill(0));
  await page.reload();await open(page);expect((await record(page)).decor).toEqual(saved.decor);
 });
 

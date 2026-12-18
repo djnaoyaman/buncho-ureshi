@@ -3721,6 +3721,7 @@ body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.gam
 body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-collection-heading {grid-row:8}
 body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-collection {grid-row:9}
 @media(max-height:600px) {
+ body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"] {gap:4px}
  body[data-world="buncho"] .game-decoration[data-decor-mode="all"] .game-decor-intro>.game-wallet {grid-row:2}
  body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-gacha-machines {grid-row:3}
  body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="all"]>.game-decor-slots {grid-row:4}
