@@ -1,30 +1,14 @@
 {
-  "base": "95f27cf57cee96d9cbf910650c35e3187913c170",
+  "base": "162c4bcc08074aa012a378ca9d4fb1ea44155f2c",
   "tests": [
-    "tests/browser/decor-owned-first.spec.js",
-    "tests/browser/decor-guarantee.spec.js",
-    "tests/browser/decor-scroll.spec.js",
-    "tests/browser/decor-selection.spec.js",
-    "tests/browser/gacha-home-layout.spec.js",
-    "tests/browser/gacha-intro-layout.spec.js",
-    "tests/browser/gacha-machines.spec.js",
-    "tests/browser/cage-placement.spec.js",
-    "tests/browser/furniture-styles.spec.js",
-    "tests/browser/feedback-timeout.spec.js",
-    "tests/browser/color-play.spec.js",
-    "tests/browser/dock-readable.spec.js",
-    "tests/browser/fields.spec.js",
-    "tests/browser/full-stage.spec.js",
+    "tests/browser/bird-diary-focus.spec.js",
+    "tests/browser/diary-deferred.spec.js",
     "tests/browser/reading-scroll.spec.js",
-    "tests/browser/game-viewport.spec.js",
-    "tests/browser/trial-smoke.spec.js",
-    "tests/browser/next-enjoyments.spec.js",
+    "tests/browser/mobile-readable.spec.js",
+    "tests/browser/full-stage.spec.js",
     "tests/browser/game-startup.spec.js",
-    "tests/browser/room-name-clearance.spec.js",
-    "tests/browser/home-bath-contact.spec.js",
-    "tests/browser/home-compact-layout.spec.js",
-    "tests/browser/home-upper-perch-controls.spec.js",
-    "tests/browser/first-care-clearance.spec.js"
+    "tests/browser/game-viewport.spec.js",
+    "tests/browser/next-enjoyments.spec.js"
   ],
-  "reason": "手持ち家具を初期表示し、購入は明示選択のみ。既存24種カタログ、抽選・保証・装備・部屋投影・決済を維持。手持ち入口、取消・再訪・装備の合成セーブ完全比較、無音・動き低減・文字拡大、320×420で抽選操作の初期表示を検査。旧ガチャ検査には購入画面への実操作を追加し合格条件は維持。管理summary・保証文言・旧root10から現行22/encounters16への差を現行mainに合わせ、旧訪問値と新訪問先初期値も検査。片手レールの通常文字15px・200%時30px以上を確保、拡大時は絵より文字幅を優先し、水浴びの鳥や名前と重なる左右の既存操作を最寄りの空きへ移す。既存49場面で全鳥・名前との非重なり、両操作44px以上・中心ヒット、安全な水浴び接触、通常文字配置を維持。家具、庭、起動、初回案内、フィールド回帰も確認。"
+  "reason": "紹介から個体IDで日記を直接表示。合成の同名・記録に残る個体、共有イベント、全件の順序・詳細、紹介と全体日記への復帰、無音・動き低減・小画面と文字拡大、保存の完全比較を実ブラウザ互換環境で確認。既存の全体日記・記念カード・長い画面のスクロールと基本の画面遷移・起動も回帰確認。"
 }

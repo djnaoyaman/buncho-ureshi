@@ -1,0 +1,56 @@
+import {test,expect} from '@playwright/test';
+import {createWorld,advanceTicks,renameBird,validateWorld,eventText} from '../../src/engine.js';
+import {allBirds} from '../../src/world-birds.js';
+
+const NOW=Date.UTC(2026,10,2,12);
+const saved=(page,w)=>page.evaluate(w=>new Promise((resolve,reject)=>{
+ const q=indexedDB.open('buncho-ureshi-garden-v1',1);q.onupgradeneeded=()=>q.result.createObjectStore('world');
+ q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result,tx=db.transaction('world',w?'readwrite':'readonly'),s=tx.objectStore('world'),r=w?s.put(w,'current'):s.get('current');tx.oncomplete=()=>{resolve(w||r.result);db.close();};tx.onabort=tx.onerror=()=>reject(tx.error);};
+}),w);
+const entries=w=>[...new Map([...w.journal,...w.events].map(e=>[e.id,e])).values()].sort((a,b)=>b.tick-a.tick||Number(b.id.slice(1))-Number(a.id.slice(1)));
+async function menu(page,panel){
+ const overlay=page.locator('.game-panel-overlay[open]');
+ if(await overlay.isVisible())await overlay.locator('[data-game-close-panel]').click();
+ const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+ await page.locator('[data-game-open-menu]').click();await page.locator('.game-secondary-menu [data-game-panel="'+panel+'"]').click();
+}
+async function tappable(locator,font=15){
+ await locator.scrollIntoViewIfNeeded();
+ const box=await locator.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);
+ expect(await locator.evaluate((el,min)=>{const b=el.getBoundingClientRect(),hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);return el.contains(hit)&&parseFloat(getComputedStyle(el).fontSize)>=min&&el.scrollWidth<=el.clientWidth+1;},font)).toBe(true);
+}
+test('a living bird and a retained same-name bird get their own actual memories, without writing the save',async({page})=>{
+ test.setTimeout(90000);
+ const w=createWorld(NOW,42);w.settings.adoptionMode='auto';advanceTicks(w,10000);
+ const records=entries(w),a=w.protagonist.birdId,b=w.archive.find(b=>records.some(e=>e.ids.includes(b.id)&&!e.ids.includes(a))&&records.some(e=>e.ids.indexOf(b.id)>0));
+ expect(b).toBeTruthy();const name='おなじなまえのぶんちょう';
+ renameBird(w,a,name);renameBird(w,b.id,name);w.paused=true;w.settings.motion=false;w.settings.careSound=false;validateWorld(w);
+ await page.setViewportSize({width:320,height:568});await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(now=>{Date.now=()=>now;localStorage.setItem('buncho.analytics.disabled','1');localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},NOW);
+ await page.goto('');await saved(page,w);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ if(await page.locator('#game-welcome-close').isVisible())await page.locator('#game-welcome-close').click();
+ const before=await saved(page);expect(allBirds(before).filter(b=>b.name===name)).toHaveLength(2);
+ const all=entries(before),panel=page.locator('.game-panel-overlay > .game-panel');
+ for(const id of [a,b.id]){
+  await menu(page,'roster');await page.locator('.game-roster [data-game-select="'+id+'"]').click();
+  const action=page.locator('.game-profile-actions [data-diary-bird="'+id+'"]');await expect(action).toHaveText('この子の思い出');await tappable(action);await action.click();
+  const diary=page.locator('.diary-paper[data-diary-focus="'+id+'"]');await expect(diary.locator('h3')).toHaveText(name+'の思い出');
+  const matching=all.filter(e=>e.ids.includes(id));expect(matching.length).toBeGreaterThan(0);expect(matching.length).toBeLessThan(all.length);
+  const full=diary.locator('.game-full-diary'),summary=full.locator(':scope > summary'),rows=full.locator('.diary-paper-all>li');
+  await expect(summary).toHaveText('この子の日記 · '+matching.length+'件');await expect(rows).toHaveCount(0);
+  await tappable(summary);await summary.click();await expect(rows).toHaveCount(matching.length);
+  const values=await rows.evaluateAll((els,id)=>els.map(el=>({id:el.querySelector('details').dataset.gameDetails.slice(('diary-bird-'+id+'-all-').length),text:el.querySelector('.diary-paper-event').textContent,at:el.querySelector('time').dateTime})),id);
+  expect(values).toEqual(matching.map(e=>({id:e.id,text:eventText({birds:allBirds(before)},e),at:new Date(e.at).toISOString()})));
+  const zoom=await page.addStyleTag({content:'html{font-size:32px!important}'});
+  const back=diary.locator('[data-game-select="'+id+'"]'),everyone=diary.locator('[data-game-panel="diary"]');
+  await tappable(back,30);await tappable(everyone,30);
+  expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await back.click();await expect(action).toBeVisible();await tappable(action,30);
+  await action.click();await expect(rows).toHaveCount(0);await tappable(everyone,30);await everyone.click();
+  const global=page.locator('.diary-paper:not([data-diary-focus])');await expect(global.locator('.game-full-diary>summary')).toHaveText('すべての日記 · '+all.length+'件');await expect(global.locator('.diary-paper-all>li')).toHaveCount(0);
+  expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await zoom.evaluate(el=>el.remove());
+ }
+ expect(await saved(page)).toEqual(before);
+});

@@ -52,7 +52,7 @@ export function gameCardSeed(world,b,e) {
 }
 
 // Read-only presentation. portrait is trusted application HTML, never saved HTML.
-function diaryRows(world, portrait = () => '') {
+function diaryRows(world, portrait = () => '', birdId = null) {
   const birds = Array.isArray(world?.birds) ? allBirds(world) : [];
   // Index the read-only roster once. eventText only needs the participants
   // of the current event; do not rebuild the full archive for every name.
@@ -62,9 +62,9 @@ function diaryRows(world, portrait = () => '') {
     hour: 'numeric', minute: 'numeric', second: 'numeric'
   });
   const events = Array.isArray(world?.events) ? world.events : [];
-  const all=[...new Map([...(world.journal||[]),...events].map(e=>[e.id,e])).values()].sort((a,b)=>b.tick-a.tick||Number(b.id.slice(1))-Number(a.id.slice(1)));
+  const all=[...new Map([...(world.journal||[]),...events].map(e=>[e.id,e])).values()].sort((a,b)=>b.tick-a.tick||Number(b.id.slice(1))-Number(a.id.slice(1))).filter(e=>!birdId||(Array.isArray(e.ids)&&e.ids.includes(birdId)));
   const important = all.filter(e => IMPORTANT.has(e?.kind)).slice(0, 12);
-  const row = (record, scope) => {
+  const row = (record, scope, keyScope = scope) => {
     const e = record && typeof record === 'object' ? record : {};
     const ids = Array.isArray(e.ids) ? e.ids : [];
     // Normalization is local only; old/error records are still visible and never repaired here.
@@ -78,7 +78,7 @@ function diaryRows(world, portrait = () => '') {
     // Pass only copied visual fields, not a mutable reference to a saved bird.
     const art = scope === 'milestone' && subject ? portrait({ id: subject.id, name: subject.name, color: subject.color, stage }) : '';
     const image = scope === 'milestone' ? (art ? `<figure class="diary-paper-portrait"><div aria-hidden="true">${art}</div><figcaption>${esc(subject.name)}</figcaption></figure>` : `<p class="diary-paper-no-portrait">${esc(subject?.name || '文鳥')}の記録</p>`) : '';
-    return `<li class="diary-paper-entry"><time${validDate ? ` datetime="${date.toISOString()}"` : ''}>${esc(day(e.tick))}<span class="diary-paper-date">${esc(dateLabel)}</span></time><p class="diary-paper-event">${esc(text)}</p>${image}<details data-game-details="diary-${scope}-${esc(e.id)}"><summary>くわしく</summary><p>${esc(e.condition)}。${esc(e.result)}。</p><p>${esc(dateLabel)}</p></details>${CARD.has(e.kind) ? `<button type="button" data-game-event-art="${esc(e.id)}">記念カード</button>` : ''}</li>`;
+    return `<li class="diary-paper-entry"><time${validDate ? ` datetime="${date.toISOString()}"` : ''}>${esc(day(e.tick))}<span class="diary-paper-date">${esc(dateLabel)}</span></time><p class="diary-paper-event">${esc(text)}</p>${image}<details data-game-details="diary-${keyScope}-${esc(e.id)}"><summary>くわしく</summary><p>${esc(e.condition)}。${esc(e.result)}。</p><p>${esc(dateLabel)}</p></details>${CARD.has(e.kind) ? `<button type="button" data-game-event-art="${esc(e.id)}">記念カード</button>` : ''}</li>`;
   };
   return {all, important, row};
 }
@@ -87,8 +87,14 @@ function diaryRows(world, portrait = () => '') {
  * original order. The live screen may defer these rows until the child opens
  * it; the default full markup is also useful for static consumers.
  * otherMemories is trusted application-rendered HTML, never saved HTML. */
-export function renderDiaryPaper(world, {portrait = () => '', deferFull = false, otherMemories = ''} = {}) {
-  const {all, important, row} = diaryRows(world, portrait);
+export function renderDiaryPaper(world, {portrait = () => '', deferFull = false, otherMemories = '', birdId = null} = {}) {
+  const bird=birdId&&Array.isArray(world?.birds)?allBirds(world).find(b=>b.id===birdId):null;
+  const {all, important, row} = diaryRows(world, portrait, bird?.id);
+  if(bird){
+    const art=portrait({id:bird.id,name:bird.name,color:bird.color,stage:bird.stage});
+    const key=esc(bird.id),highlights=important.length?important:all.slice(0,6);
+    return `<section class="diary-paper" data-diary-focus="${key}"><header class="diary-paper-heading diary-paper-focus-heading">${art?`<figure class="diary-paper-portrait diary-paper-focus-portrait" aria-hidden="true"><div>${art}</div></figure>`:''}<h3>${esc(bird.name)}の思い出</h3></header><div class="diary-paper-focus-nav"><button type="button" data-game-select="${key}">紹介へ戻る</button><button type="button" data-game-panel="diary">みんなの日記</button></div><details class="game-full-diary" data-game-details="full-diary-${key}" data-diary-bird="${key}"><summary>この子の日記 · ${all.length}件</summary><ol class="game-diary diary-paper-all"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e=>row(e,'all','bird-'+key+'-all')).join('')}</ol></details><h4 class="diary-paper-milestone-heading">${important.length?'大切なできごと':'最近のできごと'}</h4><ol class="game-diary diary-paper-pages">${highlights.map(e=>row(e,important.length?'milestone':'all','bird-'+key+'-highlight')).join('')||'<li class="diary-paper-empty">これから、この子の思い出が残っていくよ。</li>'}</ol></section>`;
+  }
   return `<section class="diary-paper"><header class="diary-paper-heading"><h3>文鳥たちの日記</h3></header><details class="game-full-diary" data-game-details="full-diary"><summary>すべての日記 · ${all.length}件</summary><ol class="game-diary diary-paper-all"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e => row(e, 'all')).join('')}</ol><p class="game-small">日常は新しい240件、大切な出来事はずっと保存します。名前と家系は名簿にも残ります。</p></details>${otherMemories}<h4 class="diary-paper-milestone-heading">大切なできごと</h4><ol class="game-diary diary-paper-pages">${important.map(e => row(e, 'milestone')).join('') || '<li class="diary-paper-empty">家族の節目が、ここに残ります。</li>'}</ol></section>`;
 }
 
@@ -96,8 +102,10 @@ export function populateFullDiary(details, world) {
   if(!details?.open || !details.isConnected) return false;
   const list=details.querySelector(':scope > .diary-paper-all[data-diary-deferred]');
   if(!list) return false;
-  const {all, row} = diaryRows(world);
-  list.innerHTML=all.map(e=>row(e,'all')).join('');
+  const birdId=details.dataset.diaryBird||null;
+  if(birdId&&!allBirds(world).some(b=>b.id===birdId))return false;
+  const {all, row} = diaryRows(world,undefined,birdId);
+  list.innerHTML=all.map(e=>row(e,'all',birdId?'bird-'+esc(birdId)+'-all':'all')).join('');
   list.removeAttribute('data-diary-deferred');
   return true;
 }
