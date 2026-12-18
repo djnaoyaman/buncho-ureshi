@@ -18,6 +18,8 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['individual diary bytes','src/diary-paper.js',text=>text+'\n// synthetic tamper\n'],
+ ['individual diary reversible edge','docs/qa/bird-diary-focus-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/diary-paper.css'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['latest protected runtime bytes','src/game.js',text=>text+'\n// synthetic tamper\n'],
  ['latest protected presentation bytes','src/game.css',text=>text+'\n/* synthetic tamper */\n'],
  ['latest reversible presentation edge','docs/qa/decor-owned-first-scope.json',text=>{const doc=JSON.parse(text);doc.cssAppend+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

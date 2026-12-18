@@ -1,0 +1,90 @@
+{
+  "baseCommit": "162c4bcc08074aa012a378ca9d4fb1ea44155f2c",
+  "purpose": "紹介から個体IDで既存日記を絞る読み取り専用表示。保存、個体ID、血縁、日記、記念品、通貨、時間、乱数は変更しない。",
+  "changedSource": {
+    "src/game.js": {
+      "before": "0e418922c94d0c0a15e4771bdd1774c1b9cb9fa65a8076c062d6a0f93175426e",
+      "after": "4f64af047dc2a6b4efb26dc8ef5d6d4443ac63005de3cf4081fbf33c2f568a7a"
+    },
+    "src/diary-paper.js": {
+      "before": "f7d273a6cbbbcf0b1f5ccab01e9212ed7b52b7886455ce9d918773c9c10a0a31",
+      "after": "3ab08e39564b91a6f89bba53454e3dacd7710d778091780f8030cffd8b151285"
+    },
+    "src/diary-paper.css": {
+      "before": "a5f40d546ef7137ff3869f1d24490cd01da0f4f67041fb4e909d925b19509f4a",
+      "after": "256007284efe93a2af118b5bd467cd05b430ab04cc776bae778dce678ed40090"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "  const foodChoices=new Map();",
+        "after": "  let diaryFocus=null;\n  const foodChoices=new Map();"
+      },
+      {
+        "before": "    world=w;\n    if(changedProtagonist",
+        "after": "    world=w;\n    if(replacedWorld)diaryFocus=null;\n    if(changedProtagonist"
+      },
+      {
+        "before": "<button data-game-art=\"${b.id}\">記念カード</button></div><form",
+        "after": "<button data-game-art=\"${b.id}\">記念カード</button><button type=\"button\" data-game-panel=\"diary\" data-diary-bird=\"${escape(b.id)}\">この子の思い出</button></div><form"
+      },
+      {
+        "before": "  function diary(fullLoaded) {\n    const otherMemories=",
+        "after": "  function diaryBirdId(){\n    return diaryFocus?.worldId===world.worldId&&findBird(world,diaryFocus.birdId)?diaryFocus.birdId:null;\n  }\n  function diary(fullLoaded) {\n    const birdId=diaryBirdId();\n    if(birdId)return renderDiaryPaper(world,{birdId,deferFull:!fullLoaded,portrait:b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`});\n    const otherMemories="
+      },
+      {
+        "before": "const sameView=oldApp?.dataset.panel===panel&&oldApp.dataset.worldId===world.worldId;",
+        "after": "const sameView=oldApp?.dataset.panel===panel&&oldApp.dataset.worldId===world.worldId&&(panel!=='diary'||(root.querySelector('.diary-paper[data-diary-focus]')?.dataset.diaryFocus||null)===diaryBirdId());"
+      },
+      {
+        "before": "openDetails.has('full-diary')||",
+        "after": "openDetails.has(diaryBirdId()?'full-diary-'+diaryBirdId():'full-diary')||"
+      },
+      {
+        "before": "panel=button.dataset.gamePanel||button.dataset.goalPanel;if(panel==='help')",
+        "after": "panel=button.dataset.gamePanel||button.dataset.goalPanel;diaryFocus=panel==='diary'&&button.dataset.diaryBird&&findBird(world,button.dataset.diaryBird)?{worldId:world.worldId,birdId:button.dataset.diaryBird}:null;if(panel==='help')"
+      },
+      {
+        "before": "selected=button.dataset.gameSelect;panel='profile';lastReply='';",
+        "after": "selected=button.dataset.gameSelect;panel='profile';diaryFocus=null;lastReply='';"
+      },
+      {
+        "before": "details.matches('details[data-game-details=\"full-diary\"]')",
+        "after": "details.matches('.diary-paper details.game-full-diary[data-game-details]')"
+      }
+    ],
+    "src/diary-paper.js": [
+      {
+        "before": "function diaryRows(world, portrait = () => '') {",
+        "after": "function diaryRows(world, portrait = () => '', birdId = null) {"
+      },
+      {
+        "before": "const all=[...new Map([...(world.journal||[]),...events].map(e=>[e.id,e])).values()].sort((a,b)=>b.tick-a.tick||Number(b.id.slice(1))-Number(a.id.slice(1)));",
+        "after": "const all=[...new Map([...(world.journal||[]),...events].map(e=>[e.id,e])).values()].sort((a,b)=>b.tick-a.tick||Number(b.id.slice(1))-Number(a.id.slice(1))).filter(e=>!birdId||(Array.isArray(e.ids)&&e.ids.includes(birdId)));"
+      },
+      {
+        "before": "const row = (record, scope) => {",
+        "after": "const row = (record, scope, keyScope = scope) => {"
+      },
+      {
+        "before": "diary-${scope}-${esc(e.id)}",
+        "after": "diary-${keyScope}-${esc(e.id)}"
+      },
+      {
+        "before": "export function renderDiaryPaper(world, {portrait = () => '', deferFull = false, otherMemories = ''} = {}) {\n  const {all, important, row} = diaryRows(world, portrait);",
+        "after": "export function renderDiaryPaper(world, {portrait = () => '', deferFull = false, otherMemories = '', birdId = null} = {}) {\n  const bird=birdId&&Array.isArray(world?.birds)?allBirds(world).find(b=>b.id===birdId):null;\n  const {all, important, row} = diaryRows(world, portrait, bird?.id);\n  if(bird){\n    const art=portrait({id:bird.id,name:bird.name,color:bird.color,stage:bird.stage});\n    const key=esc(bird.id),highlights=important.length?important:all.slice(0,6);\n    return `<section class=\"diary-paper\" data-diary-focus=\"${key}\"><header class=\"diary-paper-heading diary-paper-focus-heading\">${art?`<figure class=\"diary-paper-portrait diary-paper-focus-portrait\" aria-hidden=\"true\"><div>${art}</div></figure>`:''}<h3>${esc(bird.name)}の思い出</h3></header><div class=\"diary-paper-focus-nav\"><button type=\"button\" data-game-select=\"${key}\">紹介へ戻る</button><button type=\"button\" data-game-panel=\"diary\">みんなの日記</button></div><details class=\"game-full-diary\" data-game-details=\"full-diary-${key}\" data-diary-bird=\"${key}\"><summary>この子の日記 · ${all.length}件</summary><ol class=\"game-diary diary-paper-all\"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e=>row(e,'all','bird-'+key+'-all')).join('')}</ol></details><h4 class=\"diary-paper-milestone-heading\">${important.length?'大切なできごと':'最近のできごと'}</h4><ol class=\"game-diary diary-paper-pages\">${highlights.map(e=>row(e,important.length?'milestone':'all','bird-'+key+'-highlight')).join('')||'<li class=\"diary-paper-empty\">これから、この子の思い出が残っていくよ。</li>'}</ol></section>`;\n  }"
+      },
+      {
+        "before": "  const {all, row} = diaryRows(world);\n  list.innerHTML=all.map(e=>row(e,'all')).join('');",
+        "after": "  const birdId=details.dataset.diaryBird||null;\n  if(birdId&&!allBirds(world).some(b=>b.id===birdId))return false;\n  const {all, row} = diaryRows(world,undefined,birdId);\n  list.innerHTML=all.map(e=>row(e,'all',birdId?'bird-'+esc(birdId)+'-all':'all')).join('');"
+      }
+    ],
+    "src/diary-paper.css": [
+      {
+        "before": ".diary-paper .diary-paper-portrait .game-sprite{width:82%;height:auto;max-width:100%;flex:none;margin:0 16% 0 2%;overflow:visible;object-fit:contain}\n",
+        "after": ".diary-paper .diary-paper-portrait .game-sprite{width:82%;height:auto;max-width:100%;flex:none;margin:0 16% 0 2%;overflow:visible;object-fit:contain}\n\n/* Keep the individual memory entry and navigation readable at large text sizes. */\nbody[data-world=\"buncho\"] .game-app .game-profile-card-screen .game-profile-actions>button[data-diary-bird]{grid-column:1/-1;font-size:max(16px,.94rem);background:#f8efdc!important}\n.diary-paper[data-diary-focus] .diary-paper-focus-heading{display:flex;align-items:center;gap:.65rem}\n.diary-paper[data-diary-focus] .diary-paper-focus-heading h3{min-width:0;margin:0}\n.diary-paper[data-diary-focus] .diary-paper-focus-portrait{width:64px;flex:0 0 64px;margin:0}\n.diary-paper[data-diary-focus] .diary-paper-focus-portrait .game-mini-bird{width:64px;max-width:64px;flex:0 1 64px}\n.diary-paper[data-diary-focus] .diary-paper-focus-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:.5rem 0 .75rem}\n.diary-paper[data-diary-focus] .diary-paper-focus-nav>button{min-height:44px;min-width:0;font-size:max(15px,.94rem);line-height:1.25;padding:6px;white-space:normal;overflow-wrap:anywhere}\n"
+      }
+    ]
+  }
+}

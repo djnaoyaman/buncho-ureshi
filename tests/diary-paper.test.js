@@ -63,3 +63,35 @@ test('complete left-pose atlas stays inside diary-only portrait allowances at ev
   if(g.clip)assert.match(html,/clip-path:polygon\(/); // Neighboring atlas poses stay masked.
  }
 });
+
+test('individual memories use retained participant IDs, never identical names, and defer the complete filtered list',async()=>{
+ const {populateFullDiary}=await import('../src/diary-paper.js');
+ const w=fixture(5);
+ w.birds[1].name=w.birds[0].name;
+ w.archive=[{id:'b3',name:'Ed',color:'sakura',stage:'adult',home:'departed'},{id:'b4',name:'Ed',color:'white',stage:'adult',home:'departed'}];
+ w.events[0].ids=['b2'];w.events[1].ids=['b3','b1'];w.events[2].ids=['b1'];w.events[3].ids=['b3'];w.events[4].ids=['b2'];
+ w.journal=[{...w.events[1]}, {...w.events[0],id:'e0',ids:['b1','b3'],tick:0}];
+ const before=JSON.stringify(w),win=dom(render(w,{birdId:'b3',portrait,deferFull:true,otherMemories:'<aside data-global-memory>全体</aside>'})),d=win.document;
+ assert.equal(d.querySelector('.diary-paper').dataset.diaryFocus,'b3');
+ assert.equal(d.querySelector('h3').textContent,'Edの思い出');
+ assert.equal(d.querySelector('.diary-paper-focus-nav [data-game-select]').dataset.gameSelect,'b3');
+ assert.equal(d.querySelector('.diary-paper-focus-nav [data-game-panel]').dataset.gamePanel,'diary');
+ assert.equal(d.querySelector('[data-global-memory]'),null);
+ assert.equal(d.querySelector('.game-full-diary summary').textContent,'この子の日記 · 3件');
+ assert.equal(d.querySelectorAll('.diary-paper-all>li').length,0);
+ const full=d.querySelector('.game-full-diary');full.open=true;assert.equal(populateFullDiary(full,w),true);
+ assert.deepEqual([...d.querySelectorAll('.diary-paper-all>li details')].map(el=>el.dataset.gameDetails),['diary-bird-b3-all-e4','diary-bird-b3-all-e2','diary-bird-b3-all-e0']);
+ assert.deepEqual([...d.querySelectorAll('.diary-paper-pages>li button')].map(el=>el.dataset.gameEventArt),['e4','e2','e0']);
+ assert.equal(populateFullDiary(full,w),false);
+ assert.equal(JSON.stringify(w),before);
+ win.happyDOM.abort();
+ const empty=dom(render(w,{birdId:'b4'}));assert.match(empty.document.body.textContent,/0件/);assert.match(empty.document.body.textContent,/これから、この子の思い出/);empty.happyDOM.abort();
+ const all=dom(render(w,{birdId:'missing',otherMemories:'<aside data-global-memory>全体</aside>'}));assert.equal(all.document.querySelector('[data-diary-focus]'),null);assert.equal(all.document.querySelectorAll('.diary-paper-all>li').length,6);assert.ok(all.document.querySelector('[data-global-memory]'));all.happyDOM.abort();
+});
+test('individual diary shows actual recent ordinary records when there is no milestone',()=>{
+ const w=fixture(10);w.events=w.events.filter(e=>!kinds.slice(0,7).includes(e.kind));
+ const win=dom(render(w,{birdId:'b1'}));
+ assert.equal(win.document.querySelector('.diary-paper-milestone-heading').textContent,'最近のできごと');
+ assert.equal(win.document.querySelectorAll('.diary-paper-pages>li').length,3);
+ assert.deepEqual([...win.document.querySelectorAll('.diary-paper-pages>li details')].map(el=>el.dataset.gameDetails),['diary-bird-b1-highlight-e10','diary-bird-b1-highlight-e9','diary-bird-b1-highlight-e8']);win.happyDOM.abort();
+});

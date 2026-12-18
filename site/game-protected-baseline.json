@@ -1,5 +1,5 @@
 {
-  "source": "95f27cf57cee96d9cbf910650c35e3187913c170 + decor owned first and collision-safe readable packed rail",
+  "source": "162c4bcc08074aa012a378ca9d4fb1ea44155f2c + individual bird diary focus",
   "files": {
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "apple-touch-icon.png": "54aceebdade1893630e0e42528c1f7a122f38c1a20814be558ef624f60311bc0",
@@ -478,18 +478,17 @@
     "game-endings/raptors-v1.mp4": "af1bfda652dfd258eef229ac90393f67b21f407d3a482a1494fd55cb3f4060fa",
     "game-endings/raptors-v5-credits.txt": "ea533ac3a24729cd196d39b40018c62556215c65ad7c90865c7d952de615c29e",
     "game-endings/raptors-v5.mp4": "6dfec74cf2396262a08daddcef163425b2818695822c35898fea2cc3818b6d1b",
-    "game-fast/src/app.js": "a739f350c385704dc23d8eb197b6d358e23e6f26f70fb2b7e3b12e252be1c384",
-    "game-fast/src/chunk-HWUUQCCK.js": "3be71b5efd8a9c113540d4e3232353c651b7854129180c0c23fc903839cbaf6b",
+    "game-fast/src/app.js": "a14b4b2c395feded0b4cb04a19e6d6d88b3b2dfad55d7feff40eb24e795acf77",
     "game-fast/src/chunk-Q24YWGIC.js": "065e464bccd3e639ab553abc2f0a26b438394eebcb9c6744e769afab119fde17",
-    "game-fast/src/encounter-ui.js": "efe04e4666ea92bb19be8b3ae5450138f9dd047e8367990d6a019ed29db1537b",
-    "game-fast/src/game.js": "84e4b5cfdeb07c3cdcea688f0342c2c00ddf17009d9f7a42906b01ea47055212",
+    "game-fast/src/encounter-ui.js": "b9277981059a350c5a04364f4ac29678a0f77535fd18520777c1d159677d1fb2",
+    "game-fast/src/game.js": "6aa4716323b8206a398e4c5be0cb2fe61b0751b9e61f76e999a14e1c6cc1b7fe",
     "game-icons/apple-touch-icon-v1.png": "4c1ba0dabf2c2743a6d388f4f42684669da94607cccd41a9bd73ea9a6aff7236",
     "game-icons/icon-192-v1.png": "ce953d8ed6e3bf979aab39d0fdfd9f41eb90c2187642cb5f8b3c307ab7ad9d92",
     "game-icons/icon-512-v1.png": "1aa5fef5990eb356619868309db94622669ac892313c76f7b2e45ef43342294f",
     "game-icons/icon-maskable-512-v1.png": "43ba91d1638f613dd799f83cad72eab22e1dbebc1303cab78842f74ee16dd2c2",
     "game-ogp-v1.png": "86f30cf4c458cca369b3dedafd80d014f9659485aead4820b99d1021a60cb21c",
     "game.webmanifest": "6c4da5e23f3c1b30fd11413c790f4d10e84055afee1602cfc8712a5f5a308232",
-    "game/index.html": "29c9b21288ca29a7c2dc1c63da7b38467f117efd47d8848c1638b9c6778ed045",
+    "game/index.html": "63fe20acc2c2bb084c4e75e2464cae78ad4f689c454430bedd46589cdc284ef4",
     "icon-192.png": "b0027c76a8bf237fd00c18ba07478171140e05d5365dbf45719bc92540186578",
     "icon-512.png": "681457c9616c111ee5bd5a4b4ffcd1d1e323eb6cb5465feff310d3434fa819ef",
     "icon-maskable-512.png": "b745b491b93873a74ceb27ff4360263362ba81d0145bbedae717b01324eceb97",
@@ -563,32 +562,32 @@
     "sitemap.xml": "f31934b2499be5c3df4ea52210fabde0b28e59282688d422b91e2f713b6946b9",
     "src/analytics-loader.js": "55f970f99499ca5d79fecbc4994f6e4dd0810b79a49e88056309adaec3ec2069",
     "src/analytics.js": "18801bf5f294a9f90c17c0efeafd2e8152af494bfed4f30f46c032a34a8e90ed",
-    "src/app.js": "545bc18bc229baac612563181bb8b7e506c16bc263f5e962959ba67d5e5ff80b",
-    "src/away-reports.js": "171ec3db7c1242d096cea50b08118e55d8e76b517561908625514d6898d69d86",
-    "src/away-session.js": "b3225754e73380a6550c5f330736e59f0f373205a8b3d0c6ab8af88756d0b433",
-    "src/bird-names.js": "b6b81c1e8e907d09e0473e6a668f5285d3585f1909786b8be814cebd218e171b",
-    "src/bird-poses.js": "a8fa61bdf4e494d93350c83ab12590ba8b7a05fdb9dea209f1b6675eabfd0481",
+    "src/app.js": "9a085cf89928f5ccbd7dd5c5c709d3dc03f3502a3628e09c358b6b1b8cd86eec",
+    "src/away-reports.js": "eae3a6c8e9087e0a24e481d5f25034f1a91fd3568475c594037c8fec6d7e4be2",
+    "src/away-session.js": "5b530f946193c134ab55fde07e2e5c98375a0ffe726d9b3d856b651fc6be4f46",
+    "src/bird-names.js": "b80aefc5cfe9e32ea637cd7ce54fce0b7b8fb1f776a47b28af43280996ac0d13",
+    "src/bird-poses.js": "4f874554ed77b7ef3c06a2e6441d503b7c120fa984a693863ed5b1fe2c9cccc9",
     "src/care-audio.js": "6d78799de05df4004b4984f178ffdd3bd55328e10ead3de4e5564f0137cf5e2a",
-    "src/care-guidance.js": "2aa37fc8885d39dd3290fb58eb14ce7c66854bc10f1b19e561158fac40f95d3c",
-    "src/care-rules.js": "ee3e5956a116a49cb17338f25724526d5149312fa2c8d3589e3e2d3024eb9c6d",
-    "src/care-schedule.js": "76bdc895f1b32a41aaa25443a8ec4b01df28d46c29370df9f8ca32276bae8518",
+    "src/care-guidance.js": "6593a5f280067bfc2623f4855f2f4a79773702cd7b99d793d272ea8d92cdc5c8",
+    "src/care-rules.js": "edb0717e17d71982708877d497bba77695452d3bb9c076000a03a8b647e5e36e",
+    "src/care-schedule.js": "8de8e953c5dfea6ee4f935eb5642cc76968b0245548b4529e226e2c8eb499040",
     "src/caretaker-recruitment-ui.js": "7f860ab7dab2bf5af3b1705da5c689d4949d6fa8c727ffea8d57c782f5c7f5ed",
     "src/caretaker-recruitment.css": "b83b05b0746d4f0eda00c7e1006819bf09398468f36f09919909cdf2bc5c31e8",
-    "src/collection-ending-player.js": "69ec7ec713bfe945881b4dc1e87897b3a72c2e40d88fc9b0d62bc544d39afee6",
-    "src/collection-endings.js": "6ed248a97af395bcb3c6954b2fa659ac0dc369a9796a19343fd86ea70acf3d3e",
+    "src/collection-ending-player.js": "8694be0dd6454f0d7cc8b051b63b0ea84db890247d5a8c3d1c707078d2e0c313",
+    "src/collection-endings.js": "919764a47cbb475f0f84596fabc9131e45b79bf0f85d96dec37acb139bf40e31",
     "src/consultation-letter.css": "5104f3f1e1a6df7c10c77035b259c6491eafffad60bac1d8a0ce276bfaa2f824",
     "src/consultation-letter.js": "31ed1f82138372e2f48316d8723ca4073eba3d2901b8749028770bfa77b16082",
     "src/data/articles.js": "54f6d524fc5a51e8510f8dd7d0a70d75babab61a8da2a6ab924e37f93eb572fa",
-    "src/data/encounter-catalog.js": "b8ef1239e07546d7e829de8f6b71b07b788751dae74077bc7ba94f51f75bfc69",
+    "src/data/encounter-catalog.js": "76de8a890b0a0daf50aaa8e81fb79ac232379e960871cc9104a7bc8ab281cda8",
     "src/data/garden-actor-terrain.js": "6c136a85b858cf9285929e593758d4a8f34c829e3f6707068f20f4586c3d5ea1",
     "src/data/garden-assets.js": "e6c73373b21f6b5c0c207a96a4984b95b715be9ba713e82a86d4d9974a39da37",
     "src/data/garden-motion-terrain.js": "c5f254dfc8412ffcd9431f2d8cff9df47b686c1e604beb3fdf27cbd64bb3097b",
     "src/data/garden-track-credits.js": "b7380ecab604685a18a09e08ea5f28253685362724f978ad31a2440094bc87cb",
     "src/data/garden-trail-terrain.js": "d12803d98d1cf64f0d51f915290d3f81ebdafb2ff64040625b5c56bce66f8278",
     "src/data/garden35-assets.js": "01449f237967050cac3bc06dd2893112f37719d77b4d4eb0a3060e22dbf1de26",
-    "src/data/garden35-music.js": "b37eee69a1c1f79bbfaf7adfed6a96af0df6b5bb4f008b7942395b716bc354b1",
+    "src/data/garden35-music.js": "94c86ae3dc5d49af26438873c575375029550081005fc879ef2dba9f8e77e971",
     "src/data/garden35-plan.js": "45903c2854391747fd2006dd0ba4f88869d6089e479276bbcffd0a9c1c97ad4c",
-    "src/data/gardens.js": "2698808bccd994b436d3a0f42bdcd16a3a8a8d9d01b1334d689c553f440cd1d5",
+    "src/data/gardens.js": "e8f8aebc3a788209a2383495fa82448b9ccb851e2172ab3924bf2dbb91449fab",
     "src/data/morph-photos.js": "c353602151dd3540487e1225a209432fa4067eebeb86477b1c993f9682aa83e2",
     "src/data/morphs.js": "da2324857c9cfbf4e8e73cdd1a9c21a337562da2acd4996336148cb3e1900216",
     "src/data/pet-sound-pcm.js": "ace166ada91679ced1df53c888359375f1810fe2383718be95f2ec3552ffbde4",
@@ -597,116 +596,116 @@
     "src/data/quizzes.js": "7d6066849d9a747947efb7752489d7a13fa37b56b1a7549ec6ffeed6696df73e",
     "src/data/raptor-art.js": "a40ad67a49b3ae6e079625f9ef464d869241e594672738858726ba3e0ddbe260",
     "src/data/raptor-species.js": "8c8b043dc0c821ed5f5104fb17b083da0280de738630fa36072d819d2dda075d",
-    "src/diary-paper.css": "a5f40d546ef7137ff3869f1d24490cd01da0f4f67041fb4e909d925b19509f4a",
-    "src/diary-paper.js": "71f33ca42101abb34930f38330dffdd161b8f654a5997c18927f3a15fca6fe95",
-    "src/economy.js": "71cf965d0ece8114165d9b7a078bab76e9745ff2d00d0c66221551f09f46886d",
+    "src/diary-paper.css": "256007284efe93a2af118b5bd467cd05b430ab04cc776bae778dce678ed40090",
+    "src/diary-paper.js": "b1a1248220ac9aeb099ca157164d3e33c2f5f9ad7405ffbc4173080bfb18ca91",
+    "src/economy.js": "11689c87117aa4de13ff3767817e26fd80cf0c3b442265ca6354f59c1184309e",
     "src/editorial-parallax.js": "4825de6002cf765913fdd2a1b9591112aac997c14015bb3cd2ed9122699c30f7",
     "src/editorial-photo-focus.js": "1580a99aab4973e1f9485c89af5cf6804388d8cbae0bc2bd8c1f1ec5510adc84",
     "src/encounter-body-art.js": "a8966d45d6be74aeb929bcfce202e11e7b7c57ae884b10be76e9b7224a1a3943",
-    "src/encounter-controller.js": "bdfa2d06cb85cbf78abc14c0cb129cfd354e862aea93cd404203a5993f79f513",
+    "src/encounter-controller.js": "1e4136594fc2073aa4a203058d35116da060a1cb71023e5ea8ffe936bbc5e5d1",
     "src/encounter-media.js": "9fe39e53e764851809a7d1834fc2702a53aaa2f0c69c3622b845245060d6659f",
-    "src/encounter-pet-response.js": "9cb60c3d928139691f78770100bf93447eee4f716517aff6afd36f1f9a1b9396",
+    "src/encounter-pet-response.js": "a13671f3ce58c66521fc64caae1dd0f48fe9858c7af7d0f2ceb206b386c659e3",
     "src/encounter-ui.css": "43fa1646271edf80cba8788cce37b1e4c7d10079445b758146ee612739351c14",
-    "src/encounter-ui.js": "d16ec62669eca2d03e0144a787dd26c26fd8e61ef68e10928b9d0fc8a79c71b0",
-    "src/encounters.js": "5e8cc564e4b1f328a6e8947410fb59982e75dba8115c7e3e09f772295f51e49e",
-    "src/engine.js": "2b15cbaed480ccd3b7715c31b28bdc90c0920a0615188523367d06c5d8226969",
-    "src/family-care.js": "3d147403cfbddc3b4cea5b46570d8a187dff0078c692e6c6eb9c34cc7a339435",
-    "src/family-layout.js": "c6efdce4aece9a46ae35d77b9101e205edf158e00f9f8e90ec70c0e0f071099b",
-    "src/field-visuals.js": "97679bac982a78e3a8ea5b492945c24b01b7706b5acd3e71a600a1d5fc166587",
+    "src/encounter-ui.js": "ab64220d77100add84a56d889fee49c644184e68a9809dbacd3223c8e97d0b87",
+    "src/encounters.js": "e7de39937f02c903d8010d2322e39c2fe44fb9682321a4e06408487ef1613fca",
+    "src/engine.js": "4909318b410e1d03f4a9cc4379574373053c17439d14be5cc8a48f634d44d139",
+    "src/family-care.js": "c5325ec5ce4157060422d0ebd75c5992db7607843d42f8521b8a178a1fda4e45",
+    "src/family-layout.js": "375129e29cc2ecdae0a2ec30f1ec40e628e1e025924d2cf28bfd0c450e93a413",
+    "src/field-visuals.js": "27e4f972d8919f614890402d17b72b2b6c703df207dd5f37120b8bb8c3441583",
     "src/first-care-guide.js": "158c7ea178a1ec673719f102a499557c6c4d1c4d919c6f6e00367e6b2afa8bb3",
-    "src/food-choice-ui.js": "3ad0b582df9c08d5c5b398c2637df65107b7e41b8948ff8a55dd0777bdc30ab4",
+    "src/food-choice-ui.js": "eb31558d81982e8a111e516bb6befd583d9880918239b96bd985c6d0743e75b3",
     "src/food-growth.js": "e3698a79367216f729e6903b3e935ca21bfe63dd544da7623d45d26b55c188f2",
-    "src/friend-cages.js": "dc5654fd5ac3ba7145fe1f36771f7e2f6f1df866eabe9578d362a9b107e51f68",
+    "src/friend-cages.js": "4c9a57bdf869748b041419da62ed36f28393471d66eb7daa04b73d6b067ad7c8",
     "src/furniture-forms.js": "4375cd3bf2f2449031805dd2a0a303cc0fa3bd4adb4a82c88b62b79f0e75575f",
     "src/furniture-styles.js": "5102a02fb57a363c5fdddb0b8336bc42f5e8f2d56f5f6d851baf73bb3b11aa01",
     "src/gacha-machines.js": "3322d409e47a00149fa5df92c1dc945b085c5ba59d2b4e4f25a97e16245bde37",
-    "src/gacha-motion.js": "93f1ea935e4c907d06db31eef889a09ddd93ff98265b6040afa8800ff73b8c27",
+    "src/gacha-motion.js": "7fee714d94c82978300cc54aa8026530d9f37e27751a609c5a1012ef0206e351",
     "src/game-chrome.js": "9b771c4d967195c9357dfe5114e756d3ec10b708e3112eb04c046dbf6f388795",
-    "src/game-entry.css": "26284ec1f5abcd2fc98dcd35e5ef74b893316e7ab8af217522867dba92b91b21",
-    "src/game-environment.js": "2094f372572b8485fb627d078ceec1a485a7d5f525af41ad3277ab1a32eb3fcf",
+    "src/game-entry.css": "20f6c2e52dec85880fba7552b8bd2c00cd99cc4eb35c9c1324652374154f3459",
+    "src/game-environment.js": "d9afbe34536a187c597aa1c595cfe80a22d98dae42c4cd7c793108f1f076117a",
     "src/game-feedback.js": "fe5a43474cc7cbbcf3547773f6e27140751b0964d8bcdb0b9d0f21f1a4868b4d",
     "src/game-help-guide.css": "15011e7f4ca886dd2c35dc1c7896ad202fbd995939499f25f2ac64ed80fb8cb3",
     "src/game-help.js": "e605ba0d51638a69b89820b0facc6db99fbab2a3700a5c2a3ac53dc01d2d93a6",
     "src/game-keepsake-bookmark.css": "1715ee3e3a9a85b5abffd5e599a4b9bc39eed0610749c848f384056dc1f75c35",
     "src/game-keepsake-card.css": "a6f90d6cd5bff6e7bebdf67fc2f32a4dc9953d157c50db556e6cac0e6f151d25",
-    "src/game-music-ui.js": "c0b6455016f06287ae3746a93819b2aeb14f8fcac6f2be303e9559dcab92bf67",
+    "src/game-music-ui.js": "5138bd33e8352b21702c6be4c58ef787e9ef4ce4da3467d47370771569d553b5",
     "src/game-music.css": "6c8c685bce94644d4825777aaf177a9fe3c75d84a9bdc02adf75569abb7fc652",
-    "src/game-music.js": "441a8c1e9c7cf9c6302191322e1b02e71844afdeb94ad3988613b074d3fa4e4a",
-    "src/game-next-goals.js": "ed65d38074eddb7cd7796b1721847419bdb133629074425ccef03b7cdfbaa7e6",
+    "src/game-music.js": "079dbcc0165a22c6865ea259fd623e3d7d9c207f2e6665efe42f776bc693064d",
+    "src/game-next-goals.js": "43633c0b4bb5ebc598ed827360b9c59a03c93e049ae7339ff25acef81c7c0ff1",
     "src/game-scene-units.js": "f535b02c10afa159283181c5da0fac2a785b64c565ebe826cb8250e7839868cc",
     "src/game-startup-retry.js": "289c350bd1e9db7e2bd3668ead2c650026398a0277b4e99bfdca181e5fb91b01",
-    "src/game-store.js": "1bc259a6ab7acfe87eb77d5926b855c666586c6049b817a8fb457c5c30030524",
-    "src/game.css": "2056239b13936a44363e190572b1d9626cdd44265ee1fba84eb52e8b00d061ab",
-    "src/game.js": "1855034b9fc56cf7fb8bc3ac758eb13d12c63cd5cdc8291dfe14b93fbcc87e94",
+    "src/game-store.js": "1a0c653752ffb38879a460235f2b18c8828e05cef3e2f1f7c45b38a92aaaeb9b",
+    "src/game.css": "5b6b78f55bdc8b7dd7035a836f8f420997eb90da44ea1cd041da2a30d95af56c",
+    "src/game.js": "02e9354fdfad23b642e22f071de4c4976b6788dbb4f8378c5bc89223b46177c6",
     "src/garden-about-booklet.css": "c98275a127b4c576aa32b52ec57599a6c6494208ec9c7d4b1d91ceb10e6fcb72",
-    "src/garden-about-booklet.js": "b1ee67fa9fda7740b00261714b5e513ea7fa50ab5e81783976b50c81f156e01f",
-    "src/garden-actor-flight.js": "fe28f836d301147a9229bd350c4482c58db6eef10c3c4b6c9632ae2e52f24ba2",
-    "src/garden-actor-motion.js": "84f742f53c5ab2bfe6cda83310847951fd066fc42a65f911b84dcd0d90123936",
+    "src/garden-about-booklet.js": "bb9de55d2d3f9ff43117236d44a2e83b5d4ab0553db606c563944e42f626e7aa",
+    "src/garden-actor-flight.js": "d5fa234a95b5b782731dfc17be9557d888e8f12b18f9cb4032710972418a3c31",
+    "src/garden-actor-motion.js": "57f52cbcc1e11f697c4ca2ec0a382ebb606212278113b65343277c50323803e8",
     "src/garden-actor-path.js": "42b64539ccd88cb8af3484a4b6ce78c5688259f77f4fee502759b175afd4a805",
-    "src/garden-actor-state.js": "2e2e4961bb12b423057339bf34f9e516970fa14525d607a03f5344607b5c488e",
-    "src/garden-analytics.js": "dafb547a4f014f51063b63dc37e5a034ca8e31dd3c8f9acc22d3ca7679966499",
-    "src/garden-bird-motion.js": "b9af4be53d6e34a9d3bcca8ec645b5f401a4f0ca614bcdca3f02fb946f3d5c2a",
-    "src/garden-companion-ui.js": "3730310d1d0b869e800ca59c5ccf2b2a3b837f7c4b8f9a6431ba8e8aadcd2874",
-    "src/garden-crow-ui.js": "a6fb4a412d4226a8c16108fcddcee7c38fabd4a34f30fad310ef02cca7b13058",
-    "src/garden-crows.js": "68ab2d1761bcb2e61cc3b4f8406bf8e1b524e213d6092bf4522a5f215c8582f8",
+    "src/garden-actor-state.js": "7801b6e11885151911b02a07ceb4ef59528852f9596e55c7c700c84edd49ee4b",
+    "src/garden-analytics.js": "15ad4d3bb7ea4d2b310b51aa654946ab030ca92b6e952f06f1f6dc9995a30843",
+    "src/garden-bird-motion.js": "3a38f794fe7f5430f26396ded1a9150de8f24f565b0e9827b6435d7e2cbe42cf",
+    "src/garden-companion-ui.js": "149818cc1cf2c0742c373d1681b121f2613666ae2eba1d70206968cbd460bf6b",
+    "src/garden-crow-ui.js": "c72510a2539c78109083326ed85cd27d9a55c5121736e5cfd412a65efa612d70",
+    "src/garden-crows.js": "4e10e764c45fd08a036cff5f8527b7e873b1920838f414cbd473b3d7ca952462",
     "src/garden-event-status-ui.js": "4f4e6426f76db8f1c886e05ac758e674e9c62583e21169334ab29f9ef3ebc938",
-    "src/garden-expedition-ui.js": "2947273dbcee909a18ae2e7b09a7ef00015ed88d5feca6e92f7bb7b58f0d788f",
-    "src/garden-expedition.js": "4ba67579765af3aee81099aa0df826717e650932fad0010fa83e18e841d534c5",
+    "src/garden-expedition-ui.js": "4c34805b82877bb0ed52ebc3a6293c2b22d8213171dae6a541e2919db8e14a60",
+    "src/garden-expedition.js": "fe3c4e018bf75df7635c644c6b11f8c52c90675c0facc70b62c7947f05569edf",
     "src/garden-friend-action-art.js": "667008d9f53556f75e67e2e43aa5f15219ce0d525a08082706ead1edb61c255c",
     "src/garden-friend-card-art.js": "7e92637776e548e30c5c914f693cd4b12fb7d51175c42b521790bed6ed27bb68",
     "src/garden-friend-cards.css": "da769f806131f32b6505c7ea90c06afbe4319b3f516f55046b800b13485e505a",
-    "src/garden-friend-cards.js": "022a1b6c3b9eef6bc75d1980b7175a09abf4cecb73a3913c13be366c70c2d320",
-    "src/garden-friends.js": "f16d7eb0f8d2c48ec85b72543a35433b6f3ce8f59e1c95592c32d28184b167cb",
+    "src/garden-friend-cards.js": "a6e91db1811d31d42fffcc84053d2dd4835503c3bda7a79b58a191e48daf38c7",
+    "src/garden-friends.js": "c98cee0bde85f21d0ba7f61141e69120df5983d4342cbd465287c8ab513f4770",
     "src/garden-jog-feedback.js": "222c0b73fe740364dd53ae6fd71619d354a030d8bcfeb695a444206c4dcc5b58",
     "src/garden-jog.js": "e58e66d34e5282ccaaf5ab44db5a6fc5685a8d4a8ef6a2858cc0d3fc719a2b26",
-    "src/garden-keepsake-layout.js": "84be51033c82b6cf5f40a05bd6feb9405ac986b0340115b36d5166c610173398",
-    "src/garden-leaf-event-ui.js": "77177691cebbe466872bb934015324e3e3e4448d03257c81c8e2f347b7a58b65",
-    "src/garden-leaf-event.js": "39a80da93110de9a0b89455e9ffcb994a2f1af209b036c4f950fadeaf143cefc",
-    "src/garden-predator-clock.js": "9b8a298fcbd35ec769b24610c353633924567859e898db3b0d78593ada324ef4",
-    "src/garden-raptor-controller.js": "9156458f7df451c90face7153cdd16e3bad0977d6a70cd80feeb2d80b3b54a3e",
-    "src/garden-raptor-return-prompt.js": "2d3144a85e38abb0ba190b80e74f53324d23016a668d8524eee9ca96d5164385",
-    "src/garden-raptor-ui.js": "e35064abbc75730a12e5b3c9548880f118167de44da5707725651b7b59fbfe96",
-    "src/garden-raptors.js": "478e37756e73ed4f5205635dcd329c4e1c801c6607c7895018134d07aa5830b6",
-    "src/garden-showcase-ui.js": "2659e337a96bcea027d41a3710065322634643ec3601dbc1f56eab5f5341423d",
+    "src/garden-keepsake-layout.js": "5b9fed2a750a01b36bcf060911b469fe139fd3d13a106d3a3e0bb4184d8ad8e4",
+    "src/garden-leaf-event-ui.js": "efb8413e950940de51b3c1d8da77d3ab7801f951a10982f462f5449d25832f13",
+    "src/garden-leaf-event.js": "bde6cf3f7b43b88644ad5f3d26385db7b0cc1d245198aadc1ce6bbe2c5ca9892",
+    "src/garden-predator-clock.js": "7e43a57fe81b559b75dfd7c9086e3feae68cb1fcaf4d70e0cb3d6a0f1c841e47",
+    "src/garden-raptor-controller.js": "1425df6824ca79a9d866a14f0913b7a28a56eba2f051f471e7e855dce125054f",
+    "src/garden-raptor-return-prompt.js": "8ea05c2c7ef50506abdf1a5045d0e41241be52a78d5001e14679311e03b24c60",
+    "src/garden-raptor-ui.js": "2f4d8f5cdfa90bf7354d0850aec5a24003289017effef7ecb77351e9dea4d1d6",
+    "src/garden-raptors.js": "d54cfe5e2b049f2e08ff03ffa84e3fbebcc4d5fa32e4bc8602ce160db7542ef1",
+    "src/garden-showcase-ui.js": "23b284ce4a6dd602ff0cc5fff8a03605223ddbd65207a14a9884bf0ede903403",
     "src/garden-showcase.css": "2409015d897748f27a507184f86384323bb510b09be32acbcd0d79b9635fd8ba",
-    "src/garden-showcase.js": "53d333872c58115246311a4018e4acf248cd19e64c245fb355a71111bec1f1f8",
-    "src/garden-social-plan.js": "0dd9fb60f9b2a1cfa12fd28d878a81d1f12427187562d2b9a698f79403191600",
+    "src/garden-showcase.js": "0a1a8cbc1989d613aee386cca52885137ee89e4bce5164ee51485cf8d00eebff",
+    "src/garden-social-plan.js": "2646cb3a98f5fdffda02881be83374ae603d39ad8c6cf0af822a5b9236df7fca",
     "src/garden-story-art-ui.js": "d706ae3d03338c7adce58195d8ce18e866a6e64dc76c0fe2caf1ded264736384",
     "src/garden-story-scenes.css": "ae1282263eabfb10f017e900429c3613a75b7bc4fdd61e985e6fbf5bfbf9b557",
-    "src/garden-terrain-motion.js": "2e47e9733afe7a131553bf7e0f67cbf8878861db40d21c1e791bbddf60043982",
-    "src/garden-terrain-plan.js": "d520795e79134e1aec9aa1d22d0557c9a9f5ef049d1e1a226e6f3cfc0031cc23",
-    "src/garden-track-credit.js": "971e753ddae00ecb8430f35b03c41469a7ccb11ca3b260572a8d41eefcb47f8e",
-    "src/garden-trail-adapter.js": "e534c0c062577d83b11d76ac846c280484556a16af6747ef896b6b338417b32b",
-    "src/garden-trail-clearance.js": "02ab72e29cff8a54e537c37591767c6f540cc6607e24bd2985fbfcd4f586ddf5",
+    "src/garden-terrain-motion.js": "df8ead2696170efc4ac726f3a6e01041175adcd8142593c02ecab9445cb57d45",
+    "src/garden-terrain-plan.js": "5514f1391bf89fb2568e9cbde5d8bcab93d524ee57a9e1aad336c3a7cdea8721",
+    "src/garden-track-credit.js": "193dfc80a656117134b37b0ed4e0ce60e6194c0920bb0767ebe363c7c62a174c",
+    "src/garden-trail-adapter.js": "493786fffc97bc91bef2ab453694621adee0e42219a9e07a42478a34f18b949c",
+    "src/garden-trail-clearance.js": "7a66e31c628aafc6857dd1fff75d12e7220e46e76af579b4f66357f3aef5eafb",
     "src/garden-trail-lane.js": "b7fc52dd1335bf6166b1f6e03d49eeeb4c715c5034cc8e3dbd4965d2870178e5",
-    "src/garden-trail-runtime.js": "2eb9479165a58f6c6726df020740ad5c5d16ad668ccf4934320a54f9c7de3934",
-    "src/garden-visit-sessions.js": "aeaa74e2c3593cc4a15d567ad62e8a4213e195537884429e0e356868461bbc07",
-    "src/garden35-migration.js": "3a6f6701f2abd45bf4d23f27e24ba964cc375b889cabf4dd310f4a5a9c740997",
+    "src/garden-trail-runtime.js": "9aa1ccc1f074719fcdf53802172db598f636d301965c79669e0a670ecc09a179",
+    "src/garden-visit-sessions.js": "6078bac29a7df29914a205562dc2071e471518d33e1d0b6e6139711343fdb81c",
+    "src/garden35-migration.js": "3a5741e0a6d8dc778b8bd024f1951dca25e7511a6e1a6736a67ea71230a68cb6",
     "src/habitat-layout.js": "a6efedc11638de69116c5c3378a9958cfee7553f565ec92637c2821a1669a8b1",
-    "src/home-atmosphere.js": "64f1f339bb89e666d65cb97ab1fb847ef1f0cb418b68f7b251e559684f8e7b45",
+    "src/home-atmosphere.js": "564ec5882809d93482688a48a3b363f58f097d6dc698ab02503bae03e41f21ec",
     "src/home-autonomy-plan.js": "d89933f028da159444c50be7d1ae6ac82c1ab9eab4ad7df1daed1b62d240fcdd",
-    "src/home-autonomy.js": "a376e0f57ccefe82f0084539e852f829e1f87944cb9267a860241c6ff219ee18",
-    "src/home-care-response.js": "e60f8e9bfdd9174c3e42a991fc03a2acccf40023963cd036a518de6c6480c0f2",
+    "src/home-autonomy.js": "5cd7ee68101f73fa2048bb096969974f57e37b24e073ee65a08f34b9a077d410",
+    "src/home-care-response.js": "1d4e8fc87eccd81978b68c39ccd074120531159b4bba6786cfacb529e70c1993",
     "src/home-scene.js": "448a316875202d07df51d17505cca075189dd57cc7c04574c9ff4ccc3d9c5e1e",
     "src/home.js": "f706107d6294d668b188b3386b2beaadd1d151ebc63b99e56f40900e14d7abae",
-    "src/life-care-ui.js": "e17a779ebca6ef8f20941998aee198eb8758374e3f7c24ed3d49dc98f2ebb309",
+    "src/life-care-ui.js": "5a12f6919da586759701957292189fcf13b5826d579cf8a0711cd9d743c043db",
     "src/life-care.css": "1bcdeb7db7cbb5dccf959b1f3ee2f041e8c7e18c08dc336261aaa6836b18d595",
-    "src/life-care.js": "2d6656bf6bb9f90056595d52893569c7bae030e810198683b3087385eb74315a",
+    "src/life-care.js": "b30438e2ed5a660839163c028dd50831b1ba92db8a480bc402fae886eb5b2bbc",
     "src/life-menu-icons.js": "38f6b651ff4b5db1c55a1702017a09d8a8289998300fb7a5fae1935b27d331ed",
     "src/memorial-designs.js": "24e25e662030818b877aa729eec7a5187f44d5c8339eadb04cb3b768f55eb0b7",
     "src/memorial.css": "7ebfc2a808ba12866ff242ddc99ce522716f95a23b30321e244c8efcc2acb9e5",
     "src/metadata.js": "ce5f30fd3722f8c2ae9a3d91a9f4e1d21bfb77c036d438e883404f8c2557e7dc",
     "src/morph-ui.css": "5e64b7e128192af213206b1b123fb31da794a2ff555c8887d8f780f8719dc3a4",
     "src/morph-ui.js": "3bba66e8c12211b34878ffb1fe1366e153ad8734e2c183d2e35756950d116692",
-    "src/owner-peek.js": "d7f58bc2827f6f5b56c2b094d38f5abd24ee9852bdf8c11acecf2b967bf2798e",
+    "src/owner-peek.js": "c6b0067b30c2bccd24418b147828efcd04b9f644006e288eed0547272f2f5158",
     "src/owner-profile-data.js": "85b87c13099e3080b48f1eafce39d0943ba51df2f0630f619b1df22c46f1aea1",
-    "src/pet-sounds.js": "5f241119ba1b1ac938c5a947892dd78566f51c623a916a4befe7a66f124dc1f6",
+    "src/pet-sounds.js": "359fe4fe2fce23e68eaf878a5f2b57752cfba128362313d681dfc532e6ee5110",
     "src/petting-clock.js": "c551ae029b33281fee51ec82763e5a0bc64c71d6de30582c4df5e45fde2b42cd",
     "src/preservation-box.css": "7897e5d84382312992df07092697468bccfcd7004609b74ca9aa6a758ec35b9f",
     "src/preservation-box.js": "3fba580ff437384530b1dd379e48dc4c6e87e7b3e73d58c8b56a93c3b733ffd3",
-    "src/protagonist.js": "1fdcf4305a6d00943b72d28a0be5e3a5c2d271d0893797a71b6f1744a4061406",
+    "src/protagonist.js": "916b29b4dc37a815aa49f49feda9c209b3b40a112acc861e33e47e7744ceb0ac",
     "src/relationship-map.css": "dc1e48478286f705418710c093edb893f2b37fd1365aa869ad6cba553c172b5e",
-    "src/relationship-map.js": "df8f323519bef4adb52bbfdda712942edc7f915c13122003938653f6ea0cb8f9",
+    "src/relationship-map.js": "103853ac484dd07b6a3228d404fe685c0e7e08e5c20745a65726241bd30e659b",
     "src/storage.js": "96bb67a0ab4af4954899f1a86c47cc31a39b2c6428a760ca4882740b1e856c66",
     "src/studio-transfer.js": "25eb37ab8acce90391d193edf2074865d2ee362898501c139c105f97c1a67348",
     "src/studio.css": "eb0e53cdc947c8e474f4892e92f8ac4e2acad8a05c344b956bf399cec2ed0e56",
@@ -716,7 +715,8 @@
     "src/world-birds.js": "9ae92d4c8108af757aafb3785d5747f6fe2249189c029e6786868ff3574b92cc",
     "studio-backgrounds/art-nouveau.png": "db32e49d59d834f3542d8a3cf4fa4d67cf661906a18ceac23fe8ee65b2b7d5c2",
     "studio-backgrounds/bauhaus.png": "aa11a662fb110f558ee245aaa483f0d91b14db5372d280cdff1892cf61e1b230",
-    "studio-backgrounds/rinpa.png": "5b0193b7730d5d7dc3ece661926437b06715b0076d3970e3d0881e1ee3b75a82"
+    "studio-backgrounds/rinpa.png": "5b0193b7730d5d7dc3ece661926437b06715b0076d3970e3d0881e1ee3b75a82",
+    "game-fast/src/chunk-RGTILN3N.js": "8006aa772e0637bc875b589c940179437c43a31ee715755351da0ff75a331711"
   },
   "authorizedConnectionFix": {
     "reason": "User separately approved game-to-studio session handoff. Game HTML/app plus cache-query-only updates in four emitted modules; game logic and saves unchanged.",
@@ -14971,6 +14971,339 @@
         "game-fast/src/chunk-HWUUQCCK.js": "3be71b5efd8a9c113540d4e3232353c651b7854129180c0c23fc903839cbaf6b"
       },
       "reason": "Owned furnishings first with explicit optional acquisition mode; retain draw, equip, room projection and all engine/store/collection/transaction/clock/RNG/identity data. Compact all-mode draw fits short phones; the packed home dock trades art for enlarged native labels. Its existing watch and pause controls use the same safe-placement algorithm only when preferred slots collide, with all birds and names unchanged. Existing protection guards remain active. Exact emitted delta measured against preceding main by draft diagnostic Actions run 50193461064 (build job 154796394056), never deployed; final gate restored."
+    },
+    {
+      "base": "162c4bcc08074aa012a378ca9d4fb1ea44155f2c",
+      "previousSource": "95f27cf57cee96d9cbf910650c35e3187913c170 + decor owned first and collision-safe readable packed rail",
+      "changed": {
+        "game-fast/src/app.js": {
+          "before": "a739f350c385704dc23d8eb197b6d358e23e6f26f70fb2b7e3b12e252be1c384",
+          "after": "a14b4b2c395feded0b4cb04a19e6d6d88b3b2dfad55d7feff40eb24e795acf77"
+        },
+        "game-fast/src/encounter-ui.js": {
+          "before": "efe04e4666ea92bb19be8b3ae5450138f9dd047e8367990d6a019ed29db1537b",
+          "after": "b9277981059a350c5a04364f4ac29678a0f77535fd18520777c1d159677d1fb2"
+        },
+        "game-fast/src/game.js": {
+          "before": "84e4b5cfdeb07c3cdcea688f0342c2c00ddf17009d9f7a42906b01ea47055212",
+          "after": "6aa4716323b8206a398e4c5be0cb2fe61b0751b9e61f76e999a14e1c6cc1b7fe"
+        },
+        "game/index.html": {
+          "before": "29c9b21288ca29a7c2dc1c63da7b38467f117efd47d8848c1638b9c6778ed045",
+          "after": "63fe20acc2c2bb084c4e75e2464cae78ad4f689c454430bedd46589cdc284ef4"
+        },
+        "src/app.js": {
+          "before": "545bc18bc229baac612563181bb8b7e506c16bc263f5e962959ba67d5e5ff80b",
+          "after": "9a085cf89928f5ccbd7dd5c5c709d3dc03f3502a3628e09c358b6b1b8cd86eec"
+        },
+        "src/away-reports.js": {
+          "before": "171ec3db7c1242d096cea50b08118e55d8e76b517561908625514d6898d69d86",
+          "after": "eae3a6c8e9087e0a24e481d5f25034f1a91fd3568475c594037c8fec6d7e4be2"
+        },
+        "src/away-session.js": {
+          "before": "b3225754e73380a6550c5f330736e59f0f373205a8b3d0c6ab8af88756d0b433",
+          "after": "5b530f946193c134ab55fde07e2e5c98375a0ffe726d9b3d856b651fc6be4f46"
+        },
+        "src/bird-names.js": {
+          "before": "b6b81c1e8e907d09e0473e6a668f5285d3585f1909786b8be814cebd218e171b",
+          "after": "b80aefc5cfe9e32ea637cd7ce54fce0b7b8fb1f776a47b28af43280996ac0d13"
+        },
+        "src/bird-poses.js": {
+          "before": "a8fa61bdf4e494d93350c83ab12590ba8b7a05fdb9dea209f1b6675eabfd0481",
+          "after": "4f874554ed77b7ef3c06a2e6441d503b7c120fa984a693863ed5b1fe2c9cccc9"
+        },
+        "src/care-guidance.js": {
+          "before": "2aa37fc8885d39dd3290fb58eb14ce7c66854bc10f1b19e561158fac40f95d3c",
+          "after": "6593a5f280067bfc2623f4855f2f4a79773702cd7b99d793d272ea8d92cdc5c8"
+        },
+        "src/care-rules.js": {
+          "before": "ee3e5956a116a49cb17338f25724526d5149312fa2c8d3589e3e2d3024eb9c6d",
+          "after": "edb0717e17d71982708877d497bba77695452d3bb9c076000a03a8b647e5e36e"
+        },
+        "src/care-schedule.js": {
+          "before": "76bdc895f1b32a41aaa25443a8ec4b01df28d46c29370df9f8ca32276bae8518",
+          "after": "8de8e953c5dfea6ee4f935eb5642cc76968b0245548b4529e226e2c8eb499040"
+        },
+        "src/collection-ending-player.js": {
+          "before": "69ec7ec713bfe945881b4dc1e87897b3a72c2e40d88fc9b0d62bc544d39afee6",
+          "after": "8694be0dd6454f0d7cc8b051b63b0ea84db890247d5a8c3d1c707078d2e0c313"
+        },
+        "src/collection-endings.js": {
+          "before": "6ed248a97af395bcb3c6954b2fa659ac0dc369a9796a19343fd86ea70acf3d3e",
+          "after": "919764a47cbb475f0f84596fabc9131e45b79bf0f85d96dec37acb139bf40e31"
+        },
+        "src/data/encounter-catalog.js": {
+          "before": "b8ef1239e07546d7e829de8f6b71b07b788751dae74077bc7ba94f51f75bfc69",
+          "after": "76de8a890b0a0daf50aaa8e81fb79ac232379e960871cc9104a7bc8ab281cda8"
+        },
+        "src/data/garden35-music.js": {
+          "before": "b37eee69a1c1f79bbfaf7adfed6a96af0df6b5bb4f008b7942395b716bc354b1",
+          "after": "94c86ae3dc5d49af26438873c575375029550081005fc879ef2dba9f8e77e971"
+        },
+        "src/data/gardens.js": {
+          "before": "2698808bccd994b436d3a0f42bdcd16a3a8a8d9d01b1334d689c553f440cd1d5",
+          "after": "e8f8aebc3a788209a2383495fa82448b9ccb851e2172ab3924bf2dbb91449fab"
+        },
+        "src/diary-paper.css": {
+          "before": "a5f40d546ef7137ff3869f1d24490cd01da0f4f67041fb4e909d925b19509f4a",
+          "after": "256007284efe93a2af118b5bd467cd05b430ab04cc776bae778dce678ed40090"
+        },
+        "src/diary-paper.js": {
+          "before": "71f33ca42101abb34930f38330dffdd161b8f654a5997c18927f3a15fca6fe95",
+          "after": "b1a1248220ac9aeb099ca157164d3e33c2f5f9ad7405ffbc4173080bfb18ca91"
+        },
+        "src/economy.js": {
+          "before": "71cf965d0ece8114165d9b7a078bab76e9745ff2d00d0c66221551f09f46886d",
+          "after": "11689c87117aa4de13ff3767817e26fd80cf0c3b442265ca6354f59c1184309e"
+        },
+        "src/encounter-controller.js": {
+          "before": "bdfa2d06cb85cbf78abc14c0cb129cfd354e862aea93cd404203a5993f79f513",
+          "after": "1e4136594fc2073aa4a203058d35116da060a1cb71023e5ea8ffe936bbc5e5d1"
+        },
+        "src/encounter-pet-response.js": {
+          "before": "9cb60c3d928139691f78770100bf93447eee4f716517aff6afd36f1f9a1b9396",
+          "after": "a13671f3ce58c66521fc64caae1dd0f48fe9858c7af7d0f2ceb206b386c659e3"
+        },
+        "src/encounter-ui.js": {
+          "before": "d16ec62669eca2d03e0144a787dd26c26fd8e61ef68e10928b9d0fc8a79c71b0",
+          "after": "ab64220d77100add84a56d889fee49c644184e68a9809dbacd3223c8e97d0b87"
+        },
+        "src/encounters.js": {
+          "before": "5e8cc564e4b1f328a6e8947410fb59982e75dba8115c7e3e09f772295f51e49e",
+          "after": "e7de39937f02c903d8010d2322e39c2fe44fb9682321a4e06408487ef1613fca"
+        },
+        "src/engine.js": {
+          "before": "2b15cbaed480ccd3b7715c31b28bdc90c0920a0615188523367d06c5d8226969",
+          "after": "4909318b410e1d03f4a9cc4379574373053c17439d14be5cc8a48f634d44d139"
+        },
+        "src/family-care.js": {
+          "before": "3d147403cfbddc3b4cea5b46570d8a187dff0078c692e6c6eb9c34cc7a339435",
+          "after": "c5325ec5ce4157060422d0ebd75c5992db7607843d42f8521b8a178a1fda4e45"
+        },
+        "src/family-layout.js": {
+          "before": "c6efdce4aece9a46ae35d77b9101e205edf158e00f9f8e90ec70c0e0f071099b",
+          "after": "375129e29cc2ecdae0a2ec30f1ec40e628e1e025924d2cf28bfd0c450e93a413"
+        },
+        "src/field-visuals.js": {
+          "before": "97679bac982a78e3a8ea5b492945c24b01b7706b5acd3e71a600a1d5fc166587",
+          "after": "27e4f972d8919f614890402d17b72b2b6c703df207dd5f37120b8bb8c3441583"
+        },
+        "src/food-choice-ui.js": {
+          "before": "3ad0b582df9c08d5c5b398c2637df65107b7e41b8948ff8a55dd0777bdc30ab4",
+          "after": "eb31558d81982e8a111e516bb6befd583d9880918239b96bd985c6d0743e75b3"
+        },
+        "src/friend-cages.js": {
+          "before": "dc5654fd5ac3ba7145fe1f36771f7e2f6f1df866eabe9578d362a9b107e51f68",
+          "after": "4c9a57bdf869748b041419da62ed36f28393471d66eb7daa04b73d6b067ad7c8"
+        },
+        "src/gacha-motion.js": {
+          "before": "93f1ea935e4c907d06db31eef889a09ddd93ff98265b6040afa8800ff73b8c27",
+          "after": "7fee714d94c82978300cc54aa8026530d9f37e27751a609c5a1012ef0206e351"
+        },
+        "src/game-entry.css": {
+          "before": "26284ec1f5abcd2fc98dcd35e5ef74b893316e7ab8af217522867dba92b91b21",
+          "after": "20f6c2e52dec85880fba7552b8bd2c00cd99cc4eb35c9c1324652374154f3459"
+        },
+        "src/game-environment.js": {
+          "before": "2094f372572b8485fb627d078ceec1a485a7d5f525af41ad3277ab1a32eb3fcf",
+          "after": "d9afbe34536a187c597aa1c595cfe80a22d98dae42c4cd7c793108f1f076117a"
+        },
+        "src/game-music-ui.js": {
+          "before": "c0b6455016f06287ae3746a93819b2aeb14f8fcac6f2be303e9559dcab92bf67",
+          "after": "5138bd33e8352b21702c6be4c58ef787e9ef4ce4da3467d47370771569d553b5"
+        },
+        "src/game-music.js": {
+          "before": "441a8c1e9c7cf9c6302191322e1b02e71844afdeb94ad3988613b074d3fa4e4a",
+          "after": "079dbcc0165a22c6865ea259fd623e3d7d9c207f2e6665efe42f776bc693064d"
+        },
+        "src/game-next-goals.js": {
+          "before": "ed65d38074eddb7cd7796b1721847419bdb133629074425ccef03b7cdfbaa7e6",
+          "after": "43633c0b4bb5ebc598ed827360b9c59a03c93e049ae7339ff25acef81c7c0ff1"
+        },
+        "src/game-store.js": {
+          "before": "1bc259a6ab7acfe87eb77d5926b855c666586c6049b817a8fb457c5c30030524",
+          "after": "1a0c653752ffb38879a460235f2b18c8828e05cef3e2f1f7c45b38a92aaaeb9b"
+        },
+        "src/game.css": {
+          "before": "2056239b13936a44363e190572b1d9626cdd44265ee1fba84eb52e8b00d061ab",
+          "after": "5b6b78f55bdc8b7dd7035a836f8f420997eb90da44ea1cd041da2a30d95af56c"
+        },
+        "src/game.js": {
+          "before": "1855034b9fc56cf7fb8bc3ac758eb13d12c63cd5cdc8291dfe14b93fbcc87e94",
+          "after": "02e9354fdfad23b642e22f071de4c4976b6788dbb4f8378c5bc89223b46177c6"
+        },
+        "src/garden-about-booklet.js": {
+          "before": "b1ee67fa9fda7740b00261714b5e513ea7fa50ab5e81783976b50c81f156e01f",
+          "after": "bb9de55d2d3f9ff43117236d44a2e83b5d4ab0553db606c563944e42f626e7aa"
+        },
+        "src/garden-actor-flight.js": {
+          "before": "fe28f836d301147a9229bd350c4482c58db6eef10c3c4b6c9632ae2e52f24ba2",
+          "after": "d5fa234a95b5b782731dfc17be9557d888e8f12b18f9cb4032710972418a3c31"
+        },
+        "src/garden-actor-motion.js": {
+          "before": "84f742f53c5ab2bfe6cda83310847951fd066fc42a65f911b84dcd0d90123936",
+          "after": "57f52cbcc1e11f697c4ca2ec0a382ebb606212278113b65343277c50323803e8"
+        },
+        "src/garden-actor-state.js": {
+          "before": "2e2e4961bb12b423057339bf34f9e516970fa14525d607a03f5344607b5c488e",
+          "after": "7801b6e11885151911b02a07ceb4ef59528852f9596e55c7c700c84edd49ee4b"
+        },
+        "src/garden-analytics.js": {
+          "before": "dafb547a4f014f51063b63dc37e5a034ca8e31dd3c8f9acc22d3ca7679966499",
+          "after": "15ad4d3bb7ea4d2b310b51aa654946ab030ca92b6e952f06f1f6dc9995a30843"
+        },
+        "src/garden-bird-motion.js": {
+          "before": "b9af4be53d6e34a9d3bcca8ec645b5f401a4f0ca614bcdca3f02fb946f3d5c2a",
+          "after": "3a38f794fe7f5430f26396ded1a9150de8f24f565b0e9827b6435d7e2cbe42cf"
+        },
+        "src/garden-companion-ui.js": {
+          "before": "3730310d1d0b869e800ca59c5ccf2b2a3b837f7c4b8f9a6431ba8e8aadcd2874",
+          "after": "149818cc1cf2c0742c373d1681b121f2613666ae2eba1d70206968cbd460bf6b"
+        },
+        "src/garden-crow-ui.js": {
+          "before": "a6fb4a412d4226a8c16108fcddcee7c38fabd4a34f30fad310ef02cca7b13058",
+          "after": "c72510a2539c78109083326ed85cd27d9a55c5121736e5cfd412a65efa612d70"
+        },
+        "src/garden-crows.js": {
+          "before": "68ab2d1761bcb2e61cc3b4f8406bf8e1b524e213d6092bf4522a5f215c8582f8",
+          "after": "4e10e764c45fd08a036cff5f8527b7e873b1920838f414cbd473b3d7ca952462"
+        },
+        "src/garden-expedition-ui.js": {
+          "before": "2947273dbcee909a18ae2e7b09a7ef00015ed88d5feca6e92f7bb7b58f0d788f",
+          "after": "4c34805b82877bb0ed52ebc3a6293c2b22d8213171dae6a541e2919db8e14a60"
+        },
+        "src/garden-expedition.js": {
+          "before": "4ba67579765af3aee81099aa0df826717e650932fad0010fa83e18e841d534c5",
+          "after": "fe3c4e018bf75df7635c644c6b11f8c52c90675c0facc70b62c7947f05569edf"
+        },
+        "src/garden-friend-cards.js": {
+          "before": "022a1b6c3b9eef6bc75d1980b7175a09abf4cecb73a3913c13be366c70c2d320",
+          "after": "a6e91db1811d31d42fffcc84053d2dd4835503c3bda7a79b58a191e48daf38c7"
+        },
+        "src/garden-friends.js": {
+          "before": "f16d7eb0f8d2c48ec85b72543a35433b6f3ce8f59e1c95592c32d28184b167cb",
+          "after": "c98cee0bde85f21d0ba7f61141e69120df5983d4342cbd465287c8ab513f4770"
+        },
+        "src/garden-keepsake-layout.js": {
+          "before": "84be51033c82b6cf5f40a05bd6feb9405ac986b0340115b36d5166c610173398",
+          "after": "5b9fed2a750a01b36bcf060911b469fe139fd3d13a106d3a3e0bb4184d8ad8e4"
+        },
+        "src/garden-leaf-event-ui.js": {
+          "before": "77177691cebbe466872bb934015324e3e3e4448d03257c81c8e2f347b7a58b65",
+          "after": "efb8413e950940de51b3c1d8da77d3ab7801f951a10982f462f5449d25832f13"
+        },
+        "src/garden-leaf-event.js": {
+          "before": "39a80da93110de9a0b89455e9ffcb994a2f1af209b036c4f950fadeaf143cefc",
+          "after": "bde6cf3f7b43b88644ad5f3d26385db7b0cc1d245198aadc1ce6bbe2c5ca9892"
+        },
+        "src/garden-predator-clock.js": {
+          "before": "9b8a298fcbd35ec769b24610c353633924567859e898db3b0d78593ada324ef4",
+          "after": "7e43a57fe81b559b75dfd7c9086e3feae68cb1fcaf4d70e0cb3d6a0f1c841e47"
+        },
+        "src/garden-raptor-controller.js": {
+          "before": "9156458f7df451c90face7153cdd16e3bad0977d6a70cd80feeb2d80b3b54a3e",
+          "after": "1425df6824ca79a9d866a14f0913b7a28a56eba2f051f471e7e855dce125054f"
+        },
+        "src/garden-raptor-return-prompt.js": {
+          "before": "2d3144a85e38abb0ba190b80e74f53324d23016a668d8524eee9ca96d5164385",
+          "after": "8ea05c2c7ef50506abdf1a5045d0e41241be52a78d5001e14679311e03b24c60"
+        },
+        "src/garden-raptor-ui.js": {
+          "before": "e35064abbc75730a12e5b3c9548880f118167de44da5707725651b7b59fbfe96",
+          "after": "2f4d8f5cdfa90bf7354d0850aec5a24003289017effef7ecb77351e9dea4d1d6"
+        },
+        "src/garden-raptors.js": {
+          "before": "478e37756e73ed4f5205635dcd329c4e1c801c6607c7895018134d07aa5830b6",
+          "after": "d54cfe5e2b049f2e08ff03ffa84e3fbebcc4d5fa32e4bc8602ce160db7542ef1"
+        },
+        "src/garden-showcase-ui.js": {
+          "before": "2659e337a96bcea027d41a3710065322634643ec3601dbc1f56eab5f5341423d",
+          "after": "23b284ce4a6dd602ff0cc5fff8a03605223ddbd65207a14a9884bf0ede903403"
+        },
+        "src/garden-showcase.js": {
+          "before": "53d333872c58115246311a4018e4acf248cd19e64c245fb355a71111bec1f1f8",
+          "after": "0a1a8cbc1989d613aee386cca52885137ee89e4bce5164ee51485cf8d00eebff"
+        },
+        "src/garden-social-plan.js": {
+          "before": "0dd9fb60f9b2a1cfa12fd28d878a81d1f12427187562d2b9a698f79403191600",
+          "after": "2646cb3a98f5fdffda02881be83374ae603d39ad8c6cf0af822a5b9236df7fca"
+        },
+        "src/garden-terrain-motion.js": {
+          "before": "2e47e9733afe7a131553bf7e0f67cbf8878861db40d21c1e791bbddf60043982",
+          "after": "df8ead2696170efc4ac726f3a6e01041175adcd8142593c02ecab9445cb57d45"
+        },
+        "src/garden-terrain-plan.js": {
+          "before": "d520795e79134e1aec9aa1d22d0557c9a9f5ef049d1e1a226e6f3cfc0031cc23",
+          "after": "5514f1391bf89fb2568e9cbde5d8bcab93d524ee57a9e1aad336c3a7cdea8721"
+        },
+        "src/garden-track-credit.js": {
+          "before": "971e753ddae00ecb8430f35b03c41469a7ccb11ca3b260572a8d41eefcb47f8e",
+          "after": "193dfc80a656117134b37b0ed4e0ce60e6194c0920bb0767ebe363c7c62a174c"
+        },
+        "src/garden-trail-adapter.js": {
+          "before": "e534c0c062577d83b11d76ac846c280484556a16af6747ef896b6b338417b32b",
+          "after": "493786fffc97bc91bef2ab453694621adee0e42219a9e07a42478a34f18b949c"
+        },
+        "src/garden-trail-clearance.js": {
+          "before": "02ab72e29cff8a54e537c37591767c6f540cc6607e24bd2985fbfcd4f586ddf5",
+          "after": "7a66e31c628aafc6857dd1fff75d12e7220e46e76af579b4f66357f3aef5eafb"
+        },
+        "src/garden-trail-runtime.js": {
+          "before": "2eb9479165a58f6c6726df020740ad5c5d16ad668ccf4934320a54f9c7de3934",
+          "after": "9aa1ccc1f074719fcdf53802172db598f636d301965c79669e0a670ecc09a179"
+        },
+        "src/garden-visit-sessions.js": {
+          "before": "aeaa74e2c3593cc4a15d567ad62e8a4213e195537884429e0e356868461bbc07",
+          "after": "6078bac29a7df29914a205562dc2071e471518d33e1d0b6e6139711343fdb81c"
+        },
+        "src/garden35-migration.js": {
+          "before": "3a6f6701f2abd45bf4d23f27e24ba964cc375b889cabf4dd310f4a5a9c740997",
+          "after": "3a5741e0a6d8dc778b8bd024f1951dca25e7511a6e1a6736a67ea71230a68cb6"
+        },
+        "src/home-atmosphere.js": {
+          "before": "64f1f339bb89e666d65cb97ab1fb847ef1f0cb418b68f7b251e559684f8e7b45",
+          "after": "564ec5882809d93482688a48a3b363f58f097d6dc698ab02503bae03e41f21ec"
+        },
+        "src/home-autonomy.js": {
+          "before": "a376e0f57ccefe82f0084539e852f829e1f87944cb9267a860241c6ff219ee18",
+          "after": "5cd7ee68101f73fa2048bb096969974f57e37b24e073ee65a08f34b9a077d410"
+        },
+        "src/home-care-response.js": {
+          "before": "e60f8e9bfdd9174c3e42a991fc03a2acccf40023963cd036a518de6c6480c0f2",
+          "after": "1d4e8fc87eccd81978b68c39ccd074120531159b4bba6786cfacb529e70c1993"
+        },
+        "src/life-care-ui.js": {
+          "before": "e17a779ebca6ef8f20941998aee198eb8758374e3f7c24ed3d49dc98f2ebb309",
+          "after": "5a12f6919da586759701957292189fcf13b5826d579cf8a0711cd9d743c043db"
+        },
+        "src/life-care.js": {
+          "before": "2d6656bf6bb9f90056595d52893569c7bae030e810198683b3087385eb74315a",
+          "after": "b30438e2ed5a660839163c028dd50831b1ba92db8a480bc402fae886eb5b2bbc"
+        },
+        "src/owner-peek.js": {
+          "before": "d7f58bc2827f6f5b56c2b094d38f5abd24ee9852bdf8c11acecf2b967bf2798e",
+          "after": "c6b0067b30c2bccd24418b147828efcd04b9f644006e288eed0547272f2f5158"
+        },
+        "src/pet-sounds.js": {
+          "before": "5f241119ba1b1ac938c5a947892dd78566f51c623a916a4befe7a66f124dc1f6",
+          "after": "359fe4fe2fce23e68eaf878a5f2b57752cfba128362313d681dfc532e6ee5110"
+        },
+        "src/protagonist.js": {
+          "before": "1fdcf4305a6d00943b72d28a0be5e3a5c2d271d0893797a71b6f1744a4061406",
+          "after": "916b29b4dc37a815aa49f49feda9c209b3b40a112acc861e33e47e7744ceb0ac"
+        },
+        "src/relationship-map.js": {
+          "before": "df8f323519bef4adb52bbfdda712942edc7f915c13122003938653f6ea0cb8f9",
+          "after": "103853ac484dd07b6a3228d404fe685c0e7e08e5c20745a65726241bd30e659b"
+        }
+      },
+      "removed": {
+        "game-fast/src/chunk-HWUUQCCK.js": "3be71b5efd8a9c113540d4e3232353c651b7854129180c0c23fc903839cbaf6b"
+      },
+      "added": {
+        "game-fast/src/chunk-RGTILN3N.js": "8006aa772e0637bc875b589c940179437c43a31ee715755351da0ff75a331711"
+      },
+      "reason": "個体IDで日記を絞る読み取り専用画面と紹介への導線、共通配信版の依存ハッシュ更新。直前mainから合成データで生成した実測差分のみ。"
     }
   ]
 }
