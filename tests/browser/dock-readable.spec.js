@@ -24,7 +24,7 @@ for(const [width,height] of [[320,568],[360,640],[390,844],[430,932]])test(`home
    const bounds=b.getBoundingClientRect(),lines=[...r.getClientRects()];
    return {label:label.textContent,font:parseFloat(getComputedStyle(label).fontSize),size:Math.min(bounds.width,bounds.height),
     fitted:lines.length>0&&lines.every(l=>l.left>=bounds.left-.5&&l.right<=bounds.right+.5&&l.top>=bounds.top-.5&&l.bottom<=bounds.bottom+.5),visible:bounds.left>=0&&bounds.right<=innerWidth+1&&bounds.top>=0&&bounds.bottom<=innerHeight+1};
-  }).every(x=>x.font>=size*.9375&&x.size>=44&&x.fitted&&x.visible),size)).toBe(true);
+  }).filter(x=>!(x.font>=size*.9375&&x.size>=44&&x.fitted&&x.visible)),size),{message:'Every destination must retain enlarged text, touch size and full containment'}).toEqual([]);
   await expect(dock.locator('[data-game-panel="decorate"]')).toHaveAccessibleName('おかざり');
   for(const button of await dock.locator(':scope > button').all())await button.tap({trial:true});
   await info.attach('room-labels-'+size,{body:await page.screenshot({path:info.outputPath('room-'+size+'.png'),scale:'css'}),contentType:'image/png'});

@@ -9,8 +9,12 @@ test('miniature garden decorations do not restyle opened tools or event entrance
  assert.equal(decorSha(source),decorEdge.after);
  assert.ok(decor.cssAppend&&source.endsWith(decor.cssAppend));
  const decorRules=[...decor.cssAppend.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
- assert.equal(decorRules.length,40);
- for(const selector of decorRules)assert.match(selector,/^body\[data-world="buncho"\] (?:\.game-app )?\.game-decoration\[data-decor-mode(?:="(?:owned|all)")?\]/);
+ assert.equal(decorRules.length,47);
+ for(const selector of decorRules.slice(0,40))assert.match(selector,/^body\[data-world="buncho"\] (?:\.game-app )?\.game-decoration\[data-decor-mode(?:="(?:owned|all)")?\]/);
+ const railBody='body[data-world="buncho"][data-scene-controls="open"]:has(.game-app[data-panel="garden"] .game-room[data-field="home"][data-portrait-packing^="rail"])';
+ const railRoot='body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="garden"]:has(.game-room[data-field="home"][data-portrait-packing^="rail"])';
+ const railDock=railRoot+' .game-bottom-dock[data-home-dock="true"]';
+ assert.deepEqual(decorRules.slice(40),[railBody,railDock,railDock+'>:is(button,#game-open-bird,#game-nav-open)',railDock+'>button>span',railDock+'>button::before',railBody+' .game-scene-controls-toggle',railRoot+' .game-main>.game-heading']);
  source=source.slice(0,-decor.cssAppend.length);
  assert.equal(decorSha(source),decorEdge.before);
  // Certify the exact limited badge spacing CSS; no other artwork or layout selectors.
