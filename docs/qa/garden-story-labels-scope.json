@@ -1,0 +1,48 @@
+{
+  "baseCommit": "a1833d7f923d021a60f4da400ee6bf4da9cb2b80",
+  "reason": "既存の庭の物語を3つの短い見出しで見つけやすくする。52pxの当たり判定や画像、開閉、選択、記念品、報酬、保存、時計・乱数は不変。",
+  "changedSource": {
+    "src/garden-leaf-event-ui.js": {
+      "before": "9a268d3e60710470a11c090d1f45a6e2f2953e5dca8273238ce3d4a90ea43976",
+      "after": "68748eb4a26436e00378c8387f19444150eae4b2658f46911560b3075e95b7cd"
+    },
+    "src/garden-expedition-ui.js": {
+      "before": "3266239877c6a48e2310415750e46b8083c76033e42d89f66c779d1338a82b58",
+      "after": "b34ca74c1ab2502d1035a662c125da42ff897f038f2f34946d09389352c2ed25"
+    },
+    "src/garden-showcase-ui.js": {
+      "before": "2fc4c3fcb66964094d71fe11f9ff7cae7619609372fa66558b4785971c4a4022",
+      "after": "bd8e92ef0711376374e91d1433633e897f17a3096be8821772274f488f22767f"
+    },
+    "src/garden-story-scenes.css": {
+      "before": "ae1282263eabfb10f017e900429c3613a75b7bc4fdd61e985e6fbf5bfbf9b557",
+      "after": "3a434948a9c9105b172b44d2c93e945d416be125933f99b4b898e1869bc61481"
+    }
+  },
+  "sourceEdits": {
+    "src/garden-leaf-event-ui.js": [
+      {
+        "before": "${eventIcon(base)}</summary>",
+        "after": "${eventIcon(base)}<span class=\"garden-story-label\" aria-hidden=\"true\">はっぱ</span></summary>"
+      }
+    ],
+    "src/garden-expedition-ui.js": [
+      {
+        "before": "${eventIcon(base)}</summary>",
+        "after": "${eventIcon(base)}<span class=\"garden-story-label\" aria-hidden=\"true\">たんけん</span></summary>"
+      }
+    ],
+    "src/garden-showcase-ui.js": [
+      {
+        "before": "${eventIcon(base)}</summary>",
+        "after": "${eventIcon(base)}<span class=\"garden-story-label\" aria-hidden=\"true\">発表会</span></summary>"
+      }
+    ],
+    "src/garden-story-scenes.css": [
+      {
+        "before": ".story-showcase-stage.showcase-stage .showcase-prop{z-index:2;}\n",
+        "after": ".story-showcase-stage.showcase-stage .showcase-prop{z-index:2;}\n\n/* Readable garden-story entrances, within the existing measured 52px footprint.\n   Text grows first; the decorative image yields space at enlarged text sizes. */\nbody[data-world=\"buncho\"] .game-encounter-host .finch-garden > details.leaf-gift[name=\"garden-story\"]:not([open]) > summary {\n display:grid; grid-template-rows:minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr); gap:0;\n height:52px; min-height:52px; align-items:center; justify-items:center;\n}\nbody[data-world=\"buncho\"] .game-encounter-host .finch-garden > details.leaf-gift[name=\"garden-story\"]:not([open]) > summary > .garden-botanical-icon {\n width:100%; height:100%; min-height:0; min-width:0; max-width:100%; max-height:100%; object-fit:contain;\n}\nbody[data-world=\"buncho\"] .game-encounter-host .finch-garden > details.leaf-gift[name=\"garden-story\"]:not([open]) > summary > .garden-story-label {\n display:block; width:100%; min-width:0; box-sizing:border-box; text-align:center; font-size:.8rem; font-weight:800;\n line-height:1; letter-spacing:0; white-space:normal; overflow-wrap:anywhere; color:#304b42; background:#fffcf5; border-radius:5px;\n}\n"
+      }
+    ]
+  }
+}
