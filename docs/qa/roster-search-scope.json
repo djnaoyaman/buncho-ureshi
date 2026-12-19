@@ -1,0 +1,64 @@
+{
+  "baseCommit": "9d9c7a2071deb58772f4783f44d8e367c42661f6",
+  "reason": "長期プレイの名簿を名前で絞り込み、同名の文鳥も既存個体IDで見分け、保存や時刻・乱数を変更しない。",
+  "changedSource": {
+    "src/game.js": {
+      "before": "4f64af047dc2a6b4efb26dc8ef5d6d4443ac63005de3cf4081fbf33c2f568a7a",
+      "after": "9346f9042d8d81649dcd8e041f2fdb04930049c66415196f93fed82f600ed6a0"
+    },
+    "src/game.css": {
+      "before": "b3513cf94203bbabf18c8704410e919e1aed26634fd95104d432731e15b11ed2",
+      "after": "6377f19c7bcd87cc19120243e1f6e1074d4dfa6333ca91f15f882731e4478d63"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "const day = tick => `${Math.floor(tick / 24) + 1}日目 ${tick % 24}時`;",
+        "after": "const day = tick => `${Math.floor(tick / 24) + 1}日目 ${tick % 24}時`;\n// Search only: keep the stored spelling, name, and individual identity untouched.\nexport function normalizeRosterName(value){\n  return String(value??'').normalize('NFKC').toLowerCase().replace(/[\\u30a1-\\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/\\s+/g,'');\n}"
+      },
+      {
+        "before": "  let diaryFocus=null;",
+        "after": "  let diaryFocus=null,rosterQuery='';"
+      },
+      {
+        "before": "    if(!root.contains(focus))return false;\n    const field=focus?.closest",
+        "after": "    if(!root.contains(focus))return false;\n    if(panel==='roster'&&focus.id==='game-roster-search')return true;\n    const field=focus?.closest"
+      },
+      {
+        "before": "    const input = ev.target;\n    if (!['game-name','game-words']",
+        "after": "    const input = ev.target;\n    if(input.id==='game-roster-search'&&panel==='roster'&&root.contains(input)){rosterQuery=input.value;applyRosterFilter();return;}\n    if (!['game-name','game-words']"
+      },
+      {
+        "before": "    if(replacedWorld)diaryFocus=null;",
+        "after": "    if(replacedWorld){diaryFocus=null;rosterQuery='';}"
+      },
+      {
+        "before": "  function roster() {\n    const current=chosen();\n    // Identification portraits stay face-visible; everyday poses remain in the garden.\n    const portrait=b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`;\n    const card=b=>`<button type=\"button\" class=\"game-roster-card\" data-game-select=\"${b.id}\" aria-pressed=\"${b.id===selected}\"><span class=\"game-roster-check\" aria-hidden=\"true\">${b.id===selected?'✓':''}</span>${portrait(b)}<strong>${escape(b.name)}</strong><small>${colorName[b.color]} · ${STAGES[b.stage]}</small><small class=\"game-roster-home\">${isAlive(world,b)?homeName[b.home]:'思い出の庭の仲間'}</small></button>`;\n    const group=home=>{\n      const birds=allBirds(world).filter(b=>b.home===home);\n      return `<section class=\"game-roster-group\" data-roster-group=\"${home}\" aria-labelledby=\"game-roster-${home}\"><h4 id=\"game-roster-${home}\"><span>${home==='resident'?'おうちの家族':homeName[home]}</span><span data-roster-count>${birds.length}羽</span></h4>${birds.length?`<div class=\"game-roster\">${birds.map(card).join('')}</div>`:`<p class=\"game-roster-empty\">まだいないよ。${home==='resident'?'名前も、家族も、ここに残っていきます。':'出会いは、これから。'}</p>`}${current?.home===home?`<p class=\"game-roster-current\">✓ いま見ている子 ${escape(current.name)}</p>`:''}</section>`;\n    };\n    return `<section class=\"game-roster-catalog\"><h3>みんなの名簿</h3><p class=\"game-roster-intro\">名前を押すと、その子の紹介へ。</p>${['resident','visitor','departed'].map(group).join('')}<aside class=\"game-roster-note\">${current?portrait(current):''}<p>少しずつ、にぎやかに。<br>名前も、家族も、<br>ここに残っていきます。</p></aside><details class=\"game-roster-capacity\" data-game-details=\"roster-capacity\"><summary>人数と名簿のしくみ</summary><p>家族は6羽、お友達の来訪は文鳥もほかの鳥も合わせて6羽まで。以前から7〜10羽の家族がいるおうちは、そのまま暮らせます。名簿は128羽まで残します。お迎え・誕生は家族6羽を上限に、新規来訪は名簿に空きがある間楽しめます。</p></details></section>`;\n  }\n",
+        "after": "  function roster() {\n    const current=chosen(),birds=allBirds(world),byId=new Map(birds.map(b=>[b.id,b])),counts=new Map();\n    for(const b of birds){const key=normalizeRosterName(b.name);counts.set(key,(counts.get(key)||0)+1);}\n    const identity=b=>counts.get(normalizeRosterName(b.name))>1?`<small class=\"game-roster-identity\">番号 ${escape(b.id.slice(1))}</small>${b.parents.length?`<small class=\"game-roster-identity\">親 ${escape(b.parents.map(id=>byId.get(id)?.name||'文鳥').join('・'))}</small>`:''}`:'';\n    // Identification portraits stay face-visible; everyday poses remain in the garden.\n    const portrait=b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`;\n    const card=b=>`<button type=\"button\" class=\"game-roster-card\" data-game-select=\"${b.id}\" data-roster-name=\"${escape(normalizeRosterName(b.name))}\" aria-pressed=\"${b.id===selected}\"><span class=\"game-roster-check\" aria-hidden=\"true\">${b.id===selected?'✓':''}</span>${portrait(b)}<strong>${escape(b.name)}</strong><small>${colorName[b.color]} · ${STAGES[b.stage]}</small><small class=\"game-roster-home\">${isAlive(world,b)?homeName[b.home]:'思い出の庭の仲間'}</small>${identity(b)}</button>`;\n    const group=home=>{\n      const members=birds.filter(b=>b.home===home);\n      return `<section class=\"game-roster-group\" data-roster-group=\"${home}\" aria-labelledby=\"game-roster-${home}\"><h4 id=\"game-roster-${home}\"><span>${home==='resident'?'おうちの家族':homeName[home]}</span><span data-roster-count>${members.length}羽</span></h4>${members.length?`<div class=\"game-roster\">${members.map(card).join('')}</div>`:`<p class=\"game-roster-empty\">まだいないよ。${home==='resident'?'名前も、家族も、ここに残っていきます。':'出会いは、これから。'}</p>`}${current?.home===home?`<p class=\"game-roster-current\">✓ いま見ている子 ${escape(current.name)}</p>`:''}</section>`;\n    };\n    const search=birds.length>=8||rosterQuery?`<div class=\"game-roster-search\"><label for=\"game-roster-search\">名前でさがす</label><div class=\"game-roster-search-controls\"><input type=\"text\" id=\"game-roster-search\" value=\"${escape(rosterQuery)}\" autocomplete=\"off\" spellcheck=\"false\" enterkeyhint=\"search\" maxlength=\"64\"><button type=\"button\" data-roster-clear>全部見る</button></div><p data-roster-results role=\"status\"></p></div>`:'';\n    return `<section class=\"game-roster-catalog\"><h3>みんなの名簿</h3><p class=\"game-roster-intro\">名前を押すと、その子の紹介へ。</p>${search}${['resident','visitor','departed'].map(group).join('')}<aside class=\"game-roster-note\">${current?portrait(current):''}<p>少しずつ、にぎやかに。<br>名前も、家族も、<br>ここに残っていきます。</p></aside><details class=\"game-roster-capacity\" data-game-details=\"roster-capacity\"><summary>人数と名簿のしくみ</summary><p>家族は6羽、お友達の来訪は文鳥もほかの鳥も合わせて6羽まで。以前から7〜10羽の家族がいるおうちは、そのまま暮らせます。名簿は128羽まで残します。お迎え・誕生は家族6羽を上限に、新規来訪は名簿に空きがある間楽しめます。</p></details></section>`;\n  }\n  function applyRosterFilter(){\n    const catalog=root.querySelector('.game-roster-catalog'),status=catalog?.querySelector('[data-roster-results]');\n    if(!status)return;\n    const query=normalizeRosterName(rosterQuery);\n    let total=0;\n    for(const group of catalog.querySelectorAll('[data-roster-group]')){\n      let count=0,currentVisible=false;\n      for(const card of group.querySelectorAll('.game-roster-card')){\n        card.hidden=!!query&&!card.dataset.rosterName.includes(query);\n        if(!card.hidden){count++;if(card.getAttribute('aria-pressed')==='true')currentVisible=true;}\n      }\n      group.hidden=!!query&&count===0;\n      group.querySelector('[data-roster-count]').textContent=count+'羽';\n      const current=group.querySelector('.game-roster-current');\n      if(current)current.hidden=!!query&&!currentVisible;\n      total+=count;\n    }\n    catalog.querySelector('.game-roster-note').hidden=!!query;\n    catalog.querySelector('.game-roster-capacity').hidden=!!query;\n    status.textContent=query?(total?total+'羽 見つかったよ':'見つからなかったよ。別の名前でさがしてね。'):'全部で'+total+'羽';\n  }\n"
+      },
+      {
+        "before": "  function render() {\n",
+        "after": "  function render() {\n    if(panel!=='roster')rosterQuery='';\n"
+      },
+      {
+        "before": "      const fullScene=panel==='outdoors';if(overlay.open",
+        "after": "      if(panel==='roster')applyRosterFilter();\n      const fullScene=panel==='outdoors';if(overlay.open"
+      },
+      {
+        "before": "    const button=ev.target.closest('button');if(!button||!root.contains(button))return;\n",
+        "after": "    const button=ev.target.closest('button');if(!button||!root.contains(button))return;\n    if(button.hasAttribute('data-roster-clear')&&panel==='roster'){\n      rosterQuery='';const input=root.querySelector('#game-roster-search');if(input){input.value='';applyRosterFilter();input.focus();}return;\n    }\n"
+      },
+      {
+        "before": "focusValue=focusId&&'value'in focus",
+        "after": "focusValue=focusId&&focusId!=='game-roster-search'&&'value'in focus"
+      }
+    ],
+    "src/game.css": [
+      {
+        "before": "body[data-world=\"buncho\"][data-scene-controls=\"open\"] .game-app[data-panel=\"garden\"]:has(.game-room[data-field=\"home\"][data-portrait-packing^=\"rail\"]) .game-main>.game-heading {\n top:var(--readable-rail-top,auto);left:var(--readable-rail-left,auto);right:var(--readable-rail-right,max(4px,env(safe-area-inset-right,0px)));\n bottom:var(--readable-rail-bottom,calc(4px + env(safe-area-inset-bottom,0px) + var(--readable-rail-lift)));\n}\n",
+        "after": "body[data-world=\"buncho\"][data-scene-controls=\"open\"] .game-app[data-panel=\"garden\"]:has(.game-room[data-field=\"home\"][data-portrait-packing^=\"rail\"]) .game-main>.game-heading {\n top:var(--readable-rail-top,auto);left:var(--readable-rail-left,auto);right:var(--readable-rail-right,max(4px,env(safe-area-inset-right,0px)));\n bottom:var(--readable-rail-bottom,calc(4px + env(safe-area-inset-bottom,0px) + var(--readable-rail-lift)));\n}\n\n/* Read-only name search in a long-lived flock. Native input keeps the IME and focus. */\n.game-roster-catalog [hidden]{display:none!important}\n.game-roster-catalog .game-roster-search{margin:0 0 1.3rem;padding:.75rem;border-radius:1rem;background:#e7eddb;color:#304f43}\n.game-roster-catalog .game-roster-search label{display:block;font-size:max(16px,1rem);font-weight:700;margin:0 0 .4rem}\n.game-roster-search-controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}\n.game-app .game-roster-search-controls input{flex:1 1 8rem;width:auto;min-width:0;min-height:46px;font-size:max(16px,1rem)}\n.game-app .game-roster-search-controls button{flex:0 0 auto;min-height:44px;padding:.45rem .75rem;font-size:max(15px,.94rem)}\n.game-roster-catalog [data-roster-results]{font-size:max(15px,.94rem);min-height:1.5em;margin:.4rem 0 0;line-height:1.55;overflow-wrap:anywhere}\n.game-roster-catalog .game-roster-card>.game-roster-identity{font-size:max(15px,.94rem);color:#304f43}\n@media(max-width:480px){\n  .game-roster-catalog .game-roster{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(calc((100% - 1.25rem)/2),6rem)),1fr))}\n}\n"
+      }
+    ]
+  }
+}

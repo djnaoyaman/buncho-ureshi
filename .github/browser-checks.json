@@ -1,14 +1,14 @@
 {
-  "base": "162c4bcc08074aa012a378ca9d4fb1ea44155f2c",
+  "base": "9d9c7a2071deb58772f4783f44d8e367c42661f6",
   "tests": [
+    "tests/browser/roster-search.spec.js",
+    "tests/browser/roster-cards.spec.js",
+    "tests/browser/profile-cards.spec.js",
     "tests/browser/bird-diary-focus.spec.js",
-    "tests/browser/diary-deferred.spec.js",
     "tests/browser/reading-scroll.spec.js",
     "tests/browser/mobile-readable.spec.js",
     "tests/browser/full-stage.spec.js",
-    "tests/browser/game-startup.spec.js",
-    "tests/browser/game-viewport.spec.js",
-    "tests/browser/next-enjoyments.spec.js"
+    "tests/browser/game-viewport.spec.js"
   ],
-  "reason": "紹介から個体IDで日記を直接表示。合成の同名・記録に残る個体、共有イベント、全件の順序・詳細、紹介と全体日記への復帰、無音・動き低減・小画面と文字拡大、保存の完全比較を実ブラウザ互換環境で確認。既存の全体日記・記念カード・長い画面のスクロールと基本の画面遷移・起動も回帰確認。"
+  "reason": "長期プレイの名簿で、同名の個体を正確に絞り込み、ひらがな・カタカナ・表記の違いを吸収。合成セーブで名前、個体ID、血縁、日記、通貨、時計、乱数の完全比較。少数の名簿・従来の2列と復帰・外部更新、紹介と個体別日記、読みやすさと小画面・画面遷移を既存ChromeとWebKitで回帰確認。"
 }
