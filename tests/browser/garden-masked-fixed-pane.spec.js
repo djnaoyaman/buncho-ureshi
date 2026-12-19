@@ -142,3 +142,36 @@ for(const [first,second] of pairs)test(`#34 fixed courtyard, ${first.width}×${f
   }
  }
 });
+
+// The current main (PR #256) also has surveyed flat actor terrain for #34.
+// Keep the historical fixed-pane assertions above intact and record the real
+// current native path separately, rather than letting a retired marker mask
+// all evidence of its ten-bird controls and rotation behaviour.
+for(const [first,second] of pairs)test(`#34 native terrain, ${first.width}×${first.height} to ${second.width}×${second.height}, ten birds and taps`,async({page},info)=>{
+ const prepareWorld=await seedMissedAmbientDraw(page);
+ await setup(page,garden,first.width,true,'maximum',{height:first.height,nativeSource:true,afterOpenMs:0,prepareWorld});
+ await page.clock.runFor(1000);
+ const initial=await snapshot(page), samples=[];
+ const verifyNative=async(ids,source)=>{
+  const s=await snapshot(page);samples.push(s);
+  expect(s.ready).toBe('ready');expect(s.imageReady).toBe(true);expect(s.source).toBe(source);
+  expect(s.world).toBe(initial.world);expect(s.birds).toHaveLength(10);
+  expect(new Set(s.birds.map(b=>b.id)).size).toBe(10);expect(s.birds.map(b=>b.id)).toEqual(ids);
+  for(const b of s.birds){expect(b.w,JSON.stringify(b)).toBeGreaterThanOrEqual(43.99);expect(b.h,JSON.stringify(b)).toBeGreaterThanOrEqual(43.99);expect(b.hit,JSON.stringify(b)).toBe(true);expect(b.contained,JSON.stringify(b)).toBe(true);}
+  for(const c of s.controls.filter(c=>!c.hidden)){expect(c.w,c.s).toBeGreaterThanOrEqual(43.99);expect(c.h,c.s).toBeGreaterThanOrEqual(43.99);expect(c.own,c.s).toBe(true);}
+  return s;
+ };
+ const ids=initial.birds.map(b=>b.id);
+ try{
+  for(const size of [first,second,first]){
+   await page.setViewportSize(size);await page.clock.runFor(1000);
+   const s=await verifyNative(ids,initial.source);
+   const lead=s.birds.find(b=>b.id==='b1');expect(lead).toBeTruthy();
+   await page.touchscreen.tap(lead.left+lead.w/2,lead.top+lead.h/2);
+   await expect(page.getByRole('dialog',{name:'エド',exact:true})).toBeVisible();
+   await page.getByRole('button',{name:'文鳥の操作をとじる',exact:true}).tap();
+  }
+  await page.locator('[data-garden-scroll=previous]').tap();await expect(page.locator(stage)).not.toHaveAttribute('data-garden-id',garden);
+  await page.locator('[data-garden-scroll=next]').tap();await expect(page.locator(stage)).toHaveAttribute('data-garden-id',garden);
+ }finally{await info.attach('masked-current-native-samples',{body:JSON.stringify(samples),contentType:'application/json'});}
+});
