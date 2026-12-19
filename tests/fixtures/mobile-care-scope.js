@@ -1036,7 +1036,11 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
- // Undo the latest verified presentation edge, then the name, guide and watch edges.
+ // Undo the exact roster-only edge before the previously reviewed rules.
+ assert.equal(sha(source),rosterSearch.changedSource[file].after);
+ source=beforeRosterSearch.get(file);
+ assert.equal(sha(source),rosterSearch.changedSource[file].before);
+ // Undo the latest verified decoration edge, then the name, guide and watch edges.
  assert.equal(sha(source),decorOwned.changedSource[file].after);
  assert.ok(source.endsWith(decorOwned.cssAppend));
  source=source.slice(0,-decorOwned.cssAppend.length);
