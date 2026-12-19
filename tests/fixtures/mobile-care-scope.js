@@ -23,6 +23,31 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const rosterSearch=JSON.parse(read('docs/qa/roster-search-scope.json'));
+assert.equal(rosterSearch.baseCommit,'9d9c7a2071deb58772f4783f44d8e367c42661f6');
+assert.deepEqual(Object.keys(rosterSearch.changedSource),['src/game.js','src/game.css']);
+assert.deepEqual(Object.keys(rosterSearch.sourceEdits),Object.keys(rosterSearch.changedSource));
+const beforeRosterSearch=new Map();
+for(const [file,edge] of Object.entries(rosterSearch.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ let source=read(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ for(const edit of [...rosterSearch.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeRosterSearch.set(file,source);
+}
+function afterRosterSearch(file,prior){
+ const edge=rosterSearch.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const diaryFocus=JSON.parse(read('docs/qa/bird-diary-focus-scope.json'));
 assert.equal(diaryFocus.baseCommit,'162c4bcc08074aa012a378ca9d4fb1ea44155f2c');
 assert.deepEqual(Object.keys(diaryFocus.changedSource),['src/game.js','src/diary-paper.js','src/diary-paper.css']);
@@ -31,7 +56,7 @@ const beforeDiaryFocus=new Map();
 for(const [file,edge] of Object.entries(diaryFocus.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=read(file).toString('utf8');
+ let source=beforeRosterSearch.get(file)??read(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  for(const edit of [...diaryFocus.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
@@ -43,10 +68,10 @@ for(const [file,edge] of Object.entries(diaryFocus.changedSource)){
 }
 function afterDiaryFocus(file,prior){
  const edge=diaryFocus.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterRosterSearch(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(beforeRosterSearch.get(file)??read(file)),edge.after,file);
+ return afterRosterSearch(file,edge.after);
 }
 const decorOwned=JSON.parse(read('docs/qa/decor-owned-first-scope.json'));
 assert.equal(decorOwned.baseCommit,'95f27cf57cee96d9cbf910650c35e3187913c170');
@@ -56,7 +81,7 @@ const beforeDecor=new Map();
 for(const [file,edge] of Object.entries(decorOwned.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=beforeDiaryFocus.get(file)??read(file).toString('utf8');
+ let source=beforeDiaryFocus.get(file)??beforeRosterSearch.get(file)??read(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  if(file==='src/game.css'){
   assert.ok(decorOwned.cssAppend&&source.endsWith(decorOwned.cssAppend));
@@ -75,7 +100,7 @@ function afterDecor(file,prior){
  const edge=decorOwned.changedSource[file];
  if(!edge)return afterDiaryFocus(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(beforeDiaryFocus.get(file)??read(file)),edge.after,file);
+ assert.equal(sha(beforeDiaryFocus.get(file)??beforeRosterSearch.get(file)??read(file)),edge.after,file);
  return afterDiaryFocus(file,edge.after);
 }
 const saveRecovery=JSON.parse(read('docs/qa/save-recovery-scope.json'));

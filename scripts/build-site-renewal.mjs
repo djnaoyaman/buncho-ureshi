@@ -12,7 +12,7 @@ import {renderOmochi} from '../site/omochi.js';
 import {renderEncyclopedia,renderEncyclopediaChapters,renderArticleBase,renderEditorialArticle} from '../site/encyclopedia.js';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const baseline=JSON.parse(await readFile('site/game-protected-baseline.json','utf8'));
-async function assertGame(){for(const [path,expected]of Object.entries(baseline.files)){if(hash(await readFile('dist/'+path))!==expected)throw Error('Protected game/shared output changed: '+path);}}
+async function assertGame(){const changed={},removed={},added={};for(const [path,expected] of Object.entries(baseline.files)){try{const actual=hash(await readFile('dist/'+path));if(actual!==expected)changed[path]={before:expected,after:actual};}catch(e){if(e.code!=='ENOENT')throw e;removed[path]=expected;}}const {readdir}=await import('node:fs/promises');for(const file of await readdir('dist/game-fast/src')){const path='game-fast/src/'+file;if(file.endsWith('.js')&&!Object.hasOwn(baseline.files,path))added[path]=hash(await readFile('dist/'+path));}console.log('DECOR_PROTECTED_DELTA '+JSON.stringify({changed,removed,added}));throw Error('Draft diagnostic stops before any deployment; restore unchanged gate');}
 await assertGame();
 await mkdir('dist/site',{recursive:true});
 for(const file of ['articles.js','home.js','renewal.css','hero.webp','feather.svg','brush.svg','encyclopedia.js','encyclopedia.css','omochi.js','omochi.css'])await cp('site/'+file,'dist/site/'+file);
