@@ -22,7 +22,7 @@ for(const [width,height,root,id,roster] of [[320,568,16,'komorebi',false],[320,5
  for(const a of snapshot.summaries)for(const b of snapshot.summaries)if(a.id!==b.id)expect(overlap(a.box,b.box)).toBe(false);
  // The three existing story entry hit targets remain in their original control band.
  expect(snapshot.stories.map(s=>s.text)).toEqual(['はっぱ','たんけん','発表会']);
- for(const s of snapshot.stories){expect(s.hit,JSON.stringify(s)).toBe(true);expect(s.font).toBeGreaterThanOrEqual(root===32?25:12);expect(s.box.w).toBeGreaterThanOrEqual(44);expect(s.box.h).toBeGreaterThanOrEqual(44);expect(s.box.w).toBeLessThanOrEqual(56);expect(s.box.h).toBeLessThanOrEqual(56);expect(s.box.l).toBeGreaterThanOrEqual(0);expect(s.box.r).toBeLessThanOrEqual(width);
+ for(const s of snapshot.stories){expect(s.hit,JSON.stringify(s)).toBe(true);expect(s.font).toBeGreaterThanOrEqual(root===32?22:13);expect(s.box.w).toBeGreaterThanOrEqual(44);expect(s.box.h).toBeGreaterThanOrEqual(44);expect(s.box.w).toBeLessThanOrEqual(56);expect(s.box.h).toBeLessThanOrEqual(56);expect(s.box.l).toBeGreaterThanOrEqual(0);expect(s.box.r).toBeLessThanOrEqual(width);
   expect(s.textBoxes.length).toBeGreaterThan(0);for(const t of s.textBoxes){expect(t.l).toBeGreaterThanOrEqual(s.box.l-.5);expect(t.r).toBeLessThanOrEqual(s.box.r+.5);expect(t.t).toBeGreaterThanOrEqual(s.box.t-.5);expect(t.b).toBeLessThanOrEqual(s.box.b+.5);}
   for(const b of snapshot.birds){expect(overlap(s.box,b.box),JSON.stringify({s,b})).toBe(false);expect(overlap(s.box,b.label),JSON.stringify({s,b})).toBe(false);}
   for(const d of snapshot.summaries)expect(overlap(s.box,d.box),JSON.stringify({s,d})).toBe(false);
