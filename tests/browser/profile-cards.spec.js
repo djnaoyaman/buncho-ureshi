@@ -144,8 +144,21 @@ test('profile A stages, visitors, departed and deceased birds retain actual cont
     await shot(page,info,`state-${id}-profile`,page.locator('.game-profile-heading'));
     if(b.home==='visitor'){await expect(page.locator('.game-profile-card-screen [data-game-action="adopt"]')).toBeVisible();await expect(page.locator('.game-profile-card-screen [data-home-goodbye]')).toBeVisible();}
     await page.locator('#game-profile-open-bird').click();
-    if(b.home==='departed'||!['juvenile','adult'].includes(b.stage))await expect(page.locator('#game-talk-call')).toBeDisabled();else await expect(page.locator('#game-talk-call')).toBeEnabled();
-    await shot(page,info,`state-${id}-controls`,page.locator('.game-care-actions'));await returnHome(page);expect(await record(page)).toEqual(world);
+    // Living eggs and chicks use the reviewed nest watch instead of a
+    // disabled adult-care panel. Require its real growth and family routes,
+    // and prove that none of the food, petting or speech controls can be used.
+    if(b.home!=='departed'&&isAlive(world,b)&&['egg','chick'].includes(b.stage)){
+      const watch=page.locator('.game-nest-watch');await expect(watch).toBeVisible();
+      await expect(watch.locator('.game-nest-watch-next strong')).toHaveText(b.stage==='egg'?'ひな':'幼鳥');
+      await expect(page.locator('.game-nest-watch-actions [data-game-panel="profile"]')).toBeVisible();
+      await expect(page.locator('.game-nest-watch-actions [data-game-panel="family"]')).toBeVisible();
+      await expect(page.locator('#game-talk-call,#game-care-feed,#game-care-pet,.game-sheet-talk')).toHaveCount(0);
+      await shot(page,info,`state-${id}-watch`,watch);
+    }else{
+      if(b.home==='departed'||!['juvenile','adult'].includes(b.stage))await expect(page.locator('#game-talk-call')).toBeDisabled();else await expect(page.locator('#game-talk-call')).toBeEnabled();
+      await shot(page,info,`state-${id}-controls`,page.locator('.game-care-actions'));
+    }
+    await returnHome(page);expect(await record(page)).toEqual(world);
   }
   const deceased=fixture('deceased');await record(page,deceased);await page.reload();await ready(page);await openProfile(page,'b2');await identity(page,deceased,deceased.birds[1]);
   await shot(page,info,'deceased-profile',page.locator('.game-profile-heading'));await page.locator('#game-profile-open-bird').click();
