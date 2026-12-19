@@ -8,13 +8,13 @@ import {createWorld} from '../src/engine.js';
 import {renderLeafGift} from '../src/garden-leaf-event-ui.js';
 import {renderExpedition} from '../src/garden-expedition-ui.js';
 import {renderShowcase} from '../src/garden-showcase-ui.js';
-test('selected event entrance artwork stays decorative, text-free and save-neutral',async()=>{
+test('selected event entrance artwork stays decorative, visible captions identify all three entrances, save-neutral',async()=>{
  const w=createWorld(Date.UTC(2026,10,15,12));encounterSystem.selectGarden(w,'komorebi',{worldId:w.worldId,revision:w.revision});
  const before=JSON.stringify(w),win=new Window();
- try{for(const [render,choice] of [[renderLeafGift,'leaf'],[renderExpedition,'compass'],[renderShowcase,'showcase']]){
+ try{for(const [render,choice,label] of [[renderLeafGift,'leaf','はっぱ'],[renderExpedition,'compass','たんけん'],[renderShowcase,'showcase','発表会']]){
   win.document.body.innerHTML=render(w);
   const summary=win.document.querySelector('summary'),img=summary.querySelector('img');
-  assert.equal(summary.textContent,'');assert.ok(summary.getAttribute('aria-label'));
+  assert.equal(summary.textContent,label);assert.equal(summary.querySelector(':scope > .garden-story-label').textContent,label);assert.equal(summary.querySelector('.garden-story-label').getAttribute('aria-hidden'),'true');assert.ok(summary.getAttribute('aria-label'));assert.equal(summary.children.length,2);assert.equal(img.textContent,'');
   assert.equal(img.getAttribute('data-event-icon'),'06-'+choice);
   assert.equal(img.getAttribute('src'),`/buncho-ureshi/game-art/event-icons/botanical-${choice}-v1.png`);
   assert.equal(img.getAttribute('aria-hidden'),'true');assert.equal(img.getAttribute('alt'),'');

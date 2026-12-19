@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+const read=file=>readFileSync(new URL('../'+file, import.meta.url),'utf8');
+const sha=text=>createHash('sha256').update(text).digest('hex');
+test('only the three entrance captions and scoped closed-story layout advance the exact source protection edge',()=>{
+ const doc=JSON.parse(read('docs/qa/garden-story-labels-scope.json'));
+ assert.equal(doc.baseCommit,'a1833d7f923d021a60f4da400ee6bf4da9cb2b80');
+ const files=['src/garden-leaf-event-ui.js','src/garden-expedition-ui.js','src/garden-showcase-ui.js','src/garden-story-scenes.css'];
+ assert.deepEqual(Object.keys(doc.changedSource),files);assert.deepEqual(Object.keys(doc.sourceEdits),files);
+ for(const [i,file] of files.entries()){
+  const edge=doc.changedSource[file],edits=doc.sourceEdits[file];let source=read(file);
+  assert.equal(sha(source),edge.after);assert.notEqual(edge.after,edge.before);assert.equal(edits.length,1);
+  const {before,after}=edits[0];assert.ok(after.startsWith(before.slice(0,i===3?before.length:before.indexOf('</summary>'))));
+  assert.equal(source.split(after).length,2);
+  if(i<3)assert.equal(after,before.replace('</summary>',`<span class="garden-story-label" aria-hidden="true">${['はっぱ','たんけん','発表会'][i]}</span></summary>`));
+  else{const css=after.slice(before.length).replace(/\/\*[\s\S]*?\*\//g,'');const selectors=[...css.matchAll(/([^{}]+)\{/g)].map(m=>m[1].trim());const scope='body[data-world="buncho"] .game-encounter-host .finch-garden > details.leaf-gift[name="garden-story"]:not([open]) > summary';assert.deepEqual(selectors,[scope,scope+' > .garden-botanical-icon',scope+' > .garden-story-label']);assert.match(css,/height:52px; min-height:52px/);}
+  source=source.replace(after,before);assert.equal(sha(source),edge.before);
+ }
+});
