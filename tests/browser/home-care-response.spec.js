@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {feedBird,petBird,talkToBird,economyToken,createBird,collectDropping,cleanGarden,validateWorld} from '../../src/engine.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 import {advanceObservedWorld} from '../../src/away-session.js';
-import {inviteHomePlay} from '../../src/home-play.js';
+import {inviteHomePlay} from '../../src/home-care-response.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
 async function start(page,w,width=375){
  validateWorld(w);await page.setViewportSize({width,height:width===402?874:667});await page.addInitScript(now=>{Date.now=()=>now;Math.random=()=>.99;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},NOW);
@@ -280,7 +280,7 @@ test('home invitations follow each bird and change real activity without extra r
   const expected=structuredClone(await record(page)),result=inviteHomePlay(expected,b.id,choice,NOW,economyToken(expected));
   await sheet.locator('[data-home-play="'+choice+'"]').click();
   await expect(sheet.locator('.game-reply')).toHaveText(result.answer);
-  await expect(sheet.locator('.game-sheet-heading p')).toContainText({explore:'たんけん',bath:'水浴び',rest:'ひとやすみ'}[kind]);
+  await expect(sheet.locator('.game-sheet-heading h2 + p')).toContainText({explore:'たんけん',bath:'水浴び',rest:'ひとやすみ'}[kind]);
   await expect(sheet.locator('#game-care-pet')).toHaveAttribute('data-home-response',pose);
   await expect.poll(()=>record(page)).toEqual(expected);
   expect(expected.birds.find(x=>x.id===b.id).action.kind).toBe(kind);

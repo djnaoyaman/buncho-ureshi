@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWorld,createBird,talkToBird,economyToken,validateWorld} from '../src/engine.js';
-import {homePlayPlan,inviteHomePlay} from '../src/home-play.js';
-import {homeCareResponse,homeResponsePose} from '../src/home-care-response.js';
+import {homePlayPlan,inviteHomePlay,homeCareResponse,homeResponsePose} from '../src/home-care-response.js';
 import {poseAtlas} from '../src/bird-poses.js';
 import {fieldPositions} from '../src/field-visuals.js';
 const NOW=Date.UTC(2026,10,16);

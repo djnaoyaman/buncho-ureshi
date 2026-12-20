@@ -9,8 +9,6 @@ const homePlay=JSON.parse(readCurrent('docs/qa/home-play-invitations-scope.json'
 assert.equal(homePlay.baseCommit,'6c3c89ff567392f71beadde5018ad93a76dc0a0c');
 assert.deepEqual(Object.keys(homePlay.changedSource),['src/game.js','src/home-care-response.js']);
 assert.deepEqual(Object.keys(homePlay.sourceEdits),Object.keys(homePlay.changedSource));
-assert.deepEqual(Object.keys(homePlay.newSource),['src/home-play.js']);
-assert.equal(sha(readCurrent('src/home-play.js')),homePlay.newSource['src/home-play.js']);
 const beforeHomePlay=new Map();
 for(const [file,edge] of Object.entries(homePlay.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);

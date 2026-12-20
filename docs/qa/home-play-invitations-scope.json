@@ -3,18 +3,18 @@
   "changedSource": {
     "src/game.js": {
       "before": "70ff849cd89b51a313c0edb78030f817a461974d121a4a940d6277d75c71d836",
-      "after": "b48d984fa054cd05805707ceda85a2e052cf581fe4c9d8a41b23c0d92ef2358d"
+      "after": "36c8695101810e24c8632adbb5047b4bd98d803ca96e62cc7e13941847fdb43d"
     },
     "src/home-care-response.js": {
       "before": "fb75d7a50c10d47f45fbca8b3b3305e9022a7194df7bd85cd72071ef39bc9ce9",
-      "after": "1c02de53ce0b6b90e51e6a2ef1ca41663d4eaa73e801df1fad88162f5aa74c88"
+      "after": "9c60d08d83c8686776bc7b1bf78d12b53dff630511652de0de8a01297984b889"
     }
   },
   "sourceEdits": {
     "src/game.js": [
       {
         "before": "import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply} from './home-care-response.js';\n",
-        "after": "import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply} from './home-care-response.js';\nimport {inviteHomePlay} from './home-play.js';\n"
+        "after": "import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay} from './home-care-response.js';\n"
       },
       {
         "before": "  function talkControls(b){return `<div class=\"game-talk\"><div class=\"game-talk-choices\">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id=\"game-talk-${i}\" data-game-talk=\"${t}\" ${canTalk(b)?'':'disabled'}>${t}</button>`).join('')}</div><form data-game-form=\"talk\"><label class=\"game-sr-only\" for=\"game-words\">じゆうに話しかける</label><div class=\"game-input-row\"><input id=\"game-words\" data-game-draft-bird=\"${b.id}\" data-game-draft-world=\"${escape(world.worldId)}\" name=\"words\" maxlength=\"100\" required ${canTalk(b)?'':'disabled'} placeholder=\"ことばをかける…\"><button id=\"game-talk-send\" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}\n",
@@ -39,16 +39,21 @@
     ],
     "src/home-care-response.js": [
       {
+        "before": "import {lifeStatus} from './life-care.js';\n",
+        "after": "import {lifeStatus} from './life-care.js';\nimport {talkToBird,economyToken} from './engine.js';\n"
+      },
+      {
         "before": " return {worldId:world.worldId,revision:world.revision,kind,targets,room,phase:'answer'};\n",
         "after": " return {worldId:world.worldId,revision:world.revision,kind,targets,room,phase:'answer',...(kind==='talk'&&['preen','tilt','right','rest'].includes(result.homePlayPose)?{playPose:result.homePlayPose}:{})};\n"
       },
       {
         "before": " if(!response?.targets.includes(bird.id))return null;\n",
         "after": " if(!response?.targets.includes(bird.id))return null;\n if(response.playPose)return response.playPose;\n"
+      },
+      {
+        "before": " return {tone,text:prefix+line};\n}\n",
+        "after": " return {tone,text:prefix+line};\n}\n\nconst eligible=(world,bird)=>world.field.place==='home'&&!world.encounters?.raptor?.active?.hostile&&\n bird&&bird.home!=='departed'&&['adult','juvenile'].includes(bird.stage)&&\n !lifeStatus(world,bird)?.death&&!lifeStatus(world,bird)?.condition&&\n !world.birds.some(b=>b.home==='resident'&&lifeStatus(world,b)?.condition);\nconst PLAY=Object.freeze({\n bath:{words:'水浴びしよう',pose:'preen',line:'水浴びをして、羽をととのえたよ。'},\n explore:{words:'遊ぼう',pose:'tilt',line:'きょろきょろ。おうちの中をたんけんするよ。'},\n talk:{words:'こんにちは',pose:'tilt',line:'ぴぴっ！ おしゃべりしよう。'},\n rest:{words:'おやすみ',pose:'rest',line:'そばで ゆっくり。いっしょに ひとやすみ。'}\n});\nconst favorites=Object.freeze({'水浴び':'bath','探検':'explore','おしゃべり':'talk','静かな枝':'rest'});\n/** An invitation, not an order. Decide using existing individual traits and\n * the energy BEFORE the ordinary conversation care takes effect. */\nexport function homePlayPlan(world,bird,choice){\n if(!['favorite','bath','rest'].includes(choice)||!eligible(world,bird))return null;\n let action,why='';\n if(choice==='rest')action='rest';\n else if(bird.needs.energy<40){action='rest';why='いまは ちょっと ねむいな。';}\n else if(choice==='favorite'){action=favorites[bird.preference]||'talk';why='好きなのは '+bird.preference+'。';}\n else if(bird.preference!=='水浴び'&&bird.personality.caution>Math.max(bird.personality.curiosity,bird.personality.sociability)){\n  action='rest';why='水場は またこんど。';\n }else action='bath';\n const plan=PLAY[action];\n return {action,words:plan.words,pose:bird.stage==='juvenile'&&plan.pose==='tilt'?'right':plan.pose,answer:bird.name+'「'+why+plan.line+'」'};\n}\n/** Reuse the existing conversation transaction, its shared care budget and\n * memory, without awarding anything extra, changing identity or drawing RNG. */\nexport function inviteHomePlay(world,birdId,choice,now,token){\n const expected=economyToken(world);\n if(token?.worldId!==expected.worldId||token?.revision!==expected.revision)\n  return {reason:'stale',answer:'おうちが変わったよ。もう一度選んでね。',gemAward:0,goldAward:0,careChanged:false};\n const bird=world.birds.find(b=>b.id===birdId),plan=homePlayPlan(world,bird,choice);\n if(!plan)return {reason:'unavailable',answer:'いまは そっと見守ろう。',gemAward:0,goldAward:0,careChanged:false};\n const result=talkToBird(world,birdId,plan.words,now,token);\n if(!result.topic||result.reason||!eligible(world,bird))return result;\n bird.action={kind:plan.action,target:null,startedTick:world.tick};\n return {...result,answer:plan.answer,homePlayPose:plan.pose};\n}\n"
       }
     ]
-  },
-  "newSource": {
-    "src/home-play.js": "09952d8044698410fa1a0166b3b6148e55ad52f5e1214aeebb2b3aef7b6db3c2"
   }
 }

@@ -20,7 +20,7 @@ test('optimized protection chain still validates the genuine complete history',t
 for(const [label,path,rewrite] of [
  ['home invitation reversible game edge','docs/qa/home-play-invitations-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
  ['home invitation reversible pose edge','docs/qa/home-play-invitations-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-care-response.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
- ['home invitation runtime bytes','src/home-play.js',text=>text+'\n// synthetic tamper'],
+ ['home invitation runtime bytes','src/home-care-response.js',text=>text+'\n// synthetic tamper'],
  ['welcome report reversible game edge','docs/qa/welcome-away-presentation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
  ['welcome report reversible CSS edge','docs/qa/welcome-away-presentation-scope.json',text=>{const doc=JSON.parse(text);doc.cssAppend+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['wide quiet home outbound reversible CSS edge','docs/qa/wide-quiet-home-outbound-scope.json',text=>{const doc=JSON.parse(text);doc.cssAppend+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
