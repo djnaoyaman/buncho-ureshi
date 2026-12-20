@@ -35,9 +35,9 @@ test('pause and clock rollback do not lower cleanliness or lose the partial inte
  const w=world();advanceTo(w,NOW+26*TICK_MS,{present:true});w.paused=true;advanceTo(w,NOW+24*HOUR,{present:true});assert.equal(w.care.cleanliness,100);assert.equal(w.tick,26);
  advanceTo(w,NOW,{present:true});assert.equal(w.care.cleanliness,100);w.paused=false;advanceTo(w,NOW+24*HOUR+TICK_MS,{present:true});assert.equal(w.care.cleanliness,99);validateWorld(w);
 });
-test('daily reward does not require cleaning at24hours, but retains its20 threshold at36hours',()=>{
+test('daily allowance remains available at24 and36 hours without cleaning',()=>{
  const w=world();advanceTo(w,NOW+24*HOUR,{present:true});w.birds[0].needs.food=w.birds[0].needs.energy=100;assert.equal(w.care.cleanliness,47);assert.equal(householdIncomeStatus(w).ready,true);
- advanceTo(w,NOW+36*HOUR,{present:true});w.birds[0].needs.food=w.birds[0].needs.energy=100;assert.equal(householdIncomeStatus(w).reason,'care');assert.match(householdIncomeStatus(w).message,/掃除/);cleanGarden(w);assert.equal(householdIncomeStatus(w).ready,true);
+ advanceTo(w,NOW+36*HOUR,{present:true});w.birds[0].needs.food=w.birds[0].needs.energy=100;assert.equal(w.care.cleanliness,20);assert.equal(householdIncomeStatus(w).ready,true);cleanGarden(w);assert.equal(householdIncomeStatus(w).ready,true);
 });
 test('existing neglect and untreated illness deadlines are unchanged',()=>{
  assert.equal(LIFE_RULES.neglectMs,72*HOUR);assert.equal(LIFE_RULES.treatmentMs,24*HOUR);

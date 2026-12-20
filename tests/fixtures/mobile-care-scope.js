@@ -3,6 +3,28 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+// The allowance bank edge preserves unclaimed basic allowances. Verify both
+// actual runtime and reversible old bytes, leaving every older digest intact.
+const allowanceBank=JSON.parse(readCurrent('docs/qa/allowance-bank-scope.json'));
+assert.equal(allowanceBank.baseCommit,'b36ffb85f8ffbbfa38e07a5095e04b6c579a4c8b');
+assert.deepEqual(Object.keys(allowanceBank.changedSource),['src/engine.js', 'src/care-rules.js', 'src/care-schedule.js', 'src/economy.js', 'src/game.js', 'src/game-help.js', 'src/caretaker-recruitment-ui.js']);
+assert.deepEqual(Object.keys(allowanceBank.sourceEdits),Object.keys(allowanceBank.changedSource));
+const beforeAllowanceBank=new Map();
+for(const [file,edge] of Object.entries(allowanceBank.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
+ let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ for(const edit of [...allowanceBank.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);beforeAllowanceBank.set(file,source);
+}
+const readBeforeAllowanceBank=file=>beforeAllowanceBank.has(file)?Buffer.from(beforeAllowanceBank.get(file)):readCurrent(file);
+function afterAllowanceBank(file,prior){
+ const edge=allowanceBank.changedSource[file];if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+}
 // The rest floor edge protects floor and pending exposure across absence. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.
 const restFloor=JSON.parse(readCurrent('docs/qa/rest-floor-scope.json'));
@@ -12,7 +34,7 @@ assert.deepEqual(Object.keys(restFloor.sourceEdits),Object.keys(restFloor.change
 const beforeRestFloor=new Map();
 for(const [file,edge] of Object.entries(restFloor.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
- let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ let source=readBeforeAllowanceBank(file).toString('utf8');assert.equal(sha(source),edge.after,file);
  for(const edit of [...restFloor.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
   assert.equal(source.split(edit.after).length,2,file);
@@ -20,10 +42,10 @@ for(const [file,edge] of Object.entries(restFloor.changedSource)){
  }
  assert.equal(sha(source),edge.before,file);beforeRestFloor.set(file,source);
 }
-const readBeforeRestFloor=file=>beforeRestFloor.has(file)?Buffer.from(beforeRestFloor.get(file)):readCurrent(file);
+const readBeforeRestFloor=file=>beforeRestFloor.has(file)?Buffer.from(beforeRestFloor.get(file)):readBeforeAllowanceBank(file);
 function afterRestFloor(file,prior){
- const edge=restFloor.changedSource[file];if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+ const edge=restFloor.changedSource[file];if(!edge)return afterAllowanceBank(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeAllowanceBank(file)),edge.after,file);return afterAllowanceBank(file,edge.after);
 }
 // The rest care edge preserves bars across absence. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.

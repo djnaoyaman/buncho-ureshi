@@ -118,3 +118,34 @@ for(const days of [1,7,30])test(`return after ${days} days keeps the floor and s
  };
  await check();await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await check();
 });
+
+test('seven days away leave both allowances available without care; reload does not duplicate',async({page})=>{
+ const w=colorPlayWorld(),at=Date.parse('2026-12-28T12:00:00+09:00');
+ w.care.cleanliness=20;w.birds[0].needs.food=w.birds[0].needs.energy=40;
+ validateWorld(w);await page.setViewportSize({width:375,height:667});
+ await page.addInitScript(now=>{
+  Date.now=()=>now;Math.random=()=>.99;
+  localStorage.setItem('buncho.analytics.disabled','1');
+  localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));
+  localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));
+ },at);
+ await page.goto('');await record(page,w);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await expect.poll(async()=>(await record(page))?.careRules?.seenAt).toBe(at);
+ const before=await record(page);
+ await menu(page);
+ const summary=page.locator('#game-household-summary'),gems=page.locator('[data-care-base]'),gold=page.locator('[data-household-income]');
+ if(!await gems.isVisible())await summary.tap();
+ await expect(gems).toHaveText('240 Gemsをうけとる');await expect(gold).toHaveText('240 Goldをうけとる');
+ for(const button of [gems,gold]){await expect(button).toBeEnabled();const box=await button.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);}
+ await gems.tap();await expect.poll(async()=>(await record(page)).decor.points).toBe(before.decor.points+240);
+ await expect(gems).toBeDisabled();await expect(gold).toBeEnabled();await gold.tap();
+ await expect.poll(async()=>(await record(page)).economy.gold).toBe(before.economy.gold+240);
+ await expect(gold).toBeDisabled();
+ const after=await record(page);const expected=structuredClone(before);expected.revision+=2;expected.decor.points+=240;expected.decor.lifetimePoints+=240;expected.economy.gold+=240;expected.economy.lifetimeGold+=240;expected.careRules.lastBaseDay=after.careRules.day;expected.economy.household.lastClaimedDay=after.economy.day;
+ expect(after).toEqual(expected);validateWorld(after);
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await menu(page);if(!await gems.isVisible())await summary.tap();
+ await expect(gems).toBeDisabled();await expect(gold).toBeDisabled();
+ expect(await record(page)).toEqual(after);
+});

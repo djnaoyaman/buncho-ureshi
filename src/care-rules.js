@@ -1,5 +1,5 @@
 import {allBirds} from './world-birds.js';
-import {careDay,careWindow} from './care-schedule.js';
+import {careDay,careWindow,savedAllowanceAmount} from './care-schedule.js';
 const DAY=86400000,DEN=20*DAY,MAX=253402268399999;
 export const RELAXED_CARE_RULES=Object.freeze({dailyDecay:30,floor:40,baseGems:30,extraGems:10,returnGraceMs:DAY});
 const integer=(n,lo=0,hi=MAX)=>Number.isSafeInteger(n)&&n>=lo&&n<=hi;
@@ -68,8 +68,13 @@ export function applyRelaxedCare(w,bird,kind,now,text=''){
  bird.needs[stat]=after;
  return {changed:true,reason:'success',before,after,recovered:recovered/DAY,gemAward:awardCareExtra(w,recovered*(kind==='feed'?6:5)),scheduleChanged:sync.changed};
 }
-export function careBaseStatus(w){if(w.decor.points>999999970)return {ready:false,message:'Gemsのもちものがいっぱいだよ。'};return {ready:w.careRules.lastBaseDay!==w.careRules.day,message:w.careRules.lastBaseDay===w.careRules.day?'きょうの30 Gemsは、うけとったよ。':'すきなときに、きょうの30 Gemsをうけとろう。'};}
-export function takeCareBase(w){const r=w.careRules;if(!careBaseStatus(w).ready)return 0;r.lastBaseDay=r.day;return 30;}
+export function careBaseStatus(w){
+ const r=w.careRules,amount=savedAllowanceAmount(r.day,careDay(r.startedAt).date,r.lastBaseDay);
+ if(!amount)return {ready:false,amount,message:'今うけとれる分はないよ。'};
+ if(w.decor.points>1000000000-amount)return {ready:false,amount,message:'Gemsのおさいふがいっぱいだよ。うけとる分は残るよ。'};
+ return {ready:true,amount,message:'すきなときに、うけとってね。'};
+}
+export function takeCareBase(w){const r=w.careRules,status=careBaseStatus(w);if(!status.ready)return 0;r.lastBaseDay=r.day;return status.amount;}
 /** Preserve actual meal/diagnosis stamps. Only an unobserved overdue health result
  * receives a return grace. Lifespan, accidents and recorded deaths are unaffected. */
 export function protectAbsentCare(w,now){
@@ -92,8 +97,8 @@ export const effectiveHealthDeadline=(w,s,at)=>{const grace=relaxedBird(w,s.bird
 export function rebaseRelaxedCare(w,now){
  const r=w.careRules;if(!r)return;const delta=now-r.seenAt;
  for(const s of r.birds){s.at=now;if(s.healthGraceUntil)s.healthGraceUntil=Math.max(0,Math.min(MAX,s.healthGraceUntil+delta));}
- r.startedAt=Math.min(now,r.startedAt+delta);r.seenAt=now;r.day=careDay(now).date;
- if(r.lastBaseDay!==null)r.lastBaseDay=r.day; // A restore never opens a second current-day receipt.
+ // Keep actual allowance eligibility/receipt stamps, just as Gold does.
+ r.seenAt=now;r.day=careDay(now).date;
 }
 export function reconcileRelaxedCare(incoming,current,now){
  const same=incoming.worldId===current.worldId,at=Math.max(now,incoming.careRules.seenAt,same?current.careRules.seenAt:0);
