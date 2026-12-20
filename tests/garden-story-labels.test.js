@@ -11,6 +11,18 @@ test('only the three entrance captions and scoped closed-story layout advance th
  assert.deepEqual(Object.keys(doc.changedSource),files);assert.deepEqual(Object.keys(doc.sourceEdits),files);
  for(const [i,file] of files.entries()){
   const edge=doc.changedSource[file],edits=doc.sourceEdits[file];let source=read(file);
+  // Replay the newer observation edge before checking the original labels.
+  // Both the current bytes and reconstructed historical bytes must match.
+  if(file==='src/garden-expedition-ui.js'){
+   const newer=JSON.parse(read('docs/qa/garden-observation-scope.json'));
+   assert.equal(newer.baseCommit,'2bad7ed09fa0b785ee9f5a20dc726cc0f8ca9495');
+   const latest=newer.changedSource[file];assert.equal(sha(source),latest.after);
+   for(const edit of [...newer.sourceEdits[file]].reverse()){
+    assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+    assert.equal(source.split(edit.after).length,2);source=source.replace(edit.after,edit.before);
+   }
+   assert.equal(sha(source),latest.before);assert.equal(latest.before,edge.after);
+  }
   assert.equal(sha(source),edge.after);assert.notEqual(edge.after,edge.before);assert.equal(edits.length,1);
   const {before,after}=edits[0];assert.ok(after.startsWith(before.slice(0,i===3?before.length:before.indexOf('</summary>'))));
   assert.equal(source.split(after).length,2);

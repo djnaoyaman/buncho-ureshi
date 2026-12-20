@@ -1,0 +1,58 @@
+{
+  "baseCommit": "2bad7ed09fa0b785ee9f5a20dc726cc0f8ca9495",
+  "reason": "未完了の探検では観察方法を選び直し、最後に選んだ発見の絵と再会時の思い出を残す。既存の記録形式・個体・報酬・乱数は維持。",
+  "changedSource": {
+    "src/garden-expedition.js": {
+      "before": "416e5bb51506573fd777f6e0e304814579753b6785b68d46e6c9e8362b22f932",
+      "after": "75cbb0588c1c0b6809298c186c0d54aded91014a4d43f5f5b3ba0bf427a7108f"
+    },
+    "src/garden-expedition-ui.js": {
+      "before": "b34ca74c1ab2502d1035a662c125da42ff897f038f2f34946d09389352c2ed25",
+      "after": "a35c7471f74ff0b5b5bc6555986514f8f6b9b65ba6c9d66b8f4d1733e9d4408b"
+    },
+    "src/game-keepsake-card.css": {
+      "before": "a6f90d6cd5bff6e7bebdf67fc2f32a4dc9953d157c50db556e6cac0e6f151d25",
+      "after": "bec31403c2c05b788e8648d05131968e07dd47a490cfe4da09ac257156302c06"
+    }
+  },
+  "sourceEdits": {
+    "src/garden-expedition.js": [
+      {
+        "before": "export const EXPEDITION_REWARDS=Object.freeze({gold:2,affinity:1});\nexport const initialExpedition=()=>({version:1,entries:[]});\n",
+        "after": "export const EXPEDITION_REWARDS=Object.freeze({gold:2,affinity:1});\n// One discovery can be observed in two ways. The final choice is already saved\n// in approach; keep the original discovery ID, participants and reward intact.\nconst observationNames={\n brook:{listen:'みずの リズム',look:'そらの うつった なみ'},\n grove:{listen:'はっぱの リズム',look:'ハートの こもれび'},\n flower:{listen:'はなかぜの リズム',look:'はなびらの もよう'}\n};\nexport const expeditionObservation=e=>EXPEDITION_PATHS.includes(e?.path)&&['listen','look'].includes(e?.approach)?observationNames[e.path][e.approach]:'';\nexport const initialExpedition=()=>({version:1,entries:[]});\n"
+      },
+      {
+        "before": " const s=expeditionStatus(w),e=s.entry;\n if(s.phase!=='active'||!s.safe||e.gardenId!==w.encounters.garden.id||e.approach!==null||!['listen','look'].includes(choice))return {changed:false,reason:'unavailable'};\n e.approach=choice;bump(w);return {changed:true};\n",
+        "after": " const s=expeditionStatus(w),e=s.entry;\n if(s.phase!=='active'||!s.safe||e.gardenId!==w.encounters.garden.id||!Object.hasOwn(e,'approach')||e.approach===choice||!['listen','look'].includes(choice))return {changed:false,reason:'unavailable'};\n e.approach=choice;bump(w);return {changed:true};\n"
+      },
+      {
+        "before": " const partner=definition(e.actorIds.find(actor=>actor!==id))?.name||'ともだち';\n return kind==='watch'?`${partner}と ${place}で みつけたものを おもいだし、きょうも じっと ながめているよ。`:kind==='play'?`${partner}と ${place}を たんけんしたときのように、きょうも あたらしい あそびを さがしているよ。`:`「${partner}と いった ${place}、たのしかったね。いっしょだから みつけられたんだね」`;\n",
+        "after": " const partner=definition(e.actorIds.find(actor=>actor!==id))?.name||'ともだち';\n const observation=expeditionObservation(e);\n if(observation){\n  if(kind==='watch')return `${partner}と みつけた ${observation}を おもいだして、${e.approach==='listen'?'そっと みみを すませているよ。':'ちいさな かたちを じっと みているよ。'}`;\n  if(kind==='play')return `${partner}と みつけた ${observation}を、${e.approach==='listen'?'あしぶみで まねして あそんでいるよ。':'からだの かたちで まねして あそんでいるよ。'}`;\n  return `「${partner}と みつけた ${observation}、たのしかったね」`;\n }\n return kind==='watch'?`${partner}と ${place}で みつけたものを おもいだし、きょうも じっと ながめているよ。`:kind==='play'?`${partner}と ${place}を たんけんしたときのように、きょうも あたらしい あそびを さがしているよ。`:`「${partner}と いった ${place}、たのしかったね。いっしょだから みつけられたんだね」`;\n"
+      }
+    ],
+    "src/garden-expedition-ui.js": [
+      {
+        "before": "import {GARDEN_REGULARS} from './garden-friends.js';\nimport {expeditionStatus} from './garden-expedition.js';\nconst esc=x=>String(x??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\n",
+        "after": "import {GARDEN_REGULARS} from './garden-friends.js';\nimport {expeditionStatus,expeditionObservation} from './garden-expedition.js';\nconst esc=x=>String(x??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\n"
+      },
+      {
+        "before": "}\n/** Art is a pure projection of the original participants; no save/reward changes. */\n",
+        "after": "}\n// Picture the actual clue, including a visible rhythm for muted play.\nconst observationPictures={\n brook:{listen:['ぽちゃん・ころん・ぽちゃん','<circle cx=\"25\" cy=\"25\" r=\"12\"/><circle cx=\"65\" cy=\"25\" r=\"5\"/><circle cx=\"105\" cy=\"25\" r=\"12\"/>'],look:['まるい なみと そら','<ellipse cx=\"65\" cy=\"25\" rx=\"48\" ry=\"18\" fill=\"#bfdde3\"/><ellipse cx=\"65\" cy=\"25\" rx=\"34\" ry=\"12\"/><ellipse cx=\"65\" cy=\"25\" rx=\"18\" ry=\"6\"/><path d=\"M29 25h72\" stroke=\"#fffdf6\" stroke-width=\"3\"/>']},\n grove:{listen:['さらさら・かさこそ・さらさら','<path d=\"M12 37Q12 9 38 9Q38 37 12 37ZM51 32Q52 15 69 15Q68 32 51 32ZM82 37Q82 9 108 9Q108 37 82 37Z\" fill=\"#8aa77e\"/><path d=\"m12 37 26-28m13 23 18-17m13 22 26-28\"/>'],look:['ハートの かげ','<path d=\"M65 42 29 18Q23 2 42 4Q54 3 65 16Q76 3 88 4Q107 2 101 18Z\" fill=\"#d5b78a\"/><path d=\"M65 42 65 16\" stroke=\"#fffdf6\" stroke-width=\"2\"/>']},\n flower:{listen:['そよ・そよ・ふわり','<path d=\"M10 25q12-15 24 0m14 0q12-15 24 0m12 5q15-27 36 0\" stroke=\"#a47984\"/><circle cx=\"22\" cy=\"25\" r=\"4\" fill=\"#edc6ca\"/><circle cx=\"60\" cy=\"25\" r=\"4\" fill=\"#edc6ca\"/><circle cx=\"102\" cy=\"30\" r=\"7\" fill=\"#edc6ca\"/>'],look:['ちがう はなびらの もよう','<g fill=\"#edc6ca\"><ellipse cx=\"31\" cy=\"25\" rx=\"17\" ry=\"11\" transform=\"rotate(-35 31 25)\"/><ellipse cx=\"98\" cy=\"25\" rx=\"13\" ry=\"17\" transform=\"rotate(25 98 25)\"/></g><path d=\"m20 31 23-12m46-5 17 21\" stroke=\"#a47984\"/><path d=\"m59 25 12 0\" stroke=\"#aaa28c\" stroke-dasharray=\"2 4\"/>']}\n};\nfunction observationStamp(e){\n const picture=observationPictures[e.path]?.[e.approach],label=expeditionObservation(e);\n if(!picture||!label)return '';\n return `<span class=\"expedition-observation\" data-expedition-observation=\"${e.approach}\"><svg viewBox=\"0 0 130 50\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"#567d71\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">${picture[1]}</svg><span>${picture[0]}</span></span>`;\n}\n/** Art is a pure projection of the original participants; no save/reward changes. */\n"
+      },
+      {
+        "before": " }).join('');\n return `<div class=\"expedition-keepsake-art\" data-expedition-art=\"${esc(e.discovery)}\" data-keepsake-place=\"${path}\" data-keepsake-pose=\"${pose}\" role=\"img\" aria-label=\"${esc(name)}の え${actors.length?'。'+actors.map(b=>esc(b.name)).join(' と '):''}\"><img class=\"keepsake-paper\" src=\"${esc(base)}game-art/keepsakes/${path}.webp\" width=\"960\" height=\"960\" alt=\"\" loading=\"lazy\" draggable=\"false\"><span class=\"keepsake-scene\">${portraits}</span><span class=\"keepsake-lettering\"><span class=\"keepsake-title\">${esc(artTitle)}</span><span class=\"keepsake-signature\">${actors.map(b=>esc(b.name)).join(' と ')}${actors.length?' の おもいで':'ふたりの おもいで'}</span></span></div>`;\n}\n",
+        "after": " }).join('');\n return `<div class=\"expedition-keepsake-art\" data-expedition-art=\"${esc(e.discovery)}\" data-keepsake-place=\"${path}\" data-keepsake-pose=\"${pose}\"${expeditionObservation(e)?` data-keepsake-approach=\"${e.approach}\"`:''} role=\"img\" aria-label=\"${esc(name)}の え${expeditionObservation(e)?'。'+esc(expeditionObservation(e))+'。'+esc(observationPictures[e.path][e.approach][0]):''}${actors.length?'。'+actors.map(b=>esc(b.name)).join(' と '):''}\"><img class=\"keepsake-paper\" src=\"${esc(base)}game-art/keepsakes/${path}.webp\" width=\"960\" height=\"960\" alt=\"\" loading=\"lazy\" draggable=\"false\"><span class=\"keepsake-scene\">${portraits}</span>${observationStamp(e)}<span class=\"keepsake-lettering\"><span class=\"keepsake-title\">${esc(artTitle)}</span><span class=\"keepsake-signature\">${actors.map(b=>esc(b.name)).join(' と ')}${actors.length?' の おもいで':'ふたりの おもいで'}</span></span></div>`;\n}\n"
+      },
+      {
+        "before": " else if(active&&e.approach===null)body=scene(e,base)+`<p class=\"expedition-step\">たんけんちゅう · ${EXPEDITION_PATH_LABELS[e.path]}</p>`+trailConversation(e);\n else if(active)body=scene(e,base)+`<h4>${EXPEDITION_PATH_LABELS[e.path]}</h4>`+expeditionNarrative(e)+result(e,base)+'<p>この はっけんを にっきに のこそう。</p><div class=\"leaf-gift-choices\"><button type=\"button\" data-expedition-complete>おもいでを もちかえる</button><button type=\"button\" data-expedition-later>つづきは あとで</button></div>';\n else if(e&&e.completedTick!==null&&e.id===celebrationId)body=`<div class=\"expedition-celebration\" role=\"status\"><p class=\"expedition-step\">たんけんの おもいで</p><h4>いっしょに みつけたね！</h4>${scene(e,base)}${result(e,base)}${returnConversation(e)}<p class=\"leaf-gift-note\">${e.goldAward} Gold を うけとりずみ。おもいでは にっきに のこったよ。</p></div><div class=\"leaf-gift-choices\">${diaryButton()}<button type=\"button\" data-expedition-next>${s.remaining.length?'べつの たんけんを みる':'にわへ もどる'}</button></div>`;\n",
+        "after": " else if(active&&e.approach===null)body=scene(e,base)+`<p class=\"expedition-step\">たんけんちゅう · ${EXPEDITION_PATH_LABELS[e.path]}</p>`+trailConversation(e);\n else if(active)body=scene(e,base)+`<h4>${EXPEDITION_PATH_LABELS[e.path]}</h4>`+expeditionNarrative(e)+result(e,base)+`<p>この はっけんを にっきに のこそう。</p><div class=\"leaf-gift-choices\"><button type=\"button\" data-expedition-complete>おもいでを もちかえる</button>${expeditionObservation(e)?`<button type=\"button\" data-expedition-choice=\"${e.approach==='listen'?'look':'listen'}\">${e.approach==='listen'?'こんどは よく みる':'こんどは みみを すます'}</button>`:''}<button type=\"button\" data-expedition-later>つづきは あとで</button></div>`;\n else if(e&&e.completedTick!==null&&e.id===celebrationId)body=`<div class=\"expedition-celebration\" role=\"status\"><p class=\"expedition-step\">たんけんの おもいで</p><h4>いっしょに みつけたね！</h4>${scene(e,base)}${result(e,base)}${returnConversation(e)}<p class=\"leaf-gift-note\">${e.goldAward} Gold を うけとりずみ。おもいでは にっきに のこったよ。</p></div><div class=\"leaf-gift-choices\">${diaryButton()}<button type=\"button\" data-expedition-next>${s.remaining.length?'べつの たんけんを みる':'にわへ もどる'}</button></div>`;\n"
+      }
+    ],
+    "src/game-keepsake-card.css": [
+      {
+        "before": "@media(prefers-reduced-motion:reduce){.expedition-keepsake-art *{animation:none;transition:none}}\n",
+        "after": "@media(prefers-reduced-motion:reduce){.expedition-keepsake-art *{animation:none;transition:none}}\n\n/* The child saves the rhythm or shape they actually chose, with no sound or\n   animation required. Old keepsakes without an approach remain unchanged. */\n.expedition-observation{position:absolute;z-index:2;left:25%;right:25%;top:47%;height:29%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2% 2%;box-sizing:border-box;border:1px solid #8d9075;border-radius:9%;background:#fff9e9f5;color:#40522c;text-align:center;font:700 clamp(11px,calc(3.4 * var(--game-cqw,1cqw)),14px)/1.3 \"Noto Serif JP\",\"Yu Mincho\",serif}\n.expedition-observation svg{width:100%;height:auto;max-height:calc(13 * var(--game-cqw,1cqw));display:block;flex:none}\n[data-keepsake-approach=listen] .keepsake-bird-0{rotate:3deg}\n[data-keepsake-approach=listen] .keepsake-bird-1{rotate:-3deg}\n[data-keepsake-approach=look] .keepsake-bird-0{rotate:-3deg}\n[data-keepsake-approach=look] .keepsake-bird-1{rotate:3deg}\n"
+      }
+    ]
+  }
+}

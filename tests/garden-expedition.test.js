@@ -26,3 +26,47 @@ test('two IndexedDB tabs atomically choose and complete a single expedition, dis
 test('v18 completed leaf save migrates additively and exact IndexedDB backup survives later play',async()=>{const {IDBFactory}=await import('fake-indexeddb');const {openGameStore,DB_NAME}=await import('../src/game-store.js');const {readCompatibleWorld,parseSave,serializeWorld}=await import('../src/engine.js');const {encounterSystem}=await import('../src/encounters.js');const {leafEventStatus,leafEventToken,startLeafEvent,chooseLeafEvent,completeLeafEvent}=await import('../src/garden-leaf-event.js');const w=createWorld(NOW,31);for(const id of GARDEN_IDS){encounterSystem.selectGarden(w,id,leafEventToken(w));if(leafEventStatus(w).available)break;}startLeafEvent(w,leafEventToken(w));chooseLeafEvent(w,'deliver',leafEventToken(w));encounterSystem.leaveGarden(w,leafEventToken(w));encounterSystem.enterGarden(w,leafEventToken(w));completeLeafEvent(w,leafEventToken(w));assert.notEqual(w.leafEvent.entry.completedTick,null);const old=structuredClone(w);old.version=18;stripFoodGrowth(old);old.collectionEndings.version=1;for(const e of old.collectionEndings.entries)delete e.playback;delete old.expedition;const next=readCompatibleWorld(old,NOW);const restored=structuredClone(next);restored.version=18;stripFoodGrowth(restored);restored.collectionEndings.version=1;for(const e of restored.collectionEndings.entries)delete e.playback;delete restored.expedition;assert.deepEqual(restored,old);assert.deepEqual(next.expedition,initialExpedition());assert.deepEqual(parseSave(serializeWorld(next)),next);const indexedDB=new IDBFactory();const db=await new Promise(resolve=>{const q=indexedDB.open(DB_NAME,1);q.onupgradeneeded=()=>q.result.createObjectStore('world');q.onsuccess=()=>resolve(q.result);});await new Promise(resolve=>{const tx=db.transaction('world','readwrite');tx.objectStore('world').put(old,'current');tx.oncomplete=resolve;});db.close();const s=await openGameStore({indexedDB});try{await s.transact(w=>w);assert.deepEqual(await s.migrationBackup(18),old);await s.transact(w=>{w.encounters.gardenFriends.regulars.slice(0,2).forEach(r=>r.lastInteractionTick=0);startExpedition(w,'brook',ids(w),expeditionToken(w));return w;});assert.deepEqual(await s.migrationBackup(18),old);assert.deepEqual((await s.transact(w=>w)).leafEvent,old.leafEvent);}finally{s.close();}});
 
 test('new outing requires a persisted choice with no cost; old v19 entries remain completable',async()=>{const {parseSave,serializeWorld,validateWorld}=await import('../src/engine.js');const w=start(ready()),before=structuredClone(w);assert.equal(completeExpedition(w,expeditionToken(w)).changed,false);assert.deepEqual(w,before);const oldToken=expeditionToken(w);assert.equal(chooseExpedition(w,'listen',oldToken).changed,true);assert.equal(chooseExpedition(w,'look',oldToken).changed,false);assert.equal(w.economy.gold,0);const restored=parseSave(serializeWorld(w));assert.equal(restored.expedition.entries[0].approach,'listen');finish(restored);validateWorld(restored);const legacy=start(ready());delete legacy.expedition.entries[0].approach;validateWorld(legacy);finish(legacy);validateWorld(legacy);});
+
+test('freely compare both observations before claiming; final choice persists and no extra payout or protected state changes',async()=>{
+ const {parseSave,serializeWorld}=await import('../src/engine.js');
+ const {expeditionObservation,expeditionFriendRecollection}=await import('../src/garden-expedition.js');
+ for(const path of EXPEDITION_PATHS){
+  const w=start(ready(),path),base=structuredClone(w),old=expeditionToken(w);
+  assert.equal(chooseExpedition(w,'listen',old).changed,true);
+  const first=structuredClone(w);
+  assert.equal(chooseExpedition(w,'look',old).reason,'stale');
+  assert.equal(chooseExpedition(w,'listen',expeditionToken(w)).changed,false);
+  assert.deepEqual(w,first);
+  assert.equal(chooseExpedition(w,'look',expeditionToken(w)).changed,true);
+  assert.notEqual(expeditionObservation(w.expedition.entries[0]),expeditionObservation(first.expedition.entries[0]));
+  for(let i=0;i<8;i++)assert.equal(chooseExpedition(w,i%2?'look':'listen',expeditionToken(w)).changed,true);
+  const onlyChoice=structuredClone(w);onlyChoice.revision=base.revision;onlyChoice.expedition.entries[0].approach=null;assert.deepEqual(onlyChoice,base);
+  const restored=parseSave(serializeWorld(w));assert.deepEqual(restored,w);
+  const heard=first;finish(heard);finish(restored);
+  assert.equal(restored.economy.gold,heard.economy.gold);assert.equal(restored.seed,heard.seed);
+  assert.equal(restored.expedition.entries[0].discovery,heard.expedition.entries[0].discovery);
+  for(const kind of ['chat','watch','play'])assert.notEqual(expeditionFriendRecollection(restored,ids(w)[0],kind),expeditionFriendRecollection(heard,ids(w)[0],kind));
+  const after=structuredClone(restored);assert.equal(chooseExpedition(restored,'listen',expeditionToken(restored)).changed,false);assert.deepEqual(restored,after);
+  const legacy=structuredClone(heard);delete legacy.expedition.entries[0].approach;validateExpedition(legacy);assert.equal(expeditionObservation(legacy.expedition.entries[0]),'');
+ }
+});
+
+test('optional comparison can be resumed later, but cannot overwrite a completed or legacy observation',()=>{
+ const w=start(ready());chooseExpedition(w,'listen',expeditionToken(w));
+ for(const block of [
+  current=>{current.paused=true;},
+  current=>{current.encounters.garden.open=false;},
+  current=>{current.encounters.garden.id=GARDEN_IDS[1];},
+  current=>{current.encounters.active={id:'test'};},
+  current=>{current.encounters.raptor.active={id:'test'};}
+ ]){
+  const waiting=structuredClone(w);block(waiting);const before=structuredClone(waiting);
+  assert.equal(chooseExpedition(waiting,'look',expeditionToken(waiting)).changed,false);
+  assert.deepEqual(waiting,before);
+ }
+ const resumed=structuredClone(w);assert.equal(chooseExpedition(resumed,'look',expeditionToken(resumed)).changed,true);
+ assert.equal(resumed.expedition.entries[0].approach,'look');
+ const legacy=structuredClone(w);delete legacy.expedition.entries[0].approach;const before=structuredClone(legacy);
+ assert.equal(chooseExpedition(legacy,'look',expeditionToken(legacy)).changed,false);assert.deepEqual(legacy,before);
+ finish(legacy);validateExpedition(legacy);
+});

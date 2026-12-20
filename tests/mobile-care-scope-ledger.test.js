@@ -18,6 +18,12 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['garden observation reversible src/garden-expedition.js','docs/qa/garden-observation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['garden observation runtime src/garden-expedition.js','src/garden-expedition.js',text=>text+'\n/* synthetic tamper */'],
+ ['garden observation reversible src/garden-expedition-ui.js','docs/qa/garden-observation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['garden observation runtime src/garden-expedition-ui.js','src/garden-expedition-ui.js',text=>text+'\n/* synthetic tamper */'],
+ ['garden observation reversible src/game-keepsake-card.css','docs/qa/garden-observation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game-keepsake-card.css'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['garden observation runtime src/game-keepsake-card.css','src/game-keepsake-card.css',text=>text+'\n/* synthetic tamper */'],
  ['shared memory reversible diary edge','docs/qa/shared-memory-card-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/diary-paper.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
  ['shared memory reversible presentation edge','docs/qa/shared-memory-card-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/diary-paper.css'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['shared memory runtime presentation bytes','src/diary-paper.css',text=>text+'\n/* synthetic tamper */'],
