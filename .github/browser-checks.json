@@ -1,9 +1,8 @@
 {
-  "base": "0b1ef6e09dd4b095bffff789bfde1da4a395af7c",
+  "base": "ae7661d72fc56f99c6b608d80d9e5c0174312189",
   "tests": [
-    "tests/browser/garden-story-controls.spec.js",
-    "tests/browser/bird-diary-focus.spec.js",
-    "tests/browser/studio.spec.js"
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/home-room-selection.spec.js"
   ],
-  "reason": "庭の実ゲームで取得した観察を日記から工房へ渡し、既存作品の保護、参加した鳥・選んだ観察の編集可能な構図、編集・undo/redo・再読み込み・PNG保存、全セーブ不変をChrome/WebKitで確認。既存家族カード・工房全体も回帰検査。"
+  "reason": "実物の設置済み玩具からのふれあい選択、家具交換による反応の変化、個体の違い、既存の会話処理とセーブ保護、音なし・動き軽減、部屋と個体の選択をChrome/WebKitで確認。自発移動は既存の安全な接点の範囲を維持する。"
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld,createBird,talkToBird,economyToken,validateWorld} from '../src/engine.js';
-import {homePlayPlan,homePlayRecall,inviteHomePlay,homeCareResponse,homeResponsePose} from '../src/home-care-response.js';
+import {createWorld,createBird,talkToBird,economyToken,validateWorld,equipDecoration} from '../src/engine.js';
+import {homePlayPlan,homePlayRecall,homeToyChoice,homeToyDirection,inviteHomePlay,homeCareResponse,homeResponsePose} from '../src/home-care-response.js';
 import {poseAtlas} from '../src/bird-poses.js';
 import {fieldPositions} from '../src/field-visuals.js';
 const NOW=Date.UTC(2026,10,16);
@@ -105,4 +105,38 @@ test('remembered play may become rest; a superseded topic cannot start an old in
   if(location==='home')w.encounters.raptor.active={hostile:true};
   assert.equal(homePlayRecall(w,b),null);
  }
+});
+
+test('owned toys change the real invitation, without adding any new transaction or saved fields',()=>{
+ const w=fresh(),b=w.birds[0];b.preference='探検';b.personality={curiosity:85,sociability:75,caution:10};
+ for(const color of ['sky','peach'])w.decor.inventory.push({id:'toy-'+color+'-cozy',slot:'toy',color,tier:'cozy'});
+ const initial=structuredClone(w);
+ const cases=[['mint','talk','user-hello'],['sky','explore','user-play'],['peach','rest','user-rest']];
+ for(const [color,action,memory] of cases){
+  equipDecoration(w,'toy-'+color+'-cozy');const before=structuredClone(w),plan=homeToyChoice(w,b);
+  assert.equal(plan.action,action);assert.equal(plan.choice,'toy:toy-'+color+'-cozy');
+  assert.deepEqual(w,before);
+  const expected=structuredClone(w),token=economyToken(w),original=talkToBird(expected,b.id,plan.words,NOW,token);
+  expected.birds[0].action={kind:action,target:null,startedTick:w.tick};
+  const result=inviteHomePlay(w,b.id,plan.choice,NOW,token);
+  assert.equal(result.gemAward,original.gemAward);assert.equal(result.goldAward,original.goldAward);
+  assert.equal(b.memories.at(-1).kind,memory);assert.deepEqual(w,expected);validateWorld(w);
+ }
+ assert.equal(w.seed,initial.seed);assert.equal(w.tick,initial.tick);
+ const before=structuredClone(w);
+ assert.equal(inviteHomePlay(w,b.id,'toy:toy-mint-cozy',NOW,economyToken(w)).reason,'unavailable');
+ assert.deepEqual(w,before);
+ b.needs.energy=30;assert.equal(homeToyChoice(w,b).action,'rest');
+ b.needs.energy=90;b.personality={curiosity:25,sociability:35,caution:90};
+ equipDecoration(w,'toy-sky-cozy');assert.equal(homeToyChoice(w,b).action,'rest');
+ w.field.place='park';assert.equal(homeToyChoice(w,b),null);
+});
+
+test('autonomous interest aims at the actual toy only for active matching choices, not rest or hidden toys',()=>{
+ const left={left:30,width:20,height:40},right={left:200,width:20,height:40},bird={left:100,width:40};
+ assert.equal(homeToyDirection({action:'explore'},bird,left,'explore'),true);
+ assert.equal(homeToyDirection({action:'talk'},bird,right,'talk'),false);
+ for(const plan of [null,{action:'rest'},{action:'bath'}])assert.equal(homeToyDirection(plan,bird,right,'explore'),null);
+ assert.equal(homeToyDirection({action:'explore'},bird,{...right,width:0},'explore'),null);
+ assert.equal(homeToyDirection({action:'explore'},bird,{...right,left:110},'explore'),null);
 });

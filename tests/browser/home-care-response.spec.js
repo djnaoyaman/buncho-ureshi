@@ -1,8 +1,8 @@
 import {test,expect} from '@playwright/test';
-import {feedBird,petBird,talkToBird,economyToken,createBird,collectDropping,cleanGarden,validateWorld,inviteHomeCompanion} from '../../src/engine.js';
+import {feedBird,petBird,talkToBird,economyToken,createBird,collectDropping,cleanGarden,validateWorld,inviteHomeCompanion,equipDecoration} from '../../src/engine.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 import {advanceObservedWorld} from '../../src/away-session.js';
-import {inviteHomePlay} from '../../src/home-care-response.js';
+import {inviteHomePlay,homeToyChoice} from '../../src/home-care-response.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
 async function start(page,w,width=375){
  validateWorld(w);await page.setViewportSize({width,height:width===402?874:667});await page.addInitScript(now=>{Date.now=()=>now;Math.random=()=>.99;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},NOW);
@@ -355,4 +355,36 @@ test('a child can choose a companion for real shared play; a sleepy bird can dec
  for(const x of [a,b])await expect(page.locator('.game-room-bird[data-bird-id="'+x.id+'"]')).toHaveAttribute('data-action','bath');
  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  expect(await record(page)).toEqual(expected);
+});
+
+test('the child can reuse an owned toy for a different activity; the real choice and ordinary memory survive reload',async({page})=>{
+ const w=colorPlayWorld(),b=w.birds[0];b.preference='探検';b.personality={curiosity:85,sociability:75,caution:10};b.needs.energy=90;
+ w.decor.inventory.push({id:'toy-sky-cozy',slot:'toy',color:'sky',tier:'cozy'});
+ const second=createBird(w,{home:'resident'});second.personality={curiosity:20,sociability:30,caution:90};second.needs.energy=90;
+ await page.emulateMedia({reducedMotion:'reduce'});await start(page,w,320);
+ const sheet=page.locator('.game-bird-sheet');
+ const openTalk=async()=>{await page.locator('#game-open-bird').click();if(await sheet.locator('.game-sheet-talk').getAttribute('open')===null)await sheet.locator('.game-sheet-talk>summary').click();};
+ const invite=async(id,kind)=>{
+  const expected=structuredClone(await record(page)),bird=expected.birds.find(x=>x.id===id),plan=homeToyChoice(expected,bird);
+  expect(plan.action).toBe(kind);const button=sheet.locator('[data-home-play="'+plan.choice+'"]');
+  await expect(button).toContainText(plan.name);await button.scrollIntoViewIfNeeded();expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  const result=inviteHomePlay(expected,id,plan.choice,NOW,economyToken(expected));
+  await button.click();await expect(sheet.locator('.game-reply')).toHaveText(result.answer);
+  await expect(sheet.locator('#game-care-pet')).toHaveAttribute('data-home-response',plan.pose);
+  await expect.poll(()=>record(page)).toEqual(expected);
+  return expected;
+ };
+ await openTalk();await invite(b.id,'talk');await page.locator('#game-sheet-close').click();
+ const dock=page.locator('.game-bottom-dock [data-game-panel="decorate"]');await dock.click();
+ await page.locator('[data-decor-slot="toy"]').click();await page.locator('[data-decor-preview="toy-sky-cozy"]').click();
+ const expectedEquip=structuredClone(await record(page));equipDecoration(expectedEquip,'toy-sky-cozy');
+ await page.locator('[data-decor-equip="toy-sky-cozy"]').click();await expect.poll(()=>record(page)).toEqual(expectedEquip);
+ await page.locator('.game-panel-overlay[open] [data-game-close-panel]').click();
+ await expect(page.locator('.game-room [data-equipped-slot="toy"]')).toHaveAttribute('data-equipped-item','toy-sky-cozy');
+ await openTalk();await invite(b.id,'explore');
+ await sheet.locator('[data-bird-step="1"]').click();
+ if(await sheet.locator('.game-sheet-talk').getAttribute('open')===null)await sheet.locator('.game-sheet-talk>summary').click();
+ const saved=await invite(second.id,'rest');
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ expect(await record(page)).toEqual(saved);
 });

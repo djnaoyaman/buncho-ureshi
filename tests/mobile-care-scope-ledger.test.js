@@ -18,6 +18,12 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['home toy reversible src/game.js','docs/qa/home-toy-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['home toy runtime src/game.js','src/game.js',text=>text+'\n/* synthetic tamper */'],
+ ['home toy reversible src/home-care-response.js','docs/qa/home-toy-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-care-response.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['home toy runtime src/home-care-response.js','src/home-care-response.js',text=>text+'\n/* synthetic tamper */'],
+ ['home toy reversible src/home-autonomy.js','docs/qa/home-toy-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-autonomy.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['home toy runtime src/home-autonomy.js','src/home-autonomy.js',text=>text+'\n/* synthetic tamper */'],
  ['garden studio reversible src/game.js','docs/qa/garden-studio-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['garden studio runtime src/game.js','src/game.js',text=>text+'\n/* synthetic tamper */'],
  ['garden studio reversible src/garden-expedition-ui.js','docs/qa/garden-studio-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
