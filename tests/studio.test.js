@@ -157,6 +157,10 @@ test('mock DOM family seed retains previous composition in undo and exports ever
   try {
     const previous = makeStudioTemplate(0); previous.title = '前の作品'; m.storage.set(KEY, JSON.stringify(previous));
     cleanup = mountStudio(m.root, { seed: { title: '文鳥家族', names: ['こめ', 'おもち', 'わかば'], birds: [{ name: 'こめ', color: 'cinnamon', stage: 'adult' }, { name: 'おもち', color: 'white', stage: 'adult' }, { name: 'わかば', color: 'silver', stage: 'chick' }] } });
+    assert.deepEqual(m.state(),previous);
+    assert.equal(m.el('incoming-card').hidden,false);
+    await m.button('use-card').click();
+    assert.equal(m.el('incoming-card').hidden,true);
     for (const name of ['こめ', 'おもち', 'わかば']) {
       assert(m.state().items.some(o => o.kind === 'text' && o.text === name));
       assert(m.el('layers').children.some(o => o.textContent.includes(name)));
@@ -165,6 +169,39 @@ test('mock DOM family seed retains previous composition in undo and exports ever
     for (const name of ['こめ', 'おもち', 'わかば']) assert(m.drawn.includes(name));
     await m.button('undo').click(); assert.deepEqual(m.state(), previous);
   } finally { cleanup?.(); m.restore(); }
+});
+
+test('edited and resumed artwork survives template cancellation byte-for-byte; confirmed replacement remains undoable',async()=>{
+ const m=mockEnvironment();let cleanup;
+ try{
+  m.setReset(false);cleanup=mountStudio(m.root);
+  await m.el('templates').children[1].click();assert.equal(m.state().format,'portrait');
+  await m.el('templates').children[3].click();assert.equal(m.state().background,6);
+  m.el('title').value='途中の作品';await m.button('title').click();
+  const raw=m.storage.get(KEY),before=m.state();
+  await m.el('templates').children[0].click();assert.equal(m.storage.get(KEY),raw);
+  cleanup();m.storage.set(KEY,JSON.stringify(before,null,2));const restored=m.storage.get(KEY);
+  cleanup=mountStudio(m.root);assert.equal(m.storage.get(KEY),restored);
+  await m.el('templates').children[2].click();assert.equal(m.storage.get(KEY),restored);
+  m.setReset(true);await m.el('templates').children[2].click();assert.equal(m.state().background,2);
+  await m.button('undo').click();assert.deepEqual(m.state(),before);
+  m.setReset(false);await m.el('templates').children[4].click();assert.deepEqual(m.state(),before);
+ }finally{cleanup?.();m.restore();}
+});
+
+test('incoming memorial does not overwrite a draft on load, cancel or remount, and never prompts in an empty studio',async()=>{
+ const m=mockEnvironment();let cleanup;
+ const seed={source:'game',title:'こめの記念日',birds:[{name:'こめ',color:'sakura',stage:'adult'}]};
+ try{
+  const previous=makeStudioTemplate(0);previous.title='つくりかけ';
+  const raw=JSON.stringify(previous,null,2);m.storage.set(KEY,raw);
+  cleanup=mountStudio(m.root,{seed});assert.equal(m.storage.get(KEY),raw);
+  await m.button('keep-work').click();assert.equal(m.el('incoming-card').hidden,true);assert.equal(m.storage.get(KEY),raw);
+  cleanup();cleanup=mountStudio(m.root);assert.equal(m.storage.get(KEY),raw);assert.equal(m.el('incoming-card').hidden,true);
+  cleanup();m.storage.delete(KEY);cleanup=mountStudio(m.root,{seed});
+  assert.equal(m.el('incoming-card').hidden,true);assert.equal(m.state().title,seed.title);
+  assert(m.state().items.some(o=>o.kind==='bird'&&o.birdName==='こめ'));
+ }finally{cleanup?.();m.restore();}
 });
 
 const specimen = (id='p1',extra={}) => ({id,src:`/photos/${id}.webp`,artAllowed:true,alt:'一般の白文鳥',title:'Java sparrow',author:'Author A',credit:'Author A / CC BY 4.0',source:`https://example.com/${id}`,license:'CC BY 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',modifications:'WebP conversion',...extra});

@@ -153,13 +153,19 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  const seenPhotos=new Set();
  const safePhotos=(Array.isArray(photos)?photos:[]).filter(p=>{if(!isRecord(p)||p.artAllowed!==true||!boundedText(p.id,100)||!p.id||seenPhotos.has(p.id)||!boundedText(p.author,512)||!p.author||!boundedText(p.license,32)||!/^(CC0|CC BY (2\.0|3\.0|4\.0))$/.test(p.license)||!boundedText(p.source,2048)||!boundedText(p.licenseUrl,2048)||!safeURL(p.source)||!safeURL(p.licenseUrl)||!sourceURL(p.src)||['title','credit','modifications','alt'].some(k=>p[k]!==undefined&&!boundedText(p[k],1024)))return false;seenPhotos.add(p.id);return true;}).map(p=>({...p,src:sourceURL(p.src),author:plain(p.author),license:plain(p.license),credit:plain(p.credit),source:safeURL(p.source),licenseUrl:safeURL(p.licenseUrl)}));
  const photoMap=new Map(safePhotos.map(p=>[p.id,p])),images=new Map();
- let state=makeStudioTemplate(seed?2:0,seed),invalidSaved=false;
- try{const raw=localStorage.getItem(STORE);if(raw!==null){const saved=typeof raw==='string'&&raw.length<=MAX_SAVE_CHARS?JSON.parse(raw):null;if(validateStudioState(saved,safePhotos.map(p=>p.id))){if(seed)undo.push(saved);else state=saved;}else invalidSaved=true;}}catch{invalidSaved=true;}
+ let state=makeStudioTemplate(seed?2:0,seed),invalidSaved=false,restored=false;
+ let activeSeed=seed,pendingCard=null,protectDraft=!!seed;
+ try{const raw=localStorage.getItem(STORE);if(raw!==null){const saved=typeof raw==='string'&&raw.length<=MAX_SAVE_CHARS?JSON.parse(raw):null;if(validateStudioState(saved,safePhotos.map(p=>p.id))){
+  // Keep the existing draft and its exact stored bytes until the visitor
+  // explicitly chooses the new memorial. No save-format migration.
+  if(seed){pendingCard=state;activeSeed=null;}
+  state=saved;restored=true;protectDraft=true;
+ }else invalidSaved=true;}}catch{invalidSaved=true;}
  selected=state.items.at(-1)?.id??null;
  const abort=new AbortController(),signal=abort.signal;
  root.innerHTML='<section class="studio" aria-label="文鳥アート工房">'
  +'<nav class="studio-steps" id="studio-work" tabindex="-1" aria-label="作品づくり"><a href="#studio-materials" aria-label="素材をふやす">そざい</a><a href="#studio-tools" aria-label="素材をうごかす">うごかす</a><a href="#studio-templates" aria-label="お手本をえらぶ">みほん</a><a href="#studio-save" aria-label="作品を保存する">ほぞん</a></nav>'
- +'<div class="studio-layout"><div class="studio-preview"><div class="studio-canvas-wrap"><canvas width="1000" height="1000" data-studio="canvas" tabindex="0" aria-label="作品。矢印キーで選んだ素材を移動、Deleteで削除。Tabで素材一覧へ。"></canvas></div>'
+ +'<div class="studio-layout"><div class="studio-preview"><div class="studio-status" role="group" aria-label="今の作品と記念カード" data-studio="incoming-card" hidden><p>つくりかけの作品があるよ。</p><div class="studio-history"><button type="button" data-action="keep-work">今の作品を続ける</button><button type="button" data-action="use-card">記念カードをつくる</button></div></div><div class="studio-canvas-wrap"><canvas width="1000" height="1000" data-studio="canvas" tabindex="0" aria-label="作品。矢印キーで選んだ素材を移動、Deleteで削除。Tabで素材一覧へ。"></canvas></div>'
  +'<p class="studio-canvas-hint">作品の上の素材を、指でうごかせるよ。</p>'
  +'<div class="studio-history"><button type="button" data-action="undo">↶ もどす</button><button type="button" data-action="redo">↷ やりなおす</button><button type="button" data-action="reset">作り直す</button></div>'
  +'<p class="studio-status" role="status" aria-live="polite" data-studio="status">お手本から、すぐにつくれます。</p>'
@@ -202,7 +208,7 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  if(!ctx){root.textContent='この環境では画像を描く機能が使えません。別のブラウザで工房を開いてください。';return()=>{};}
  trackEvent('studio_open',{site_area:'studio',source:seed?'game':'direct'});
  let editTracked=false;
- const noteEdit=()=>{if(!editTracked){editTracked=true;trackEvent('studio_edit_start',{site_area:'studio'});}};
+ const noteEdit=()=>{protectDraft=true;if(!editTracked){editTracked=true;trackEvent('studio_edit_start',{site_area:'studio'});}};
  const tell=t=>{if(!destroyed)el('status').textContent=t;},current=()=>state.items.find(o=>o.id===selected);
  const artBackgroundImages=new Map();
  function getArtBackground(index){
@@ -261,7 +267,14 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  }
  STUDIO_TEMPLATES.forEach((name,i)=>{
   const b=document.createElement('button');b.type='button';b.className='studio-template';b.dataset.template=String(i);const mini=document.createElement('canvas');mini.width=160;mini.height=160;mini.setAttribute('aria-hidden','true');const saved=state;state=makeStudioTemplate(i);const mc=mini.getContext('2d');mc.scale(.16,.16);background(mc,state.background,STUDIO_PALETTES[state.palette],1000);mc.translate(500,510);mc.scale(2.6,2.6);drawBird(mc,i===2?'sakura':'white');state=saved;
-  const text=document.createElement('span');text.textContent=name;b.append(mini,text);on(b,'click',()=>edit(()=>{state=makeStudioTemplate(i,seed||{});selected=state.items.at(-1)?.id;},name+'を開きました。前の作品は「もどす」で戻せます。'));el('templates').append(b);
+  const text=document.createElement('span');text.textContent=name;b.append(mini,text);on(b,'click',()=>{
+   if((protectDraft||drag?.moved||el('title').value!==state.title)&&!confirm('今の作品を新しいお手本に変えますか？\nキャンセルで今の作品を残せます。')){
+    tell('今の作品はそのままです。');return;
+   }
+   edit(()=>{state=makeStudioTemplate(i,activeSeed||{});selected=state.items.at(-1)?.id;},name+'を開きました。前の作品は「もどす」で戻せます。');
+   // Fresh, unedited templates can be browsed without repeated prompts.
+   protectDraft=!!activeSeed;
+  });el('templates').append(b);
  });
  STUDIO_ART_BACKGROUNDS.forEach(data=>{const b=document.createElement('button');b.type='button';b.dataset.artBackground=String(data.index);b.setAttribute('aria-pressed',String(state.background===data.index));const img=new Image();img.src=new URL('studio-backgrounds/'+data.file,document.baseURI).href;img.alt='';img.loading='lazy';img.width=1254;img.height=1254;const text=document.createElement('span');text.textContent=data.name;b.append(img,text);on(b,'click',()=>edit(()=>{state.background=data.index;},data.name+'の背景にしました。'));el('art-backgrounds').append(b);});
  STUDIO_BACKGROUNDS.forEach((name,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=name;el('background').append(option);});
@@ -285,8 +298,15 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  for(const [name,delta]of [['back',-1],['front',1]])on(btn(name),'click',()=>{const index=state.items.findIndex(o=>o.id===selected),next=clamp(index+delta,0,state.items.length-1);if(index>=0&&index!==next)edit(()=>{[state.items[index],state.items[next]]=[state.items[next],state.items[index]];},'重なり順を変えました。');});
  on(btn('duplicate'),'click',()=>{if(current())add({...clone(current()),id:uid(),x:clamp(current().x+.05,0,1),y:clamp(current().y+.05,0,1)});});
  on(btn('delete'),'click',()=>{if(current())edit(()=>{state.items=state.items.filter(o=>o.id!==selected);selected=state.items.at(-1)?.id??null;},'素材を消しました。「もどす」で戻せます。');});
- on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('undo');tell('ひとつ前にもどりました。');});
- on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('add');tell('やりなおしました。');});
+ on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('undo');tell('ひとつ前にもどりました。');});
+ on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('add');tell('やりなおしました。');});
+ const closeCardChoice=()=>{pendingCard=null;el('incoming-card').hidden=true;canvas.focus({preventScroll:true});};
+ on(btn('keep-work'),'click',()=>{if(!pendingCard)return;closeCardChoice();tell('今の作品を続けよう。');});
+ on(btn('use-card'),'click',()=>{
+  if(!pendingCard)return;
+  const card=pendingCard;activeSeed=seed;closeCardChoice();
+  edit(()=>{state=card;selected=state.items.at(-1)?.id??null;},'記念カードをつくりました。前の作品は「もどす」で戻せます。');
+ });
  on(btn('reset'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!confirm('作品をまっさらにして、作り直しますか？\nやめると今の作品を残します。作り直したあとも「もどす」で戻せます。')){tell('作り直すのをやめました。作品はそのままです。');return;}invalidSaved=false;edit(()=>{state=makeStudioTemplate(0);state.items=[];state.title='わたしの文鳥アート';selected=null;},'まっさらな作品にしました。「もどす」で戻せます。');});
  function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*1000/r.width,y:(e.clientY-r.top)*canvas.height/r.height};}
  function hit(p){const L=layout();return [...state.items].reverse().find(o=>{const d=position(o,L),a=-o.r*Math.PI/180,x=p.x-d.x,y=p.y-d.y;return Math.abs(x*Math.cos(a)-y*Math.sin(a))<=d.w/2+12&&Math.abs(x*Math.sin(a)+y*Math.cos(a))<=d.h/2+12;});}
@@ -322,6 +342,8 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  on(btn('mute'),'click',()=>{muted=!muted;applyStudioMasterGain(master,audio,muted,volume);btn('mute').setAttribute('aria-pressed',String(muted));btn('mute').textContent=muted?'音をもどす':'ミュート';el('audio-status').textContent=muted?'すべての音をミュートしました。':'ミュートを解除しました。';});
  on(btn('sfx'),'click',()=>{if(!sfx&&!audioReady())return;sfx=!sfx;btn('sfx').setAttribute('aria-pressed',String(sfx));btn('sfx').textContent=sfx?'操作音を消す':'操作音をつける';el('audio-status').textContent=sfx?'操作に合わせた合成音が鳴ります。':'操作音を消しました。';tone('add');});
  on(document,'visibilitychange',()=>{if(document.hidden){stopMusic();if(audio)audio.suspend().catch(()=>{});}else if(audio&&sfx)audio.resume().catch(()=>{});});
- refresh();persist();if(invalidSaved)tell('以前の保存を読み込めませんでした。元のデータは上書きせず残しています。今の作品はPNGで保存できます。「作り直す」を確認すると端末の保存を置き換えます。');else if(seed)tell('ゲームの記念カードをつくりました。前の作品は「もどす」で戻せます。');
+ refresh();if(!restored)persist();
+ el('incoming-card').hidden=!pendingCard;
+ if(invalidSaved)tell('以前の保存を読み込めませんでした。元のデータは上書きせず残しています。今の作品はPNGで保存できます。「作り直す」を確認すると端末の保存を置き換えます。');else if(pendingCard)tell('前の作品を残しています。記念カードにするかえらんでね。');else if(seed)tell('ゲームの記念カードをつくりました。');
  return()=>{destroyed=true;abort.abort();if(musicTimer)clearInterval(musicTimer);if(audio)audio.close().catch(()=>{});if(exportURL)URL.revokeObjectURL(exportURL);images.forEach(img=>{img.onload=null;img.onerror=null;});artBackgroundImages.forEach(img=>{img.onload=null;img.onerror=null;});};
 }

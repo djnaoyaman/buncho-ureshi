@@ -730,19 +730,42 @@ function afterLifeMenuFirst(file,prior){
  assert.equal(sha(read(file)),final,file);
  return final;
 }
+const studioDraftGuard=JSON.parse(read('docs/qa/studio-draft-guard-scope.json'));
+assert.equal(studioDraftGuard.baseCommit,'491caedd010a35f178dc92e070720f91889b8bfe');
+assert.deepEqual(Object.keys(studioDraftGuard.changedSource),['src/studio.js']);
+assert.deepEqual(Object.keys(studioDraftGuard.sourceEdits),Object.keys(studioDraftGuard.changedSource));
+for(const [file,edge] of Object.entries(studioDraftGuard.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ let source=read(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ for(const edit of [...studioDraftGuard.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+}
+function afterStudioDraftGuard(file,prior){
+ const edge=studioDraftGuard.changedSource[file];
+ if(!edge)return afterLifeMenuFirst(file,prior);
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const studioFirstWork=JSON.parse(read('docs/qa/studio-first-work-scope.json'));
 assert.equal(studioFirstWork.baseCommit,'877d564362e64b0ab5cba1aba671fd3cf7d11175');
 assert.deepEqual(Object.keys(studioFirstWork.changedSource),['src/app.js', 'src/studio.js', 'src/studio.css']);
 for(const [file,edge] of Object.entries(studioFirstWork.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- assert.equal(sha(read(file)),afterLifeMenuFirst(file,edge.after),file);
+ assert.equal(sha(read(file)),afterStudioDraftGuard(file,edge.after),file);
 }
 function afterStudioFirstWork(file,prior){
  const edge=studioFirstWork.changedSource[file];
- if(!edge)return afterLifeMenuFirst(file,prior);
+ if(!edge)return afterStudioDraftGuard(file,prior);
  assert.equal(edge.before,prior,file);
- const final=afterLifeMenuFirst(file,edge.after);
+ const final=afterStudioDraftGuard(file,edge.after);
  assert.equal(sha(read(file)),final,file);
  return final;
 }
