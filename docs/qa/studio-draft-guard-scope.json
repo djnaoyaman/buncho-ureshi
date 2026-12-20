@@ -1,0 +1,38 @@
+{
+  "baseCommit": "491caedd010a35f178dc92e070720f91889b8bfe",
+  "reason": "作成中・再訪の工房作品を意図しないお手本変更や記念カードで上書きしない。既存の保存形式、ゲームデータと移送形式、描画、写真、クレジット、音、時計、ゲーム乱数は変更しない。初回の未編集お手本の選択はそのまま。",
+  "changedSource": {
+    "src/studio.js": {
+      "before": "b556f00cdac6a4fc5949a3cd86231e7a88faa7a6ddc161069222856416ca649a",
+      "after": "10f837c30255d06e9da993b95721fc30bb04187ba3a3b96e4cccd7dfb029ef2d"
+    }
+  },
+  "sourceEdits": {
+    "src/studio.js": [
+      {
+        "before": " let state=makeStudioTemplate(seed?2:0,seed),invalidSaved=false;\n try{const raw=localStorage.getItem(STORE);if(raw!==null){const saved=typeof raw==='string'&&raw.length<=MAX_SAVE_CHARS?JSON.parse(raw):null;if(validateStudioState(saved,safePhotos.map(p=>p.id))){if(seed)undo.push(saved);else state=saved;}else invalidSaved=true;}}catch{invalidSaved=true;}",
+        "after": " let state=makeStudioTemplate(seed?2:0,seed),invalidSaved=false,restored=false;\n let activeSeed=seed,pendingCard=null,protectDraft=!!seed;\n try{const raw=localStorage.getItem(STORE);if(raw!==null){const saved=typeof raw==='string'&&raw.length<=MAX_SAVE_CHARS?JSON.parse(raw):null;if(validateStudioState(saved,safePhotos.map(p=>p.id))){\n  // Keep the existing draft and its exact stored bytes until the visitor\n  // explicitly chooses the new memorial. No save-format migration.\n  if(seed){pendingCard=state;activeSeed=null;}\n  state=saved;restored=true;protectDraft=true;\n }else invalidSaved=true;}}catch{invalidSaved=true;}"
+      },
+      {
+        "before": " +'<div class=\"studio-layout\"><div class=\"studio-preview\"><div class=\"studio-canvas-wrap\">",
+        "after": " +'<div class=\"studio-layout\"><div class=\"studio-preview\"><div class=\"studio-status\" role=\"group\" aria-label=\"今の作品と記念カード\" data-studio=\"incoming-card\" hidden><p>つくりかけの作品があるよ。</p><div class=\"studio-history\"><button type=\"button\" data-action=\"keep-work\">今の作品を続ける</button><button type=\"button\" data-action=\"use-card\">記念カードをつくる</button></div></div><div class=\"studio-canvas-wrap\">"
+      },
+      {
+        "before": " const noteEdit=()=>{if(!editTracked){editTracked=true;trackEvent('studio_edit_start',{site_area:'studio'});}};",
+        "after": " const noteEdit=()=>{protectDraft=true;if(!editTracked){editTracked=true;trackEvent('studio_edit_start',{site_area:'studio'});}};"
+      },
+      {
+        "before": "  const text=document.createElement('span');text.textContent=name;b.append(mini,text);on(b,'click',()=>edit(()=>{state=makeStudioTemplate(i,seed||{});selected=state.items.at(-1)?.id;},name+'を開きました。前の作品は「もどす」で戻せます。'));el('templates').append(b);",
+        "after": "  const text=document.createElement('span');text.textContent=name;b.append(mini,text);on(b,'click',()=>{\n   if((protectDraft||drag?.moved||el('title').value!==state.title)&&!confirm('今の作品を新しいお手本に変えますか？\\nキャンセルで今の作品を残せます。')){\n    tell('今の作品はそのままです。');return;\n   }\n   edit(()=>{state=makeStudioTemplate(i,activeSeed||{});selected=state.items.at(-1)?.id;},name+'を開きました。前の作品は「もどす」で戻せます。');\n   // Fresh, unedited templates can be browsed without repeated prompts.\n   protectDraft=!!activeSeed;\n  });el('templates').append(b);"
+      },
+      {
+        "before": " on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('undo');tell('ひとつ前にもどりました。');});\n on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('add');tell('やりなおしました。');});",
+        "after": " on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('undo');tell('ひとつ前にもどりました。');});\n on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('add');tell('やりなおしました。');});\n const closeCardChoice=()=>{pendingCard=null;el('incoming-card').hidden=true;canvas.focus({preventScroll:true});};\n on(btn('keep-work'),'click',()=>{if(!pendingCard)return;closeCardChoice();tell('今の作品を続けよう。');});\n on(btn('use-card'),'click',()=>{\n  if(!pendingCard)return;\n  const card=pendingCard;activeSeed=seed;closeCardChoice();\n  edit(()=>{state=card;selected=state.items.at(-1)?.id??null;},'記念カードをつくりました。前の作品は「もどす」で戻せます。');\n });"
+      },
+      {
+        "before": " refresh();persist();if(invalidSaved)tell('以前の保存を読み込めませんでした。元のデータは上書きせず残しています。今の作品はPNGで保存できます。「作り直す」を確認すると端末の保存を置き換えます。');else if(seed)tell('ゲームの記念カードをつくりました。前の作品は「もどす」で戻せます。');",
+        "after": " refresh();if(!restored)persist();\n el('incoming-card').hidden=!pendingCard;\n if(invalidSaved)tell('以前の保存を読み込めませんでした。元のデータは上書きせず残しています。今の作品はPNGで保存できます。「作り直す」を確認すると端末の保存を置き換えます。');else if(pendingCard)tell('前の作品を残しています。記念カードにするかえらんでね。');else if(seed)tell('ゲームの記念カードをつくりました。');"
+      }
+    ]
+  }
+}

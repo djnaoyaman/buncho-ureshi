@@ -383,6 +383,18 @@ test('game memorial uses real game name labels and undo restores the preceding s
   await expect(page.locator('.game-profile-heading h3')).toHaveText('エド');
   await page.locator('[data-game-art="b1"]').first().click();
   await expect(page).toHaveURL(/\/studio\/$/);
+  await expect(control(page, 'incoming-card')).toBeVisible();
+  await expect(control(page, 'title')).toHaveValue('さっきまでの作品');
+  expect(await saved(page)).toEqual(before);
+  const readWorld=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
+    const request=indexedDB.open('buncho-ureshi-garden-v1',1);
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{const db=request.result;const tx=db.transaction('world','readonly'),q=tx.objectStore('world').get('current');let world;
+      q.onsuccess=()=>{world=q.result;};tx.oncomplete=()=>{db.close();resolve(world);};tx.onerror=()=>reject(tx.error);};
+  }));
+  const gameBefore=await readWorld();expect(gameBefore).toBeTruthy();
+  await action(page,'use-card').click();
+  await expect(control(page,'incoming-card')).toBeHidden();
   await expect(control(page, 'title')).toHaveValue('エドの家族');
   await expect(control(page, 'layers')).toContainText('エド');
   const state = await saved(page);
@@ -396,6 +408,49 @@ test('game memorial uses real game name labels and undo restores the preceding s
   await page.reload();
   await expect(control(page, 'title')).toHaveValue('さっきまでの作品');
   expect(await saved(page)).toEqual(before);
+  expect(await readWorld()).toEqual(gameBefore);
+});
+
+test('320px edited and resumed work survives cancelling a template choice, including exact stored bytes',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await openStudio(page);
+ await page.locator('[data-template="1"]').click();
+ expect((await saved(page)).format).toBe('portrait');
+ await control(page,'title').fill('つくりかけの作品');await action(page,'title').click();
+ await page.locator('[data-material="flower"]').click();
+ const raw=()=>page.evaluate(key=>localStorage.getItem(key),KEY),before=await saved(page),exact=await raw();
+ const cancel=async()=>{
+  let message;page.once('dialog',dialog=>{message=dialog.message();return dialog.dismiss();});
+  await page.locator('[data-template="2"]').click();
+  expect(message).toContain('今の作品を新しいお手本に変えますか');
+  expect(await raw()).toBe(exact);
+ };
+ await cancel();
+ await page.reload();await expect(control(page,'title')).toHaveValue(before.title);await cancel();
+ page.once('dialog',dialog=>dialog.accept());await page.locator('[data-template="2"]').click();
+ expect((await saved(page)).background).toBe(2);
+ await action(page,'undo').click();expect(await saved(page)).toEqual(before);
+ await page.reload();await expect(control(page,'title')).toHaveValue(before.title);
+ expect(await saved(page)).toEqual(before);
+});
+
+test('320px incoming memorial keeps a pre-existing draft on explicit keep and on a later reload',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await openStudio(page);
+ await control(page,'title').fill('花の絵');await action(page,'title').click();
+ const raw=()=>page.evaluate(key=>localStorage.getItem(key),KEY),before=await raw();
+ await page.evaluate(()=>sessionStorage.setItem('buncho-studio-transfer:/buncho-ureshi/',JSON.stringify({at:Date.now(),seed:{source:'game',title:'こめの家族',birds:[{name:'こめ',color:'sakura',stage:'adult'}]}})));
+ await page.reload();
+ await expect(control(page,'incoming-card')).toBeVisible();expect(await raw()).toBe(before);
+ await expect(control(page,'title')).toHaveValue('花の絵');
+ for(const name of ['keep-work','use-card']){
+  const box=await action(page,name).boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);
+ }
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await action(page,'keep-work').click();
+ await expect(control(page,'incoming-card')).toBeHidden();await expect(control(page,'canvas')).toBeFocused();
+ expect(await raw()).toBe(before);
+ await page.reload();await expect(control(page,'incoming-card')).toBeHidden();expect(await raw()).toBe(before);
 });
 
 test('three requested art backgrounds are selectable, persist and appear in exported pixels',async({page},info)=>{
