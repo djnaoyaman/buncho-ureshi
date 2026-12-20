@@ -14,6 +14,18 @@ const observationNames={
  flower:{listen:'はなかぜの リズム',look:'はなびらの もよう'}
 };
 export const expeditionObservation=e=>EXPEDITION_PATHS.includes(e?.path)&&['listen','look'].includes(e?.approach)?observationNames[e.path][e.approach]:'';
+// A home memory refers to the actual saved observation, not a new item.
+export const HOME_DISCOVERY_REACTIONS=Object.freeze({
+ listen:Object.freeze({talk:'リズムにあわせて おしゃべり',explore:'音のするほうを たんけん',rest:'そっと 耳をすませた'}),
+ look:Object.freeze({talk:'もようを声で おしらせ',explore:'もようを ちかくでながめた',rest:'のんびり もようをながめた'})
+});
+export function homeDiscoveryMemory(e){
+ if(e?.kind!=='garden-memory'||e.ids?.length!==1||typeof e.condition!=='string')return null;
+ const match=/^庭のはっけん：(brook|grove|flower):(listen|look)$/.exec(e.condition);
+ if(!match)return null;
+ const [,path,approach]=match,action=Object.keys(HOME_DISCOVERY_REACTIONS[approach]).find(key=>HOME_DISCOVERY_REACTIONS[approach][key]===e.result);
+ return action?{path,approach,action,observation:expeditionObservation({path,approach})}:null;
+}
 export const initialExpedition=()=>({version:1,entries:[]});
 export const expeditionToken=w=>({worldId:w.worldId,revision:w.revision});
 const current=(w,t)=>t?.worldId===w.worldId&&t.revision===w.revision;

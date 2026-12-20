@@ -459,3 +459,48 @@ test('an archived independent child returns from the family roster and makes a n
  await expect(memory).toBeVisible();await expect(memory.locator('[data-game-event-art="'+expected.events.at(-1).id+'"]')).toBeVisible();
  expect(await record(page)).toEqual(expected);
 });
+
+test('a garden discovery becomes a different home activity for each bird and an editable remembered card',async({page})=>{
+ const {encounterSystem}=await import('../../src/encounters.js');
+ const {startExpedition,chooseExpedition,completeExpedition,expeditionToken}=await import('../../src/garden-expedition.js');
+ const {inviteHomeDiscovery}=await import('../../src/engine.js');
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',name:'ゆき'});
+ a.preference='水浴び';a.personality={curiosity:70,sociability:80,caution:10};
+ b.preference='静かな枝';b.personality={curiosity:25,sociability:30,caution:60};
+ for(const x of [a,b])x.needs.food=x.needs.energy=90;
+ w.paused=false;encounterSystem.selectGarden(w,'komorebi',expeditionToken(w));
+ const actors=w.encounters.gardenFriends.regulars.slice(0,2);actors.forEach(r=>r.lastInteractionTick=w.tick);
+ expect(startExpedition(w,'brook',actors.map(r=>r.id),expeditionToken(w)).changed).toBe(true);
+ expect(chooseExpedition(w,'listen',expeditionToken(w)).changed).toBe(true);
+ expect(completeExpedition(w,expeditionToken(w)).changed).toBe(true);
+ encounterSystem.leaveGarden(w,expeditionToken(w));w.paused=true;
+ await page.emulateMedia({reducedMotion:'reduce'});await start(page,w,320);
+ await page.locator('#game-open-bird').click();
+ const sheet=page.locator('.game-bird-sheet'),expected=structuredClone(await record(page));
+ const play=async(x,action)=>{
+  if(await sheet.locator('.game-sheet-talk').getAttribute('open')===null)await sheet.locator('.game-sheet-talk>summary').click();
+  const details=sheet.locator('[data-game-details="home-discovery-'+x.id+'"]');
+  if(await details.getAttribute('open')===null)await details.locator('summary').click();
+  const button=details.locator('[data-home-play="discovery:expedition-brook"]');
+  await expect(button).toHaveText('みずの リズム');await button.scrollIntoViewIfNeeded();
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  const result=inviteHomeDiscovery(expected,x.id,'discovery:expedition-brook',economyToken(expected));
+  expect(expected.birds.find(y=>y.id===x.id).action.kind).toBe(action);
+  await button.click();await expect(sheet.locator('.game-reply')).toHaveText(result.answer);
+  await expect(sheet.locator('#game-care-pet')).toHaveAttribute('data-home-response',result.homePlayPose);
+  await expect.poll(()=>record(page)).toEqual(expected);return result;
+ };
+ await play(a,'talk');await sheet.locator('[data-bird-step="1"]').click();
+ const result=await play(b,'rest');
+ await page.locator('#game-sheet-close').click();
+ for(const [x,kind] of [[a,'talk'],[b,'rest']])await expect(page.locator('.game-room-bird[data-bird-id="'+x.id+'"]')).toHaveAttribute('data-action',kind);
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+ await page.locator('[data-game-open-menu]').click();await page.locator('.game-secondary-menu [data-game-panel="diary"]').click();
+ const memory=page.locator('.diary-paper-play li').filter({hasText:result.answer});
+ await expect(memory).toBeVisible();await memory.locator('[data-game-event-art="'+expected.journal.at(-1).id+'"]').click();
+ await expect(page.locator('[data-studio="title"]')).toHaveValue('みずの リズムを見せた日');
+ await expect(page.locator('[data-studio="canvas"]')).toBeVisible();
+ await expect(page.locator('[data-studio="background"]')).toHaveValue('4');
+ expect(await record(page)).toEqual(expected);
+});

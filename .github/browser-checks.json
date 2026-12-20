@@ -1,8 +1,10 @@
 {
-  "base": "b36ffb85f8ffbbfa38e07a5095e04b6c579a4c8b",
+  "base": "82b658f9bab282d0d983924c780cc43383243eea",
   "tests": [
-    "tests/browser/welcome-away-presentation.spec.js",
-    "tests/browser/home-care-response.spec.js"
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/garden-story-controls.spec.js",
+    "tests/browser/bird-diary-focus.spec.js",
+    "tests/browser/studio.spec.js"
   ],
-  "reason": "留守の日も基本のおこづかいが残り、床や満腹・元気に関係なく受け取れる。合成セーブで30日までの蓄積、両通貨の受取・再読込・二重受取防止、スマホのタップ、従来の文鳥とのふれあい・手紙をChromeとWebKitで検査する。"
+  "reason": "庭で完成した観察を、選んだ家の文鳥に見せて個性による行動と永続する思い出にする。320px・無音・動きの軽減、合成セーブの再読込と工房への引継ぎ、従来のふれあい・庭の発見・日記・工房の検査をChromeとWebKitで維持する。"
 }
