@@ -11,7 +11,7 @@ import {renderHomeScene} from './home-scene.js';
 import {createHomeAutonomy} from './home-autonomy.js';
 import {homeAtmosphere,homeIdlePose} from './home-atmosphere.js';
 import {GAME_VIEW_EVENT} from './game-environment.js';
-import {homeCareResponse,homeResponsePose,nameCallReply} from './home-care-response.js';
+import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply} from './home-care-response.js';
 import {renderNextEnjoyments} from './game-next-goals.js';
 import {renderFoodChoice} from './food-choice-ui.js';
 import {FOOD_CATALOG} from './food-growth.js';
@@ -749,14 +749,15 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function carePortrait(b) {
     const responsePose=homeResponsePose(currentHomeResponse(),b);
     const eligible=b.home!=='departed'&&['juvenile','adult'].includes(b.stage);
-    return `<div class="game-care-petting"><p id="game-care-pet-help" class="game-care-pet-help">${isAlive(world,b)&&eligible?(b.needs.energy>=100?'元気いっぱい。なでてふれ合えるよ。':'<span class="game-pet-wide">文鳥を指やマウスでやさしくこすって、なでよう</span><span class="game-pet-touch">そっと ゆびで なでてね</span>'):'文鳥をそっと見守ろう'}</p><button id="game-care-pet" class="game-care-pet-bird" data-care-life="${careLife()}" data-home-response="${responsePose||''}" type="button" data-care-rub data-game-care="pet" data-care-bird-id="${b.id}" aria-label="${escape(b.name)}をなでる" aria-describedby="game-care-pet-help game-care-pet-keyboard" ${isAlive(world,b)&&canTalk(b)?'':'disabled'}>${responsePose&&homeResponse?.perched?perchArt:''}${responsePose?birdSvg(b.color,b.stage,responsePose):gameCareBirdSvg(b.color,b.stage)}<span class="game-care-rub-note" aria-hidden="true">${careGesture?.birdId===b.id&&careGesture.kind==='pet'?'♪':''}</span></button><small id="game-care-pet-keyboard">キーボードでは文鳥を選び、Enter または Space</small></div>`;
+    const petReply=careFeedback?.birdId===b.id?careFeedback.petReply:null;
+    return `<div class="game-care-petting"><p id="game-care-pet-help" class="game-care-pet-help${petReply?' game-care-feedback':''}" ${petReply?'role="status"':''}>${petReply?escape(petReply):isAlive(world,b)&&eligible?(b.needs.energy>=100?'元気いっぱい。なでてふれ合えるよ。':'<span class="game-pet-wide">文鳥を指やマウスでやさしくこすって、なでよう</span><span class="game-pet-touch">そっと ゆびで なでてね</span>'):'文鳥をそっと見守ろう'}</p><button id="game-care-pet" class="game-care-pet-bird" data-care-life="${careLife()}" data-home-response="${responsePose||''}" type="button" data-care-rub data-game-care="pet" data-care-bird-id="${b.id}" aria-label="${escape(b.name)}をなでる" aria-describedby="game-care-pet-help game-care-pet-keyboard" ${isAlive(world,b)&&canTalk(b)?'':'disabled'}>${responsePose&&homeResponse?.perched?perchArt:''}${responsePose?birdSvg(b.color,b.stage,responsePose):gameCareBirdSvg(b.color,b.stage)}<span class="game-care-rub-note" aria-hidden="true">${careGesture?.birdId===b.id&&careGesture.kind==='pet'?'♪':''}</span></button><small id="game-care-pet-keyboard">キーボードでは文鳥を選び、Enter または Space</small></div>`;
   }
   function careControls(b) {
     const eligible=b.home!=='departed'&&['juvenile','adult'].includes(b.stage);
     const explanation=!isAlive(world,b)?'お墓でお線香とお祈りができます。名前と家族はずっと残ります。':b.home==='departed'?'別の庭に巣立った仲間です。思い出を見守ろう。':['egg','chick'].includes(b.stage)?'巣で育つ時間。お世話は親にまかせよう。':'';
     return `<section class="game-care" aria-label="${escape(b.name)}のお世話">
       <div class="game-care-actions"><button id="game-care-feed" type="button" data-game-care="feed" data-care-bird-id="${b.id}" ${eligible&&b.needs.food<100?'':'disabled'}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18a9 9 0 0 1-18 0ZM9 21h6"/><path d="M6 8c0-3 3-4 5-1m1-1a3 3 0 0 1 6 1"/></svg>ごはん</button><button id="game-talk-call" type="button" data-game-talk="名前を呼ぶ" ${canTalk(b)?'':'disabled'}><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17a8 8 0 0 1-3-6c0-4.5 4-8 9-8s9 3.5 9 8-4 8-9 8a10 10 0 0 1-2.5-.3L5 21z"/><path d="M13 12.5V7.5l3 1"/><ellipse cx="11.3" cy="13.5" rx="1.8" ry="1.3" fill="currentColor"/></svg>名前を呼ぶ</button></div>
-      ${explanation?`<p id="game-care-explanation" class="game-small">${explanation}</p>`:''}${careFeedback&&careFeedback.birdId===b.id?`<p class="game-care-feedback" role="status">${escape(careMessage(careFeedback))}</p>`:''}${replyMarkup(b,false)}
+      ${explanation?`<p id="game-care-explanation" class="game-small">${explanation}</p>`:''}${careFeedback&&careFeedback.birdId===b.id&&!careFeedback.petReply?`<p class="game-care-feedback" role="status">${escape(careMessage(careFeedback))}</p>`:''}${replyMarkup(b,false)}
       ${firstCareText(true)}
       ${switchableBirds().length>1?birdSwitchControls():''}
       <div class="game-fullness"><div class="game-care-meter"><div class="game-care-meter-heading"><span>おなか</span><output data-game-fullness>${Math.round(getFullness(world,b.id))} / 100</output></div><meter aria-label="おなか" min="0" max="100" value="${Math.round(getFullness(world,b.id))}">${Math.round(getFullness(world,b.id))} / 100</meter></div><div class="game-care-meter game-care-meter-energy"><div class="game-care-meter-heading"><span>元気</span><output data-game-energy>${Math.round(b.needs.energy)} / 100</output></div><meter aria-label="元気" min="0" max="100" value="${Math.round(b.needs.energy)}">${Math.round(b.needs.energy)} / 100</meter></div></div><p class="game-care-guidance game-small" data-care-guidance data-guidance-bird="${b.id}">${escape(careGuidance(world,b.id))}</p>
@@ -2003,6 +2004,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         homeResponse.perched=true;
         careFeedback.perched=true;
       }
+      if(kind==='pet')careFeedback.petReply=petCareReply(world,findBird(world,birdId),careFeedback);
       if(['pet','feed'].includes(kind)&&(feedback.changed||kind==='pet'&&feedback.reason==='full')){
         careGesture={birdId,worldId:expectedWorldId,kind};clearTimeout(gestureTimer);
         gestureTimer=setTimeout(()=>{if(!current())return;careGesture=null;root.querySelectorAll('.game-care-cheer,.game-sheet-cheer').forEach(node=>node.remove());root.querySelectorAll('.game-care-rub-note').forEach(node=>{node.textContent='';});},850);

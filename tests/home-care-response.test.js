@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createWorld,createBird,feedBird,petBird,talkToBird,cleanGarden,economyToken} from '../src/engine.js';
 import {careFamily} from '../src/family-care.js';
-import {homeCareResponse,homeResponsePose,nameCallReply} from '../src/home-care-response.js';
+import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply} from '../src/home-care-response.js';
 const NOW=Date.UTC(2026,10,16);
 function world(){const w=createWorld(NOW);w.birds[0].needs.food=w.birds[0].needs.energy=40;return w;}
 for(const kind of ['feed','pet','talk','name','clean'])test(`${kind}: only committed output, no reward/history/RNG mutation`,()=>{
@@ -64,4 +64,44 @@ test('a name reply follows the individual, with silent captions and no gameplay 
  b.personality.curiosity=85;assert.equal(reply().tone,'rising');assert.match(reply().text,/なになに/);
  b.personality={sociability:50,caution:70,curiosity:45};assert.equal(reply().tone,'soft');assert.match(reply().text,/そっと/);
  b.needs.energy=30;assert.match(reply().text,/ひとやすみ/);
+});
+
+test('a pet reply uses the same individual after ordinary committed care, with no extra game mutation',()=>{
+ for(const [personality,energy,expected] of [
+  [{curiosity:25,sociability:40,caution:90},40,'ぴぃ… そっと、ありがとう。'],
+  [{curiosity:90,sociability:45,caution:30},40,'ぴっ？ ゆびって おもしろいね。'],
+  [{curiosity:30,sociability:90,caution:45},40,'ぴぴっ！ いっしょだね。'],
+  [{curiosity:30,sociability:50,caution:30},40,'ぴっ。のんびり、いいね。'],
+  [{curiosity:90,sociability:45,caution:30},0,'ぴぃ… ひとやすみ。']
+ ]){
+  const w=world(),b=w.birds[0];b.personality=personality;b.needs.energy=energy;
+  const result=petBird(w,b.id,NOW,economyToken(w));
+  assert.equal(result.changed,true);
+  const receipt={...result,saved:true,worldId:w.worldId,revision:w.revision};
+  const committed=structuredClone(w);
+  assert.equal(petCareReply(w,b,receipt),expected);
+  assert.equal(petCareReply(w,b,{...receipt,perched:true}),'ゆびに、とまった。'+expected);
+  assert.deepEqual(w,committed);
+  b.needs.energy=100;
+  const full=petBird(w,b.id,NOW,economyToken(w));
+  assert.equal(full.changed,false);assert.equal(full.gemAward,0);
+  const fullReceipt={...full,saved:true,worldId:w.worldId,revision:w.revision};
+  assert.match(petCareReply(w,b,fullReceipt),/^元気いっぱい。/);
+  assert.match(petCareReply(w,b,{...fullReceipt,perched:true}),/^ゆびに、とまった。/);
+ }
+});
+
+test('a pet reply is never manufactured from an unavailable, stale, different or unsaved action',()=>{
+ const w=world(),b=w.birds[0],result=petBird(w,b.id,NOW,economyToken(w));
+ const receipt={...result,saved:true,worldId:w.worldId,revision:w.revision};
+ assert(petCareReply(w,b,receipt));
+ for(const change of [{saved:false},{birdId:'other'},{worldId:'other'},{revision:w.revision-1},
+  {kind:'feed'},{changed:false},{reason:'unavailable'},{reason:'cooldown'},{reason:'stale'},{reason:'full'}])
+  assert.equal(petCareReply(w,b,{...receipt,...change}),null);
+ const committed=structuredClone(w);
+ for(const stage of ['egg','chick']){b.stage=stage;assert.equal(petCareReply(w,b,receipt),null);}
+ b.stage=committed.birds[0].stage;b.home='departed';assert.equal(petCareReply(w,b,receipt),null);
+ b.home=committed.birds[0].home;w.field.place='garden';assert.equal(petCareReply(w,b,receipt),null);
+ w.field.place='home';w.lifecycle.birds[0].condition={kind:'injury'};assert.equal(petCareReply(w,b,receipt),null);
+ assert.equal(petCareReply(w,null,receipt),null);
 });

@@ -1,8 +1,7 @@
 {
-  "base": "53cba4147fc704b15e626710e5e4d1c4e14f1380",
+  "base": "a63b4ab906bd43d18d74356d3c3f16993c5ba117",
   "tests": [
-    "tests/browser/game-startup.spec.js",
-    "tests/browser/save-protection.spec.js"
+    "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "起動時の予期しないエラーから、同じURLに手動で戻れるようにする。保存前・初回描画後の合成障害、失敗後の書き込み停止、再失敗・回復、320×568と短い横画面・拡大文字・タッチ、既存の起動と保存保護をChrome・WebKitで確認。"
+  "reason": "なでた直後の個体別の短い返事を文鳥の下の既存説明欄に表示。合成3個体・元気いっぱい・保存失敗と回復・切り替え・無音と動き軽減・320×568の16/32px文字、既存のふれあいと報酬の完全一致をChrome・WebKitで確認。"
 }
