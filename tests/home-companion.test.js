@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld,createBird,economyToken,validateWorld,eventText,homeCompanionCandidates,inviteHomeCompanion,equipDecoration} from '../src/engine.js';
+import {createWorld,createBird,economyToken,validateWorld,eventText,homeCompanionCandidates,inviteHomeCompanion,equipDecoration,acceptIndependence,familyReunionOffer,inviteIndependentFamily,dismissHomeFriend} from '../src/engine.js';
+import {gameCardSeed} from "../src/diary-paper.js";
 import {fieldPositions,packedSocialRows} from '../src/field-visuals.js';
 const NOW=Date.UTC(2026,11,20);
 function family(){
@@ -110,4 +111,61 @@ test('toy invitation honors tired or unfamiliar birds, stale equipment, and busy
  for(const key of ['events','journal','economy','decor','tick','seed','clock','nextEvent'])assert.deepEqual(w[key],before[key],key);
  for(const x of w.birds)for(const key of ['relations','memories','needs','mood'])assert.deepEqual(x[key],before.birds.find(y=>y.id===x.id)[key]);
  assert.deepEqual(validateWorld(JSON.parse(JSON.stringify(w))),w);
+});
+
+test('an independently departed adult can return from the archive and share a real toy memory without replacing identity or old history',()=>{
+ const w=family(),[a,b,c]=w.birds;c.stage='adult';
+ for(let i=0;i<3;i++)createBird(w,{home:'resident'});
+ a.preference='探検';a.personality={curiosity:85,sociability:80,caution:10};
+ c.preference='静かな枝';c.personality={curiosity:30,sociability:35,caution:40};
+ w.decor.inventory.push({id:'toy-sky-cozy',slot:'toy',color:'sky',tier:'cozy'});equipDecoration(w,'toy-sky-cozy');
+ assert.equal(acceptIndependence(w,[c.id],economyToken(w),NOW).changed,true);
+ const stranger=createBird(w,{home:'departed',name:c.name});w.adoption.dismissed.push(stranger.id);
+ w.birds=w.birds.filter(x=>x!==c);w.archive.push(c);
+ validateWorld(w);
+ const before=structuredClone(w);
+ assert.equal(familyReunionOffer(w,stranger.id),null);
+ assert.deepEqual(familyReunionOffer(w,c.id),{birdId:c.id,ready:false,available:true,label:'おうちに招く'});
+ for(const id of [stranger.id,b.id])assert.equal(inviteIndependentFamily(w,id,economyToken(w)).changed,false);
+ assert.equal(inviteIndependentFamily(w,c.id,{...economyToken(w),revision:w.revision-1}).changed,false);
+ assert.deepEqual(w,before);
+ const returned=inviteIndependentFamily(w,c.id,economyToken(w));
+ assert.equal(returned.ready,true);assert.equal(returned.changed,true);
+ assert.equal(w.birds.at(-1),c);assert.equal(w.archive.length,0);
+ assert.equal(c.home,'visitor');assert.equal(w.events.at(-1).kind,'revisit');
+ const restored=structuredClone(w),back=restored.birds.pop(),old=before.archive[0];
+ for(const key of ['home','action','arrivedTick','memories'])back[key]=old[key];restored.archive.push(back);
+ for(const key of ['revision','events','nextEvent'])restored[key]=before[key];
+ assert.deepEqual(restored,before);
+ const visiting=structuredClone(w);
+ assert.equal(inviteIndependentFamily(w,c.id,economyToken(w)).changed,false);assert.deepEqual(w,visiting);
+ assert.ok(homeCompanionCandidates(w,c).some(x=>x.id===a.id));
+ assert.ok(homeCompanionCandidates(w,a).some(x=>x.id===c.id));
+ const result=inviteHomeCompanion(w,c.id,a.id,economyToken(w),'toy:toy-sky-cozy');
+ assert.equal(result.topic,'play');assert.match(result.answer,/また会えたね。木のはしごで、そらは そっと見ていた/);
+ assert.equal(c.action.kind,'rest');assert.equal(a.action.kind,'explore');
+ const e=w.events.at(-1);assert.deepEqual(e.ids,[c.id,a.id]);assert.equal(e.condition,'再会：おもちゃ：木のはしご');assert.equal(eventText(w,e),result.answer);
+ assert.equal(c.relations[a.id].meetings,1);assert.equal(a.relations[c.id].meetings,1);
+ const card=gameCardSeed(w,c,e);assert.equal(card.title,'木のはしごでまた会えた日');assert.deepEqual(card.toyMemory,{name:'木のはしご',reactions:['そっと見ていた','たんけん']});assert.deepEqual(card.birds.map(x=>x.name),[c.name,a.name]);
+ const played=structuredClone(w);assert.equal(inviteHomeCompanion(w,a.id,c.id,economyToken(w),'toy:toy-sky-cozy').reason,'together');assert.deepEqual(w,played);
+ for(const k of ['journal','economy','seed','clock','tick','decor','adoption','lifecycle','archive'])assert.deepEqual(w[k],visiting[k],k);
+ assert.deepEqual(w.events.slice(0,-1),visiting.events);
+ assert.deepEqual(validateWorld(JSON.parse(JSON.stringify(w))),w);
+ assert.equal(dismissHomeFriend(w,c.id,economyToken(w),NOW).changed,true);
+ assert.equal(familyReunionOffer(w,c.id).available,true);
+ assert.equal(inviteIndependentFamily(w,c.id,economyToken(w)).changed,true);
+});
+
+test('reunion refuses a full visiting room, unavailable location and a saturated event counter without altering saves',()=>{
+ const w=family(),[a,b,c]=w.birds;c.stage='adult';for(let i=0;i<3;i++)createBird(w,{home:'resident'});
+ assert.equal(acceptIndependence(w,[c.id],economyToken(w),NOW).changed,true);
+ for(const scenario of ['away','garden','hostile','full','saturated']){
+  const x=structuredClone(w);
+  if(scenario==='away')x.field.place='park';
+  if(scenario==='garden')x.encounters.garden.open=true;
+  if(scenario==='hostile')x.encounters.raptor.active={hostile:true};
+  if(scenario==='full')for(let i=0;i<6;i++)createBird(x,{home:'visitor'});
+  if(scenario==='saturated')x.nextEvent=Number.MAX_SAFE_INTEGER;
+  const before=structuredClone(x);assert.equal(inviteIndependentFamily(x,c.id,economyToken(x)).changed,false,scenario);assert.deepEqual(x,before,scenario);
+ }
 });

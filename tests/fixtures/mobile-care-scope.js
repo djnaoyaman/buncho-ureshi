@@ -3,6 +3,28 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+// The family reunion edge preserves identity and real shared play. Verify both
+// actual runtime and reversible old bytes, leaving every older digest intact.
+const familyReunion=JSON.parse(readCurrent('docs/qa/family-reunion-scope.json'));
+assert.equal(familyReunion.baseCommit,'114979ce86b1951eec78b4b87ba120b1ea8e72c2');
+assert.deepEqual(Object.keys(familyReunion.changedSource),['src/engine.js', 'src/game.js', 'src/diary-paper.js']);
+assert.deepEqual(Object.keys(familyReunion.sourceEdits),Object.keys(familyReunion.changedSource));
+const beforeFamilyReunion=new Map();
+for(const [file,edge] of Object.entries(familyReunion.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
+ let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ for(const edit of [...familyReunion.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);beforeFamilyReunion.set(file,source);
+}
+const readBeforeFamilyReunion=file=>beforeFamilyReunion.has(file)?Buffer.from(beforeFamilyReunion.get(file)):readCurrent(file);
+function afterFamilyReunion(file,prior){
+ const edge=familyReunion.changedSource[file];if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+}
 // The family toy studio edge projects saved toys into art. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.
 const familyToyStudio=JSON.parse(readCurrent('docs/qa/family-toy-studio-scope.json'));
@@ -12,7 +34,7 @@ assert.deepEqual(Object.keys(familyToyStudio.sourceEdits),Object.keys(familyToyS
 const beforeFamilyToyStudio=new Map();
 for(const [file,edge] of Object.entries(familyToyStudio.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
- let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ let source=readBeforeFamilyReunion(file).toString('utf8');assert.equal(sha(source),edge.after,file);
  for(const edit of [...familyToyStudio.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
   assert.equal(source.split(edit.after).length,2,file);
@@ -20,10 +42,10 @@ for(const [file,edge] of Object.entries(familyToyStudio.changedSource)){
  }
  assert.equal(sha(source),edge.before,file);beforeFamilyToyStudio.set(file,source);
 }
-const readBeforeFamilyToyStudio=file=>beforeFamilyToyStudio.has(file)?Buffer.from(beforeFamilyToyStudio.get(file)):readCurrent(file);
+const readBeforeFamilyToyStudio=file=>beforeFamilyToyStudio.has(file)?Buffer.from(beforeFamilyToyStudio.get(file)):readBeforeFamilyReunion(file);
 function afterFamilyToyStudio(file,prior){
- const edge=familyToyStudio.changedSource[file];if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+ const edge=familyToyStudio.changedSource[file];if(!edge)return afterFamilyReunion(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeFamilyReunion(file)),edge.after,file);return afterFamilyReunion(file,edge.after);
 }
 // The family toy edge uses real individual actions in a shared turn. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.

@@ -435,21 +435,48 @@ function interact(w, a, b) {
     record(w, 'pair', [a.id, b.id], '成鳥で、血縁がなく、双方の信頼が育った', 'つがいになった');
   }
 }
-// An invitation is a voluntary, resident-only social turn. The ordinary
-// autonomous pairing/adoption, clock and PRNG rules are not invoked here.
+// An adult whose household explicitly approved independence remains family.
+const independenceCondition='成鳥の独立の相談を利用者が承諾した';
+function independentlyDepartedIds(w){
+  const ids=new Set();
+  for(const records of [w.journal||[],w.events])for(const e of records)if(e.kind==='depart'&&e.condition===independenceCondition)for(const id of e.ids)ids.add(id);
+  return ids;
+}
+export function familyReunionOffer(w,birdId){
+  if(w.field.place!=='home'||w.encounters.garden.open||w.encounters.raptor?.active)return null;
+  const bird=findBird(w,birdId);
+  if(!bird||!['departed','visitor'].includes(bird.home)||bird.stage!=='adult'||!isAlive(w,bird)||lifeStatus(w,bird)?.condition||!independentlyDepartedIds(w).has(birdId))return null;
+  if(bird.home==='visitor')return {birdId,ready:true,available:true,label:'いっしょに過ごす'};
+  const available=cageVisitorCount(w)<LIMITS.visitors&&w.nextEvent<Number.MAX_SAFE_INTEGER&&(w.birds.includes(bird)||w.birds.length<LIMITS.birds);
+  return {birdId,ready:false,available,label:available?'おうちに招く':'今はおうちで見守る'};
+}
+export function inviteIndependentFamily(w,birdId,token){
+  if(!currentToken(w,token))return staleEconomy();
+  const offer=familyReunionOffer(w,birdId);
+  if(!offer?.available)return {changed:false,ready:false,message:'今はおうちの様子を見てね。'};
+  if(offer.ready)return {changed:false,ready:true,birdId,message:birdName(w,birdId)+'は遊びに来ているよ。'};
+  // Reuse the actual former resident, even if archived. A revisit has no
+  // currency award; this explicit choice consumes no time or random draw.
+  const result=inviteFriend(w,birdId);
+  return {...result,ready:true,birdId,message:birdName(w,birdId)+'に また会えたよ。'};
+}
+// A voluntary social turn. Ordinary visitors retain their prior behavior;
+// a proven former resident can play with a present resident in either order.
 export function homeCompanionCandidates(w,bird){
   if(w.field.place!=='home'||w.encounters.garden.open||w.encounters.raptor?.active?.hostile||
      w.birds.some(b=>b.home==='resident'&&lifeStatus(w,b)?.condition))return [];
-  const eligible=b=>b?.home==='resident'&&['adult','juvenile'].includes(b.stage)&&isAlive(w,b)&&!lifeStatus(w,b)?.condition;
+  const ids=w.birds.some(b=>b.home==='visitor')?independentlyDepartedIds(w):new Set();
+  const eligible=b=>b&&['adult','juvenile'].includes(b.stage)&&isAlive(w,b)&&!lifeStatus(w,b)?.condition&&
+    (b.home==='resident'||b.home==='visitor'&&ids.has(b.id));
   if(!eligible(bird)||!w.birds.some(b=>b.id===bird.id&&eligible(b)))return [];
-  return w.birds.filter(b=>b.id!==bird.id&&eligible(b));
+  return w.birds.filter(b=>b.id!==bird.id&&eligible(b)&&(bird.home==='resident'||b.home==='resident'));
 }
 export function inviteHomeCompanion(w,birdId,companionId,token,toyChoice=null){
   const reply=(reason,answer)=>({reason,answer,gemAward:0,goldAward:0,careChanged:false});
   if(!currentToken(w,token))return reply('stale','おうちが変わったよ。もう一度選んでね。');
   const a=w.birds.find(b=>b.id===birdId),b=homeCompanionCandidates(w,a).find(peer=>peer.id===companionId);
   if(!b)return reply('unavailable','いまは そっと見守ろう。');
-  const pair=[a,b],names=a.name+'と'+b.name;
+  const pair=[a,b],names=a.name+'と'+b.name,reunion=pair.some(x=>x.home==='visitor'),prefix=reunion?'再会：':'';
   const toys=toyChoice===null?null:pair.map(x=>homeToyReaction(w,x));
   if(toys&&!toys.every(t=>t?.choice===toyChoice))return reply('unavailable','おもちゃが変わったよ。もう一度えらんでね。');
   const toyLabels={talk:'おしゃべり',explore:'たんけん',rest:'そっと見ていた'};
@@ -476,12 +503,12 @@ export function inviteHomeCompanion(w,birdId,companionId,token,toyChoice=null){
       r.affection=clamp(r.affection+(a.preference===b.preference?3:2));r.trust=clamp(r.trust+2);
       x.mood=clamp(x.mood+3);x.needs.play=clamp(x.needs.play+(toys&&toys[x===a?0:1].action==='rest'?4:10));
     }
-    if(toys)record(w,'play',[a.id,b.id],'おもちゃ：'+toys[0].name,toys.map(t=>toyLabels[t.action]).join('／'),{},null,{award:false});
-    else record(w,kind,[a.id,b.id],gentle?'静かな遊びが好きだった':bath?'水浴びの気分が合った':'遊びたい気分が合った','誘いを受けて、親しさと信頼が少し育った',{},null,{award:false});
+    if(toys)record(w,'play',[a.id,b.id],prefix+'おもちゃ：'+toys[0].name,toys.map(t=>toyLabels[t.action]).join('／'),{},null,{award:false});
+    else record(w,kind,[a.id,b.id],prefix+(gentle?'静かな遊びが好きだった':bath?'水浴びの気分が合った':'遊びたい気分が合った'),'誘いを受けて、親しさと信頼が少し育った',{},null,{award:false});
   }
   bumpRevision(w);
-  if(toys)return {topic:'play',answer:toys[0].name+'で、'+a.name+'は '+toyLabels[toys[0].action]+'、'+b.name+'は '+toyLabels[toys[1].action]+'。',homePlayPose:toys[0].pose,gemAward:0,goldAward:0,careChanged:false};
-  return {topic:kind,answer:names+(bath?'は いっしょに水浴びしたよ。':gentle?'は のんびり遊んだよ。':'は いっしょに遊んだよ。'),homePlayPose:bath?'preen':a.stage==='juvenile'?'right':'tilt',gemAward:0,goldAward:0,careChanged:false};
+  if(toys)return {topic:'play',answer:(reunion?'また会えたね。':'')+toys[0].name+'で、'+a.name+'は '+toyLabels[toys[0].action]+'、'+b.name+'は '+toyLabels[toys[1].action]+'。',homePlayPose:toys[0].pose,gemAward:0,goldAward:0,careChanged:false};
+  return {topic:kind,answer:(reunion?'また会えたね。':'')+names+(bath?'は いっしょに水浴びしたよ。':gentle?'は のんびり遊んだよ。':'は いっしょに遊んだよ。'),homePlayPose:bath?'preen':a.stage==='juvenile'?'right':'tilt',gemAward:0,goldAward:0,careChanged:false};
 }
 function grow(w) {
   for (const b of allBirds(w).filter(b=>isAlive(w,b))) {
@@ -732,7 +759,7 @@ export function acceptIndependence(w,ids,expectedToken,now=Date.now()){
     }else if(leaving.has(bird.action.target))setAction(w,bird,'rest');
   }
   w.encounters.gardenFriends.companions=w.encounters.gardenFriends.companions.filter(id=>!leaving.has(id));
-  record(w,'depart',group.ids,'成鳥の独立の相談を利用者が承諾した','名前・家系・思い出を残して別のおうちで暮らし始めた');
+  record(w,'depart',group.ids,independenceCondition,'名前・家系・思い出を残して別のおうちで暮らし始めた');
   bumpRevision(w);
   return {changed:true,ids:group.ids,message:`${group.names.join('と')}が新しいおうちへ独立したよ。家系図と名簿に残り、友達としてまた招けるよ。`};
 }
@@ -848,9 +875,12 @@ export function talkToBird(w, birdId, text, now=w.lifecycle?.seenAt??Date.now(),
 }
 export function eventText(w, e) {
   const n = e.ids.map(i => birdName(w, i));
-  if(e.kind==='play'&&typeof e.condition==='string'&&e.condition.startsWith('おもちゃ：')&&/^(おしゃべり|たんけん|そっと見ていた)／(おしゃべり|たんけん|そっと見ていた)$/.test(e.result)){
-    const [a,b]=e.result.split('／');return e.condition.slice('おもちゃ：'.length)+'で、'+n[0]+'は '+a+'、'+n[1]+'は '+b+'。';
+  const reunion=['play','bath'].includes(e.kind)&&typeof e.condition==='string'&&e.condition.startsWith('再会：');
+  const condition=reunion?e.condition.slice('再会：'.length):e.condition;
+  if(e.kind==='play'&&typeof condition==='string'&&condition.startsWith('おもちゃ：')&&/^(おしゃべり|たんけん|そっと見ていた)／(おしゃべり|たんけん|そっと見ていた)$/.test(e.result)){
+    const [a,b]=e.result.split('／');return (reunion?'また会えたね。':'')+condition.slice('おもちゃ：'.length)+'で、'+n[0]+'は '+a+'、'+n[1]+'は '+b+'。';
   }
+  if(reunion)return 'また会えたね。'+n.join('と')+(e.kind==='bath'?'がいっしょに水浴びした。':'がいっしょに遊んだ。');
   const phrases = { 'pair-proposal':`${n[0]}と${n[1]}から、新しいつがいの相談。`, 'pair-declined':`${n[0]}と${n[1]}の関係を、もう少し見守ることにした。`, 'user-feed': `${n[0]}がゲームのごはんを食べた。`, 'user-pet': `${n[0]}「ぴっ♪」ふれあいに明るくこたえた。（ゲームの表現）`, welcome: `${n[0]}の文鳥ぐらしが始まった。`, visit: `${n[0]}が庭へ遊びに来た。`, revisit: `${n[0]}が久しぶりに遊びに来た。`, adopt: `${n[0]}を庭の仲間に迎えた。`, movein: `${n[0]}が、この庭で暮らすことにした。`, pair: `${n[0]}と${n[1]}がつがいになった。`, egg: `${n[1]}と${n[2]}の巣に、${n[0]}が生まれた。`, hatch: `${n[0]}が卵からかえった。`, grow: `${n[0]}が${STAGES[e.data.stage] || '次の段階'}になった。`, declined: `${n[0]}「遊ぼう」 ${n[1]}「今日は休むね。また今度！」`, play: `${n[0]}「いっしょに遊ぼう」 ${n[1]}「いいね！」`, bath: `${n[0]}「水場へいこう」 ${n[1]}「いっしょにいこう！」`, reconcile: `${n[0]}と${n[1]}は、今日は元気に遊べた。`, depart: `${n.join('と')}が別の庭へ巣立った。また会えるね。` };
   return phrases[e.kind] || `${n.join('と')}：${e.result}`;
 }

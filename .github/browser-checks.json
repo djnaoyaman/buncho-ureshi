@@ -1,8 +1,9 @@
 {
-  "base": "15ff64bda00e0736bb339254f95f2f0c415b47c9",
+  "base": "114979ce86b1951eec78b4b87ba120b1ea8e72c2",
   "tests": [
+    "tests/browser/home-care-response.spec.js",
     "tests/browser/bird-diary-focus.spec.js",
-    "tests/browser/studio.spec.js"
+    "tests/browser/profile-cards.spec.js"
   ],
-  "reason": "家族が選んだ実際の玩具と個体別の反応を日記から編集可能な作品に変える導線、以前の作品の保護・取り消し・再読み込み・PNG保存、合成ゲームセーブ不変、既存の工房の回帰をChrome/WebKitで確認。遊びや保存のルールは変更しない。"
+  "reason": "独立を承諾した家族の同じ個体を家系図から招き、再会して既存の玩具で個体別に反応し日記と記念カードへつなぐ。合成セーブ比較、通常の訪問者・既存の家族図と日記・カード、狭い画面で音と動きなしをChrome/WebKitで検査する。"
 }

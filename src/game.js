@@ -18,7 +18,7 @@ import {FOOD_CATALOG} from './food-growth.js';
 import {advanceObservedWorld,advanceHomeClock,confirmFamilyTime,familyTimeHeld,crossesFamilyLifetime,familyMinutesLeft} from './away-session.js';
 import {notePresence,unreadAway,acknowledgeAway,awayText,awayViewKey,returnMemory} from './away-reports.js';
 import {careFamily,familyCareStatus} from './family-care.js';
-import {pairProposals,resolvePairProposal,homeCompanionCandidates,inviteHomeCompanion} from './engine.js';
+import {pairProposals,resolvePairProposal,homeCompanionCandidates,inviteHomeCompanion,familyReunionOffer,inviteIndependentFamily} from './engine.js';
 import {allBirds,activateBird} from './world-birds.js';
 import {GACHA_MACHINES,gachaMachine} from './gacha-machines.js';
 import {mountGachaMotion,primeGachaAudio} from './gacha-motion.js';
@@ -631,6 +631,20 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       }
     }finally{fieldPending=false;if(button.isConnected)button.disabled=false;}
   }
+  async function callIndependentFamily(button){
+    if(button.disabled||fieldPending||panel!=='family'||world.field.place!=='home')return;
+    const token={worldId:button.dataset.reunionWorld,revision:Number(button.dataset.reunionRevision)},view=fieldViewRequest,id=button.dataset.familyReunion;
+    const current=()=>alive&&panel==='family'&&view===fieldViewRequest&&token.worldId===world.worldId&&selected===id;
+    if(!current())return;
+    let result;fieldPending=true;button.disabled=true;
+    try{
+      const committed=await mutate(w=>{result=inviteIndependentFamily(w,id,token);},'',current,{bump:false,advanceCurrent:false,renderAfter:false});
+      if(committed&&current()&&result?.ready){
+        cancelCareEffects();panel='garden';sheetOpen=false;sheetReturn=null;selected=id;fieldViewRequest++;setMessage(result.message);render();
+        root.querySelector('[data-game-scene-select][data-bird-id="'+id+'"]')?.focus({preventScroll:true});
+      }else if(alive&&current()){if(result)setMessage(result.message);render();}
+    }finally{fieldPending=false;if(button.isConnected)button.disabled=false;}
+  }
   function dismissDrawResult(){
     drawMotion?.destroy();drawMotion=null;pendingGachaAudio?.close()?.catch(()=>{});pendingGachaAudio=null;drawResult=null;
     const dialog=root.querySelector('.game-draw-result');
@@ -812,7 +826,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function homeCompanionChoices(b){
     const peers=homeCompanionCandidates(world,b),toy=homeToyChoice(world,b);
     if(!peers.length)return '';
-    const peerLabel=peer=>escape(peer.name)+(peers.some(other=>other.id!==peer.id&&other.name===peer.name)||peer.name===b.name?'（'+colorName[peer.color]+'・'+STAGES[peer.stage]+'）':'');
+    const peerLabel=peer=>escape(peer.name)+(peer.home==='visitor'?'（遊びに来た家族）':'')+(peers.some(other=>other.id!==peer.id&&other.name===peer.name)||peer.name===b.name?'（'+colorName[peer.color]+'・'+STAGES[peer.stage]+'）':'');
     return `<details data-game-details="home-companions-${b.id}"><summary>いっしょに遊ぶ相手</summary><div class="game-talk-choices">${peers.map(peer=>`<button type="button" data-game-talk="いっしょに遊ぼう" data-home-companion="${peer.id}">${peerLabel(peer)}</button>`).join('')}</div></details>${toy?`<details data-game-details="home-toy-companions-${b.id}"><summary>${escape(toy.name)}で いっしょに</summary><div class="game-talk-choices">${peers.map(peer=>`<button type="button" data-game-talk="いっしょにおもちゃで遊ぼう" data-home-toy-companion="${peer.id}" data-home-companion-toy="${escape(toy.choice)}">${peerLabel(peer)}</button>`).join('')}</div></details>`:''}`;
   }
   function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null;return `<div class="game-talk"><div class="game-talk-choices">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id="game-talk-${i}" data-game-talk="${t}" ${atHome&&i!==2?`data-home-play="${['favorite','bath','','rest'][i]}"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id="game-talk-recall" data-game-talk="遊ぼう" data-home-play="recall-explore" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type="button" data-game-talk="おもちゃ" data-home-play="${escape(toy.choice)}" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}</div>${atHome?homeCompanionChoices(b):''}<form data-game-form="talk"><label class="game-sr-only" for="game-words">じゆうに話しかける</label><div class="game-input-row"><input id="game-words" data-game-draft-bird="${b.id}" data-game-draft-world="${escape(world.worldId)}" name="words" maxlength="100" required ${canTalk(b)?'':'disabled'} placeholder="ことばをかける…"><button id="game-talk-send" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}
@@ -1719,7 +1733,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     return Math.max(1,Math.min(2,size/16));
   }
   function family() {
-    const graph=familyLayout(world,selected),focus=findBird(world,graph.focusId);
+    const graph=familyLayout(world,selected),focus=findBird(world,graph.focusId),reunion=familyReunionOffer(world,focus.id);
     // The diagram follows the reader's text size, not the width of the family.
     // Wide families remain pannable; automatic zoom must not make names tiny.
     if(!familyZoomManual)familyZoom=1;
@@ -1734,7 +1748,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       <p class="game-family-legend"><span>親子</span><span>つがい</span><small data-family-pan-hint hidden>↔ よこに見る</small></p>
       <div class="game-family-pan" tabindex="0" aria-label="家族の図。左右にスクロールできます"><div class="game-family-stage" style="width:${graph.width*displayScale}px;height:${graph.height*displayScale}px"><div class="game-family-canvas" data-family-scale="${displayScale}" style="width:${graph.width}px;height:${graph.height}px;transform:scale(${displayScale})"><svg class="game-family-lines" width="${graph.width}" height="${graph.height}" viewBox="0 0 ${graph.width} ${graph.height}" aria-hidden="true">${graph.edges.map(e=>`<path class="family-edge-${e.kind}" d="${e.path}"/>`).join('')}</svg>${graph.nodes.map(n=>{const b=findBird(world,n.id);return `<button class="game-family-node ${n.role==='focus'?'is-focus':''}" data-family-focus="${b.id}" data-family-role="${n.role}" aria-pressed="${n.role==='focus'}" style="left:${n.x-graph.cardW/2}px;top:${n.y}px" aria-label="${escape(b.name)}、${STAGES[b.stage]}。この文鳥の家族を見る">${n.role==='focus'?'<span class="game-family-selected" aria-hidden="true">✓</span>':''}${smallBird(b)}<strong>${escape(b.name)}</strong><small>${colorName[b.color]}・${STAGES[b.stage]}</small></button>`;}).join('')}</div></div></div>
       <div class="game-family-zoom" aria-label="家系図の大きさ"><button data-family-zoom="-1" aria-label="家系図を縮小" ${familyZoom<=.7?'disabled':''}>−</button><output>${Math.round(familyZoom*100)}%</output><button data-family-zoom="1" aria-label="家系図を拡大" ${familyZoom>=1.2?'disabled':''}>＋</button></div>
-      <div class="game-profile-actions"><button data-game-panel="profile">${escape(focus.name)}の紹介</button></div>
+      <div class="game-profile-actions"><button data-game-panel="profile">${escape(focus.name)}の紹介</button>${reunion?`<button type="button" data-family-reunion="${focus.id}" data-reunion-world="${escape(world.worldId)}" data-reunion-revision="${world.revision}" ${reunion.available?'':'disabled'}>${escape(reunion.label)}</button>`:''}</div>
       ${pairConsultations()}${protagonistStatus(world).waiting==='no-child'?renderProtagonistSummary(world):''}${independenceConsultations()}
     </section>`;
   }
@@ -2208,6 +2222,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(button.dataset.independenceOpen){openIndependenceDialog(button.dataset.independenceOpen);return;}
     if(button.hasAttribute('data-independence-cancel')){if(!independenceBusy)closeIndependenceDialog();return;}
     if(button.hasAttribute('data-independence-accept')){await independenceDecision(button);return;}
+    if(button.dataset.familyReunion){await callIndependentFamily(button);return;}
     if(button.dataset.reunion){await callHomeGuest(button);return;}
     if(button.dataset.reunionCare){
       const bird=findBird(world,button.dataset.reunionCare);
