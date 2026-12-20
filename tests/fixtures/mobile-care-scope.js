@@ -3,6 +3,28 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+// The shared-play edge uses existing social action, relationship and memory fields. Verify both
+// actual runtime and reversible old bytes, leaving every older digest intact.
+const homeCompanion=JSON.parse(readCurrent('docs/qa/home-companion-scope.json'));
+assert.equal(homeCompanion.baseCommit,'53c5ddc5533db532a3667c0db04e68542412afcb');
+assert.deepEqual(Object.keys(homeCompanion.changedSource),['src/engine.js','src/game.js']);
+assert.deepEqual(Object.keys(homeCompanion.sourceEdits),Object.keys(homeCompanion.changedSource));
+const beforeHomeCompanion=new Map();
+for(const [file,edge] of Object.entries(homeCompanion.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
+ let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ for(const edit of [...homeCompanion.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);beforeHomeCompanion.set(file,source);
+}
+const readBeforeHomeCompanion=file=>beforeHomeCompanion.has(file)?Buffer.from(beforeHomeCompanion.get(file)):readCurrent(file);
+function afterHomeCompanion(file,prior){
+ const edge=homeCompanion.changedSource[file];if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+}
 // The recall edge uses the existing conversation memories. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.
 const homeRecall=JSON.parse(readCurrent('docs/qa/home-play-recall-scope.json'));
@@ -12,7 +34,7 @@ assert.deepEqual(Object.keys(homeRecall.sourceEdits),Object.keys(homeRecall.chan
 const beforeHomeRecall=new Map();
 for(const [file,edge] of Object.entries(homeRecall.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
- let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ let source=readBeforeHomeCompanion(file).toString('utf8');assert.equal(sha(source),edge.after,file);
  for(const edit of [...homeRecall.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
   assert.equal(source.split(edit.after).length,2,file);
@@ -20,10 +42,10 @@ for(const [file,edge] of Object.entries(homeRecall.changedSource)){
  }
  assert.equal(sha(source),edge.before,file);beforeHomeRecall.set(file,source);
 }
-const readBeforeHomeRecall=file=>beforeHomeRecall.has(file)?Buffer.from(beforeHomeRecall.get(file)):readCurrent(file);
+const readBeforeHomeRecall=file=>beforeHomeRecall.has(file)?Buffer.from(beforeHomeRecall.get(file)):readBeforeHomeCompanion(file);
 function afterHomeRecall(file,prior){
- const edge=homeRecall.changedSource[file];if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+ const edge=homeRecall.changedSource[file];if(!edge)return afterHomeCompanion(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeHomeCompanion(file)),edge.after,file);return afterHomeCompanion(file,edge.after);
 }
 // The home invitation edge uses existing action/memory fields. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.

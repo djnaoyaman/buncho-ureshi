@@ -277,14 +277,14 @@ export function createBird(w, options = {}) {
   w.birds.push(b); registerLifeBird(w,b); registerRelaxedBird(w,b); return b;
 }
 function remember(w, b, kind, otherId = null) { const memory = { kind, otherId, tick: w.tick }; b.memories.push(memory); if (b.memories.length > LIMITS.memories) b.memories.shift(); if (['welcome','adopt','movein','pair','egg','hatch','grow','depart'].includes(kind) && !b.milestones.some(m => m.kind === kind && m.otherId === otherId)) { b.milestones.push(memory); if (b.milestones.length > LIMITS.memories) b.milestones.shift(); } }
-function record(w, kind, ids, condition, result, data = {},at=null) {
+function record(w, kind, ids, condition, result, data = {},at=null,{award=true}={}) {
   const prior = w.events.at(-1);
   if (!['user-feed', 'user-pet'].includes(kind) && prior && prior.kind === kind && prior.ids.join() === ids.join() && w.tick - prior.tick < 3) return;
   // An imported astronomic counter must not lose numeric precision. Bird IDs never change.
   if (w.nextEvent >= Number.MAX_SAFE_INTEGER) { const records=[...new Map([...(w.journal||[]),...w.events].map(e=>[e.id,e])).values()],numbers=new Map(records.map((e,i)=>[e.id,`e${i+1}`]));for(const e of [...w.events,...(w.journal||[])])e.id=numbers.get(e.id);w.nextEvent=records.length+1; }
   const e = { id: `e${w.nextEvent++}`, kind, ids, condition, result, data, tick: w.tick, at: at??(w.clock ? w.lifecycle.seenAt : w.epoch + w.tick * 15000) };
   if(w.journal&&['welcome','adopt','movein','pair','egg','hatch','grow','depart','death','succession','pair-proposal','pair-declined'].includes(kind))w.journal.push(clone(e));
-  awardEvent(w,kind);
+  if(award)awardEvent(w,kind);
   w.events.push(e); if (w.events.length > LIMITS.events) w.events.shift();
   for (const bid of ids) { const b = findBird(w, bid); if (b) remember(w, b, kind, ids.find(i => i !== bid) || null); }
 }
@@ -411,6 +411,47 @@ function interact(w, a, b) {
     a.partner = b.id; b.partner = a.id; a.pairTick = b.pairTick = w.tick;
     record(w, 'pair', [a.id, b.id], '成鳥で、血縁がなく、双方の信頼が育った', 'つがいになった');
   }
+}
+// An invitation is a voluntary, resident-only social turn. The ordinary
+// autonomous pairing/adoption, clock and PRNG rules are not invoked here.
+export function homeCompanionCandidates(w,bird){
+  if(w.field.place!=='home'||w.encounters.garden.open||w.encounters.raptor?.active?.hostile||
+     w.birds.some(b=>b.home==='resident'&&lifeStatus(w,b)?.condition))return [];
+  const eligible=b=>b?.home==='resident'&&['adult','juvenile'].includes(b.stage)&&isAlive(w,b)&&!lifeStatus(w,b)?.condition;
+  if(!eligible(bird)||!w.birds.some(b=>b.id===bird.id&&eligible(b)))return [];
+  return w.birds.filter(b=>b.id!==bird.id&&eligible(b));
+}
+export function inviteHomeCompanion(w,birdId,companionId,token){
+  const reply=(reason,answer)=>({reason,answer,gemAward:0,goldAward:0,careChanged:false});
+  if(!currentToken(w,token))return reply('stale','おうちが変わったよ。もう一度選んでね。');
+  const a=w.birds.find(b=>b.id===birdId),b=homeCompanionCandidates(w,a).find(peer=>peer.id===companionId);
+  if(!b)return reply('unavailable','いまは そっと見守ろう。');
+  const pair=[a,b],names=a.name+'と'+b.name;
+  const together=(x,y)=>['play','bath'].includes(x.action.kind)&&x.action.kind===y?.action.kind&&x.action.target===y.id&&y.action.target===x.id;
+  const quiet=pair.find(x=>x.needs.energy<40||x.needs.food<35||x.action.kind==='nest');
+  if(quiet)return reply('rest',quiet.name+'は いまは ゆっくりしたいみたい。');
+  const wary=pair.find(x=>{const r=x.relations[x===a?b.id:a.id];return x.personality.caution>62&&(r?.trust??0)<40&&(r?.meetings??0)<3;});
+  if(wary)return reply('space',wary.name+'は まだ少しはなれて いたいみたい。');
+  if(together(a,b))return reply('together',names+'は もう いっしょに遊んでいるよ。');
+  const busy=pair.find(x=>{const other=w.birds.find(y=>y.id===x.action.target);return other&&!pair.includes(other)&&together(x,other);});
+  if(busy)return reply('busy',busy.name+'は いまは ほかの子と遊んでいるよ。');
+  const gentle=pair.some(x=>x.preference==='静かな枝');
+  const bath=!gentle&&pair.some(x=>x.preference==='水浴び')&&pair.every(x=>x.preference==='水浴び'||x.personality.curiosity>=65&&x.personality.caution<60);
+  const kind=bath?'bath':'play';
+  const met=pair.some(x=>{const r=x.relations[x===a?b.id:a.id];return r?.meetings>0&&r.lastTick===w.tick;});
+  setAction(w,a,kind,b.id);setAction(w,b,kind,a.id);
+  // Do not farm repeated invitations within one story turn or renumber
+  // existing diary IDs on an imported world with a saturated counter.
+  if(!met&&w.nextEvent<Number.MAX_SAFE_INTEGER){
+    for(const [x,y] of [[a,b],[b,a]]){
+      const r=relation(w,x,y);r.meetings=Math.min(Number.MAX_SAFE_INTEGER,r.meetings+1);r.lastTick=w.tick;
+      r.affection=clamp(r.affection+(a.preference===b.preference?3:2));r.trust=clamp(r.trust+2);
+      x.mood=clamp(x.mood+3);x.needs.play=clamp(x.needs.play+10);
+    }
+    record(w,kind,[a.id,b.id],gentle?'静かな遊びが好きだった':bath?'水浴びの気分が合った':'遊びたい気分が合った','誘いを受けて、親しさと信頼が少し育った',{},null,{award:false});
+  }
+  bumpRevision(w);
+  return {topic:kind,answer:names+(bath?'は いっしょに水浴びしたよ。':gentle?'は のんびり遊んだよ。':'は いっしょに遊んだよ。'),homePlayPose:bath?'preen':a.stage==='juvenile'?'right':'tilt',gemAward:0,goldAward:0,careChanged:false};
 }
 function grow(w) {
   for (const b of allBirds(w).filter(b=>isAlive(w,b))) {

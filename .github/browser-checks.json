@@ -1,8 +1,8 @@
 {
-  "base": "093d0a0a7fc8744055e880d89cd419079818b580",
+  "base": "53c5ddc5533db532a3667c0db04e68542412afcb",
   "tests": [
     "tests/browser/home-care-response.spec.js",
     "tests/browser/profile-cards.spec.js"
   ],
-  "reason": "個体別の既存会話記憶を、再訪後の実際の遊びの選択へ接続。重複する水浴び・休憩の選択は統合。別個体・疲労・慎重さ・保存再読込・無音と低動作、既存会話報酬・紹介画面の回帰をChrome/WebKitで検査。"
+  "reason": "家族・個体の選択による実際の遊びと関係・日記を接続。疲れた相手を尊重し、保存再読込・無音と低動作、既存の会話・個体紹介の回帰をChrome/WebKitで検査。"
 }

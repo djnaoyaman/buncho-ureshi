@@ -18,6 +18,9 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['shared play reversible engine edge','docs/qa/home-companion-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
+ ['shared play reversible game edge','docs/qa/home-companion-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
+ ['shared play runtime engine bytes','src/engine.js',text=>text+'\n// synthetic tamper'],
  ['home recall reversible game edge','docs/qa/home-play-recall-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
  ['home recall reversible response edge','docs/qa/home-play-recall-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-care-response.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
  ['home invitation reversible game edge','docs/qa/home-play-invitations-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
