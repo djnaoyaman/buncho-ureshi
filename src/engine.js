@@ -586,8 +586,14 @@ function visits(w, now=Date.now()) {
 }
 /** Integer decay retains the partial interval across saves and batched absence.
  * Cleaning is the phase origin; no new save fields or story random draws. */
-function soilFloor(w,fromTick,now,fromAt){
- const origin=w.care.lastCleanTick??0,interval=CARE_RULES.soilIntervalTicks;
+function soilFloor(w,fromTick,now,fromAt,present=true){
+ const interval=CARE_RULES.soilIntervalTicks;
+ const offset=w.careRules?.floorOffset??0,origin=(w.care.lastCleanTick??0)+offset;
+ if(!present&&w.careRules){
+  // Keep the unfinished observed interval without rewriting the actual cleaning stamp.
+  const next=(offset+(w.tick-fromTick)%interval)%interval;
+  if(next)w.careRules.floorOffset=next;else delete w.careRules.floorOffset;
+ }
  const contract=w.lifecycle?.caretaker,at=Math.max(now,w.lifecycle?.seenAt??now);
  let dirtyFrom=fromTick;
  if(contract){
@@ -600,13 +606,14 @@ function soilFloor(w,fromTick,now,fromAt){
    dirtyFrom=Math.min(w.tick,fromTick+Math.floor((contract.until-startAt)/TICK_MS));
   }
  }
+ if(!present&&w.careRules)return;
  const amount=Math.floor((w.tick-origin)/interval)-Math.floor((dirtyFrom-origin)/interval);
  w.care.cleanliness=Math.max(0,w.care.cleanliness-amount);
 }
-export function stepWorld(w, now=w.lifecycle?.seenAt??Date.now(), {observe=true}={}) {
+export function stepWorld(w, now=w.lifecycle?.seenAt??Date.now(), {observe=true,present=true}={}) {
   const economySynced=syncEconomy(w.economy,careTime(now));if(economySynced)bumpRevision(w);
   if (w.paused || !Number.isSafeInteger(w.tick + 1) || w.clock.originAt+(w.tick+1-w.clock.originTick)*TICK_MS > MAX_DATE_MS) return w;
-  w.tick++; synchronizeLife(w,careTime(now),true,observe); soilFloor(w,w.tick-1,careTime(now)); grow(w); synchronizeProtagonist(w,!observe); expireEncounterVisitors(w); visits(w,now);
+  w.tick++; synchronizeLife(w,careTime(now),true,observe); soilFloor(w,w.tick-1,careTime(now),undefined,present); grow(w); synchronizeProtagonist(w,!observe); expireEncounterVisitors(w); visits(w,now);
   if(w.field.place==='friend'&&findBird(w,w.field.hostId)?.home==='resident')w.field={place:'home',hostId:null,enteredTick:w.tick};
   const active = fieldBirds(w).filter(b => b.stage !== 'egg');
   for (const b of active) {
@@ -629,7 +636,7 @@ export function stepWorld(w, now=w.lifecycle?.seenAt??Date.now(), {observe=true}
 }
 export function advanceTicks(w, count, now=w.lifecycle?.seenAt??Date.now()) { if (!Number.isFinite(count) || count <= 0) return w; for (let i = 0; i < Math.min(Math.floor(count), 100000); i++) stepWorld(w,now); return w; }
 /** Absence advances growth and age, without replaying thousands of social visits. */
-function advanceAbsentStory(w,count,now,settleCare){
+function advanceAbsentStory(w,count,now,settleCare,present){
  const start=w.tick,startAt=w.lastUpdated,end=start+count;
  let at=Math.max(startAt,w.lifecycle.seenAt);
  synchronizeLife(w,careTime(at),true,false);
@@ -650,7 +657,7 @@ function advanceAbsentStory(w,count,now,settleCare){
   const tick=Math.min(nextTick,start+Math.floor((nextAt-startAt)/TICK_MS));
   settleCare?.(nextAt);
   const elapsed=tick-w.tick;w.tick=tick;
-  soilFloor(w,tick-elapsed,careTime(nextAt),startAt+(tick-elapsed-start)*TICK_MS);
+  soilFloor(w,tick-elapsed,careTime(nextAt),startAt+(tick-elapsed-start)*TICK_MS,present);
   synchronizeLife(w,careTime(nextAt),true,false);
   if(elapsed){grow(w);synchronizeProtagonist(w,true);expireEncounterVisitors(w);visitsWithoutArrivals(w);}
   at=nextAt;
@@ -666,7 +673,7 @@ function advanceAbsentStory(w,count,now,settleCare){
 }
 /** Keep the ordinary visits/social simulation, but date every elapsed minute and
  * known real deadline before observing new illness or returning an outside heir. */
-function advanceShortStory(w,count,now,settleCare){
+function advanceShortStory(w,count,now,settleCare,present){
  const start=w.tick,startAt=w.lastUpdated,end=start+count;
  let at=Math.max(startAt,w.lifecycle.seenAt);
  synchronizeLife(w,careTime(at),true,false);
@@ -675,7 +682,7 @@ function advanceShortStory(w,count,now,settleCare){
   const nextAt=Math.min(now,Math.max(at,tickAt),nextLifecycleDeadline(w,at));
   settleCare?.(nextAt);
   if(tickAt<=nextAt){
-   const before=w.tick;stepWorld(w,careTime(nextAt),{observe:false});
+   const before=w.tick;stepWorld(w,careTime(nextAt),{observe:false,present});
    if(w.tick===before)break; // The existing counter/date guard may refuse a tick.
   }
   else synchronizeLife(w,careTime(nextAt),true,false);
@@ -705,13 +712,13 @@ export function advanceTo(w,now=Date.now(),{present=false}={}){
  if(due>4){
   if(now<w.lifecycle.seenAt)return w;
   const before={birds:allBirds(w).length,tick:w.tick};
-  w.lastUpdated=startAt;advanceAbsentStory(w,due,now,growing?settleCare:null);w.lastUpdated+=due*TICK_MS;
+  w.lastUpdated=startAt;advanceAbsentStory(w,due,now,growing?settleCare:null,present);w.lastUpdated+=due*TICK_MS;
   w.offlineSummary={ticks:due,skipped:0,newBirds:allBirds(w).length-before.birds,fromTick:before.tick,toTick:w.tick};
   return w;
  }
  if(due){
   if(now<w.lifecycle.seenAt)return w;
-  w.lastUpdated=startAt;advanceShortStory(w,due,now,growing?settleCare:null);w.lastUpdated+=due*TICK_MS;
+  w.lastUpdated=startAt;advanceShortStory(w,due,now,growing?settleCare:null,present);w.lastUpdated+=due*TICK_MS;
   return w;
  }
  synchronizeLife(w,careTime(now));
@@ -844,6 +851,7 @@ export function cleanGarden(w,now=w.lifecycle?.seenAt??Date.now()) {
   if (droppingCount) w.gems.droppings = [];
   w.care.cleanliness = 100;
   w.care.lastCleanTick = w.tick;
+  if(w.careRules)delete w.careRules.floorOffset;
   bumpRevision(w);
   return {...careResult('clean', null, true, before, 100, CARE_RULES.cleanCooldownTicks, '庭の床をきれいにしたよ。文鳥の羽の色は変わらないよ。', 'success'), gemAward, collectedDroppings:droppingCount};
 }

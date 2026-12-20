@@ -1,8 +1,8 @@
 {
-  "base": "acb78fef740bd77e04e8522b3c1909063668bfc8",
+  "base": "6f50a9144bb9f237f94e443b63057789c2ff27c1",
   "tests": [
     "tests/browser/welcome-away-presentation.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "留守1・7・30日後の合成セーブでおなか・元気と家族の履歴が維持され、再読込でも戻ることを確認。通常のごはん・ふれあい報酬、家族の遊び、手紙をChrome・WebKitで回帰検査する。"
+  "reason": "留守1・7・30日の合成セーブで床・満腹・元気が減らず、留守だけで新規診断が発生せず、成長・時計・個体・再読込が保たれることをChromeとWebKitで検査。通常のお世話と手紙も回帰検査する。"
 }

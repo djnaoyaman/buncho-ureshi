@@ -91,3 +91,30 @@ for(const days of [1,7,30])test(`return after ${days} days preserves a family’
  };
  await check();await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await check();
 });
+
+for(const days of [1,7,30])test(`return after ${days} days keeps the floor and starts no illness from absence alone`,async({page})=>{
+ const w=colorPlayWorld(),at=NOW+days*86400000;
+ w.paused=false;w.care.cleanliness=20;w.birds[0].needs.food=w.birds[0].needs.energy=40;
+ renameBird(w,w.birds[0].id,'おもちテスト');
+ w.lifecycle.birds[0].dirtySinceAt=w.lifecycle.birds[0].lowSinceAt=NOW;
+ validateWorld(w);await page.setViewportSize({width:375,height:667});
+ await page.addInitScript(now=>{
+  Date.now=()=>now;Math.random=()=>.99;
+  localStorage.setItem('buncho.analytics.disabled','1');
+  localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));
+  localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));
+ },at);
+ await page.goto('');await record(page,w);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await expect.poll(async()=>(await record(page))?.careRules?.seenAt).toBe(at);
+ const check=async()=>{
+  const after=await record(page),life=after.lifecycle.birds[0];
+  expect(after.care).toEqual(w.care);expect(life.condition).toBeNull();expect(life.death).toBeNull();
+  expect(life.lastCareAt).toBe(w.lifecycle.birds[0].lastCareAt);
+  expect(after.birds[0].id).toBe(w.birds[0].id);expect(after.birds[0].name).toBe(w.birds[0].name);
+  expect(after.tick).toBe(w.tick+days*1440);expect(after.seed).toBe(w.seed);
+  expect(after.clock).toEqual(w.clock);expect(after.decor).toEqual(w.decor);expect(after.studio).toEqual(w.studio);
+  expect(after.economy.gold).toBe(w.economy.gold);validateWorld(after);
+ };
+ await check();await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await check();
+});

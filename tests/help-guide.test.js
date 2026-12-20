@@ -19,7 +19,7 @@ for (const holidayCoverageKnown of [true,false]) {
    if(i!==3)assert.equal(legacyRuby(newSteps[i].querySelector('p').innerHTML),li.innerHTML.split('<br>')[1]);else{const text=plain(newSteps[i]);for(const fact of ['家族が6羽','独立の相談','「いいよ」とえらんだときだけ','家系図と思い出に残る','また友達として招ける'])assert.ok(text.includes(fact),fact);}
   });
   const additions=result.querySelectorAll('[data-game-cleanliness-help]');assert.equal(additions.length,1);
-  assert.equal(plain(additions[0]),'そうじをして床が100になると、20までへるのは、ほんとうの時間で約36時間だよ。物語を止めているあいだは、床もよごれないよ。留守から戻ったら、体調も見てあげよう。');
+  assert.equal(plain(additions[0]),'そうじをして床が100になると、20までへるのは、遊んでいる時間で約36時間だよ。留守のあいだや、物語を止めているあいだは、床もよごれないよ。留守の時間だけで新しい病気にはならないよ。');
   const growth=result.querySelectorAll('[data-game-growth-help]');assert.equal(growth.length,1);
   assert.match(plain(growth[0]),/約5時間36分.*約11時間12分.*約3日半.*更新前からいる/s);
   // The approved care/life rules intentionally change these two blocks;
