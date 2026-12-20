@@ -1,9 +1,8 @@
 {
-  "base": "ca5af6f91d86001be8f203decc515d41bb87f2f5",
+  "base": "d9639de7a0f704413bbd0570959faee8aab7ef2f",
   "tests": [
-    "tests/browser/quiet-home-outbound.spec.js",
-    "tests/browser/quiet-garden-return.spec.js",
-    "tests/browser/home-room-selection.spec.js"
+    "tests/browser/welcome-away-presentation.spec.js",
+    "tests/browser/quiet-home-outbound.spec.js"
   ],
-  "reason": "縦長の通常レイアウト（401〜600px、741px以上）で既存のおにわボタンを片手で操作できる位置に表示。従来の狭いレール、拡大文字、水浴び、案内・9羽の家族・短い画面・対象外幅での従来操作、鳥・名札との非重複、合成セーブ完全一致と庭からの帰宅をChrome/WebKitで検証。"
+  "reason": "おかえりのお手紙の連続する同一の観察文を表示だけ集約。7日の日付・個体の区別・名前・日記・既読以外の合成セーブ完全一致、320〜430px・拡大文字・無音・低動作での開閉と既存の庭への動線をChrome/WebKitで確認。"
 }

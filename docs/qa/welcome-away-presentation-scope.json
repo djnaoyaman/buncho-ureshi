@@ -1,0 +1,26 @@
+{
+  "baseCommit": "d9639de7a0f704413bbd0570959faee8aab7ef2f",
+  "changedSource": {
+    "src/game.js": {
+      "before": "fdae8dc941972b07f6a1ad2a7e8ca8787cba0858ff9e7d7a6e3e804ecc19462b",
+      "after": "70ff849cd89b51a313c0edb78030f817a461974d121a4a940d6277d75c71d836"
+    },
+    "src/game.css": {
+      "before": "12dffbf19ece3ca1d7b75f50b8a5cb3074beb181e06a05555f8458084f1b7476",
+      "after": "d447e1a8c89cf6d5bb74fe90e27dcec00ebf6226625f20464c5e13ce62f880ee"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "const colorName = {white:'白文鳥',sakura:'桜文鳥',silver:'シルバー',cinnamon:'シナモン'};",
+        "after": "// Presentation only: consecutive identical observations share one sentence.\nexport function renderWelcomeAwayReports(reports){\n  if(!reports.length)return '';\n  const groups=[];\n  for(const r of reports){\n    const group=groups.at(-1),last=group?.at(-1);\n    if(last&&last.kind===r.kind&&last.birdId===r.birdId&&last.name===r.name&&Date.parse(r.day+'T00:00:00Z')-Date.parse(last.day+'T00:00:00Z')===86400000)group.push(r);\n    else groups.push([r]);\n  }\n  return `<ul class=\"game-away-reports\" data-away-reports>${groups.map(group=>{\n    const dates=group.map((r,i)=>{\n      const [year,month,day]=r.day.split('-').map(Number);\n      const full=`${year}年${month}月${day}日`,previous=group[i-1]?.day;\n      const label=!previous||previous.slice(0,4)!==r.day.slice(0,4)?full:previous.slice(0,7)!==r.day.slice(0,7)?`${month}月${day}日`:`${day}日`;\n      return `<time datetime=\"${escape(r.day)}\" aria-label=\"${full}\" title=\"${full}\">${label}</time>`;\n    }).join('、<wbr>');\n    return `<li><span class=\"game-away-dates\">${dates}</span><span class=\"game-away-text\">${escape(awayText(group[0]))}</span></li>`;\n  }).join('')}</ul>`;\n}\nconst colorName = {white:'白文鳥',sakura:'桜文鳥',silver:'シルバー',cinnamon:'シナモン'};"
+      },
+      {
+        "before": "    const reportList=reports.length?`<ul class=\"game-away-reports\" data-away-reports>${reports.map(r=>`<li><time datetime=\"${r.day}\">${r.day.replace(/^(\\d{4})-0?(\\d+)-0?(\\d+)$/,'$1年$2月$3日')}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul>`:'';",
+        "after": "    const reportList=renderWelcomeAwayReports(reports);"
+      }
+    ]
+  },
+  "cssAppend": "\n/* The return letter keeps each dated observation, without repeating the same sentence. */\n.game-welcome .game-away-reports .game-away-dates{display:block}\n.game-welcome .game-away-reports .game-away-dates>time{display:inline;white-space:nowrap;font-size:max(14px,.85em)}\nbody[data-world=\"buncho\"] .game-welcome #game-away-summary{padding-inline:6px}\n"
+}

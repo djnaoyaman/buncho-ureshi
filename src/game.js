@@ -52,6 +52,25 @@ import { homeCropOffset, homeRoomHopClear, homeRoomSweep, fieldPositions, packed
 import { poseGeometry, birdPose, createPoseClock, refreshPoseSubtrees } from './bird-poses.js';
 export function formatGameAmount(value){return value>=100000000?`${Math.floor(value/10000000)/10}億`:value>=10000?`${Math.floor(value/1000)/10}万`:value.toLocaleString('ja-JP');}
 const escape = text => String(text ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Presentation only: consecutive identical observations share one sentence.
+export function renderWelcomeAwayReports(reports){
+  if(!reports.length)return '';
+  const groups=[];
+  for(const r of reports){
+    const group=groups.at(-1),last=group?.at(-1);
+    if(last&&last.kind===r.kind&&last.birdId===r.birdId&&last.name===r.name&&Date.parse(r.day+'T00:00:00Z')-Date.parse(last.day+'T00:00:00Z')===86400000)group.push(r);
+    else groups.push([r]);
+  }
+  return `<ul class="game-away-reports" data-away-reports>${groups.map(group=>{
+    const dates=group.map((r,i)=>{
+      const [year,month,day]=r.day.split('-').map(Number);
+      const full=`${year}年${month}月${day}日`,previous=group[i-1]?.day;
+      const label=!previous||previous.slice(0,4)!==r.day.slice(0,4)?full:previous.slice(0,7)!==r.day.slice(0,7)?`${month}月${day}日`:`${day}日`;
+      return `<time datetime="${escape(r.day)}" aria-label="${full}" title="${full}">${label}</time>`;
+    }).join('、<wbr>');
+    return `<li><span class="game-away-dates">${dates}</span><span class="game-away-text">${escape(awayText(group[0]))}</span></li>`;
+  }).join('')}</ul>`;
+}
 const colorName = {white:'白文鳥',sakura:'桜文鳥',silver:'シルバー',cinnamon:'シナモン'};
 const legacyBackupActions={
   'export-tour-migration':[20,'buncho-before-garden-tour-v20.json'],
@@ -920,7 +939,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const summary=world.offlineSummary,reports=unreadAway(world);if((!summary&&!reports.length)||panel!=='garden')return '';
     const memory=returnMemory(world,Date.now());
     const moment=memory?`<p class="game-return-memory"><time datetime="${memory.day}">${escape(memory.label)}のこと</time>${escape(memory.text)}</p>`:'';
-    const reportList=reports.length?`<ul class="game-away-reports" data-away-reports>${reports.map(r=>`<li><time datetime="${r.day}">${r.day.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/,'$1年$2月$3日')}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul>`:'';
+    const reportList=renderWelcomeAwayReports(reports);
     const elapsed=summary&&summary.ticks<24?`${summary.ticks}時間`:summary?`${Math.floor(summary.ticks/24)}日${summary.ticks%24?`と${summary.ticks%24}時間`:''}`:'';
     const history=`<details class="game-away-fold" data-game-details="welcome-reports"><summary id="game-away-summary">おるすばんの きろく${reports.length?'（'+reports.length+'件）':''}</summary><p>${summary?.ticks?`留守のあいだに、庭の時間が${elapsed}進んだよ。`:'文鳥たちの様子を見てみよう。'}</p>${summary?.newBirds?`<p>${summary.newBirds}羽との出会いがあったよ。</p>`:''}${summary?.skipped?'<p>長いお休みのぶんは、ゆっくり待っていたよ。</p>':''}${reportList}</details>`;
     return `<section class="game-welcome" data-welcome-view="${escape(welcomeViewKey())}" role="dialog" aria-modal="false" aria-labelledby="game-welcome-title"><button type="button" id="game-welcome-read" data-game-action="read-welcome" aria-label="おかえりのお手紙を読む">おてがみ</button><div class="game-letter-body"><div class="game-letter-greeting">${birdVignette(memory?findBird(world,memory.birdId):getProtagonistBird(world))}<div><strong id="game-welcome-title" tabindex="-1">おかえりなさい</strong>${moment||'<p>きょうは なにして あそぶ？</p>'}</div></div>${history}</div><div class="game-return-actions">${reunionButton(true)}<button id="game-welcome-close" data-game-action="dismiss-welcome" aria-label="おかえりメッセージをとじる">とじる</button></div></section>`;

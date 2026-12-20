@@ -3858,3 +3858,8 @@ body[data-world="buncho"]:has(#game-root > .game-start-recovery) .game-scene-con
  }
  body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="garden"]:not(:has(.game-bird-sheet[open])) .game-main:has(.game-room[data-field="home"][data-portrait-packing="normal"][data-portrait-controls="normal"][data-home-crowded="false"][data-has-nestlings="false"]):not(:has(>.game-welcome,>.game-first-care,>.game-first-care-resume,>.life-game-notice,>.game-save-strip,>.game-message:not(:empty),.game-menu-notices:not([hidden]),.game-auto-gift,.finch-cage-guest,[data-adoption-open],.game-pair-invitation,.game-reunion-button,.game-home-camera-reset:not([hidden]))) .game-field-nav>button[data-game-panel="outdoors"]>.game-nav-miniature{width:28px;height:28px;flex-basis:28px}
 }
+
+/* The return letter keeps each dated observation, without repeating the same sentence. */
+.game-welcome .game-away-reports .game-away-dates{display:block}
+.game-welcome .game-away-reports .game-away-dates>time{display:inline;white-space:nowrap;font-size:max(14px,.85em)}
+body[data-world="buncho"] .game-welcome #game-away-summary{padding-inline:6px}

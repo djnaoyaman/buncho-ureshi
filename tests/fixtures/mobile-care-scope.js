@@ -4,16 +4,45 @@ import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
 // Certify the quiet garden navigation edge on the actual runtime bytes.
+// Reconstruct the exact prior presentation before replaying the older edges.
+const welcomeFold=JSON.parse(readCurrent('docs/qa/welcome-away-presentation-scope.json'));
+assert.equal(welcomeFold.baseCommit,'d9639de7a0f704413bbd0570959faee8aab7ef2f');
+assert.deepEqual(Object.keys(welcomeFold.changedSource),['src/game.js','src/game.css']);
+assert.deepEqual(Object.keys(welcomeFold.sourceEdits),['src/game.js']);
+const beforeWelcomeFold=new Map();
+for(const [file,edge] of Object.entries(welcomeFold.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ if(file==='src/game.css'){
+  assert.ok(welcomeFold.cssAppend.length&&source.endsWith(welcomeFold.cssAppend));
+  source=source.slice(0,-welcomeFold.cssAppend.length);
+ }else for(const edit of [...welcomeFold.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeWelcomeFold.set(file,source);
+}
+const readBeforeWelcomeFold=file=>beforeWelcomeFold.has(file)?Buffer.from(beforeWelcomeFold.get(file)):readCurrent(file);
+function afterWelcomeFold(file,prior){
+ const edge=welcomeFold.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readCurrent(file)),edge.after,file);
+ return edge.after;
+}
 const wideOutbound=JSON.parse(readCurrent('docs/qa/wide-quiet-home-outbound-scope.json'));
 assert.equal(wideOutbound.baseCommit,'ca5af6f91d86001be8f203decc515d41bb87f2f5');
 assert.deepEqual(Object.keys(wideOutbound.changedSource),['src/game.css']);
 const wideOutboundFile='src/game.css',wideOutboundEdge=wideOutbound.changedSource[wideOutboundFile];
-const wideOutboundCurrent=readCurrent(wideOutboundFile).toString('utf8');
+const wideOutboundCurrent=readBeforeWelcomeFold(wideOutboundFile).toString('utf8');
 assert.equal(sha(wideOutboundCurrent),wideOutboundEdge.after);
 assert.ok(wideOutbound.cssAppend.length&&wideOutboundCurrent.endsWith(wideOutbound.cssAppend));
 const wideOutboundBefore=wideOutboundCurrent.slice(0,-wideOutbound.cssAppend.length);
 assert.equal(sha(wideOutboundBefore),wideOutboundEdge.before);
-const readBeforeWide=file=>file===wideOutboundFile?Buffer.from(wideOutboundBefore):readCurrent(file);
+const readBeforeWide=file=>file===wideOutboundFile?Buffer.from(wideOutboundBefore):readBeforeWelcomeFold(file);
 const outbound=JSON.parse(readCurrent('docs/qa/quiet-home-outbound-scope.json'));
 assert.equal(outbound.baseCommit,'b1bfbcd5dba0f00ed991ef730f425543508c9066');
 assert.deepEqual(Object.keys(outbound.changedSource),['src/game.css']);
@@ -45,7 +74,7 @@ assert.equal(sha(homeSelectionCurrent),homeSelectionEdge.after);
 assert.ok(homeSelection.cssAppend.length&&homeSelectionCurrent.endsWith(homeSelection.cssAppend));
 const homeSelectionBefore=homeSelectionCurrent.slice(0,-homeSelection.cssAppend.length);
 assert.equal(sha(homeSelectionBefore),homeSelectionEdge.before);
-const read=file=>file===homeSelectionFile?Buffer.from(homeSelectionBefore):readCurrent(file);
+const read=file=>file===homeSelectionFile?Buffer.from(homeSelectionBefore):readBeforeWelcomeFold(file);
 const scope=JSON.parse(read('docs/qa/mobile-care-scope.json'));
 assert.equal(scope.baseCommit,'1dbb5ca1b7c364d1d1611b19b5c890081a6aa3bf');
 const letter=JSON.parse(read('docs/qa/home-letter-scope.json'));
@@ -1204,7 +1233,7 @@ export function afterMobileCare(file,prior){
  const edge=scope.changedSource[file];
  if(edge)assert.equal(edge.before,prior,file);
  const latest=afterLetter(file,edge?.after??prior);
- if(file!==homeSelectionFile)return latest;
+ if(file!==homeSelectionFile)return afterWelcomeFold(file,latest);
  assert.equal(latest,homeSelectionEdge.before,file);
  assert.equal(sha(readBeforeGardenReturn(file)),homeSelectionEdge.after,file);
  assert.equal(homeSelectionEdge.after,gardenReturnEdge.before,file);
@@ -1212,11 +1241,15 @@ export function afterMobileCare(file,prior){
  assert.equal(gardenReturnEdge.after,outboundEdge.before,file);
  assert.equal(sha(readBeforeWide(file)),outboundEdge.after,file);
  assert.equal(outboundEdge.after,wideOutboundEdge.before,file);
- assert.equal(sha(readCurrent(file)),wideOutboundEdge.after,file);
- return wideOutboundEdge.after;
+ assert.equal(sha(readBeforeWelcomeFold(file)),wideOutboundEdge.after,file);
+ return afterWelcomeFold(file,wideOutboundEdge.after);
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),welcomeFold.changedSource[file].after);
+ assert.ok(source.endsWith(welcomeFold.cssAppend));
+ source=source.slice(0,-welcomeFold.cssAppend.length);
+ assert.equal(sha(source),welcomeFold.changedSource[file].before);
  assert.equal(sha(source),wideOutboundEdge.after);
  assert.ok(source.endsWith(wideOutbound.cssAppend));
  source=source.slice(0,-wideOutbound.cssAppend.length);
