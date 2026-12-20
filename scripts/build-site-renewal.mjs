@@ -1,6 +1,6 @@
 // Add an isolated editorial layer AFTER the unchanged legacy/game build.
 // Never rewrite an existing runtime/asset file: /game keeps its exact document and dependency graph.
-import {cp,readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
+import {cp,readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {PAGE_CATALOG,BASE_PATH} from '../src/metadata.js';
 import {photos,birdVideo} from '../src/data/photos.js';
@@ -13,14 +13,6 @@ import {renderEncyclopedia,renderEncyclopediaChapters,renderArticleBase,renderEd
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const baseline=JSON.parse(await readFile('site/game-protected-baseline.json','utf8'));
 async function assertGame(){for(const [path,expected]of Object.entries(baseline.files)){if(hash(await readFile('dist/'+path))!==expected)throw Error('Protected game/shared output changed: '+path);}}
-// Draft-PR diagnostic: report exact hashes before the unchanged guard fails.
-for(const [path,expected] of Object.entries(baseline.files)){
- try{const actual=hash(await readFile('dist/'+path));if(actual!==expected)console.log('QA_DELTA '+JSON.stringify({path,before:expected,after:actual}));}
- catch(e){if(e.code!=='ENOENT')throw e;console.log('QA_DELTA '+JSON.stringify({path,before:expected,after:null}));}
-}
-for(const name of await readdir('dist/game-fast/src')){
- const path='game-fast/src/'+name;if(!Object.hasOwn(baseline.files,path))console.log('QA_DELTA '+JSON.stringify({path,before:null,after:hash(await readFile('dist/'+path))}));
-}
 await assertGame();
 await mkdir('dist/site',{recursive:true});
 for(const file of ['articles.js','home.js','renewal.css','hero.webp','feather.svg','brush.svg','encyclopedia.js','encyclopedia.css','omochi.js','omochi.css'])await cp('site/'+file,'dist/site/'+file);
