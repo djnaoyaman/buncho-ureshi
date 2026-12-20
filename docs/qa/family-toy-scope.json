@@ -1,0 +1,96 @@
+{
+  "baseCommit": "540123e07f0f5de717479747a650fe0a05f33bee",
+  "reason": "Shared equipped toys reuse the individual reaction rules, allow two resident birds to act differently, preserve existing bounded relationship play and diary records, and retain reciprocal contact layout without changing save schema.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "56fad21e90f5886f7e63d6c15d44428838ecd82e00260c1d6315f6585407a278",
+      "after": "d41394e2e18a2e0d72575606caab33f22139d6b5774eb483914be73f75a25c26"
+    },
+    "src/engine.js": {
+      "before": "494c9a966b4f223a906ace36ce5010337ebabd713a210c449ff58932fc9b1510",
+      "after": "3aef97841f48d6f9697403ad9aab9d1bb9d5c55388b8aba09e8b40285e241cb3"
+    },
+    "src/home-care-response.js": {
+      "before": "4026f6147c8a4478e94ea1626dc1ea2fefa4faae7da6ac05fd0d6d9378e930bf",
+      "after": "cc294ae0baee1ac41b57834c764da56fd6fc6e8369f5427cceee921edc93f6a6"
+    },
+    "src/field-visuals.js": {
+      "before": "b385152f1d1c0b6a02b3aa326b82667762f4bc57a1ab8d54c46cb3d7bf9b32af",
+      "after": "67bdda85e18988d13d33d8bb8634abcf9093832bf84738aa765a746b1e7bc19f"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "  function homeCompanionChoices(b){\n    const peers=homeCompanionCandidates(world,b);\n    return peers.length?`<details data-game-details=\"home-companions-${b.id}\"><summary>いっしょに遊ぶ相手</summary><div class=\"game-talk-choices\">${peers.map(peer=>`<button type=\"button\" data-game-talk=\"いっしょに遊ぼう\" data-home-companion=\"${peer.id}\">${escape(peer.name)}${peers.some(other=>other.id!==peer.id&&other.name===peer.name)||peer.name===b.name?'（'+colorName[peer.color]+'・'+STAGES[peer.stage]+'）':''}</button>`).join('')}</div></details>`:'';\n  }\n",
+        "after": "  function homeCompanionChoices(b){\n    const peers=homeCompanionCandidates(world,b),toy=homeToyChoice(world,b);\n    if(!peers.length)return '';\n    const peerLabel=peer=>escape(peer.name)+(peers.some(other=>other.id!==peer.id&&other.name===peer.name)||peer.name===b.name?'（'+colorName[peer.color]+'・'+STAGES[peer.stage]+'）':'');\n    return `<details data-game-details=\"home-companions-${b.id}\"><summary>いっしょに遊ぶ相手</summary><div class=\"game-talk-choices\">${peers.map(peer=>`<button type=\"button\" data-game-talk=\"いっしょに遊ぼう\" data-home-companion=\"${peer.id}\">${peerLabel(peer)}</button>`).join('')}</div></details>${toy?`<details data-game-details=\"home-toy-companions-${b.id}\"><summary>${escape(toy.name)}で いっしょに</summary><div class=\"game-talk-choices\">${peers.map(peer=>`<button type=\"button\" data-game-talk=\"いっしょにおもちゃで遊ぼう\" data-home-toy-companion=\"${peer.id}\" data-home-companion-toy=\"${escape(toy.choice)}\">${peerLabel(peer)}</button>`).join('')}</div></details>`:''}`;\n  }\n"
+      },
+      {
+        "before": "    if(button.dataset.pairDecision){let result;const committed=await mutate(w=>{result=resolvePairProposal(w,button.dataset.pairEvent,button.dataset.pairDecision==='accept',economyToken(w));return w;},'',undefined,{bump:false});if(committed&&result?.changed){setMessage(result.message);render();}return;}\n    if(button.dataset.gameTalk){await talkAction(button.dataset.gameTalk,button.id==='game-talk-call',button.dataset.homePlay,button.dataset.homeCompanion);return;}\n    const action=button.dataset.gameAction;\n",
+        "after": "    if(button.dataset.pairDecision){let result;const committed=await mutate(w=>{result=resolvePairProposal(w,button.dataset.pairEvent,button.dataset.pairDecision==='accept',economyToken(w));return w;},'',undefined,{bump:false});if(committed&&result?.changed){setMessage(result.message);render();}return;}\n    if(button.dataset.gameTalk){await talkAction(button.dataset.gameTalk,button.id==='game-talk-call',button.dataset.homePlay||button.dataset.homeCompanionToy,button.dataset.homeCompanion||button.dataset.homeToyCompanion);return;}\n    const action=button.dataset.gameAction;\n"
+      },
+      {
+        "before": "      const token=intent.poll?await afterCarePoll(intent,current):intent.token;if(!token)return false;\n      const committed=await mutate(w=>{const reply=companionId?inviteHomeCompanion(w,birdId,companionId,token):playChoice?inviteHomePlay(w,birdId,playChoice,gestureAt,token):talkToBird(w,birdId,text,gestureAt,token,{callName});responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false,careIntent:intent});\n      releaseCareIntent(intent);\n",
+        "after": "      const token=intent.poll?await afterCarePoll(intent,current):intent.token;if(!token)return false;\n      const committed=await mutate(w=>{const reply=companionId?inviteHomeCompanion(w,birdId,companionId,token,playChoice??null):playChoice?inviteHomePlay(w,birdId,playChoice,gestureAt,token):talkToBird(w,birdId,text,gestureAt,token,{callName});responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false,careIntent:intent});\n      releaseCareIntent(intent);\n"
+      }
+    ],
+    "src/engine.js": [
+      {
+        "before": "import {FOOD_CATALOG,initialFoodGrowth,foodDefinition,validateFoodGrowth,applyFoodGrowth,rebaseFoodGrowth,reconcileFoodGrowth} from './food-growth.js';\n",
+        "after": "import {furnitureFormName} from './furniture-forms.js';\nimport {FOOD_CATALOG,initialFoodGrowth,foodDefinition,validateFoodGrowth,applyFoodGrowth,rebaseFoodGrowth,reconcileFoodGrowth} from './food-growth.js';\n"
+      },
+      {
+        "before": "export const DECOR_COLORS = Object.freeze(Object.entries(COLOR_HEX).map(([id,hex],i)=>Object.freeze({id,hex,label:['ミント','さくら','空色','レモン','ラベンダー','ピーチ','クリーム','アクア'][i]})));\nexport const DECOR_TIERS = Object.freeze([{id:'cozy',label:'ほっこり',level:1},{id:'lovely',label:'とっておき',level:3},{id:'special',label:'きらめき',level:6}]);\n",
+        "after": "export const DECOR_COLORS = Object.freeze(Object.entries(COLOR_HEX).map(([id,hex],i)=>Object.freeze({id,hex,label:['ミント','さくら','空色','レモン','ラベンダー','ピーチ','クリーム','アクア'][i]})));\n// Forms already belong to the installed item, not to a new skill tree.\nconst toyModes=Object.freeze({mint:'rhythm',rose:'explore',sky:'explore',lemon:'watch',lavender:'watch',peach:'watch',cream:'explore',aqua:'rhythm'});\nexport function homeToyReaction(world,bird){\n if(!bird)return null;\n const id=world.decor?.equipped?.toy,item=world.decor?.inventory?.find(x=>x.id===id&&x.slot==='toy');\n if(!item||!Object.hasOwn(toyModes,item.color))return null;\n const color=DECOR_COLORS.find(x=>x.id===item.color);\n if(!color)return null;\n const name=furnitureFormName('toy',color.hex),mode=toyModes[item.color];\n const {curiosity,sociability,caution}=bird.personality;\n const cautious=caution>Math.max(curiosity,sociability),tired=bird.needs.energy<40;\n let action='rest',line='そばで ゆっくり みているね。';\n if(tired)line='いまは ねむいから、また あそぼうね。';\n else if(cautious&&mode!=='watch')line='まずは ここから ながめるね。';\n else if(mode==='rhythm'&&(sociability>=55||bird.preference==='おしゃべり')){\n  action='talk';line='ぴぴっ！ いつもの おとに あわせて おしゃべり。';\n }else if(mode==='explore'&&(curiosity>=55||bird.preference==='探検')){\n  action='explore';line='かたちが おもしろいね。ちかくから たんけんしよう。';\n }else if(mode==='watch')line='ゆれる かたちを ゆっくり みているね。';\n const pose=action==='rest'?(mode==='watch'&&!tired&&!cautious&&curiosity>=55?'tilt':'rest'):'tilt';\n return {choice:'toy:'+id,name,mode,action,words:({rest:'おやすみ',talk:'こんにちは',explore:'遊ぼう'})[action],pose:bird.stage==='juvenile'&&pose==='tilt'?'right':pose,answer:bird.name+'「'+name+'。'+line+'」'};\n}\nexport const DECOR_TIERS = Object.freeze([{id:'cozy',label:'ほっこり',level:1},{id:'lovely',label:'とっておき',level:3},{id:'special',label:'きらめき',level:6}]);\n"
+      },
+      {
+        "before": "}\nexport function inviteHomeCompanion(w,birdId,companionId,token){\n  const reply=(reason,answer)=>({reason,answer,gemAward:0,goldAward:0,careChanged:false});\n",
+        "after": "}\nexport function inviteHomeCompanion(w,birdId,companionId,token,toyChoice=null){\n  const reply=(reason,answer)=>({reason,answer,gemAward:0,goldAward:0,careChanged:false});\n"
+      },
+      {
+        "before": "  const pair=[a,b],names=a.name+'と'+b.name;\n  const together=(x,y)=>['play','bath'].includes(x.action.kind)&&x.action.kind===y?.action.kind&&x.action.target===y.id&&y.action.target===x.id;\n  const quiet=pair.find(x=>x.needs.energy<40||x.needs.food<35||x.action.kind==='nest');\n",
+        "after": "  const pair=[a,b],names=a.name+'と'+b.name;\n  const toys=toyChoice===null?null:pair.map(x=>homeToyReaction(w,x));\n  if(toys&&!toys.every(t=>t?.choice===toyChoice))return reply('unavailable','おもちゃが変わったよ。もう一度えらんでね。');\n  const toyLabels={talk:'おしゃべり',explore:'たんけん',rest:'そっと見ていた'};\n  const togetherToy=(x,y)=>y&&x.action.target===y.id&&y.action.target===x.id&&x.action.startedTick===y.action.startedTick&&\n    [x,y].every(z=>Object.hasOwn(toyLabels,z.action.kind));\n  const together=(x,y)=>togetherToy(x,y)||(['play','bath'].includes(x.action.kind)&&x.action.kind===y?.action.kind&&x.action.target===y.id&&y.action.target===x.id);\n  const quiet=pair.find(x=>x.needs.energy<40||x.needs.food<35||x.action.kind==='nest');\n"
+      },
+      {
+        "before": "  if(wary)return reply('space',wary.name+'は まだ少しはなれて いたいみたい。');\n  if(together(a,b))return reply('together',names+'は もう いっしょに遊んでいるよ。');\n  const busy=pair.find(x=>{const other=w.birds.find(y=>y.id===x.action.target);return other&&!pair.includes(other)&&together(x,other);});\n",
+        "after": "  if(wary)return reply('space',wary.name+'は まだ少しはなれて いたいみたい。');\n  if(together(a,b)&&(toys?pair.every((x,i)=>x.action.kind===toys[i].action):!togetherToy(a,b)))return reply('together',names+'は もう いっしょに遊んでいるよ。');\n  const busy=pair.find(x=>{const other=w.birds.find(y=>y.id===x.action.target);return other&&!pair.includes(other)&&together(x,other);});\n"
+      },
+      {
+        "before": "  const bath=!gentle&&pair.some(x=>x.preference==='水浴び')&&pair.every(x=>x.preference==='水浴び'||x.personality.curiosity>=65&&x.personality.caution<60);\n  const kind=bath?'bath':'play';\n  const met=pair.some(x=>{const r=x.relations[x===a?b.id:a.id];return r?.meetings>0&&r.lastTick===w.tick;});\n  setAction(w,a,kind,b.id);setAction(w,b,kind,a.id);\n  // Do not farm repeated invitations within one story turn or renumber\n",
+        "after": "  const bath=!gentle&&pair.some(x=>x.preference==='水浴び')&&pair.every(x=>x.preference==='水浴び'||x.personality.curiosity>=65&&x.personality.caution<60);\n  const kind=!toys&&bath?'bath':'play';\n  const met=pair.some(x=>{const r=x.relations[x===a?b.id:a.id];return r?.meetings>0&&r.lastTick===w.tick;});\n  setAction(w,a,toys?toys[0].action:kind,b.id);setAction(w,b,toys?toys[1].action:kind,a.id);\n  // Do not farm repeated invitations within one story turn or renumber\n"
+      },
+      {
+        "before": "      r.affection=clamp(r.affection+(a.preference===b.preference?3:2));r.trust=clamp(r.trust+2);\n      x.mood=clamp(x.mood+3);x.needs.play=clamp(x.needs.play+10);\n    }\n    record(w,kind,[a.id,b.id],gentle?'静かな遊びが好きだった':bath?'水浴びの気分が合った':'遊びたい気分が合った','誘いを受けて、親しさと信頼が少し育った',{},null,{award:false});\n  }\n  bumpRevision(w);\n  return {topic:kind,answer:names+(bath?'は いっしょに水浴びしたよ。':gentle?'は のんびり遊んだよ。':'は いっしょに遊んだよ。'),homePlayPose:bath?'preen':a.stage==='juvenile'?'right':'tilt',gemAward:0,goldAward:0,careChanged:false};\n",
+        "after": "      r.affection=clamp(r.affection+(a.preference===b.preference?3:2));r.trust=clamp(r.trust+2);\n      x.mood=clamp(x.mood+3);x.needs.play=clamp(x.needs.play+(toys&&toys[x===a?0:1].action==='rest'?4:10));\n    }\n    if(toys)record(w,'play',[a.id,b.id],'おもちゃ：'+toys[0].name,toys.map(t=>toyLabels[t.action]).join('／'),{},null,{award:false});\n    else record(w,kind,[a.id,b.id],gentle?'静かな遊びが好きだった':bath?'水浴びの気分が合った':'遊びたい気分が合った','誘いを受けて、親しさと信頼が少し育った',{},null,{award:false});\n  }\n  bumpRevision(w);\n  if(toys)return {topic:'play',answer:toys[0].name+'で、'+a.name+'は '+toyLabels[toys[0].action]+'、'+b.name+'は '+toyLabels[toys[1].action]+'。',homePlayPose:toys[0].pose,gemAward:0,goldAward:0,careChanged:false};\n  return {topic:kind,answer:names+(bath?'は いっしょに水浴びしたよ。':gentle?'は のんびり遊んだよ。':'は いっしょに遊んだよ。'),homePlayPose:bath?'preen':a.stage==='juvenile'?'right':'tilt',gemAward:0,goldAward:0,careChanged:false};\n"
+      },
+      {
+        "before": "  const n = e.ids.map(i => birdName(w, i));\n  const phrases = { 'pair-proposal':`${n[0]}と${n[1]}から、新しいつがいの相談。`, 'pair-declined':`${n[0]}と${n[1]}の関係を、もう少し見守ることにした。`, 'user-feed': `${n[0]}がゲームのごはんを食べた。`, 'user-pet': `${n[0]}「ぴっ♪」ふれあいに明るくこたえた。（ゲームの表現）`, welcome: `${n[0]}の文鳥ぐらしが始まった。`, visit: `${n[0]}が庭へ遊びに来た。`, revisit: `${n[0]}が久しぶりに遊びに来た。`, adopt: `${n[0]}を庭の仲間に迎えた。`, movein: `${n[0]}が、この庭で暮らすことにした。`, pair: `${n[0]}と${n[1]}がつがいになった。`, egg: `${n[1]}と${n[2]}の巣に、${n[0]}が生まれた。`, hatch: `${n[0]}が卵からかえった。`, grow: `${n[0]}が${STAGES[e.data.stage] || '次の段階'}になった。`, declined: `${n[0]}「遊ぼう」 ${n[1]}「今日は休むね。また今度！」`, play: `${n[0]}「いっしょに遊ぼう」 ${n[1]}「いいね！」`, bath: `${n[0]}「水場へいこう」 ${n[1]}「いっしょにいこう！」`, reconcile: `${n[0]}と${n[1]}は、今日は元気に遊べた。`, depart: `${n.join('と')}が別の庭へ巣立った。また会えるね。` };\n",
+        "after": "  const n = e.ids.map(i => birdName(w, i));\n  if(e.kind==='play'&&typeof e.condition==='string'&&e.condition.startsWith('おもちゃ：')&&/^(おしゃべり|たんけん|そっと見ていた)／(おしゃべり|たんけん|そっと見ていた)$/.test(e.result)){\n    const [a,b]=e.result.split('／');return e.condition.slice('おもちゃ：'.length)+'で、'+n[0]+'は '+a+'、'+n[1]+'は '+b+'。';\n  }\n  const phrases = { 'pair-proposal':`${n[0]}と${n[1]}から、新しいつがいの相談。`, 'pair-declined':`${n[0]}と${n[1]}の関係を、もう少し見守ることにした。`, 'user-feed': `${n[0]}がゲームのごはんを食べた。`, 'user-pet': `${n[0]}「ぴっ♪」ふれあいに明るくこたえた。（ゲームの表現）`, welcome: `${n[0]}の文鳥ぐらしが始まった。`, visit: `${n[0]}が庭へ遊びに来た。`, revisit: `${n[0]}が久しぶりに遊びに来た。`, adopt: `${n[0]}を庭の仲間に迎えた。`, movein: `${n[0]}が、この庭で暮らすことにした。`, pair: `${n[0]}と${n[1]}がつがいになった。`, egg: `${n[1]}と${n[2]}の巣に、${n[0]}が生まれた。`, hatch: `${n[0]}が卵からかえった。`, grow: `${n[0]}が${STAGES[e.data.stage] || '次の段階'}になった。`, declined: `${n[0]}「遊ぼう」 ${n[1]}「今日は休むね。また今度！」`, play: `${n[0]}「いっしょに遊ぼう」 ${n[1]}「いいね！」`, bath: `${n[0]}「水場へいこう」 ${n[1]}「いっしょにいこう！」`, reconcile: `${n[0]}と${n[1]}は、今日は元気に遊べた。`, depart: `${n.join('と')}が別の庭へ巣立った。また会えるね。` };\n"
+      }
+    ],
+    "src/home-care-response.js": [
+      {
+        "before": "import {lifeStatus} from './life-care.js';\nimport {talkToBird,economyToken,DECOR_COLORS} from './engine.js';\nimport {furnitureFormName} from './furniture-forms.js';\n/** Ephemeral receipt of a completed action, never an instruction to the engine.\n",
+        "after": "import {lifeStatus} from './life-care.js';\nimport {talkToBird,economyToken,homeToyReaction} from './engine.js';\n/** Ephemeral receipt of a completed action, never an instruction to the engine.\n"
+      },
+      {
+        "before": "});\n// Forms already belong to the installed item, not to a new skill tree.\nconst toyModes=Object.freeze({mint:'rhythm',rose:'explore',sky:'explore',lemon:'watch',lavender:'watch',peach:'watch',cream:'explore',aqua:'rhythm'});\nexport function homeToyChoice(world,bird){\n if(!eligible(world,bird))return null;\n const id=world.decor?.equipped?.toy,item=world.decor?.inventory?.find(x=>x.id===id&&x.slot==='toy');\n if(!item||!Object.hasOwn(toyModes,item.color))return null;\n const color=DECOR_COLORS.find(x=>x.id===item.color);\n if(!color)return null;\n const name=furnitureFormName('toy',color.hex),mode=toyModes[item.color];\n const {curiosity,sociability,caution}=bird.personality;\n const cautious=caution>Math.max(curiosity,sociability),tired=bird.needs.energy<40;\n let action='rest',line='そばで ゆっくり みているね。';\n if(tired)line='いまは ねむいから、また あそぼうね。';\n else if(cautious&&mode!=='watch')line='まずは ここから ながめるね。';\n else if(mode==='rhythm'&&(sociability>=55||bird.preference==='おしゃべり')){\n  action='talk';line='ぴぴっ！ いつもの おとに あわせて おしゃべり。';\n }else if(mode==='explore'&&(curiosity>=55||bird.preference==='探検')){\n  action='explore';line='かたちが おもしろいね。ちかくから たんけんしよう。';\n }else if(mode==='watch')line='ゆれる かたちを ゆっくり みているね。';\n const pose=action==='rest'&&mode==='watch'&&!tired&&!cautious&&curiosity>=55?'tilt':PLAY[action].pose;\n return {choice:'toy:'+id,name,mode,action,words:PLAY[action].words,pose:bird.stage==='juvenile'&&pose==='tilt'?'right':pose,answer:bird.name+'「'+name+'。'+line+'」'};\n}\n",
+        "after": "});\n// Keep the individual and family invitation on the same toy reaction rules.\nexport function homeToyChoice(world,bird){\n return eligible(world,bird)?homeToyReaction(world,bird):null;\n}\n"
+      }
+    ],
+    "src/field-visuals.js": [
+      {
+        "before": " * perches below provide an exact physical support on both scene backgrounds. */\nexport function fieldPositions(birds,variant='wide',place='home',projection=1) {\n",
+        "after": " * perches below provide an exact physical support on both scene backgrounds. */\n// A family toy turn can have different real actions while sharing a contact row.\nconst toyPeer=(a,b)=>b&&a.action.target===b.id&&b.action.target===a.id&&a.action.startedTick===b.action.startedTick&&\n [a,b].every(x=>['talk','explore','rest'].includes(x.action.kind));\n\nexport function fieldPositions(birds,variant='wide',place='home',projection=1) {\n"
+      },
+      {
+        "before": "  const paired=[],used=new Set();\n  for(const b of mature){const other=mature.find(o=>o.id===b.action.target&&o.action.kind===b.action.kind&&['play','bath'].includes(b.action.kind)&&o.action.startedTick===b.action.startedTick);if(other&&!used.has(b.id)&&!used.has(other.id)){paired.push(b,other);used.add(b.id);used.add(other.id);}}\n  mature=[...paired,...mature.filter(b=>!used.has(b.id))];\n",
+        "after": "  const paired=[],used=new Set();\n  for(const b of mature){const other=mature.find(o=>o.id===b.action.target&&((o.action.kind===b.action.kind&&['play','bath'].includes(b.action.kind)&&o.action.startedTick===b.action.startedTick)||(place==='home'&&toyPeer(b,o))));if(other&&!used.has(b.id)&&!used.has(other.id)){paired.push(b,other);used.add(b.id);used.add(other.id);}}\n  mature=[...paired,...mature.filter(b=>!used.has(b.id))];\n"
+      },
+      {
+        "before": "  for(const b of slots){\n    if(guestIds.has(b.id)||used.has(b.id)||!['play','bath'].includes(b.action?.kind))continue;\n    const a=byId.get(b.id),z=byId.get(b.action.target),other=slots[z];\n    if(!other||a===z||guestIds.has(other.id)||used.has(other.id)||other.action?.target!==b.id||other.action.kind!==b.action.kind||other.action.startedTick!==b.action.startedTick)continue;\n    pairs.push([Math.min(a,z),Math.max(a,z)]);used.add(b.id);used.add(other.id);\n",
+        "after": "  for(const b of slots){\n    if(guestIds.has(b.id)||used.has(b.id)||!['play','bath','talk','explore','rest'].includes(b.action?.kind))continue;\n    const a=byId.get(b.id),z=byId.get(b.action.target),other=slots[z];\n    if(!other||a===z||guestIds.has(other.id)||used.has(other.id)||other.action?.target!==b.id||(!(['play','bath'].includes(b.action.kind)&&other.action.kind===b.action.kind&&other.action.startedTick===b.action.startedTick)&&!toyPeer(b,other)))continue;\n    pairs.push([Math.min(a,z),Math.max(a,z)]);used.add(b.id);used.add(other.id);\n"
+      }
+    ]
+  }
+}

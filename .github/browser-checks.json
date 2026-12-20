@@ -1,8 +1,9 @@
 {
-  "base": "ae7661d72fc56f99c6b608d80d9e5c0174312189",
+  "base": "540123e07f0f5de717479747a650fe0a05f33bee",
   "tests": [
     "tests/browser/home-care-response.spec.js",
-    "tests/browser/home-room-selection.spec.js"
+    "tests/browser/home-room-selection.spec.js",
+    "tests/browser/bird-diary-focus.spec.js"
   ],
-  "reason": "実物の設置済み玩具からのふれあい選択、家具交換による反応の変化、個体の違い、既存の会話処理とセーブ保護、音なし・動き軽減、部屋と個体の選択をChrome/WebKitで確認。自発移動は既存の安全な接点の範囲を維持する。"
+  "reason": "設置済み玩具と相手を選び、家族の個体別の実行動・拒否・実際の日記と記念カード導線・再読み込み時の合成セーブ保護をChrome/WebKitで確認。部屋の接点、既存の会話・家族の記憶と工房導線も回帰検査。"
 }

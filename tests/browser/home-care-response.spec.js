@@ -388,3 +388,34 @@ test('the child can reuse an owned toy for a different activity; the real choice
  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  expect(await record(page)).toEqual(saved);
 });
+
+test('two family birds respond differently to a real equipped toy and the shared diary records that choice',async({page})=>{
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',name:'ゆき',sex:a.sex==='male'?'female':'male'}),c=createBird(w,{home:'resident',name:'そら',stage:'juvenile',parents:[a.id,b.id],generation:1});
+ a.partner=b.id;b.partner=a.id;a.pairTick=b.pairTick=w.tick;
+ for(const x of [a,b,c])x.needs.energy=90;
+ a.preference='探検';a.personality={curiosity:85,sociability:80,caution:10};
+ c.preference='静かな枝';c.personality={curiosity:30,sociability:35,caution:40};
+ b.needs.energy=30;
+ w.decor.inventory.push({id:'toy-sky-cozy',slot:'toy',color:'sky',tier:'cozy'});equipDecoration(w,'toy-sky-cozy');
+ await page.emulateMedia({reducedMotion:'reduce'});await start(page,w,320);
+ const sheet=page.locator('.game-bird-sheet');
+ await page.locator('#game-open-bird').click();await sheet.locator('.game-sheet-talk>summary').click();
+ const details=sheet.locator('[data-game-details="home-toy-companions-'+a.id+'"]');
+ await expect(details.locator('summary')).toContainText('木のはしご');await details.locator('summary').click();
+ const before=await record(page);
+ await details.locator('[data-home-toy-companion="'+b.id+'"]').click();await expect(sheet.locator('.game-reply')).toContainText('ゆっくりしたい');
+ expect(await record(page)).toEqual(before);
+ const expected=structuredClone(before),result=inviteHomeCompanion(expected,a.id,c.id,economyToken(expected),'toy:toy-sky-cozy');
+ const choice=details.locator('[data-home-toy-companion="'+c.id+'"]');await choice.scrollIntoViewIfNeeded();expect((await choice.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await choice.click();await expect(sheet.locator('.game-reply')).toHaveText(result.answer);
+ expect(result.answer).toContain('たんけん');expect(result.answer).toContain('そっと見ていた');
+ await expect.poll(()=>record(page)).toEqual(expected);
+ await page.locator('#game-sheet-close').click();
+ for(const [x,kind] of [[a,'explore'],[c,'rest']])await expect(page.locator('.game-room-bird[data-bird-id="'+x.id+'"]')).toHaveAttribute('data-action',kind);
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+ await page.locator('[data-game-open-menu]').click();await page.locator('.game-secondary-menu [data-game-panel="diary"]').click();
+ const memory=page.locator('.diary-paper-play li').filter({hasText:result.answer});
+ await expect(memory).toBeVisible();await expect(memory.locator('[data-game-event-art="'+expected.events.at(-1).id+'"]')).toBeVisible();
+ expect(await record(page)).toEqual(expected);
+});

@@ -810,8 +810,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(shift>0)sheet.scrollTop+=shift;
   }
   function homeCompanionChoices(b){
-    const peers=homeCompanionCandidates(world,b);
-    return peers.length?`<details data-game-details="home-companions-${b.id}"><summary>いっしょに遊ぶ相手</summary><div class="game-talk-choices">${peers.map(peer=>`<button type="button" data-game-talk="いっしょに遊ぼう" data-home-companion="${peer.id}">${escape(peer.name)}${peers.some(other=>other.id!==peer.id&&other.name===peer.name)||peer.name===b.name?'（'+colorName[peer.color]+'・'+STAGES[peer.stage]+'）':''}</button>`).join('')}</div></details>`:'';
+    const peers=homeCompanionCandidates(world,b),toy=homeToyChoice(world,b);
+    if(!peers.length)return '';
+    const peerLabel=peer=>escape(peer.name)+(peers.some(other=>other.id!==peer.id&&other.name===peer.name)||peer.name===b.name?'（'+colorName[peer.color]+'・'+STAGES[peer.stage]+'）':'');
+    return `<details data-game-details="home-companions-${b.id}"><summary>いっしょに遊ぶ相手</summary><div class="game-talk-choices">${peers.map(peer=>`<button type="button" data-game-talk="いっしょに遊ぼう" data-home-companion="${peer.id}">${peerLabel(peer)}</button>`).join('')}</div></details>${toy?`<details data-game-details="home-toy-companions-${b.id}"><summary>${escape(toy.name)}で いっしょに</summary><div class="game-talk-choices">${peers.map(peer=>`<button type="button" data-game-talk="いっしょにおもちゃで遊ぼう" data-home-toy-companion="${peer.id}" data-home-companion-toy="${escape(toy.choice)}">${peerLabel(peer)}</button>`).join('')}</div></details>`:''}`;
   }
   function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null;return `<div class="game-talk"><div class="game-talk-choices">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id="game-talk-${i}" data-game-talk="${t}" ${atHome&&i!==2?`data-home-play="${['favorite','bath','','rest'][i]}"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id="game-talk-recall" data-game-talk="遊ぼう" data-home-play="recall-explore" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type="button" data-game-talk="おもちゃ" data-home-play="${escape(toy.choice)}" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}</div>${atHome?homeCompanionChoices(b):''}<form data-game-form="talk"><label class="game-sr-only" for="game-words">じゆうに話しかける</label><div class="game-input-row"><input id="game-words" data-game-draft-bird="${b.id}" data-game-draft-world="${escape(world.worldId)}" name="words" maxlength="100" required ${canTalk(b)?'':'disabled'} placeholder="ことばをかける…"><button id="game-talk-send" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}
   function switchableBirds(){return panel==='garden'?fieldBirds(world):allBirds(world).filter(b=>b.home!=='departed'||b.id===selected);}
@@ -2304,7 +2306,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(button.dataset.gameExpeditionArt){const seed=expeditionStudioSeed(world,button.dataset.gameExpeditionArt);if(seed){cancelCareEffects();goArt(seed);}return;}
     if(button.dataset.gameEventArt){cancelCareEffects();const e=[...(world.journal||[]),...world.events].find(e=>e.id===button.dataset.gameEventArt);if(e)goArt(artPayload(findBird(world,e.ids[0]),e));return;}
     if(button.dataset.pairDecision){let result;const committed=await mutate(w=>{result=resolvePairProposal(w,button.dataset.pairEvent,button.dataset.pairDecision==='accept',economyToken(w));return w;},'',undefined,{bump:false});if(committed&&result?.changed){setMessage(result.message);render();}return;}
-    if(button.dataset.gameTalk){await talkAction(button.dataset.gameTalk,button.id==='game-talk-call',button.dataset.homePlay,button.dataset.homeCompanion);return;}
+    if(button.dataset.gameTalk){await talkAction(button.dataset.gameTalk,button.id==='game-talk-call',button.dataset.homePlay||button.dataset.homeCompanionToy,button.dataset.homeCompanion||button.dataset.homeToyCompanion);return;}
     const action=button.dataset.gameAction;
     if(button.dataset.resetKind){if(!resetPending){resetKind=button.dataset.resetKind;resetStage=1;resetDialogContent();}return;}
     if(action==='reset-back'){if(!resetPending){resetKind=null;resetStage=0;resetDialogContent();}return;}
@@ -2372,7 +2374,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const unlocked=eligible&&careSoundEnabled()?audio.unlockFromGesture():Promise.resolve(false);
       const current=()=>alive&&root.isConnected&&generation===careGeneration&&selected===birdId&&world.worldId===worldId&&panel===expectedPanel;
       const token=intent.poll?await afterCarePoll(intent,current):intent.token;if(!token)return false;
-      const committed=await mutate(w=>{const reply=companionId?inviteHomeCompanion(w,birdId,companionId,token):playChoice?inviteHomePlay(w,birdId,playChoice,gestureAt,token):talkToBird(w,birdId,text,gestureAt,token,{callName});responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false,careIntent:intent});
+      const committed=await mutate(w=>{const reply=companionId?inviteHomeCompanion(w,birdId,companionId,token,playChoice??null):playChoice?inviteHomePlay(w,birdId,playChoice,gestureAt,token):talkToBird(w,birdId,text,gestureAt,token,{callName});responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false,careIntent:intent});
       releaseCareIntent(intent);
       if(committed&&generation===careGeneration&&selected===birdId&&world.worldId===worldId){
         if(current()){
