@@ -33,7 +33,7 @@ test('paid care still restores both bars, a known illness remains recorded, and 
  advanceHomeClock(w,at);assert.ok(w.birds.every(b=>b.needs.food===100&&b.needs.energy===100));assert.equal(w.lifecycle.caretaker.until,NOW+DAY);validateWorld(w);
  const sick=home();sick.lifecycle.birds[0].condition={kind:'respiratory',sinceAt:NOW,deadlineAt:NOW+DAY};const before=reload(sick);
  advanceHomeClock(sick,at);assert.deepEqual(sick.lifecycle.birds[0].condition,before.lifecycle.birds[0].condition);assert.equal(sick.lifecycle.birds[0].death,null);assert.deepEqual(sick.birds,before.birds);
- const gold=sick.economy.gold,gems=sick.decor.points;assert.equal(claimCareBase(sick,economyToken(sick),at).gemAward,30);assert.equal(claimCareBase(sick,economyToken(sick),at).gemAward,0);assert.equal(sick.economy.gold,gold);assert.equal(sick.decor.points,gems+30);
+ const gold=sick.economy.gold,gems=sick.decor.points;assert.equal(claimCareBase(sick,economyToken(sick),at).gemAward,210);assert.equal(claimCareBase(sick,economyToken(sick),at).gemAward,0);assert.equal(sick.economy.gold,gold);assert.equal(sick.decor.points,gems+210);
  validateWorld(sick);
 });
 test('direct taps and restore cannot charge the missed interval before the first poll',()=>{
