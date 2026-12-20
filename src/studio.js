@@ -89,8 +89,8 @@ export function makeStudioTemplate(index=0,seed={}){
  if(index===5){s.format='portrait';s.background=3;s.palette=6;s.items=[item('ribbon',.5,.2,760),bird(.43,.48,420),item('branch',.52,.76,800),item('leaf',.8,.57,180,{r:25}),item('flower',.22,.78,170)];}
  // The discovered pattern becomes real editable objects, not a flattened card.
  // Reuse the existing composition, editing, undo and export format.
- const homeDiscovery=seed.event==='garden-memory'&&birds.length===1;
- if(index===2&&seed.source==='game'&&(seed.event==='expedition'&&birds.length===2||homeDiscovery)){
+ const homeDiscovery=seed.event==='garden-memory'&&birds.length===1,familyDiscovery=seed.event==='family-garden-memory'&&birds.length===2;
+ if(index===2&&seed.source==='game'&&(seed.event==='expedition'&&birds.length===2||homeDiscovery||familyDiscovery)){
   const motifs={
    'brook:listen':{bg:4,pal:2,shapes:[['medallion',.23,.76,180],['medallion',.5,.76,90],['medallion',.77,.76,180]]},
    'brook:look':{bg:4,pal:2,shapes:[['medallion',.5,.79,310],['medallion',.5,.79,205],['medallion',.5,.79,100]]},
@@ -105,9 +105,10 @@ export function makeStudioTemplate(index=0,seed={}){
    const p=STUDIO_PALETTES[s.palette];
    s.items=clue.shapes.map(([kind,x,y,w,r=0])=>item(kind,x,y,w,{r,color:p[3]}));
    birds.forEach((b,i)=>{
-    const x=homeDiscovery?.5:i?.65:.35,name=clean(b.name,16);
-    s.items.push(bird(x,homeDiscovery?.30:.37,homeDiscovery?330:285,b.color,homeDiscovery?b.stage:'adult',name));
-    if(name)s.items.push(item('text',x,homeDiscovery?.49:.57,330,{text:name,color:p[2]}));
+    const x=homeDiscovery?.5:familyDiscovery?(i?.75:.25):i?.65:.35,name=clean(b.name,16);
+    s.items.push(bird(x,homeDiscovery||familyDiscovery?.30:.37,homeDiscovery?330:285,b.color,homeDiscovery||familyDiscovery?b.stage:'adult',name));
+    if(name)s.items.push(item('text',x,homeDiscovery||familyDiscovery?.49:.57,330,{text:name,color:p[2]}));
+    if(familyDiscovery&&seed.familyReactions?.[i])s.items.push(item('text',x,.60,420,{text:clean(seed.familyReactions[i],48),color:p[2]}));
     if(homeDiscovery&&seed.homeReaction)s.items.push(item('text',x,.60,650,{text:clean(seed.homeReaction,48),color:p[2]}));
    });
   }
@@ -144,7 +145,7 @@ export function makeStudioTemplate(index=0,seed={}){
   const label=new Map([['egg','たまごの記念日'],['hatch','ひながかえった日'],['grow','成長した日'],['pair','つがいになった日'],['family','家族の記念日'],['play','いっしょに遊んだ日'],['bath','水浴びの思い出']]).get(seed.event);
   const date=seed.date && seed.source==='game'?'ゲームの'+seed.date:seed.date;
   const message=clean([label,date].filter(Boolean).join('　'),48);
-  if(message)s.items.push(item('text',.5,homeDiscovery?.93:toyScene?.87:.82,298,{text:message,color:STUDIO_PALETTES[s.palette][2]}));
+  if(message)s.items.push(item('text',.5,(homeDiscovery||familyDiscovery)?.93:toyScene?.87:.82,298,{text:message,color:STUDIO_PALETTES[s.palette][2]}));
  }
  return s;
 }

@@ -1,6 +1,6 @@
 import {allBirds} from './world-birds.js';
 import { eventText } from './engine.js';
-import {homeDiscoveryMemory} from './garden-expedition.js';
+import {homeDiscoveryMemory,familyDiscoveryMemory} from './garden-expedition.js';
 import { FURNITURE_FORMS } from './furniture-forms.js';
 
 const IMPORTANT = new Set(['pair', 'egg', 'hatch', 'grow', 'adopt', 'movein', 'depart','death','succession']);
@@ -8,7 +8,7 @@ const CARD = new Set(['egg', 'hatch', 'grow', 'pair']);
 const SOCIAL_CARD = new Set(['play', 'bath']);
 // Everyday play records retain participant IDs, not their historical appearance.
 function socialParticipants(e,roster){
-  if(!SOCIAL_CARD.has(e?.kind)||!Array.isArray(e.ids)||e.ids.length!==2||e.ids[0]===e.ids[1])return null;
+  if(!(SOCIAL_CARD.has(e?.kind)||familyDiscoveryMemory(e))||!Array.isArray(e.ids)||e.ids.length!==2||e.ids[0]===e.ids[1])return null;
   const pair=e.ids.map(id=>roster.get(id));
   return pair.every(b=>b&&['egg','chick','juvenile','adult'].includes(b.stage))?pair:null;
 }
@@ -26,7 +26,7 @@ export function gameCardSeed(world,b,e) {
       cast.set(id,{id,name,color,stage});
     }
   };
-  const social=socialParticipants(e,roster),discovery=homeDiscoveryMemory(e);
+  const social=socialParticipants(e,roster),family=familyDiscoveryMemory(e),discovery=homeDiscoveryMemory(e);
   if(discovery){
     add(roster.get(e.ids[0]));
   }else if(social){
@@ -65,9 +65,10 @@ export function gameCardSeed(world,b,e) {
   const toyMemory=FURNITURE_FORMS.toy.includes(toyName)&&typeof e.result==='string'&&/^(おしゃべり|たんけん|そっと見ていた)／(おしゃべり|たんけん|そっと見ていた)$/.test(e.result)
     ?{name:toyName,reactions:e.result.split('／')}:null;
   return {
-    title:discovery?discovery.observation+'を見せた日':reunion?(toyMemory?toyMemory.name+'でまた会えた日':e.kind==='bath'?'また会えた日の水浴び':'また会えた日'):toyMemory?toyMemory.name+'で遊んだ日':social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',
+    title:family?family.observation+'を うけついだ日':discovery?discovery.observation+'を見せた日':reunion?(toyMemory?toyMemory.name+'でまた会えた日':e.kind==='bath'?'また会えた日の水浴び':'また会えた日'):toyMemory?toyMemory.name+'で遊んだ日':social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',
     name:b?.name||'',names:birds.map(member=>member.name),birds,
     date:day(e?.tick??world.tick),event:e?.kind||'family',
+    ...(family?{observation:family.path+':'+family.approach,familyReactions:family.reactions}:{}),
     ...(discovery?{observation:discovery.path+':'+discovery.approach,homeReaction:e.result}:{}),
     ...(toyMemory?{toyMemory}:{}),source:'game',caption:'おもちの文鳥ぐらし・ゲームの記念カード'
   };

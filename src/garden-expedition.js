@@ -26,6 +26,15 @@ export function homeDiscoveryMemory(e){
  const [,path,approach]=match,action=Object.keys(HOME_DISCOVERY_REACTIONS[approach]).find(key=>HOME_DISCOVERY_REACTIONS[approach][key]===e.result);
  return action?{path,approach,action,observation:expeditionObservation({path,approach})}:null;
 }
+// Parent and child IDs stay ordered: the second bird receives this memory.
+export function familyDiscoveryMemory(e){
+ if(e?.kind!=='family-garden-memory'||!Array.isArray(e.ids)||e.ids.length!==2||typeof e.condition!=='string'||typeof e.result!=='string')return null;
+ const match=/^庭の思い出：(brook|grove|flower):(listen|look)$/.exec(e.condition);
+ if(!match)return null;
+ const [,path,approach]=match,reactions=e.result.split('／');
+ const actions=reactions.map(r=>Object.keys(HOME_DISCOVERY_REACTIONS[approach]).find(key=>HOME_DISCOVERY_REACTIONS[approach][key]===r));
+ return actions.length===2&&actions.every(Boolean)?{path,approach,actions,reactions,observation:expeditionObservation({path,approach})}:null;
+}
 export const initialExpedition=()=>({version:1,entries:[]});
 export const expeditionToken=w=>({worldId:w.worldId,revision:w.revision});
 const current=(w,t)=>t?.worldId===w.worldId&&t.revision===w.revision;
