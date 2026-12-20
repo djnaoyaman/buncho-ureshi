@@ -1,7 +1,7 @@
 import {readFileSync,appendFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-export const RELEASE='home-companion-play-20261220';
+export const RELEASE='shared-memory-card-20261220';
 export function shouldVerifyLive({eventName,ref,current,previous}){
  return eventName==='push'&&ref==='refs/heads/main'&&current===RELEASE&&previous!==RELEASE;
 }

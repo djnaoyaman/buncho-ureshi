@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
-import {createWorld,advanceTicks,renameBird,validateWorld,eventText} from '../../src/engine.js';
+import {createWorld,advanceTicks,renameBird,validateWorld,eventText,createBird,inviteHomeCompanion,economyToken} from '../../src/engine.js';
+import {makeStudioTemplate} from '../../src/studio.js';
 import {allBirds} from '../../src/world-birds.js';
 
 const NOW=Date.UTC(2026,10,2,12);
@@ -52,5 +53,35 @@ test('a living bird and a retained same-name bird get their own actual memories,
   expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await zoom.evaluate(el=>el.remove());
  }
+ expect(await saved(page)).toEqual(before);
+});
+
+test('a real chosen shared bath and play becomes editable art without replacing a draft or changing the game',async({page})=>{
+ test.setTimeout(90000);
+ const w=createWorld(NOW,42);w.paused=true;w.settings.motion=false;w.settings.careSound=false;
+ const a=w.birds[0],b=createBird(w,{name:'ゆき',home:'resident',color:'silver'}),c=createBird(w,{name:'ゆき',home:'resident',color:'cinnamon',stage:'juvenile'});
+ for(const x of [a,b,c]){x.personality={curiosity:70,sociability:60,caution:20};x.needs.energy=80;}
+ a.preference=b.preference='水浴び';c.preference='静かな枝';
+ expect(inviteHomeCompanion(w,a.id,b.id,economyToken(w)).topic).toBe('bath');
+ const bath=w.events.at(-1);for(const x of [a,b]){x.action.kind='rest';x.action.target=null;}
+ expect(inviteHomeCompanion(w,a.id,c.id,economyToken(w)).topic).toBe('play');
+ const play=w.events.at(-1);validateWorld(w);
+ const key='buncho-ureshi-studio-v1',draft=makeStudioTemplate(0);draft.title='前の作品';
+ const read=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+ await page.setViewportSize({width:320,height:568});await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(now=>{Date.now=()=>now;localStorage.setItem('buncho.analytics.disabled','1');localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},NOW);
+ await page.goto('');await saved(page,w);await page.evaluate(({key,draft})=>localStorage.setItem(key,JSON.stringify(draft)),{key,draft});
+ const ready=async()=>{await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');if(await page.locator('#game-welcome-close').isVisible())await page.locator('#game-welcome-close').click();};
+ const openCard=async e=>{await menu(page,'diary');const button=page.locator('.diary-paper-play [data-game-event-art="'+e.id+'"]');await expect(button).toBeVisible();await tappable(button);await button.click();await expect(page).toHaveURL(/\/studio\/$/);await expect(page.locator('[data-studio="incoming-card"]')).toBeVisible();};
+ await ready();const before=await saved(page);
+ await openCard(bath);expect(await read()).toEqual(draft);await page.locator('[data-action="keep-work"]').click();expect(await read()).toEqual(draft);
+ await ready();await openCard(play);expect(await read()).toEqual(draft);await page.locator('[data-action="use-card"]').click();
+ const art=await read();expect(art.background).toBe(5);expect(art.items.filter(x=>x.kind==='bird').map(x=>[x.birdName,x.birdColor,x.birdStage])).toEqual([a,c].map(x=>[x.name,x.color,x.stage]));
+ await page.locator('[data-action="undo"]').click();expect(await read()).toEqual(draft);
+ await page.locator('[data-action="redo"]').click();expect(await read()).toEqual(art);
+ await page.locator('[data-studio="title"]').fill('わたしの思い出');await page.locator('[data-action="title"]').click();const edited=await read();expect(edited.title).toBe('わたしの思い出');
+ await page.reload();await expect(page.locator('[data-studio="canvas"]')).toBeVisible();expect(await read()).toEqual(edited);
+ await page.locator('[data-action="export"]').click();await expect(page.locator('[data-studio="export-preview"]')).toBeVisible({timeout:20000});
+ await expect.poll(()=>page.locator('[data-studio="export-preview"]').evaluate(el=>el.naturalWidth)).toBe(1400);
  expect(await saved(page)).toEqual(before);
 });

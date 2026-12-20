@@ -3,6 +3,28 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+// The shared memory artwork edge uses existing diary and studio state. Verify both
+// actual runtime and reversible old bytes, leaving every older digest intact.
+const sharedMemory=JSON.parse(readCurrent('docs/qa/shared-memory-card-scope.json'));
+assert.equal(sharedMemory.baseCommit,'c4aea7b66b20bfcd635eaab0c698ee0f6442c5b3');
+assert.deepEqual(Object.keys(sharedMemory.changedSource),['src/diary-paper.js','src/studio.js']);
+assert.deepEqual(Object.keys(sharedMemory.sourceEdits),Object.keys(sharedMemory.changedSource));
+const beforeSharedMemory=new Map();
+for(const [file,edge] of Object.entries(sharedMemory.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
+ let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ for(const edit of [...sharedMemory.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);beforeSharedMemory.set(file,source);
+}
+const readBeforeSharedMemory=file=>beforeSharedMemory.has(file)?Buffer.from(beforeSharedMemory.get(file)):readCurrent(file);
+function afterSharedMemory(file,prior){
+ const edge=sharedMemory.changedSource[file];if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+}
 // The shared-play edge uses existing social action, relationship and memory fields. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.
 const homeCompanion=JSON.parse(readCurrent('docs/qa/home-companion-scope.json'));
@@ -12,7 +34,7 @@ assert.deepEqual(Object.keys(homeCompanion.sourceEdits),Object.keys(homeCompanio
 const beforeHomeCompanion=new Map();
 for(const [file,edge] of Object.entries(homeCompanion.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
- let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ let source=readBeforeSharedMemory(file).toString('utf8');assert.equal(sha(source),edge.after,file);
  for(const edit of [...homeCompanion.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
   assert.equal(source.split(edit.after).length,2,file);
@@ -20,10 +42,10 @@ for(const [file,edge] of Object.entries(homeCompanion.changedSource)){
  }
  assert.equal(sha(source),edge.before,file);beforeHomeCompanion.set(file,source);
 }
-const readBeforeHomeCompanion=file=>beforeHomeCompanion.has(file)?Buffer.from(beforeHomeCompanion.get(file)):readCurrent(file);
+const readBeforeHomeCompanion=file=>beforeHomeCompanion.has(file)?Buffer.from(beforeHomeCompanion.get(file)):readBeforeSharedMemory(file);
 function afterHomeCompanion(file,prior){
- const edge=homeCompanion.changedSource[file];if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+ const edge=homeCompanion.changedSource[file];if(!edge)return afterSharedMemory(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeSharedMemory(file)),edge.after,file);return afterSharedMemory(file,edge.after);
 }
 // The recall edge uses the existing conversation memories. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.
