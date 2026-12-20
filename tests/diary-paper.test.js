@@ -12,7 +12,7 @@ test('all 240 records and newest 12 important events retain exact order, text, d
  const all=w.events.slice().reverse(),important=all.filter(e=>kinds.slice(0,7).includes(e.kind)).slice(0,12);
  for(const [scope,expected,selector] of [['all',all,'.diary-paper-all'],['milestone',important,'.diary-paper-pages']]){
   const rows=[...d.querySelector(selector).children];assert.equal(rows.length,expected.length);
-  rows.forEach((row,i)=>{const e=expected[i];assert.equal(row.querySelector('.diary-paper-event').textContent,eventText(w,e));assert.equal(row.querySelector('details').dataset.gameDetails,`diary-${scope}-${e.id}`);assert.equal(row.querySelector('details p').textContent,`${e.condition}。${e.result}。`);assert.equal(row.querySelector('time').dateTime,new Date(e.at).toISOString());assert.equal(row.querySelector('button')?.dataset.gameEventArt,['egg','hatch','grow','pair'].includes(e.kind)?e.id:undefined);});
+  rows.forEach((row,i)=>{const e=expected[i];assert.equal(row.querySelector('.diary-paper-event').textContent,eventText(w,e));assert.equal(row.querySelector('details').dataset.gameDetails,`diary-${scope}-${e.id}`);assert.equal(row.querySelector('details p').textContent,`${e.condition}。${e.result}。`);assert.equal(row.querySelector('time').dateTime,new Date(e.at).toISOString());assert.equal(row.querySelector('button')?.dataset.gameEventArt,(['egg','hatch','grow','pair'].includes(e.kind)||scope==='all'&&e.kind==='play')?e.id:undefined);});
  }
  assert.equal(JSON.stringify(w),before);assert.equal(d.querySelector('.game-full-diary').open,false);assert.match(d.body.textContent,/すべての日記 · 240件/);assert.match(d.body.textContent,/大切な出来事はずっと保存/);win.happyDOM.abort();
 });

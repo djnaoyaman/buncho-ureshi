@@ -5,7 +5,7 @@ import {createWorld,advanceTicks,validateWorld,eventText,renameBird} from '../sr
 import {renderDiaryPaper,populateFullDiary} from '../src/diary-paper.js';
 import {allBirds} from '../src/world-birds.js';
 
-test('a fresh notebook builds only milestones; native full disclosure restores every original record and card',()=>{
+test('a fresh notebook builds only milestones and up to three shared choices; native full disclosure restores every original record and card',()=>{
  const world=createWorld(Date.UTC(2026,10,2,12));world.settings.adoptionMode='auto';
  advanceTicks(world,2000);validateWorld(world);
  renameBird(world,'b1','<おもち>&');validateWorld(world);
@@ -17,8 +17,19 @@ test('a fresh notebook builds only milestones; native full disclosure restores e
  document.body.innerHTML=renderDiaryPaper(world,{portrait,deferFull:true});
  const full=document.querySelector('.game-full-diary');
  assert.equal(full.querySelector('summary').textContent,'すべての日記 · '+records.length+'件');
- assert.equal(full.nextElementSibling.className,'diary-paper-milestone-heading');
- assert.equal(full.nextElementSibling.nextElementSibling.className,'game-diary diary-paper-pages');
+ const roster=new Set(allBirds(world).filter(b=>['egg','chick','juvenile','adult'].includes(b.stage)).map(b=>b.id));
+ const shared=records.filter(e=>['play','bath'].includes(e.kind)&&e.ids.length===2&&new Set(e.ids).size===2&&e.ids.every(id=>roster.has(id)));
+ const milestone=document.querySelector('.diary-paper-milestone-heading');
+ const recent=document.querySelector('.diary-paper-play');
+ assert.equal(milestone.nextElementSibling.className,'game-diary diary-paper-pages');
+ if(shared.length){
+  assert.equal(full.nextElementSibling.textContent,'いっしょに遊んだ思い出');
+  assert.equal(recent.nextElementSibling,milestone);
+  assert.deepEqual([...recent.querySelectorAll('button[data-game-event-art]')].map(b=>b.dataset.gameEventArt),shared.slice(0,3).map(e=>e.id));
+ }else{
+  assert.equal(recent,null);
+  assert.equal(full.nextElementSibling,milestone);
+ }
  assert.equal(full.querySelectorAll('li').length,0);
  assert.ok(document.querySelectorAll('.diary-paper-pages .diary-paper-entry').length<=12);
  assert.equal(populateFullDiary(full,world),false,'closed disclosure stays deferred');
@@ -29,7 +40,7 @@ test('a fresh notebook builds only milestones; native full disclosure restores e
  assert.deepEqual(rows.map(el=>el.querySelector('details').dataset.gameDetails.slice('diary-all-'.length)),records.map(e=>e.id));
  assert.deepEqual(rows.map(el=>el.querySelector('.diary-paper-event').textContent),records.map(e=>eventText({birds:allBirds(world)},e)));
  assert.deepEqual(rows.map(el=>el.querySelector('.diary-paper-date').textContent),records.map(e=>new Date(e.at).toLocaleString('ja-JP')+(e.id.startsWith('legacy-pair-')||Number(e.id.slice(1))<=(world.clock?.legacyEventMax??-1)?'（旧時計の記録）':'')));
- assert.deepEqual(rows.flatMap(el=>[...el.querySelectorAll('button[data-game-event-art]')].map(b=>b.dataset.gameEventArt)),records.filter(e=>['egg','hatch','grow','pair'].includes(e.kind)).map(e=>e.id));
+ assert.deepEqual(rows.flatMap(el=>[...el.querySelectorAll('button[data-game-event-art]')].map(b=>b.dataset.gameEventArt)),records.filter(e=>['egg','hatch','grow','pair'].includes(e.kind)||shared.includes(e)).map(e=>e.id));
  assert.equal(full.querySelector('[data-diary-deferred]'),null);
  const fullBefore=full.querySelector('.diary-paper-all').innerHTML;
  assert.equal(populateFullDiary(full,world),false,'opening the same disclosure does not rebuild its focus targets');

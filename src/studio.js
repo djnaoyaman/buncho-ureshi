@@ -52,6 +52,8 @@ export function makeStudioTemplate(index=0,seed={}){
  if(index===1){s.format='portrait';s.background=5;s.palette=5;s.items=[item('branch',.23,.5,650,{r:72}),bird(.57,.42,450),item('text',.57,.78,390,{text:'Lonchura oryzivora',color:'#36584b'}),item('leaf',.8,.16,160,{r:30})];}
  if(index===2){
   s.background=2;s.palette=2;
+  const shared=seed.source==='game'&&birds.length===2&&['play','bath'].includes(seed.event);
+  if(shared){s.background=seed.event==='bath'?4:5;s.palette=seed.event==='bath'?2:5;}
   if(!birds.length && seed.source!=='game'){
    s.items=[item('branch',.5,.75,850),bird(.25,.4,850/3),bird(.5,.52,850/3,'sakura'),bird(.75,.4,850/3)];
   }else{
@@ -62,7 +64,10 @@ export function makeStudioTemplate(index=0,seed={}){
    const start=rows===3 ? .112 : rows===2 ? .16 : .31;
    const step=rows===3 ? .225 : .34;
    const nameGap=rows===3 ? .09 : rows===2 ? .125 : .205;
-   s.items=[item('branch',.2,.78,190,{r:18}),item('branch',.8,.78,190,{r:-18})];
+   s.items=shared?(seed.event==='bath'
+    ?[item('leaf',.15,.7,120,{r:-20}),item('leaf',.85,.7,120,{r:20})]
+    :[item('branch',.5,.67,600),item('flower',.16,.24,100),item('flower',.84,.24,100)])
+    :[item('branch',.2,.78,190,{r:18}),item('branch',.8,.78,190,{r:-18})];
    // For a birth, place the little one between the parents.
    const order=birds.length===3 && ['egg','hatch','grow'].includes(seed.event)?[1,0,2]:birds.map((_,i)=>i);
    let cursor=0;
@@ -82,7 +87,7 @@ export function makeStudioTemplate(index=0,seed={}){
  if(index===4){s.background=1;s.palette=1;s.items=[item('medallion',.5,.45,630),bird(.5,.45,350),item('flower',.17,.75,180),item('flower',.82,.23,180)];}
  if(index===5){s.format='portrait';s.background=3;s.palette=6;s.items=[item('ribbon',.5,.2,760),bird(.43,.48,420),item('branch',.52,.76,800),item('leaf',.8,.57,180,{r:25}),item('flower',.22,.78,170)];}
  if(seed.event||seed.date){
-  const label=new Map([['egg','たまごの記念日'],['hatch','ひながかえった日'],['grow','成長した日'],['pair','つがいになった日'],['family','家族の記念日']]).get(seed.event);
+  const label=new Map([['egg','たまごの記念日'],['hatch','ひながかえった日'],['grow','成長した日'],['pair','つがいになった日'],['family','家族の記念日'],['play','いっしょに遊んだ日'],['bath','水浴びの思い出']]).get(seed.event);
   const date=seed.date && seed.source==='game'?'ゲームの'+seed.date:seed.date;
   const message=clean([label,date].filter(Boolean).join('　'),48);
   if(message)s.items.push(item('text',.5,.82,298,{text:message,color:STUDIO_PALETTES[s.palette][2]}));

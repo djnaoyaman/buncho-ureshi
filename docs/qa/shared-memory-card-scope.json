@@ -1,0 +1,66 @@
+{
+  "baseCommit": "c4aea7b66b20bfcd635eaab0c698ee0f6442c5b3",
+  "reason": "実際の日記の遊び・水浴びを選んで、参加した2羽の今の姿の記念カードを工房で編集。保存・ゲームルール・乱数・通貨は変更しない。",
+  "changedSource": {
+    "src/diary-paper.js": {
+      "before": "3ab08e39564b91a6f89bba53454e3dacd7710d778091780f8030cffd8b151285",
+      "after": "071a96883f869de344059af5ebf78e566a0fde962a471d4aef198a3a4fb11646"
+    },
+    "src/diary-paper.css": {
+      "before": "256007284efe93a2af118b5bd467cd05b430ab04cc776bae778dce678ed40090",
+      "after": "a0635c3841de1881434897fd90731a27dde9b52efe99d26ac3ede3d856ab6702"
+    },
+    "src/studio.js": {
+      "before": "10f837c30255d06e9da993b95721fc30bb04187ba3a3b96e4cccd7dfb029ef2d",
+      "after": "580c6ef721e5be36a5fce01752186d127e0c173b4a1476a666421e371140983f"
+    }
+  },
+  "sourceEdits": {
+    "src/diary-paper.js": [
+      {
+        "before": "const CARD = new Set(['egg', 'hatch', 'grow', 'pair']);\nconst esc = value => String(value ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\n",
+        "after": "const CARD = new Set(['egg', 'hatch', 'grow', 'pair']);\nconst SOCIAL_CARD = new Set(['play', 'bath']);\n// Everyday play records retain participant IDs, not their historical appearance.\nfunction socialParticipants(e,roster){\n  if(!SOCIAL_CARD.has(e?.kind)||!Array.isArray(e.ids)||e.ids.length!==2||e.ids[0]===e.ids[1])return null;\n  const pair=e.ids.map(id=>roster.get(id));\n  return pair.every(b=>b&&['egg','chick','juvenile','adult'].includes(b.stage))?pair:null;\n}\nconst esc = value => String(value ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\n"
+      },
+      {
+        "before": "  };\n  if(e){\n    const stage=e.kind==='egg'?'egg':e.kind==='hatch'?'chick':e.kind==='pair'?'adult':e.data?.stage;\n",
+        "after": "  };\n  const social=socialParticipants(e,roster);\n  if(social){\n    for(const member of social)add(member);\n  }else if(e){\n    const stage=e.kind==='egg'?'egg':e.kind==='hatch'?'chick':e.kind==='pair'?'adult':e.data?.stage;\n"
+      },
+      {
+        "before": "  return {\n    title:e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',\n    name:b?.name||'',names:birds.map(member=>member.name),birds,\n",
+        "after": "  return {\n    title:social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',\n    name:b?.name||'',names:birds.map(member=>member.name),birds,\n"
+      },
+      {
+        "before": "    const image = scope === 'milestone' ? (art ? `<figure class=\"diary-paper-portrait\"><div aria-hidden=\"true\">${art}</div><figcaption>${esc(subject.name)}</figcaption></figure>` : `<p class=\"diary-paper-no-portrait\">${esc(subject?.name || '文鳥')}の記録</p>`) : '';\n    return `<li class=\"diary-paper-entry\"><time${validDate ? ` datetime=\"${date.toISOString()}\"` : ''}>${esc(day(e.tick))}<span class=\"diary-paper-date\">${esc(dateLabel)}</span></time><p class=\"diary-paper-event\">${esc(text)}</p>${image}<details data-game-details=\"diary-${keyScope}-${esc(e.id)}\"><summary>くわしく</summary><p>${esc(e.condition)}。${esc(e.result)}。</p><p>${esc(dateLabel)}</p></details>${CARD.has(e.kind) ? `<button type=\"button\" data-game-event-art=\"${esc(e.id)}\">記念カード</button>` : ''}</li>`;\n  };\n  return {all, important, row};\n}\n",
+        "after": "    const image = scope === 'milestone' ? (art ? `<figure class=\"diary-paper-portrait\"><div aria-hidden=\"true\">${art}</div><figcaption>${esc(subject.name)}</figcaption></figure>` : `<p class=\"diary-paper-no-portrait\">${esc(subject?.name || '文鳥')}の記録</p>`) : '';\n    return `<li class=\"diary-paper-entry\"><time${validDate ? ` datetime=\"${date.toISOString()}\"` : ''}>${esc(day(e.tick))}<span class=\"diary-paper-date\">${esc(dateLabel)}</span></time><p class=\"diary-paper-event\">${esc(text)}</p>${image}<details data-game-details=\"diary-${keyScope}-${esc(e.id)}\"><summary>くわしく</summary><p>${esc(e.condition)}。${esc(e.result)}。</p><p>${esc(dateLabel)}</p></details>${(CARD.has(e.kind)||scope==='all'&&!keyScope.endsWith('-highlight')&&socialParticipants(e,byId)) ? `<button type=\"button\"${SOCIAL_CARD.has(e.kind)?' class=\"diary-social-card\"':''} data-game-event-art=\"${esc(e.id)}\">${SOCIAL_CARD.has(e.kind)?'今のすがたで記念カード':'記念カード'}</button>` : ''}</li>`;\n  };\n  // Give a short choice of real recent moments, without a second diary or save.\n  const recent=[];\n  for(const e of all){\n    const pair=socialParticipants(e,byId);\n    if(pair)recent.push({e,pair});\n    if(recent.length===3)break;\n  }\n  const recentPlay=recent.length?`<h4>いっしょに遊んだ思い出</h4><p class=\"game-small\">今のすがたで、思い出の絵をつくろう。</p><ul class=\"game-diary diary-paper-play\">${recent.map(({e,pair})=>`<li><p class=\"diary-paper-event\">${esc(eventText({birds:pair},{...e,data:e.data||{}}))}</p><p>${esc(day(e.tick))}</p><button type=\"button\" class=\"diary-social-card\" data-game-event-art=\"${esc(e.id)}\">記念カードをつくる</button></li>`).join('')}</ul>`:'';\n  return {all, important, row, recentPlay};\n}\n"
+      },
+      {
+        "before": "  const bird=birdId&&Array.isArray(world?.birds)?allBirds(world).find(b=>b.id===birdId):null;\n  const {all, important, row} = diaryRows(world, portrait, bird?.id);\n  if(bird){\n",
+        "after": "  const bird=birdId&&Array.isArray(world?.birds)?allBirds(world).find(b=>b.id===birdId):null;\n  const {all, important, row, recentPlay} = diaryRows(world, portrait, bird?.id);\n  if(bird){\n"
+      },
+      {
+        "before": "    const key=esc(bird.id),highlights=important.length?important:all.slice(0,6);\n    return `<section class=\"diary-paper\" data-diary-focus=\"${key}\"><header class=\"diary-paper-heading diary-paper-focus-heading\">${art?`<figure class=\"diary-paper-portrait diary-paper-focus-portrait\" aria-hidden=\"true\"><div>${art}</div></figure>`:''}<h3>${esc(bird.name)}の思い出</h3></header><div class=\"diary-paper-focus-nav\"><button type=\"button\" data-game-select=\"${key}\">紹介へ戻る</button><button type=\"button\" data-game-panel=\"diary\">みんなの日記</button></div><details class=\"game-full-diary\" data-game-details=\"full-diary-${key}\" data-diary-bird=\"${key}\"><summary>この子の日記 · ${all.length}件</summary><ol class=\"game-diary diary-paper-all\"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e=>row(e,'all','bird-'+key+'-all')).join('')}</ol></details><h4 class=\"diary-paper-milestone-heading\">${important.length?'大切なできごと':'最近のできごと'}</h4><ol class=\"game-diary diary-paper-pages\">${highlights.map(e=>row(e,important.length?'milestone':'all','bird-'+key+'-highlight')).join('')||'<li class=\"diary-paper-empty\">これから、この子の思い出が残っていくよ。</li>'}</ol></section>`;\n  }\n  return `<section class=\"diary-paper\"><header class=\"diary-paper-heading\"><h3>文鳥たちの日記</h3></header><details class=\"game-full-diary\" data-game-details=\"full-diary\"><summary>すべての日記 · ${all.length}件</summary><ol class=\"game-diary diary-paper-all\"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e => row(e, 'all')).join('')}</ol><p class=\"game-small\">日常は新しい240件、大切な出来事はずっと保存します。名前と家系は名簿にも残ります。</p></details>${otherMemories}<h4 class=\"diary-paper-milestone-heading\">大切なできごと</h4><ol class=\"game-diary diary-paper-pages\">${important.map(e => row(e, 'milestone')).join('') || '<li class=\"diary-paper-empty\">家族の節目が、ここに残ります。</li>'}</ol></section>`;\n}\n",
+        "after": "    const key=esc(bird.id),highlights=important.length?important:all.slice(0,6);\n    return `<section class=\"diary-paper\" data-diary-focus=\"${key}\"><header class=\"diary-paper-heading diary-paper-focus-heading\">${art?`<figure class=\"diary-paper-portrait diary-paper-focus-portrait\" aria-hidden=\"true\"><div>${art}</div></figure>`:''}<h3>${esc(bird.name)}の思い出</h3></header><div class=\"diary-paper-focus-nav\"><button type=\"button\" data-game-select=\"${key}\">紹介へ戻る</button><button type=\"button\" data-game-panel=\"diary\">みんなの日記</button></div><details class=\"game-full-diary\" data-game-details=\"full-diary-${key}\" data-diary-bird=\"${key}\"><summary>この子の日記 · ${all.length}件</summary><ol class=\"game-diary diary-paper-all\"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e=>row(e,'all','bird-'+key+'-all')).join('')}</ol></details>${recentPlay}<h4 class=\"diary-paper-milestone-heading\">${important.length?'大切なできごと':'最近のできごと'}</h4><ol class=\"game-diary diary-paper-pages\">${highlights.map(e=>row(e,important.length?'milestone':'all','bird-'+key+'-highlight')).join('')||'<li class=\"diary-paper-empty\">これから、この子の思い出が残っていくよ。</li>'}</ol></section>`;\n  }\n  return `<section class=\"diary-paper\"><header class=\"diary-paper-heading\"><h3>文鳥たちの日記</h3></header><details class=\"game-full-diary\" data-game-details=\"full-diary\"><summary>すべての日記 · ${all.length}件</summary><ol class=\"game-diary diary-paper-all\"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e => row(e, 'all')).join('')}</ol><p class=\"game-small\">日常は新しい240件、大切な出来事はずっと保存します。名前と家系は名簿にも残ります。</p></details>${otherMemories}${recentPlay}<h4 class=\"diary-paper-milestone-heading\">大切なできごと</h4><ol class=\"game-diary diary-paper-pages\">${important.map(e => row(e, 'milestone')).join('') || '<li class=\"diary-paper-empty\">家族の節目が、ここに残ります。</li>'}</ol></section>`;\n}\n"
+      }
+    ],
+    "src/diary-paper.css": [
+      {
+        "before": ".diary-paper[data-diary-focus] .diary-paper-focus-nav>button{min-height:44px;min-width:0;font-size:max(15px,.94rem);line-height:1.25;padding:6px;white-space:normal;overflow-wrap:anywhere}\n",
+        "after": ".diary-paper[data-diary-focus] .diary-paper-focus-nav>button{min-height:44px;min-width:0;font-size:max(15px,.94rem);line-height:1.25;padding:6px;white-space:normal;overflow-wrap:anywhere}\n\n/* Recent shared moments stay compact; all retained moments remain in the full diary. */\n.diary-paper .diary-paper-play{margin:.25rem 0 1rem}\n.diary-paper .diary-paper-play>li{padding:.65rem 0}\n.diary-paper .diary-paper-play .diary-paper-event{margin:.15rem 0;font-size:max(16px,1.05rem);line-height:1.65}\n.diary-paper .game-diary button.diary-social-card{font-size:max(16px,1rem);min-height:44px}\n"
+      }
+    ],
+    "src/studio.js": [
+      {
+        "before": "  s.background=2;s.palette=2;\n  if(!birds.length && seed.source!=='game'){\n",
+        "after": "  s.background=2;s.palette=2;\n  const shared=seed.source==='game'&&birds.length===2&&['play','bath'].includes(seed.event);\n  if(shared){s.background=seed.event==='bath'?4:5;s.palette=seed.event==='bath'?2:5;}\n  if(!birds.length && seed.source!=='game'){\n"
+      },
+      {
+        "before": "   const nameGap=rows===3 ? .09 : rows===2 ? .125 : .205;\n   s.items=[item('branch',.2,.78,190,{r:18}),item('branch',.8,.78,190,{r:-18})];\n   // For a birth, place the little one between the parents.\n",
+        "after": "   const nameGap=rows===3 ? .09 : rows===2 ? .125 : .205;\n   s.items=shared?(seed.event==='bath'\n    ?[item('leaf',.15,.7,120,{r:-20}),item('leaf',.85,.7,120,{r:20})]\n    :[item('branch',.5,.67,600),item('flower',.16,.24,100),item('flower',.84,.24,100)])\n    :[item('branch',.2,.78,190,{r:18}),item('branch',.8,.78,190,{r:-18})];\n   // For a birth, place the little one between the parents.\n"
+      },
+      {
+        "before": " if(seed.event||seed.date){\n  const label=new Map([['egg','たまごの記念日'],['hatch','ひながかえった日'],['grow','成長した日'],['pair','つがいになった日'],['family','家族の記念日']]).get(seed.event);\n  const date=seed.date && seed.source==='game'?'ゲームの'+seed.date:seed.date;\n",
+        "after": " if(seed.event||seed.date){\n  const label=new Map([['egg','たまごの記念日'],['hatch','ひながかえった日'],['grow','成長した日'],['pair','つがいになった日'],['family','家族の記念日'],['play','いっしょに遊んだ日'],['bath','水浴びの思い出']]).get(seed.event);\n  const date=seed.date && seed.source==='game'?'ゲームの'+seed.date:seed.date;\n"
+      }
+    ]
+  }
+}

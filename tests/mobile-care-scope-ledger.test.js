@@ -18,6 +18,12 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['shared memory reversible diary edge','docs/qa/shared-memory-card-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/diary-paper.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
+ ['shared memory reversible presentation edge','docs/qa/shared-memory-card-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/diary-paper.css'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['shared memory runtime presentation bytes','src/diary-paper.css',text=>text+'\n/* synthetic tamper */'],
+ ['shared memory reversible studio edge','docs/qa/shared-memory-card-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/studio.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
+ ['shared memory runtime diary bytes','src/diary-paper.js',text=>text+'\n// synthetic tamper'],
+ ['shared memory runtime studio bytes','src/studio.js',text=>text+'\n// synthetic tamper'],
  ['shared play reversible engine edge','docs/qa/home-companion-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
  ['shared play reversible game edge','docs/qa/home-companion-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
  ['shared play runtime engine bytes','src/engine.js',text=>text+'\n// synthetic tamper'],

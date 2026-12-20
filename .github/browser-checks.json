@@ -1,8 +1,9 @@
 {
-  "base": "53c5ddc5533db532a3667c0db04e68542412afcb",
+  "base": "c4aea7b66b20bfcd635eaab0c698ee0f6442c5b3",
   "tests": [
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/profile-cards.spec.js"
+    "tests/browser/bird-diary-focus.spec.js",
+    "tests/browser/diary-paper.spec.js",
+    "tests/browser/studio.spec.js"
   ],
-  "reason": "家族・個体の選択による実際の遊びと関係・日記を接続。疲れた相手を尊重し、保存再読込・無音と低動作、既存の会話・個体紹介の回帰をChrome/WebKitで検査。"
+  "reason": "実際のふれあい記録から2羽の記念カードを作り、別個体との取り違え、下書き保護・もどす・再読込・PNG保存、日記の全記録と工房の既存機能をChrome/WebKitで回帰検査。"
 }
