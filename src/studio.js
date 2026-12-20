@@ -1,5 +1,6 @@
 import { trackEvent } from './analytics.js';
 import { BRAND_ASSET, BRAND_SIZE } from './visuals.js';
+import { FURNITURE_FORMS } from './furniture-forms.js';
 /* Original browser-local Java sparrow atelier. No service calls or image uploads. */
 // Muting is an immediate state change, not an asymptotic automation target.
 // Cancel queued gain changes so a suspended/resumed context cannot restore them.
@@ -109,11 +110,39 @@ export function makeStudioTemplate(index=0,seed={}){
    });
   }
  }
+ // A saved toy memory becomes a little illustrated scene, not a screenshot.
+ // All motifs and each bird's reaction are separate editable studio objects.
+ const memory=seed.toyMemory;
+ const toyIndex=FURNITURE_FORMS.toy.indexOf(memory?.name);
+ const toyScene=index===2&&seed.source==='game'&&seed.event==='play'&&birds.length===2&&
+  toyIndex>=0&&Array.isArray(memory.reactions)&&memory.reactions.length===2&&
+  memory.reactions.every(action=>['おしゃべり','たんけん','そっと見ていた'].includes(action));
+ if(toyScene){
+  const scenes=[
+   {bg:5,pal:5,shapes:[['medallion',.5,.23,135],['ribbon',.5,.41,155,90],['flower',.5,.60,150]]},
+   {bg:4,pal:1,shapes:[['medallion',.5,.22,145],['medallion',.5,.43,145],['medallion',.5,.64,145]]},
+   {bg:2,pal:0,shapes:[['branch',.5,.42,365,90],['ribbon',.5,.27,175],['ribbon',.5,.43,175],['ribbon',.5,.59,175]]},
+   {bg:6,pal:3,shapes:[['flower',.5,.31,245],['medallion',.5,.61,160]]},
+   {bg:2,pal:4,shapes:[['ribbon',.5,.22,270],['medallion',.43,.43,125],['medallion',.57,.43,125],['medallion',.5,.65,105]]},
+   {bg:5,pal:6,shapes:[['branch',.5,.42,365,90],['leaf',.44,.36,155,-45],['leaf',.56,.50,155,45],['leaf',.5,.65,130]]},
+   {bg:3,pal:7,shapes:[['ribbon',.5,.25,175,-10],['ribbon',.5,.44,175,10],['ribbon',.5,.63,175,-10]]},
+   {bg:1,pal:2,shapes:[['medallion',.5,.29,180],['flower',.5,.29,105],['medallion',.5,.60,180],['flower',.5,.60,105]]}
+  ];
+  const scene=scenes[toyIndex];s.background=scene.bg;s.palette=scene.pal;
+  const p=STUDIO_PALETTES[s.palette];
+  s.items=scene.shapes.map(([kind,x,y,w,r=0])=>item(kind,x,y,w,{r,color:kind==='flower'?p[4]:p[3]}));
+  birds.forEach((b,i)=>{
+   const x=i?.79:.21,name=clean(b.name||names[i],16),reaction=memory.reactions[i];
+   s.items.push(bird(x,reaction==='たんけん'?.29:.32,265,b.color,b.stage,name));
+   if(name)s.items.push(item('text',x,.55,330,{text:name,color:p[2]}));
+   s.items.push(item('text',x,.68,330,{text:reaction,color:p[2]}));
+  });
+ }
  if(seed.event||seed.date){
   const label=new Map([['egg','たまごの記念日'],['hatch','ひながかえった日'],['grow','成長した日'],['pair','つがいになった日'],['family','家族の記念日'],['play','いっしょに遊んだ日'],['bath','水浴びの思い出']]).get(seed.event);
   const date=seed.date && seed.source==='game'?'ゲームの'+seed.date:seed.date;
   const message=clean([label,date].filter(Boolean).join('　'),48);
-  if(message)s.items.push(item('text',.5,.82,298,{text:message,color:STUDIO_PALETTES[s.palette][2]}));
+  if(message)s.items.push(item('text',.5,toyScene?.87:.82,298,{text:message,color:STUDIO_PALETTES[s.palette][2]}));
  }
  return s;
 }
