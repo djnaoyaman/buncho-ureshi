@@ -1,8 +1,8 @@
 {
-  "base": "6c3c89ff567392f71beadde5018ad93a76dc0a0c",
+  "base": "093d0a0a7fc8744055e880d89cd419079818b580",
   "tests": [
     "tests/browser/home-care-response.spec.js",
     "tests/browser/profile-cards.spec.js"
   ],
-  "reason": "おうちで好きな遊び・水浴び・休憩を選ぶと個体の好み・元気・慎重さに応じて実際の行動と記憶が変わる。既存会話の報酬・乱数・家族・時計・日記を保護し、選択した子の反応・低動作・無音・保存再読込、および紹介画面と自由会話の従来動作をChrome/WebKitで確認。"
+  "reason": "個体別の既存会話記憶を、再訪後の実際の遊びの選択へ接続。重複する水浴び・休憩の選択は統合。別個体・疲労・慎重さ・保存再読込・無音と低動作、既存会話報酬・紹介画面の回帰をChrome/WebKitで検査。"
 }
