@@ -181,3 +181,56 @@ test('small-screen talk keeps unsent words and discards stale success on quota f
  await expect(page.locator('.game-bird-sheet .game-save-strip')).toHaveAttribute('data-save-state','recovered');
  expect(await record(page)).toEqual(expected);
 });
+
+test.describe('silent individual pet replies on a small screen',()=>{
+ test.use({hasTouch:true,reducedMotion:'reduce'});
+ for(const font of [16,32])test(`three personalities, full contact and a rejected write at ${font}px`,async({page})=>{
+  const w=colorPlayWorld(),profiles=[
+   [{curiosity:25,sociability:40,caution:90},'ぴぃ… そっと、ありがとう。'],
+   [{curiosity:90,sociability:45,caution:30},'ぴっ？ ゆびって おもしろいね。'],
+   [{curiosity:30,sociability:90,caution:45},'ぴぴっ！ いっしょだね。']
+  ];
+  const birds=[w.birds[0],createBird(w,{home:'resident'}),createBird(w,{home:'resident'})];
+  birds.forEach((bird,i)=>{bird.personality=profiles[i][0];bird.needs.energy=i===2?100:40;});
+  await start(page,w,320);
+  await page.setViewportSize({width:320,height:568});
+  await page.evaluate(font=>{document.documentElement.style.fontSize=font+'px';window.dispatchEvent(new Event('resize'));},font);
+  await page.locator('#game-open-bird').click();
+  const pet=page.locator('#game-care-pet'),reply=page.locator('.game-bird-sheet .game-care-feedback');
+  for(let i=0;i<birds.length;i++){
+   const bird=birds[i];await expect(pet).toHaveAttribute('data-care-bird-id',bird.id);
+   const expected=await record(page);
+   const result=petBird(expected,bird.id,NOW,economyToken(expected));
+   await pet.press('Enter');
+   await expect(reply).toHaveText((i===0?'ゆびに、とまった。':i===2?'元気いっぱい。':'')+profiles[i][1]);
+   await expect(reply).toHaveAttribute('role','status');
+   await expect(reply).toHaveAttribute('id','game-care-pet-help');
+   await expect(reply).toBeVisible();
+   await expect(reply).toHaveCount(1);
+   const hit=await reply.evaluate(el=>({fits:el.scrollWidth<=el.clientWidth+1,font:parseFloat(getComputedStyle(el).fontSize),below:el.getBoundingClientRect().top>=document.querySelector('#game-care-pet').getBoundingClientRect().bottom-1}));
+   expect(hit.fits).toBe(true);expect(hit.font).toBeGreaterThanOrEqual(font*.85);expect(hit.below).toBe(true);
+   await reply.scrollIntoViewIfNeeded();await expect(reply).toBeInViewport({ratio:.95});
+   await expect(pet).toHaveAttribute('data-home-response','rest');
+   await expect.poll(()=>record(page)).toEqual(expected);
+   if(i===2){expect(result.changed).toBe(false);expect(result.gemAward).toBe(0);}
+   if(i<birds.length-1){
+    await page.locator('.game-bird-sheet [data-bird-step="1"]').click();
+    await expect(reply).toHaveCount(0);
+   }
+  }
+  await page.locator('.game-bird-sheet [data-bird-step="-1"]').click();
+  const before=await record(page);
+  await page.evaluate(()=>{window.__realPetPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw new DOMException('synthetic pet write rejected','QuotaExceededError');};});
+  await pet.press('Enter');
+  await expect(page.locator('.game-bird-sheet .game-save-strip')).toHaveAttribute('data-save-state','failed');
+  await expect(reply).toHaveCount(0);
+  await expect(page.locator('#game-care-pet')).toHaveAttribute('data-home-response','');
+  expect(await record(page)).toEqual(before);
+  await page.evaluate(()=>{IDBObjectStore.prototype.put=window.__realPetPut;});
+  const expected=structuredClone(before);
+  const id=birds[1].id;petBird(expected,id,NOW,economyToken(expected));
+  await pet.press('Enter');
+  await expect(reply).toContainText(profiles[1][1]);
+  await expect.poll(()=>record(page)).toEqual(expected);
+ });
+});

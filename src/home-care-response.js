@@ -23,6 +23,21 @@ export function homeResponsePose(response,bird){
  return response.phase==='settled'?'rest':response.kind==='feed'?'peck':response.kind==='pet'?'preen':'tilt';
 }
 
+/** A short, presentation-only reply for a completed pet gesture. Do not
+ * claim a perch, reward or successful contact from an unrelated receipt. */
+export function petCareReply(world,bird,feedback){
+ if(!bird||feedback?.kind!=='pet'||!feedback.saved||feedback.birdId!==bird.id||
+    feedback.worldId!==world.worldId||feedback.revision!==world.revision||
+    !(feedback.changed&&feedback.reason==='success'||!feedback.changed&&feedback.reason==='full'))return null;
+ if(!homeCareResponse(world,feedback,{saved:true})?.targets.includes(bird.id))return null;
+ const {curiosity,sociability,caution}=bird.personality;
+ const line=bird.needs.energy<40?'ぴぃ… ひとやすみ。':
+    caution>Math.max(curiosity,sociability)?'ぴぃ… そっと、ありがとう。':
+    curiosity>sociability?'ぴっ？ ゆびって おもしろいね。':
+    sociability>65?'ぴぴっ！ いっしょだね。':'ぴっ。のんびり、いいね。';
+ return (feedback.perched?'ゆびに、とまった。':feedback.reason==='full'?'元気いっぱい。':'')+line;
+}
+
 /** The caption is the whole reply even with sound off. Only reuse a gesture
  * from this open view, never infer a meal from a full food meter. */
 export function nameCallReply(world,response,bird,feedback,gestureAt,previous=''){

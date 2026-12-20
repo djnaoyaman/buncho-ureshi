@@ -383,7 +383,10 @@ test('full-energy petting responds without extra rewards, growth, feeding or his
  const before=f.read();f.clickCare('pet');await f.settle();const after=f.read();
  assert.equal(after.decor.points,before.decor.points);assert.equal(after.economy.gold,before.economy.gold);assert.equal(after.seed,before.seed);assert.equal(after.tick,before.tick);
  assert.deepEqual(after.birds,before.birds);assert.deepEqual(after.events,before.events);assert.deepEqual(after.lifecycle.birds,before.lifecycle.birds);
- assert.match(f.root.querySelector('.game-care-feedback').textContent,/うれしそう/);
+ const feedback=f.root.querySelector('.game-care-feedback');
+ assert.equal(feedback.textContent,'ゆびに、とまった。ぴぴっ！ いっしょだね。');
+ assert.equal(feedback.id,'game-care-pet-help');assert.equal(feedback.getAttribute('role'),'status');
+ assert.equal(f.root.querySelectorAll('.game-care-feedback').length,1);
  assert.equal(f.root.querySelector('.game-care-rub-note').textContent,'♪');assert.match(f.root.querySelector('[data-care-receipt]').textContent,/ほぞんしたよ/);
  assert.equal(f.root.querySelector('[data-next-care]'),null);assert.equal(f.root.querySelector('[data-game-care=feed]').disabled,true);
 });

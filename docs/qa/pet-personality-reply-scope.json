@@ -1,0 +1,40 @@
+{
+  "baseCommit": "a63b4ab906bd43d18d74356d3c3f16993c5ba117",
+  "reason": "Replace the existing pet instruction with a short individual reply only for a matched, committed home pet receipt. Preserve the first perch and full-contact explanation; no new rewards, writes, clock, RNG, identity or rules.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "836d1ea49fbf75294e02e6dd54d28967bcf7aa8af6bfb833235f5df8d4a69088",
+      "after": "fdae8dc941972b07f6a1ad2a7e8ca8787cba0858ff9e7d7a6e3e804ecc19462b"
+    },
+    "src/home-care-response.js": {
+      "before": "d39b0d9203f700faeff2f4fd848c650302cfe0b23bade691f6de494dd87a40d8",
+      "after": "89b5a6679060a389664edd31c7e66a8ad35a5e734ab7595bbed97f8c232118e9"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "import {homeCareResponse,homeResponsePose,nameCallReply} from './home-care-response.js';",
+        "after": "import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply} from './home-care-response.js';"
+      },
+      {
+        "before": "    const responsePose=homeResponsePose(currentHomeResponse(),b);\n    const eligible=b.home!=='departed'&&['juvenile','adult'].includes(b.stage);\n    return `<div class=\"game-care-petting\"><p id=\"game-care-pet-help\" class=\"game-care-pet-help\">${isAlive(world,b)&&eligible?",
+        "after": "    const responsePose=homeResponsePose(currentHomeResponse(),b);\n    const eligible=b.home!=='departed'&&['juvenile','adult'].includes(b.stage);\n    const petReply=careFeedback?.birdId===b.id?careFeedback.petReply:null;\n    return `<div class=\"game-care-petting\"><p id=\"game-care-pet-help\" class=\"game-care-pet-help${petReply?' game-care-feedback':''}\" ${petReply?'role=\"status\"':''}>${petReply?escape(petReply):isAlive(world,b)&&eligible?"
+      },
+      {
+        "before": "${careFeedback&&careFeedback.birdId===b.id?`<p class=\"game-care-feedback\" role=\"status\">",
+        "after": "${careFeedback&&careFeedback.birdId===b.id&&!careFeedback.petReply?`<p class=\"game-care-feedback\" role=\"status\">"
+      },
+      {
+        "before": "        careFeedback.perched=true;\n      }\n      if(['pet','feed'].includes(kind)",
+        "after": "        careFeedback.perched=true;\n      }\n      if(kind==='pet')careFeedback.petReply=petCareReply(world,findBird(world,birdId),careFeedback);\n      if(['pet','feed'].includes(kind)"
+      }
+    ],
+    "src/home-care-response.js": [
+      {
+        "before": "/** The caption is the whole reply even with sound off. Only reuse a gesture",
+        "after": "/** A short, presentation-only reply for a completed pet gesture. Do not\n * claim a perch, reward or successful contact from an unrelated receipt. */\nexport function petCareReply(world,bird,feedback){\n if(!bird||feedback?.kind!=='pet'||!feedback.saved||feedback.birdId!==bird.id||\n    feedback.worldId!==world.worldId||feedback.revision!==world.revision||\n    !(feedback.changed&&feedback.reason==='success'||!feedback.changed&&feedback.reason==='full'))return null;\n if(!homeCareResponse(world,feedback,{saved:true})?.targets.includes(bird.id))return null;\n const {curiosity,sociability,caution}=bird.personality;\n const line=bird.needs.energy<40?'ぴぃ… ひとやすみ。':\n    caution>Math.max(curiosity,sociability)?'ぴぃ… そっと、ありがとう。':\n    curiosity>sociability?'ぴっ？ ゆびって おもしろいね。':\n    sociability>65?'ぴぴっ！ いっしょだね。':'ぴっ。のんびり、いいね。';\n return (feedback.perched?'ゆびに、とまった。':feedback.reason==='full'?'元気いっぱい。':'')+line;\n}\n\n/** The caption is the whole reply even with sound off. Only reuse a gesture"
+      }
+    ]
+  }
+}

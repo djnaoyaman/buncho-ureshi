@@ -18,6 +18,9 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['pet reply reversible game edge','docs/qa/pet-personality-reply-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
+ ['pet reply reversible presentation edge','docs/qa/pet-personality-reply-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-care-response.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
+ ['pet reply runtime bytes','src/home-care-response.js',text=>text+'\n// synthetic tamper'],
  ['generic mount recovery reversible app edge','docs/qa/game-mount-retry-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/app.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
  ['generic mount cleanup reversible game edge','docs/qa/game-mount-retry-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
  ['generic mount recovery runtime bytes','src/app.js',text=>text+'\n// synthetic tamper'],
