@@ -3,6 +3,28 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+// The family discovery edge preserves earlier memories and provenance. Verify both
+// actual runtime and reversible old bytes, leaving every older digest intact.
+const familyDiscovery=JSON.parse(readCurrent('docs/qa/family-discovery-scope.json'));
+assert.equal(familyDiscovery.baseCommit,'1dfe9febd561bffc9d79a7b244e0fbaa50fef856');
+assert.deepEqual(Object.keys(familyDiscovery.changedSource),['src/engine.js', 'src/game.js', 'src/diary-paper.js', 'src/studio.js', 'src/garden-expedition.js']);
+assert.deepEqual(Object.keys(familyDiscovery.sourceEdits),Object.keys(familyDiscovery.changedSource));
+const beforeFamilyDiscovery=new Map();
+for(const [file,edge] of Object.entries(familyDiscovery.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
+ let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ for(const edit of [...familyDiscovery.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);beforeFamilyDiscovery.set(file,source);
+}
+const readBeforeFamilyDiscovery=file=>beforeFamilyDiscovery.has(file)?Buffer.from(beforeFamilyDiscovery.get(file)):readCurrent(file);
+function afterFamilyDiscovery(file,prior){
+ const edge=familyDiscovery.changedSource[file];if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+}
 // The home discovery edge preserves previous saves and memories. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.
 const homeDiscovery=JSON.parse(readCurrent('docs/qa/home-discovery-scope.json'));
@@ -12,7 +34,7 @@ assert.deepEqual(Object.keys(homeDiscovery.sourceEdits),Object.keys(homeDiscover
 const beforeHomeDiscovery=new Map();
 for(const [file,edge] of Object.entries(homeDiscovery.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
- let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ let source=readBeforeFamilyDiscovery(file).toString('utf8');assert.equal(sha(source),edge.after,file);
  for(const edit of [...homeDiscovery.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
   assert.equal(source.split(edit.after).length,2,file);
@@ -20,10 +42,10 @@ for(const [file,edge] of Object.entries(homeDiscovery.changedSource)){
  }
  assert.equal(sha(source),edge.before,file);beforeHomeDiscovery.set(file,source);
 }
-const readBeforeHomeDiscovery=file=>beforeHomeDiscovery.has(file)?Buffer.from(beforeHomeDiscovery.get(file)):readCurrent(file);
+const readBeforeHomeDiscovery=file=>beforeHomeDiscovery.has(file)?Buffer.from(beforeHomeDiscovery.get(file)):readBeforeFamilyDiscovery(file);
 function afterHomeDiscovery(file,prior){
- const edge=homeDiscovery.changedSource[file];if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+ const edge=homeDiscovery.changedSource[file];if(!edge)return afterFamilyDiscovery(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeFamilyDiscovery(file)),edge.after,file);return afterFamilyDiscovery(file,edge.after);
 }
 // The allowance bank edge preserves unclaimed basic allowances. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.

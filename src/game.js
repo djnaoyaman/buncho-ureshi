@@ -18,7 +18,7 @@ import {FOOD_CATALOG} from './food-growth.js';
 import {advanceObservedWorld,advanceHomeClock,confirmFamilyTime,familyTimeHeld,crossesFamilyLifetime,familyMinutesLeft} from './away-session.js';
 import {notePresence,unreadAway,acknowledgeAway,awayText,awayViewKey,returnMemory} from './away-reports.js';
 import {careFamily,familyCareStatus} from './family-care.js';
-import {pairProposals,resolvePairProposal,homeCompanionCandidates,inviteHomeCompanion,homeDiscoveryChoices,inviteHomeDiscovery,familyReunionOffer,inviteIndependentFamily} from './engine.js';
+import {pairProposals,resolvePairProposal,homeCompanionCandidates,inviteHomeCompanion,homeDiscoveryChoices,inviteHomeDiscovery,homeFamilyDiscoveryChoices,familyReunionOffer,inviteIndependentFamily} from './engine.js';
 import {allBirds,activateBird} from './world-birds.js';
 import {GACHA_MACHINES,gachaMachine} from './gacha-machines.js';
 import {mountGachaMotion,primeGachaAudio} from './gacha-motion.js';
@@ -827,7 +827,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const peers=homeCompanionCandidates(world,b),toy=homeToyChoice(world,b);
     if(!peers.length)return '';
     const peerLabel=peer=>escape(peer.name)+(peer.home==='visitor'?'（遊びに来た家族）':'')+(peers.some(other=>other.id!==peer.id&&other.name===peer.name)||peer.name===b.name?'（'+colorName[peer.color]+'・'+STAGES[peer.stage]+'）':'');
-    return `<details data-game-details="home-companions-${b.id}"><summary>いっしょに遊ぶ相手</summary><div class="game-talk-choices">${peers.map(peer=>`<button type="button" data-game-talk="いっしょに遊ぼう" data-home-companion="${peer.id}">${peerLabel(peer)}</button>`).join('')}</div></details>${toy?`<details data-game-details="home-toy-companions-${b.id}"><summary>${escape(toy.name)}で いっしょに</summary><div class="game-talk-choices">${peers.map(peer=>`<button type="button" data-game-talk="いっしょにおもちゃで遊ぼう" data-home-toy-companion="${peer.id}" data-home-companion-toy="${escape(toy.choice)}">${peerLabel(peer)}</button>`).join('')}</div></details>`:''}`;
+    const family=homeFamilyDiscoveryChoices(world,b);
+    const memory=family.length?`<details data-game-details="home-family-discovery-${b.id}"><summary>親子で 思い出す</summary>${family.map(entry=>`<p class="game-small">${escape(entry.label)}</p><div class="game-talk-choices">${entry.children.map(id=>`<button type="button" data-game-talk="親子で思い出そう" data-home-companion="${id}" data-home-play="${escape(entry.choice)}">${peerLabel(peers.find(peer=>peer.id===id))}と</button>`).join('')}</div>`).join('')}</details>`:'';
+    return memory+`<details data-game-details="home-companions-${b.id}"><summary>いっしょに遊ぶ相手</summary><div class="game-talk-choices">${peers.map(peer=>`<button type="button" data-game-talk="いっしょに遊ぼう" data-home-companion="${peer.id}">${peerLabel(peer)}</button>`).join('')}</div></details>${toy?`<details data-game-details="home-toy-companions-${b.id}"><summary>${escape(toy.name)}で いっしょに</summary><div class="game-talk-choices">${peers.map(peer=>`<button type="button" data-game-talk="いっしょにおもちゃで遊ぼう" data-home-toy-companion="${peer.id}" data-home-companion-toy="${escape(toy.choice)}">${peerLabel(peer)}</button>`).join('')}</div></details>`:''}`;
   }
   function homeDiscoveryControls(b){
     const choices=homeDiscoveryChoices(world,b);
