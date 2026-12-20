@@ -297,3 +297,38 @@ test('home invitations follow each bird and change real activity without extra r
  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  expect(await record(page)).toEqual(expected);
 });
+
+test('a returning child can choose the older play topic of this bird, not another bird or a duplicate activity',async({page})=>{
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident'}),c=createBird(w,{home:'resident'});
+ a.preference='水浴び';a.personality={curiosity:80,sociability:50,caution:20};a.needs.energy=90;
+ b.preference='静かな枝';b.personality={curiosity:80,sociability:50,caution:20};b.needs.energy=90;
+ // Use ordinary transactions to form different memories, not fabricated fields.
+ talkToBird(w,a.id,'遊ぼう',NOW,economyToken(w));
+ talkToBird(w,b.id,'水浴びしよう',NOW,economyToken(w));
+ await page.emulateMedia({reducedMotion:'reduce'});await start(page,w,320);
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await page.locator('.game-scene-controls-toggle').click();
+ const sheet=page.locator('.game-bird-sheet'),recall=sheet.locator('#game-talk-recall');
+ await page.locator('#game-open-bird').click();
+ const openTalk=async()=>{if(await sheet.locator('.game-sheet-talk').getAttribute('open')===null)await sheet.locator('.game-sheet-talk>summary').click();};
+ await openTalk();
+ await expect(recall).toHaveText('まえの たんけんの話');
+ await expect(sheet.locator('[data-home-play="favorite"]')).toHaveText('なにして あそぶ？');
+ const expected=structuredClone(await record(page)),result=inviteHomePlay(expected,a.id,'recall-explore',NOW,economyToken(expected));
+ expect(expected.birds[0].action.kind).toBe('explore');
+ await recall.click();
+ await expect(sheet.locator('.game-reply')).toHaveText(result.answer);
+ await expect(sheet.locator('.game-sheet-heading h2 + p')).toContainText('たんけん');
+ await expect(sheet.locator('#game-care-pet')).toHaveAttribute('data-home-response','tilt');
+ await expect.poll(()=>record(page)).toEqual(expected);
+ await sheet.locator('[data-bird-step="1"]').click();await openTalk();
+ await expect(sheet.locator('#game-care-pet')).toHaveAttribute('data-care-bird-id',b.id);
+ await expect(recall).toHaveCount(0);
+ await expect(sheet.locator('[data-home-play="bath"]')).toHaveText('まえの 水浴びの話');
+ await expect(sheet.locator('[data-home-play="bath"]')).toHaveCount(1);
+ await sheet.locator('[data-bird-step="1"]').click();await openTalk();
+ await expect(sheet.locator('#game-care-pet')).toHaveAttribute('data-care-bird-id',c.id);
+ await expect(recall).toHaveCount(0);
+ await expect(sheet.locator('[data-home-play="bath"]')).toHaveText('水浴びしよう');
+ expect(await record(page)).toEqual(expected);
+});

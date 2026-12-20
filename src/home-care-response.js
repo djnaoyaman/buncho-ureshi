@@ -81,19 +81,42 @@ const PLAY=Object.freeze({
  rest:{words:'おやすみ',pose:'rest',line:'そばで ゆっくり。いっしょに ひとやすみ。'}
 });
 const favorites=Object.freeze({'水浴び':'bath','探検':'explore','おしゃべり':'talk','静かな枝':'rest'});
+// Existing memories record conversation topics, not guaranteed completed
+// activities. Recall only this bird's most recent play topic, ignoring
+// greetings and unrelated events. No new clock, counter or save fields.
+const recallTopics=Object.freeze({
+ 'user-bath':{action:'bath',label:'まえの 水浴びの話',line:'まえに 水浴びの話をしたね。'},
+ 'user-play':{action:'explore',label:'まえの たんけんの話',line:'まえに あそびの話をしたね。'},
+ 'user-rest':{action:'rest',label:'まえの ひとやすみ',line:'まえに 休む話をしたね。'}
+});
+export function homePlayRecall(world,bird){
+ if(!eligible(world,bird))return null;
+ const memory=bird.memories.findLast(m=>m.otherId===null&&Object.hasOwn(recallTopics,m.kind));
+ if(!memory)return null;
+ const topic=recallTopics[memory.kind];
+ // Reuse existing choices when they already lead to this activity.
+ const choice=topic.action==='explore'?(bird.preference==='探検'?'favorite':'recall-explore'):topic.action;
+ return {...topic,choice};
+}
 /** An invitation, not an order. Decide using existing individual traits and
  * the energy BEFORE the ordinary conversation care takes effect. */
 export function homePlayPlan(world,bird,choice){
- if(!['favorite','bath','rest'].includes(choice)||!eligible(world,bird))return null;
+ if(!eligible(world,bird))return null;
+ const recall=homePlayRecall(world,bird),remembering=recall?.choice===choice;
+ if(!['favorite','bath','rest'].includes(choice)&&!remembering)return null;
  let action,why='';
+ const cautious=bird.personality.caution>Math.max(bird.personality.curiosity,bird.personality.sociability);
  if(choice==='rest')action='rest';
  else if(bird.needs.energy<40){action='rest';why='いまは ちょっと ねむいな。';}
  else if(choice==='favorite'){action=favorites[bird.preference]||'talk';why='好きなのは '+bird.preference+'。';}
- else if(bird.preference!=='水浴び'&&bird.personality.caution>Math.max(bird.personality.curiosity,bird.personality.sociability)){
+ else if(choice==='recall-explore'){
+  if(cautious){action='rest';why='たんけんは またこんど。';}
+  else action='explore';
+ }else if(bird.preference!=='水浴び'&&cautious){
   action='rest';why='水場は またこんど。';
  }else action='bath';
  const plan=PLAY[action];
- return {action,words:plan.words,pose:bird.stage==='juvenile'&&plan.pose==='tilt'?'right':plan.pose,answer:bird.name+'「'+why+plan.line+'」'};
+ return {action,words:plan.words,pose:bird.stage==='juvenile'&&plan.pose==='tilt'?'right':plan.pose,answer:bird.name+'「'+(remembering?recall.line:'')+why+plan.line+'」'};
 }
 /** Reuse the existing conversation transaction, its shared care budget and
  * memory, without awarding anything extra, changing identity or drawing RNG. */

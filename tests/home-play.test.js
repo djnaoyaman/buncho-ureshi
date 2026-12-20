@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWorld,createBird,talkToBird,economyToken,validateWorld} from '../src/engine.js';
-import {homePlayPlan,inviteHomePlay,homeCareResponse,homeResponsePose} from '../src/home-care-response.js';
+import {homePlayPlan,homePlayRecall,inviteHomePlay,homeCareResponse,homeResponsePose} from '../src/home-care-response.js';
 import {poseAtlas} from '../src/bird-poses.js';
 import {fieldPositions} from '../src/field-visuals.js';
 const NOW=Date.UTC(2026,10,16);
@@ -49,5 +49,58 @@ test('invalid, stale, away, ill and nestling requests leave the entire world unt
   if(variant==='hostile')w.encounters.raptor.active={hostile:true};
   const before=structuredClone(w),result=inviteHomePlay(w,b.id,choice,NOW,token);
   assert.ok(result.reason);assert.deepEqual(w,before);assert.equal(result.gemAward,0);
+ }
+});
+
+test('each bird remembers its own last play conversation across a serialized return, not a new greeting',()=>{
+ const w=fresh(),a=w.birds[0],b=createBird(w,{home:'resident'}),c=createBird(w,{home:'resident'});
+ a.preference='水浴び';a.personality={curiosity:80,sociability:50,caution:20};
+ b.preference='静かな枝';b.needs.energy=80;
+ assert.equal(homePlayRecall(w,c),null);
+ talkToBird(w,a.id,'遊ぼう',NOW,economyToken(w));
+ inviteHomePlay(w,b.id,'bath',NOW,economyToken(w));
+ if(b.memories.at(-1).kind!=='user-bath')talkToBird(w,b.id,'水浴びしよう',NOW,economyToken(w));
+ talkToBird(w,a.id,'こんにちは',NOW,economyToken(w),{callName:true});
+ const returned=JSON.parse(JSON.stringify(w)),[ra,rb,rc]=returned.birds,before=structuredClone(returned);
+ assert.deepEqual(homePlayRecall(returned,ra),{action:'explore',label:'まえの たんけんの話',line:'まえに あそびの話をしたね。',choice:'recall-explore'});
+ assert.equal(homePlayRecall(returned,rb).choice,'bath');
+ assert.equal(homePlayRecall(returned,rc),null);
+ assert.deepEqual(returned,before);
+ validateWorld(returned);
+ // The same bird now has a real choice between its preference and the old topic.
+ assert.equal(homePlayPlan(returned,ra,'favorite').action,'bath');
+ const plan=homePlayPlan(returned,ra,'recall-explore');
+ assert.equal(plan.action,'explore');assert.match(plan.answer,/まえに あそびの話/);
+ const expected=structuredClone(returned),token=economyToken(returned);
+ const ordinary=talkToBird(expected,ra.id,'遊ぼう',NOW,token);
+ expected.birds[0].action={kind:'explore',target:null,startedTick:returned.tick};
+ const result=inviteHomePlay(returned,ra.id,'recall-explore',NOW,token);
+ assert.equal(result.gemAward,ordinary.gemAward);assert.equal(result.goldAward,ordinary.goldAward);
+ assert.deepEqual(returned,expected);assert.equal(returned.seed,before.seed);
+ assert.deepEqual(returned.birds.slice(1),before.birds.slice(1));
+ validateWorld(returned);
+ // Reused controls carry memory without duplicating a bath/rest choice.
+ assert.match(homePlayPlan(returned,rb,'bath').answer,/まえに 水浴びの話/);
+ ra.preference='探検';assert.equal(homePlayRecall(returned,ra).choice,'favorite');
+});
+
+test('remembered play may become rest; a superseded topic cannot start an old invitation',()=>{
+ const w=fresh(),b=w.birds[0];b.preference='水浴び';
+ talkToBird(w,b.id,'遊ぼう',NOW,economyToken(w));
+ b.needs.energy=25;
+ const tired=homePlayPlan(w,b,'recall-explore');
+ assert.equal(tired.action,'rest');assert.match(tired.answer,/まえに あそびの話.*ねむい/);
+ b.needs.energy=80;b.personality={curiosity:20,sociability:30,caution:90};
+ const cautious=homePlayPlan(w,b,'recall-explore');
+ assert.equal(cautious.action,'rest');assert.match(cautious.answer,/またこんど/);
+ inviteHomePlay(w,b.id,'recall-explore',NOW,economyToken(w));
+ assert.equal(homePlayRecall(w,b).choice,'rest');
+ const before=structuredClone(w);
+ assert.equal(inviteHomePlay(w,b.id,'recall-explore',NOW,economyToken(w)).reason,'unavailable');
+ assert.deepEqual(w,before);
+ for(const location of ['park','home']){
+  w.field.place=location;
+  if(location==='home')w.encounters.raptor.active={hostile:true};
+  assert.equal(homePlayRecall(w,b),null);
  }
 });
