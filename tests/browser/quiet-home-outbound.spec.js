@@ -18,18 +18,23 @@ async function inspect(page){
   const box=n=>n.getBoundingClientRect().toJSON(),visible=n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden';
   const hit=n=>{const r=box(n);return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));};
   const a=document.querySelector('.game-field-nav [data-game-panel="outdoors"]'),label=a.querySelector('.game-nav-miniature-label');
-  const others=[...document.querySelectorAll('.game-room-bird,.game-home-role,.game-scene-controls-toggle,.game-scene-caption,.game-first-care,.game-first-care-resume,.game-welcome,.game-save-strip,.life-game-notice,.game-gem-drop,.game-world-title,.game-world-exit')].filter(visible);
+  const others=[...document.querySelectorAll('.game-room-bird,.game-home-role,.game-scene-controls-toggle,.game-scene-caption,.game-first-care,.game-first-care-resume,.game-welcome,.game-save-strip,.life-game-notice,.game-gem-drop,[data-gem-collect],.game-world-title,.game-world-exit')].filter(visible);
   return {route:box(a),label:box(label),text:label.innerText,font:parseFloat(getComputedStyle(a).fontSize),hit:hit(a),others:others.map(n=>({box:box(n),type:n.className})),birds:[...document.querySelectorAll('.game-room-bird')].filter(visible).map(n=>({id:n.dataset.birdId,box:box(n),hit:hit(n)}))};
  });
 }
-for(const [width,height,font,count,guide,shortcut] of [
+for(const [width,height,font,count,guide,shortcut,action='rest'] of [
  [320,568,16,1,false,true],[375,667,16,3,false,true],
- [320,667,32,3,false,true],[402,874,16,1,false,false],
+ [320,667,32,3,false,true],[402,874,16,1,false,true],
+ [430,932,32,3,false,true],[440,956,16,1,false,true,'bath'],
+ [480,741,16,1,false,true],[600,1000,32,3,false,true],
+ [430,932,16,9,false,false],
+ [430,932,16,1,true,false],[601,900,16,1,false,false],
+ [430,740,16,1,false,false],
  [320,568,16,1,true,false],
-])test(`quiet home garden route ${width}x${height} ${font}px ${count} bird(s) guide=${guide}`,async({page},info)=>{
+])test(`quiet home garden route ${width}x${height} ${font}px ${count} bird(s) guide=${guide} action=${action}`,async({page},info)=>{
  const w=colorPlayWorld();
  for(let i=1;i<count;i++)createBird(w,{home:'resident'});
- w.birds.forEach((b,i)=>{renameBird(w,b.id,['もち','はな','ゆき'][i]);b.action={kind:'rest',target:null,startedTick:0};});
+ w.birds.forEach((b,i)=>{renameBird(w,b.id,(['もち','はな','ゆき'][i]??('ことり'+i)));b.action={kind:action,target:null,startedTick:0};});
  validateWorld(w);
  await page.setViewportSize({width,height});
  await page.addInitScript(({now,guide,id})=>{
@@ -50,7 +55,7 @@ for(const [width,height,font,count,guide,shortcut] of [
  await toggle(page).tap();
  await expect(toggle(page)).toHaveAttribute('aria-expanded','false');
  if(shortcut){
-  await expect(room(page)).toHaveAttribute('data-portrait-packing',/^rail/);
+  await expect(room(page)).toHaveAttribute('data-portrait-packing',width<=400?/^rail/:'normal');
   await expect(garden(page)).toBeVisible();
   await expect(garden(page)).toHaveAccessibleName('おにわへ遊びに行く');
   await expect(nav(page).locator('button:not([data-game-panel="outdoors"])').first()).toBeHidden();

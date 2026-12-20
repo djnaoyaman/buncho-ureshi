@@ -4,16 +4,26 @@ import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
 // Certify the quiet garden navigation edge on the actual runtime bytes.
+const wideOutbound=JSON.parse(readCurrent('docs/qa/wide-quiet-home-outbound-scope.json'));
+assert.equal(wideOutbound.baseCommit,'ca5af6f91d86001be8f203decc515d41bb87f2f5');
+assert.deepEqual(Object.keys(wideOutbound.changedSource),['src/game.css']);
+const wideOutboundFile='src/game.css',wideOutboundEdge=wideOutbound.changedSource[wideOutboundFile];
+const wideOutboundCurrent=readCurrent(wideOutboundFile).toString('utf8');
+assert.equal(sha(wideOutboundCurrent),wideOutboundEdge.after);
+assert.ok(wideOutbound.cssAppend.length&&wideOutboundCurrent.endsWith(wideOutbound.cssAppend));
+const wideOutboundBefore=wideOutboundCurrent.slice(0,-wideOutbound.cssAppend.length);
+assert.equal(sha(wideOutboundBefore),wideOutboundEdge.before);
+const readBeforeWide=file=>file===wideOutboundFile?Buffer.from(wideOutboundBefore):readCurrent(file);
 const outbound=JSON.parse(readCurrent('docs/qa/quiet-home-outbound-scope.json'));
 assert.equal(outbound.baseCommit,'b1bfbcd5dba0f00ed991ef730f425543508c9066');
 assert.deepEqual(Object.keys(outbound.changedSource),['src/game.css']);
 const outboundFile='src/game.css',outboundEdge=outbound.changedSource[outboundFile];
-const outboundCurrent=readCurrent(outboundFile).toString('utf8');
+const outboundCurrent=readBeforeWide(outboundFile).toString('utf8');
 assert.equal(sha(outboundCurrent),outboundEdge.after);
 assert.ok(outbound.cssAppend.length&&outboundCurrent.endsWith(outbound.cssAppend));
 const outboundBefore=outboundCurrent.slice(0,-outbound.cssAppend.length);
 assert.equal(sha(outboundBefore),outboundEdge.before);
-const readBeforeOutbound=file=>file===outboundFile?Buffer.from(outboundBefore):readCurrent(file);
+const readBeforeOutbound=file=>file===outboundFile?Buffer.from(outboundBefore):readBeforeWide(file);
 const gardenReturn=JSON.parse(readCurrent('docs/qa/quiet-garden-return-scope.json'));
 assert.equal(gardenReturn.baseCommit,'3a256354895a5a49270b9a9896bb3bbc313899df');
 assert.deepEqual(Object.keys(gardenReturn.changedSource),['src/game.css']);
@@ -1200,11 +1210,17 @@ export function afterMobileCare(file,prior){
  assert.equal(homeSelectionEdge.after,gardenReturnEdge.before,file);
  assert.equal(sha(readBeforeOutbound(file)),gardenReturnEdge.after,file);
  assert.equal(gardenReturnEdge.after,outboundEdge.before,file);
- assert.equal(sha(readCurrent(file)),outboundEdge.after,file);
- return outboundEdge.after;
+ assert.equal(sha(readBeforeWide(file)),outboundEdge.after,file);
+ assert.equal(outboundEdge.after,wideOutboundEdge.before,file);
+ assert.equal(sha(readCurrent(file)),wideOutboundEdge.after,file);
+ return wideOutboundEdge.after;
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),wideOutboundEdge.after);
+ assert.ok(source.endsWith(wideOutbound.cssAppend));
+ source=source.slice(0,-wideOutbound.cssAppend.length);
+ assert.equal(sha(source),wideOutboundEdge.before);
  assert.equal(sha(source),outboundEdge.after);
  assert.ok(source.endsWith(outbound.cssAppend));
  source=source.slice(0,-outbound.cssAppend.length);
