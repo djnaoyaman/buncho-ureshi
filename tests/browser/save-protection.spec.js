@@ -183,6 +183,7 @@ test.describe('retry opening a saved garden after a temporary startup failure',(
   await expect(recovery.getByRole('heading',{name:'保存を開けませんでした'})).toBeVisible();
   await expect(recovery).toContainText('いまの保存は削除していません。');
   await expect(page.locator('.game-main')).toHaveCount(0);
+  await expect(page.locator('.game-scene-controls-toggle')).toBeHidden();
   if(kind==='write'){
    expect(await record(page)).toEqual(w);
    const pending=page.waitForEvent('download');
@@ -195,10 +196,10 @@ test.describe('retry opening a saved garden after a temporary startup failure',(
   await retry.scrollIntoViewIfNeeded();
   const hit=await retry.evaluate(button=>{
    const r=button.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
-   return {x,y,w:r.width,h:r.height,hit:button.contains(document.elementFromPoint(x,y)),wide:document.documentElement.scrollWidth<=innerWidth+1};
+   return {x,y,w:r.width,h:r.height,hits:[[.5,.5],[.18,.25],[.82,.25],[.18,.75],[.82,.75]].map(([u,v])=>button.contains(document.elementFromPoint(r.x+u*r.width,r.y+v*r.height))),wide:document.documentElement.scrollWidth<=innerWidth+1};
   });
   expect(hit.w).toBeGreaterThanOrEqual(44);expect(hit.h).toBeGreaterThanOrEqual(44);
-  expect(hit.hit).toBe(true);expect(hit.wide).toBe(true);
+  expect(hit.hits).toEqual([true,true,true,true,true]);expect(hit.wide).toBe(true);
   // Retry while still unavailable: no new world or destructive action.
   await Promise.all([page.waitForEvent('framenavigated',f=>f===page.mainFrame()),page.touchscreen.tap(hit.x,hit.y)]);
   await expect(recovery).toBeVisible();

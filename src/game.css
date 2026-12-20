@@ -3799,3 +3799,4 @@ body[data-world="buncho"] #game-root > .game-start-recovery {
 }
 .game-start-recovery-card .game-start-retry{background:#38634e;color:#fffdf5;border-color:#38634e}
 .game-start-recovery-card button:focus-visible{outline:3px solid #294c3e;outline-offset:3px}
+body[data-world="buncho"]:has(#game-root > .game-start-recovery) .game-scene-controls-toggle{display:none}
