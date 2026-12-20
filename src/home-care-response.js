@@ -1,7 +1,6 @@
 import {allBirds} from './world-birds.js';
 import {lifeStatus} from './life-care.js';
-import {talkToBird,economyToken,DECOR_COLORS} from './engine.js';
-import {furnitureFormName} from './furniture-forms.js';
+import {talkToBird,economyToken,homeToyReaction} from './engine.js';
 /** Ephemeral receipt of a completed action, never an instruction to the engine.
  * Caller supplies only transaction results after a successful durable commit. */
 export function homeCareResponse(world,result,{kind=result?.kind,birdId=result?.birdId,saved=false,contact=false}={}){
@@ -81,27 +80,9 @@ const PLAY=Object.freeze({
  talk:{words:'こんにちは',pose:'tilt',line:'ぴぴっ！ おしゃべりしよう。'},
  rest:{words:'おやすみ',pose:'rest',line:'そばで ゆっくり。いっしょに ひとやすみ。'}
 });
-// Forms already belong to the installed item, not to a new skill tree.
-const toyModes=Object.freeze({mint:'rhythm',rose:'explore',sky:'explore',lemon:'watch',lavender:'watch',peach:'watch',cream:'explore',aqua:'rhythm'});
+// Keep the individual and family invitation on the same toy reaction rules.
 export function homeToyChoice(world,bird){
- if(!eligible(world,bird))return null;
- const id=world.decor?.equipped?.toy,item=world.decor?.inventory?.find(x=>x.id===id&&x.slot==='toy');
- if(!item||!Object.hasOwn(toyModes,item.color))return null;
- const color=DECOR_COLORS.find(x=>x.id===item.color);
- if(!color)return null;
- const name=furnitureFormName('toy',color.hex),mode=toyModes[item.color];
- const {curiosity,sociability,caution}=bird.personality;
- const cautious=caution>Math.max(curiosity,sociability),tired=bird.needs.energy<40;
- let action='rest',line='そばで ゆっくり みているね。';
- if(tired)line='いまは ねむいから、また あそぼうね。';
- else if(cautious&&mode!=='watch')line='まずは ここから ながめるね。';
- else if(mode==='rhythm'&&(sociability>=55||bird.preference==='おしゃべり')){
-  action='talk';line='ぴぴっ！ いつもの おとに あわせて おしゃべり。';
- }else if(mode==='explore'&&(curiosity>=55||bird.preference==='探検')){
-  action='explore';line='かたちが おもしろいね。ちかくから たんけんしよう。';
- }else if(mode==='watch')line='ゆれる かたちを ゆっくり みているね。';
- const pose=action==='rest'&&mode==='watch'&&!tired&&!cautious&&curiosity>=55?'tilt':PLAY[action].pose;
- return {choice:'toy:'+id,name,mode,action,words:PLAY[action].words,pose:bird.stage==='juvenile'&&pose==='tilt'?'right':pose,answer:bird.name+'「'+name+'。'+line+'」'};
+ return eligible(world,bird)?homeToyReaction(world,bird):null;
 }
 // Aim toward the real mounted toy only from a safe, existing contact.
 // A quiet bird (or an unavailable/hidden furnishing) uses ordinary movement.

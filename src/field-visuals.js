@@ -90,11 +90,15 @@ function homeNestScale(young,tall,projection){
 
 /** Twelve intentional foot contacts, not population-dependent rows. Visible
  * perches below provide an exact physical support on both scene backgrounds. */
+// A family toy turn can have different real actions while sharing a contact row.
+const toyPeer=(a,b)=>b&&a.action.target===b.id&&b.action.target===a.id&&a.action.startedTick===b.action.startedTick&&
+ [a,b].every(x=>['talk','explore','rest'].includes(x.action.kind));
+
 export function fieldPositions(birds,variant='wide',place='home',projection=1) {
   const tall=variant==='tall',park=place==='park',positions=new Map();
   let mature=birds.filter(b=>!['egg','chick'].includes(b.stage));
   const paired=[],used=new Set();
-  for(const b of mature){const other=mature.find(o=>o.id===b.action.target&&o.action.kind===b.action.kind&&['play','bath'].includes(b.action.kind)&&o.action.startedTick===b.action.startedTick);if(other&&!used.has(b.id)&&!used.has(other.id)){paired.push(b,other);used.add(b.id);used.add(other.id);}}
+  for(const b of mature){const other=mature.find(o=>o.id===b.action.target&&((o.action.kind===b.action.kind&&['play','bath'].includes(b.action.kind)&&o.action.startedTick===b.action.startedTick)||(place==='home'&&toyPeer(b,o))));if(other&&!used.has(b.id)&&!used.has(other.id)){paired.push(b,other);used.add(b.id);used.add(other.id);}}
   mature=[...paired,...mature.filter(b=>!used.has(b.id))];
   const young=birds.filter(b=>['egg','chick'].includes(b.stage));
   const upper=park?(tall?.274:.311):(tall?.371:.379),middle=park?(tall?.451:.501):(tall?.552:.581);
@@ -150,9 +154,9 @@ export function packedSocialRows(rows,guestIds,{minAdjacentRowSize=2}={}) {
   for(const row of rows){for(let i=0;i+1<row.length;i++)edges.push([offset+i,offset+i+1,row.length>=minAdjacentRowSize]);offset+=row.length;}
   const pairs=[],used=new Set();
   for(const b of slots){
-    if(guestIds.has(b.id)||used.has(b.id)||!['play','bath'].includes(b.action?.kind))continue;
+    if(guestIds.has(b.id)||used.has(b.id)||!['play','bath','talk','explore','rest'].includes(b.action?.kind))continue;
     const a=byId.get(b.id),z=byId.get(b.action.target),other=slots[z];
-    if(!other||a===z||guestIds.has(other.id)||used.has(other.id)||other.action?.target!==b.id||other.action.kind!==b.action.kind||other.action.startedTick!==b.action.startedTick)continue;
+    if(!other||a===z||guestIds.has(other.id)||used.has(other.id)||other.action?.target!==b.id||(!(['play','bath'].includes(b.action.kind)&&other.action.kind===b.action.kind&&other.action.startedTick===b.action.startedTick)&&!toyPeer(b,other)))continue;
     pairs.push([Math.min(a,z),Math.max(a,z)]);used.add(b.id);used.add(other.id);
   }
   if(!pairs.length)return rows;

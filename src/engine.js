@@ -1,3 +1,4 @@
+import {furnitureFormName} from './furniture-forms.js';
 import {FOOD_CATALOG,initialFoodGrowth,foodDefinition,validateFoodGrowth,applyFoodGrowth,rebaseFoodGrowth,reconcileFoodGrowth} from './food-growth.js';
 export {FOOD_CATALOG};
 import {validateShowcase} from './garden-showcase.js';
@@ -49,6 +50,28 @@ const SLOT_LABELS = Object.freeze({perch:'止まり木',feed:'エサ入れ',wate
 const COLOR_HEX = Object.freeze({mint:'#8fbea6',rose:'#e8a8b5',sky:'#94c6df',lemon:'#edd88a',lavender:'#beb0dc',peach:'#e9ba97',cream:'#e9dfc5',aqua:'#8ecdc8'});
 export const DECOR_SLOTS = Object.freeze(Object.entries(SLOT_LABELS).map(([id,label])=>Object.freeze({id,label})));
 export const DECOR_COLORS = Object.freeze(Object.entries(COLOR_HEX).map(([id,hex],i)=>Object.freeze({id,hex,label:['ミント','さくら','空色','レモン','ラベンダー','ピーチ','クリーム','アクア'][i]})));
+// Forms already belong to the installed item, not to a new skill tree.
+const toyModes=Object.freeze({mint:'rhythm',rose:'explore',sky:'explore',lemon:'watch',lavender:'watch',peach:'watch',cream:'explore',aqua:'rhythm'});
+export function homeToyReaction(world,bird){
+ if(!bird)return null;
+ const id=world.decor?.equipped?.toy,item=world.decor?.inventory?.find(x=>x.id===id&&x.slot==='toy');
+ if(!item||!Object.hasOwn(toyModes,item.color))return null;
+ const color=DECOR_COLORS.find(x=>x.id===item.color);
+ if(!color)return null;
+ const name=furnitureFormName('toy',color.hex),mode=toyModes[item.color];
+ const {curiosity,sociability,caution}=bird.personality;
+ const cautious=caution>Math.max(curiosity,sociability),tired=bird.needs.energy<40;
+ let action='rest',line='そばで ゆっくり みているね。';
+ if(tired)line='いまは ねむいから、また あそぼうね。';
+ else if(cautious&&mode!=='watch')line='まずは ここから ながめるね。';
+ else if(mode==='rhythm'&&(sociability>=55||bird.preference==='おしゃべり')){
+  action='talk';line='ぴぴっ！ いつもの おとに あわせて おしゃべり。';
+ }else if(mode==='explore'&&(curiosity>=55||bird.preference==='探検')){
+  action='explore';line='かたちが おもしろいね。ちかくから たんけんしよう。';
+ }else if(mode==='watch')line='ゆれる かたちを ゆっくり みているね。';
+ const pose=action==='rest'?(mode==='watch'&&!tired&&!cautious&&curiosity>=55?'tilt':'rest'):'tilt';
+ return {choice:'toy:'+id,name,mode,action,words:({rest:'おやすみ',talk:'こんにちは',explore:'遊ぼう'})[action],pose:bird.stage==='juvenile'&&pose==='tilt'?'right':pose,answer:bird.name+'「'+name+'。'+line+'」'};
+}
 export const DECOR_TIERS = Object.freeze([{id:'cozy',label:'ほっこり',level:1},{id:'lovely',label:'とっておき',level:3},{id:'special',label:'きらめき',level:6}]);
 export const DECOR_DRAW_COST = 20;
 export const DECOR_DUPLICATE_LIMIT = 2;
@@ -421,36 +444,43 @@ export function homeCompanionCandidates(w,bird){
   if(!eligible(bird)||!w.birds.some(b=>b.id===bird.id&&eligible(b)))return [];
   return w.birds.filter(b=>b.id!==bird.id&&eligible(b));
 }
-export function inviteHomeCompanion(w,birdId,companionId,token){
+export function inviteHomeCompanion(w,birdId,companionId,token,toyChoice=null){
   const reply=(reason,answer)=>({reason,answer,gemAward:0,goldAward:0,careChanged:false});
   if(!currentToken(w,token))return reply('stale','おうちが変わったよ。もう一度選んでね。');
   const a=w.birds.find(b=>b.id===birdId),b=homeCompanionCandidates(w,a).find(peer=>peer.id===companionId);
   if(!b)return reply('unavailable','いまは そっと見守ろう。');
   const pair=[a,b],names=a.name+'と'+b.name;
-  const together=(x,y)=>['play','bath'].includes(x.action.kind)&&x.action.kind===y?.action.kind&&x.action.target===y.id&&y.action.target===x.id;
+  const toys=toyChoice===null?null:pair.map(x=>homeToyReaction(w,x));
+  if(toys&&!toys.every(t=>t?.choice===toyChoice))return reply('unavailable','おもちゃが変わったよ。もう一度えらんでね。');
+  const toyLabels={talk:'おしゃべり',explore:'たんけん',rest:'そっと見ていた'};
+  const togetherToy=(x,y)=>y&&x.action.target===y.id&&y.action.target===x.id&&x.action.startedTick===y.action.startedTick&&
+    [x,y].every(z=>Object.hasOwn(toyLabels,z.action.kind));
+  const together=(x,y)=>togetherToy(x,y)||(['play','bath'].includes(x.action.kind)&&x.action.kind===y?.action.kind&&x.action.target===y.id&&y.action.target===x.id);
   const quiet=pair.find(x=>x.needs.energy<40||x.needs.food<35||x.action.kind==='nest');
   if(quiet)return reply('rest',quiet.name+'は いまは ゆっくりしたいみたい。');
   const wary=pair.find(x=>{const r=x.relations[x===a?b.id:a.id];return x.personality.caution>62&&(r?.trust??0)<40&&(r?.meetings??0)<3;});
   if(wary)return reply('space',wary.name+'は まだ少しはなれて いたいみたい。');
-  if(together(a,b))return reply('together',names+'は もう いっしょに遊んでいるよ。');
+  if(together(a,b)&&(toys?pair.every((x,i)=>x.action.kind===toys[i].action):!togetherToy(a,b)))return reply('together',names+'は もう いっしょに遊んでいるよ。');
   const busy=pair.find(x=>{const other=w.birds.find(y=>y.id===x.action.target);return other&&!pair.includes(other)&&together(x,other);});
   if(busy)return reply('busy',busy.name+'は いまは ほかの子と遊んでいるよ。');
   const gentle=pair.some(x=>x.preference==='静かな枝');
   const bath=!gentle&&pair.some(x=>x.preference==='水浴び')&&pair.every(x=>x.preference==='水浴び'||x.personality.curiosity>=65&&x.personality.caution<60);
-  const kind=bath?'bath':'play';
+  const kind=!toys&&bath?'bath':'play';
   const met=pair.some(x=>{const r=x.relations[x===a?b.id:a.id];return r?.meetings>0&&r.lastTick===w.tick;});
-  setAction(w,a,kind,b.id);setAction(w,b,kind,a.id);
+  setAction(w,a,toys?toys[0].action:kind,b.id);setAction(w,b,toys?toys[1].action:kind,a.id);
   // Do not farm repeated invitations within one story turn or renumber
   // existing diary IDs on an imported world with a saturated counter.
   if(!met&&w.nextEvent<Number.MAX_SAFE_INTEGER){
     for(const [x,y] of [[a,b],[b,a]]){
       const r=relation(w,x,y);r.meetings=Math.min(Number.MAX_SAFE_INTEGER,r.meetings+1);r.lastTick=w.tick;
       r.affection=clamp(r.affection+(a.preference===b.preference?3:2));r.trust=clamp(r.trust+2);
-      x.mood=clamp(x.mood+3);x.needs.play=clamp(x.needs.play+10);
+      x.mood=clamp(x.mood+3);x.needs.play=clamp(x.needs.play+(toys&&toys[x===a?0:1].action==='rest'?4:10));
     }
-    record(w,kind,[a.id,b.id],gentle?'静かな遊びが好きだった':bath?'水浴びの気分が合った':'遊びたい気分が合った','誘いを受けて、親しさと信頼が少し育った',{},null,{award:false});
+    if(toys)record(w,'play',[a.id,b.id],'おもちゃ：'+toys[0].name,toys.map(t=>toyLabels[t.action]).join('／'),{},null,{award:false});
+    else record(w,kind,[a.id,b.id],gentle?'静かな遊びが好きだった':bath?'水浴びの気分が合った':'遊びたい気分が合った','誘いを受けて、親しさと信頼が少し育った',{},null,{award:false});
   }
   bumpRevision(w);
+  if(toys)return {topic:'play',answer:toys[0].name+'で、'+a.name+'は '+toyLabels[toys[0].action]+'、'+b.name+'は '+toyLabels[toys[1].action]+'。',homePlayPose:toys[0].pose,gemAward:0,goldAward:0,careChanged:false};
   return {topic:kind,answer:names+(bath?'は いっしょに水浴びしたよ。':gentle?'は のんびり遊んだよ。':'は いっしょに遊んだよ。'),homePlayPose:bath?'preen':a.stage==='juvenile'?'right':'tilt',gemAward:0,goldAward:0,careChanged:false};
 }
 function grow(w) {
@@ -818,6 +848,9 @@ export function talkToBird(w, birdId, text, now=w.lifecycle?.seenAt??Date.now(),
 }
 export function eventText(w, e) {
   const n = e.ids.map(i => birdName(w, i));
+  if(e.kind==='play'&&typeof e.condition==='string'&&e.condition.startsWith('おもちゃ：')&&/^(おしゃべり|たんけん|そっと見ていた)／(おしゃべり|たんけん|そっと見ていた)$/.test(e.result)){
+    const [a,b]=e.result.split('／');return e.condition.slice('おもちゃ：'.length)+'で、'+n[0]+'は '+a+'、'+n[1]+'は '+b+'。';
+  }
   const phrases = { 'pair-proposal':`${n[0]}と${n[1]}から、新しいつがいの相談。`, 'pair-declined':`${n[0]}と${n[1]}の関係を、もう少し見守ることにした。`, 'user-feed': `${n[0]}がゲームのごはんを食べた。`, 'user-pet': `${n[0]}「ぴっ♪」ふれあいに明るくこたえた。（ゲームの表現）`, welcome: `${n[0]}の文鳥ぐらしが始まった。`, visit: `${n[0]}が庭へ遊びに来た。`, revisit: `${n[0]}が久しぶりに遊びに来た。`, adopt: `${n[0]}を庭の仲間に迎えた。`, movein: `${n[0]}が、この庭で暮らすことにした。`, pair: `${n[0]}と${n[1]}がつがいになった。`, egg: `${n[1]}と${n[2]}の巣に、${n[0]}が生まれた。`, hatch: `${n[0]}が卵からかえった。`, grow: `${n[0]}が${STAGES[e.data.stage] || '次の段階'}になった。`, declined: `${n[0]}「遊ぼう」 ${n[1]}「今日は休むね。また今度！」`, play: `${n[0]}「いっしょに遊ぼう」 ${n[1]}「いいね！」`, bath: `${n[0]}「水場へいこう」 ${n[1]}「いっしょにいこう！」`, reconcile: `${n[0]}と${n[1]}は、今日は元気に遊べた。`, depart: `${n.join('と')}が別の庭へ巣立った。また会えるね。` };
   return phrases[e.kind] || `${n.join('と')}：${e.result}`;
 }
