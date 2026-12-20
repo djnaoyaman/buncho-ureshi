@@ -1,0 +1,68 @@
+import {test,expect} from '@playwright/test';
+import {createBird,renameBird,validateWorld} from '../../src/engine.js';
+import {awayText} from '../../src/away-reports.js';
+import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
+test.use({hasTouch:true,reducedMotion:'reduce'});
+const record=(page,w)=>page.evaluate(w=>new Promise((resolve,reject)=>{
+ const r=indexedDB.open('buncho-ureshi-garden-v1',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);
+ r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};
+}),w);
+async function menu(page){
+ const toggle=page.locator('.game-scene-controls-toggle');
+ if(await toggle.getAttribute('aria-expanded')==='false')await toggle.tap();
+ await page.locator('[data-game-open-menu]').tap();
+}
+for(const [width,height,font,mixed] of [[320,568,16,false],[320,667,32,false],[430,932,32,false],[375,667,16,true]])test(`return letter ${width}x${height} ${font}px mixed=${mixed}`,async({page},info)=>{
+ const w=colorPlayWorld(),id=w.birds[0].id;
+ if(mixed)createBird(w,{home:'resident'});
+ w.birds.forEach(b=>{renameBird(w,b.id,'もち');b.action={kind:'rest',target:null,startedTick:0};});
+ const reports=Array.from({length:7},(_,i)=>{
+  const at=NOW-(6-i)*86400000;
+  return {day:new Date(at).toISOString().slice(0,10),at,kind:'family',birdId:mixed&&i>=3?w.birds[1].id:id,name:'もち'};
+ });
+ w.away={version:1,seenAt:NOW,lastDay:reports.at(-1).day,readDay:null,reports};
+ validateWorld(w);
+ await page.setViewportSize({width,height});
+ await page.addInitScript(now=>{
+  Date.now=()=>now;Math.random=()=>.99;
+  localStorage.setItem('buncho.analytics.disabled','1');
+  localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));
+  localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));
+ },NOW);
+ await page.goto('');await record(page,w);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await page.evaluate(font=>{document.documentElement.style.fontSize=font+'px';window.dispatchEvent(new Event('resize'));},font);
+ const note=page.locator('.game-main>.game-welcome'),summary=note.locator('#game-away-summary'),read=note.locator('#game-welcome-read');
+ await expect(note).toHaveCount(1);
+ const before=await record(page);
+ if(await read.isVisible())await read.tap();
+ else if(!await summary.isVisible()){await menu(page);await page.locator('.game-menu-letter').tap();}
+ await expect(summary).toBeVisible();await expect(summary).toContainText('7件');
+ await summary.tap();
+ const list=note.locator('[data-away-reports]'),dates=list.locator('time');
+ await expect(list.locator('li')).toHaveCount(mixed?2:1);
+ expect(await dates.evaluateAll(nodes=>nodes.map(n=>n.dateTime))).toEqual(reports.map(r=>r.day));
+ expect(await list.locator('.game-away-text').allTextContents()).toEqual(Array(mixed?2:1).fill(awayText(reports[0])));
+ expect(await note.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+ const body=note.locator('.game-letter-body');
+ expect(await body.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+ for(const date of await dates.all()){
+  await date.scrollIntoViewIfNeeded();
+  expect(await date.evaluate(n=>{const r=n.getBoundingClientRect(),h=n.closest('.game-letter-body').getBoundingClientRect();return r.left>=h.left-1&&r.right<=h.right+1&&r.top>=h.top-1&&r.bottom<=h.bottom+1&&parseFloat(getComputedStyle(n).fontSize)>=14;})).toBe(true);
+ }
+ const close=note.locator('#game-welcome-close');await expect(close).toBeVisible();
+ const box=await close.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeGreaterThanOrEqual(44);
+ expect(await close.evaluate(n=>{const b=n.getBoundingClientRect();return n.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));})).toBe(true);
+ expect(await record(page)).toEqual(before);
+ await page.screenshot({path:info.outputPath('welcome-away-presentation.png')});
+ await close.tap();await expect(note).toHaveCount(0);
+ const after=await record(page);
+ expect(after).toEqual({...before,revision:before.revision+1,offlineSummary:null,away:{...before.away,readDay:reports.at(-1).day}});
+ await menu(page);await page.locator('#game-menu-diary').tap();
+ const history=page.locator('.game-away-history');
+ await history.locator('summary').tap();
+ await expect(history.locator('li')).toHaveCount(7);
+ expect(await history.locator('time').evaluateAll(nodes=>nodes.map(n=>n.dateTime))).toEqual(reports.map(r=>r.day));
+ expect(await record(page)).toEqual(after);
+});

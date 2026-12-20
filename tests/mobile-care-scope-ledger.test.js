@@ -18,6 +18,8 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['welcome report reversible game edge','docs/qa/welcome-away-presentation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
+ ['welcome report reversible CSS edge','docs/qa/welcome-away-presentation-scope.json',text=>{const doc=JSON.parse(text);doc.cssAppend+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['wide quiet home outbound reversible CSS edge','docs/qa/wide-quiet-home-outbound-scope.json',text=>{const doc=JSON.parse(text);doc.cssAppend+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['quiet home outbound reversible CSS edge','docs/qa/quiet-home-outbound-scope.json',text=>{const doc=JSON.parse(text);doc.cssAppend+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['quiet home outbound runtime CSS bytes','src/game.css',text=>text+'\n/* synthetic tamper */'],

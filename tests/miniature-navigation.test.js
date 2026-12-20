@@ -2,6 +2,15 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ const welcomeFold=JSON.parse(readFileSync(new URL('../docs/qa/welcome-away-presentation-scope.json',import.meta.url),'utf8'));
+ const foldEdge=welcomeFold.changedSource['src/game.css'],foldSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(welcomeFold.baseCommit,'d9639de7a0f704413bbd0570959faee8aab7ef2f');
+ assert.equal(foldSha(source),foldEdge.after);
+ assert.ok(welcomeFold.cssAppend&&source.endsWith(welcomeFold.cssAppend));
+ const foldRules=[...welcomeFold.cssAppend.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
+ assert.deepEqual(foldRules,['.game-welcome .game-away-reports .game-away-dates','.game-welcome .game-away-reports .game-away-dates>time']);
+ source=source.slice(0,-welcomeFold.cssAppend.length);
+ assert.equal(foldSha(source),foldEdge.before);
  // Validate the reversible wide quiet home route edge and its exact selectors.
  const wideOutbound=JSON.parse(readFileSync(new URL('../docs/qa/wide-quiet-home-outbound-scope.json',import.meta.url),'utf8'));
  const wideOutboundEdge=wideOutbound.changedSource['src/game.css'],wideOutboundSha=text=>createHash('sha256').update(text).digest('hex');
