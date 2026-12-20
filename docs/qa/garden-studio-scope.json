@@ -1,0 +1,42 @@
+{
+  "baseCommit": "0b1ef6e09dd4b095bffff789bfde1da4a395af7c",
+  "reason": "Turn completed observation memories into distinct editable studio compositions, using saved participants and approach without changing world state, transfer or studio storage format.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "11e211ece0f26f04e89fa4a7d3ed017ce404248ddcfec8a0ca138f9433779927",
+      "after": "e9d53d1129e6dffba13796c06593d145d88cf5eabfbcc048db97eb9f968dfa3f"
+    },
+    "src/garden-expedition-ui.js": {
+      "before": "a35c7471f74ff0b5b5bc6555986514f8f6b9b65ba6c9d66b8f4d1733e9d4408b",
+      "after": "c4a97a34f3122b5ce058ba124a994b1e38cd303dcba093f507d66f8f7212f205"
+    },
+    "src/studio.js": {
+      "before": "580c6ef721e5be36a5fce01752186d127e0c173b4a1476a666421e371140983f",
+      "after": "430092c0a5c34856013b56e00986af1b68a1ded118e74d0de1f954d4d70d01e3"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "import {renderShowcaseDiary} from './garden-showcase-ui.js';\nimport {renderExpeditionDiary} from './garden-expedition-ui.js';\nimport {renderLeafDiary} from './garden-leaf-event-ui.js';\n",
+        "after": "import {renderShowcaseDiary} from './garden-showcase-ui.js';\nimport {renderExpeditionDiary,expeditionStudioSeed} from './garden-expedition-ui.js';\nimport {renderLeafDiary} from './garden-leaf-event-ui.js';\n"
+      },
+      {
+        "before": "    if(button.dataset.gameArt){cancelCareEffects();const b=findBird(world,button.dataset.gameArt);if(b)goArt(artPayload(b));return;}\n    if(button.dataset.gameEventArt){cancelCareEffects();const e=[...(world.journal||[]),...world.events].find(e=>e.id===button.dataset.gameEventArt);if(e)goArt(artPayload(findBird(world,e.ids[0]),e));return;}\n",
+        "after": "    if(button.dataset.gameArt){cancelCareEffects();const b=findBird(world,button.dataset.gameArt);if(b)goArt(artPayload(b));return;}\n    if(button.dataset.gameExpeditionArt){const seed=expeditionStudioSeed(world,button.dataset.gameExpeditionArt);if(seed){cancelCareEffects();goArt(seed);}return;}\n    if(button.dataset.gameEventArt){cancelCareEffects();const e=[...(world.journal||[]),...world.events].find(e=>e.id===button.dataset.gameEventArt);if(e)goArt(artPayload(findBird(world,e.ids[0]),e));return;}\n"
+      }
+    ],
+    "src/garden-expedition-ui.js": [
+      {
+        "before": "}\nexport function renderExpeditionDiary(w,{base='/buncho-ureshi/'}={}){\n const entries=w.expedition?.entries||[];if(!entries.length)return '';\n return `<section class=\"leaf-gift leaf-gift-diary expedition-diary\"><h3>${title}</h3><ol>${entries.map(e=>`<li><h4>${EXPEDITION_PATH_LABELS[e.path]}</h4><p>${e.actorIds.map(id=>esc(bird(id)?.name||'ともだち')).join(' と ')}</p>${e.approach===null?'<p>ふたりで みちの ひみつを さがしているよ。はっけんは、つづきを たのしんでから。</p>':expeditionNarrative(e)+result(e,base)}${e.completedTick===null?`<p>つづきは いつでも だいじょうぶ。</p><button type=\"button\" data-expedition-go-garden=\"${esc(e.gardenId)}\" data-expedition-world=\"${esc(w.worldId)}\">たんけんの にわへ</button>`:`<p class=\"leaf-gift-note\">おもいでを もちかえったよ。${e.goldAward} Gold を うけとりずみ。おれいは いちどだけだよ。</p>`}</li>`).join('')}</ol></section>`;\n}\n",
+        "after": "}\n// Read only the completed, actually observed memory. No new reward or save fields.\nexport function expeditionStudioSeed(w,id){\n const e=w.expedition?.entries?.find(entry=>entry.id===id);\n if(!e||!Number.isSafeInteger(e.completedTick)||e.completedTick<0||!expeditionObservation(e)||!Array.isArray(e.actorIds)||e.actorIds.length!==2||e.actorIds[0]===e.actorIds[1])return null;\n const actors=e.actorIds.map(bird);\n if(actors.some(b=>!b))return null;\n const picture=observationPictures[e.path]?.[e.approach];\n if(!picture)return null;\n return {source:'game',event:'expedition',observation:e.path+':'+e.approach,title:picture[0],birds:actors.map(b=>({id:b.id,name:b.name,color:b.appearance.color,stage:'adult'}))};\n}\nexport function renderExpeditionDiary(w,{base='/buncho-ureshi/'}={}){\n const entries=w.expedition?.entries||[];if(!entries.length)return '';\n return `<section class=\"leaf-gift leaf-gift-diary expedition-diary\"><h3>${title}</h3><ol>${entries.map(e=>`<li><h4>${EXPEDITION_PATH_LABELS[e.path]}</h4><p>${e.actorIds.map(id=>esc(bird(id)?.name||'ともだち')).join(' と ')}</p>${e.approach===null?'<p>ふたりで みちの ひみつを さがしているよ。はっけんは、つづきを たのしんでから。</p>':expeditionNarrative(e)+result(e,base)}${e.completedTick===null?`<p>つづきは いつでも だいじょうぶ。</p><button type=\"button\" data-expedition-go-garden=\"${esc(e.gardenId)}\" data-expedition-world=\"${esc(w.worldId)}\">たんけんの にわへ</button>`:`<p class=\"leaf-gift-note\">おもいでを もちかえったよ。${e.goldAward} Gold を うけとりずみ。おれいは いちどだけだよ。</p>${expeditionStudioSeed(w,e.id)?`<button type=\"button\" data-game-expedition-art=\"${esc(e.id)}\">はっけんを こうぼうで えにする</button>`:''}`}</li>`).join('')}</ol></section>`;\n}\n"
+      }
+    ],
+    "src/studio.js": [
+      {
+        "before": " if(index===5){s.format='portrait';s.background=3;s.palette=6;s.items=[item('ribbon',.5,.2,760),bird(.43,.48,420),item('branch',.52,.76,800),item('leaf',.8,.57,180,{r:25}),item('flower',.22,.78,170)];}\n if(seed.event||seed.date){\n",
+        "after": " if(index===5){s.format='portrait';s.background=3;s.palette=6;s.items=[item('ribbon',.5,.2,760),bird(.43,.48,420),item('branch',.52,.76,800),item('leaf',.8,.57,180,{r:25}),item('flower',.22,.78,170)];}\n // The discovered pattern becomes real editable objects, not a flattened card.\n // Reuse the existing composition, editing, undo and export format.\n if(index===2&&seed.source==='game'&&seed.event==='expedition'&&birds.length===2){\n  const motifs={\n   'brook:listen':{bg:4,pal:2,shapes:[['medallion',.23,.76,180],['medallion',.5,.76,90],['medallion',.77,.76,180]]},\n   'brook:look':{bg:4,pal:2,shapes:[['medallion',.5,.76,450],['medallion',.5,.76,300],['medallion',.5,.76,150]]},\n   'grove:listen':{bg:5,pal:5,shapes:[['leaf',.24,.76,190,-35],['leaf',.5,.76,110,35],['leaf',.76,.76,190,-35]]},\n   'grove:look':{bg:5,pal:5,shapes:[['leaf',.49,.81,270,-35],['leaf',.51,.81,270,35]]},\n   'flower:listen':{bg:6,pal:1,shapes:[['flower',.22,.76,105],['flower',.49,.76,105],['flower',.76,.76,220]]},\n   'flower:look':{bg:6,pal:1,shapes:[['flower',.3,.75,240,-35],['flower',.7,.75,190,25],['leaf',.5,.83,125,30]]}\n  };\n  const clue=Object.hasOwn(motifs,seed.observation)?motifs[seed.observation]:null;\n  if(clue){\n   s.background=clue.bg;s.palette=clue.pal;\n   const p=STUDIO_PALETTES[s.palette];\n   s.items=clue.shapes.map(([kind,x,y,w,r=0])=>item(kind,x,y,w,{r,color:p[3]}));\n   birds.forEach((b,i)=>{\n    const x=i?.65:.35,name=clean(b.name,16);\n    s.items.push(bird(x,.37,285,b.color,'adult',name));\n    if(name)s.items.push(item('text',x,.57,250,{text:name,color:p[2]}));\n   });\n  }\n }\n if(seed.event||seed.date){\n"
+      }
+    ]
+  }
+}

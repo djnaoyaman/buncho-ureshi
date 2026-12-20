@@ -90,7 +90,17 @@ export function renderExpedition(w,{base='/buncho-ureshi/',celebrationId=null}={
  if(!body.includes('data-story-scene='))body=gardenStoryArt('expedition',{base,actors:e?e.actorIds.map(bird):[]})+body;
  return `<details name="garden-story" class="leaf-gift expedition-gift" data-garden-details="expedition" data-expedition-world="${esc(w.worldId)}" data-expedition-revision="${w.revision}"><summary aria-label="鳥たちの小さな探検をひらく" title="鳥たちの小さな探検">${eventIcon(base)}<span class="garden-story-label" aria-hidden="true">たんけん</span></summary><div class="leaf-gift-content"><header class="garden-story-header"><h3 class="garden-story-title">${title}</h3><button type="button" class="garden-story-close" data-garden-story-close aria-label="探検を閉じる"><span aria-hidden="true">×</span><span>とじる</span></button></header>${body}</div></details>`;
 }
+// Read only the completed, actually observed memory. No new reward or save fields.
+export function expeditionStudioSeed(w,id){
+ const e=w.expedition?.entries?.find(entry=>entry.id===id);
+ if(!e||!Number.isSafeInteger(e.completedTick)||e.completedTick<0||!expeditionObservation(e)||!Array.isArray(e.actorIds)||e.actorIds.length!==2||e.actorIds[0]===e.actorIds[1])return null;
+ const actors=e.actorIds.map(bird);
+ if(actors.some(b=>!b))return null;
+ const picture=observationPictures[e.path]?.[e.approach];
+ if(!picture)return null;
+ return {source:'game',event:'expedition',observation:e.path+':'+e.approach,title:picture[0],birds:actors.map(b=>({id:b.id,name:b.name,color:b.appearance.color,stage:'adult'}))};
+}
 export function renderExpeditionDiary(w,{base='/buncho-ureshi/'}={}){
  const entries=w.expedition?.entries||[];if(!entries.length)return '';
- return `<section class="leaf-gift leaf-gift-diary expedition-diary"><h3>${title}</h3><ol>${entries.map(e=>`<li><h4>${EXPEDITION_PATH_LABELS[e.path]}</h4><p>${e.actorIds.map(id=>esc(bird(id)?.name||'ともだち')).join(' と ')}</p>${e.approach===null?'<p>ふたりで みちの ひみつを さがしているよ。はっけんは、つづきを たのしんでから。</p>':expeditionNarrative(e)+result(e,base)}${e.completedTick===null?`<p>つづきは いつでも だいじょうぶ。</p><button type="button" data-expedition-go-garden="${esc(e.gardenId)}" data-expedition-world="${esc(w.worldId)}">たんけんの にわへ</button>`:`<p class="leaf-gift-note">おもいでを もちかえったよ。${e.goldAward} Gold を うけとりずみ。おれいは いちどだけだよ。</p>`}</li>`).join('')}</ol></section>`;
+ return `<section class="leaf-gift leaf-gift-diary expedition-diary"><h3>${title}</h3><ol>${entries.map(e=>`<li><h4>${EXPEDITION_PATH_LABELS[e.path]}</h4><p>${e.actorIds.map(id=>esc(bird(id)?.name||'ともだち')).join(' と ')}</p>${e.approach===null?'<p>ふたりで みちの ひみつを さがしているよ。はっけんは、つづきを たのしんでから。</p>':expeditionNarrative(e)+result(e,base)}${e.completedTick===null?`<p>つづきは いつでも だいじょうぶ。</p><button type="button" data-expedition-go-garden="${esc(e.gardenId)}" data-expedition-world="${esc(w.worldId)}">たんけんの にわへ</button>`:`<p class="leaf-gift-note">おもいでを もちかえったよ。${e.goldAward} Gold を うけとりずみ。おれいは いちどだけだよ。</p>${expeditionStudioSeed(w,e.id)?`<button type="button" data-game-expedition-art="${esc(e.id)}">はっけんを こうぼうで えにする</button>`:''}`}</li>`).join('')}</ol></section>`;
 }

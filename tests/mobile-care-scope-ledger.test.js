@@ -18,6 +18,12 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['garden studio reversible src/game.js','docs/qa/garden-studio-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['garden studio runtime src/game.js','src/game.js',text=>text+'\n/* synthetic tamper */'],
+ ['garden studio reversible src/garden-expedition-ui.js','docs/qa/garden-studio-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['garden studio runtime src/garden-expedition-ui.js','src/garden-expedition-ui.js',text=>text+'\n/* synthetic tamper */'],
+ ['garden studio reversible src/studio.js','docs/qa/garden-studio-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/studio.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['garden studio runtime src/studio.js','src/studio.js',text=>text+'\n/* synthetic tamper */'],
  ['garden observation reversible src/garden-expedition.js','docs/qa/garden-observation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['garden observation runtime src/garden-expedition.js','src/garden-expedition.js',text=>text+'\n/* synthetic tamper */'],
  ['garden observation reversible src/garden-expedition-ui.js','docs/qa/garden-observation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

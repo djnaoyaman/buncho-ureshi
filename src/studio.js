@@ -86,6 +86,29 @@ export function makeStudioTemplate(index=0,seed={}){
  if(index===3){s.background=6;s.palette=3;s.items=[item('nest',.5,.65,530),item('egg',.5,.43,210),item('flower',.22,.28,160),item('flower',.79,.31,150),item('ribbon',.5,.84,580)];}
  if(index===4){s.background=1;s.palette=1;s.items=[item('medallion',.5,.45,630),bird(.5,.45,350),item('flower',.17,.75,180),item('flower',.82,.23,180)];}
  if(index===5){s.format='portrait';s.background=3;s.palette=6;s.items=[item('ribbon',.5,.2,760),bird(.43,.48,420),item('branch',.52,.76,800),item('leaf',.8,.57,180,{r:25}),item('flower',.22,.78,170)];}
+ // The discovered pattern becomes real editable objects, not a flattened card.
+ // Reuse the existing composition, editing, undo and export format.
+ if(index===2&&seed.source==='game'&&seed.event==='expedition'&&birds.length===2){
+  const motifs={
+   'brook:listen':{bg:4,pal:2,shapes:[['medallion',.23,.76,180],['medallion',.5,.76,90],['medallion',.77,.76,180]]},
+   'brook:look':{bg:4,pal:2,shapes:[['medallion',.5,.76,450],['medallion',.5,.76,300],['medallion',.5,.76,150]]},
+   'grove:listen':{bg:5,pal:5,shapes:[['leaf',.24,.76,190,-35],['leaf',.5,.76,110,35],['leaf',.76,.76,190,-35]]},
+   'grove:look':{bg:5,pal:5,shapes:[['leaf',.49,.81,270,-35],['leaf',.51,.81,270,35]]},
+   'flower:listen':{bg:6,pal:1,shapes:[['flower',.22,.76,105],['flower',.49,.76,105],['flower',.76,.76,220]]},
+   'flower:look':{bg:6,pal:1,shapes:[['flower',.3,.75,240,-35],['flower',.7,.75,190,25],['leaf',.5,.83,125,30]]}
+  };
+  const clue=Object.hasOwn(motifs,seed.observation)?motifs[seed.observation]:null;
+  if(clue){
+   s.background=clue.bg;s.palette=clue.pal;
+   const p=STUDIO_PALETTES[s.palette];
+   s.items=clue.shapes.map(([kind,x,y,w,r=0])=>item(kind,x,y,w,{r,color:p[3]}));
+   birds.forEach((b,i)=>{
+    const x=i?.65:.35,name=clean(b.name,16);
+    s.items.push(bird(x,.37,285,b.color,'adult',name));
+    if(name)s.items.push(item('text',x,.57,250,{text:name,color:p[2]}));
+   });
+  }
+ }
  if(seed.event||seed.date){
   const label=new Map([['egg','たまごの記念日'],['hatch','ひながかえった日'],['grow','成長した日'],['pair','つがいになった日'],['family','家族の記念日'],['play','いっしょに遊んだ日'],['bath','水浴びの思い出']]).get(seed.event);
   const date=seed.date && seed.source==='game'?'ゲームの'+seed.date:seed.date;
