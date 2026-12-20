@@ -2,6 +2,17 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // Certify the exact selected home bird name-only append, then preserve
+ // every miniature decoration and preceding source guard on original bytes.
+ const selected=JSON.parse(readFileSync(new URL('../docs/qa/home-selected-name-scope.json',import.meta.url),'utf8'));
+ const selectedEdge=selected.changedSource['src/game.css'],selectedSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.deepEqual(Object.keys(selected.changedSource),['src/game.css']);
+ assert.equal(selectedSha(source),selectedEdge.after);
+ assert.ok(selected.cssAppend&&source.endsWith(selected.cssAppend));
+ const selectedRules=selected.cssAppend.replace(/\/\*[\s\S]*?\*\//g,'').trim();
+ assert.match(selectedRules,/^\.game-app \.game-room\[data-field="home"\] button\.game-room-bird\[aria-pressed="true"\]>\.game-home-role\{\s*background:#[\da-f]+!important;color:#[\da-f]+;border-color:#[\da-f]+;\s*box-shadow:inset 0 0 0 1px #[\da-f]+;\s*\}$/);
+ source=source.slice(0,-selected.cssAppend.length);
+ assert.equal(selectedSha(source),selectedEdge.before);
  // Certify only startup-recovery selectors and reverse this exact suffix.
  const recovery=JSON.parse(readFileSync(new URL('../docs/qa/initial-open-retry-scope.json',import.meta.url),'utf8'));
  const recoveryEdge=recovery.changedSource['src/game.css'],recoverySha=text=>createHash('sha256').update(text).digest('hex');

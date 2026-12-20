@@ -1172,10 +1172,18 @@ for(const [file,edge] of Object.entries(scope.changedSource)){
 export function afterMobileCare(file,prior){
  const edge=scope.changedSource[file];
  if(edge)assert.equal(edge.before,prior,file);
- return afterLetter(file,edge?.after??prior);
+ const latest=afterLetter(file,edge?.after??prior);
+ if(file!==homeSelectionFile)return latest;
+ assert.equal(latest,homeSelectionEdge.before,file);
+ assert.equal(sha(readCurrent(file)),homeSelectionEdge.after,file);
+ return homeSelectionEdge.after;
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),homeSelectionEdge.after);
+ assert.ok(source.endsWith(homeSelection.cssAppend));
+ source=source.slice(0,-homeSelection.cssAppend.length);
+ assert.equal(sha(source),homeSelectionEdge.before);
  // Undo the initial save retry before the older reviewed rules.
  assert.equal(sha(source),startRetry.changedSource[file].after);
  source=beforeStartRetry.get(file);
