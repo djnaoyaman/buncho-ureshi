@@ -1,5 +1,6 @@
 import {allBirds} from './world-birds.js';
 import { eventText } from './engine.js';
+import { FURNITURE_FORMS } from './furniture-forms.js';
 
 const IMPORTANT = new Set(['pair', 'egg', 'hatch', 'grow', 'adopt', 'movein', 'depart','death','succession']);
 const CARD = new Set(['egg', 'hatch', 'grow', 'pair']);
@@ -53,11 +54,16 @@ export function gameCardSeed(world,b,e) {
     }
   }
   const birds=[...cast.values()];
+  // The event remembers the toy and both actual reactions. Never substitute
+  // today's equipped toy or guess a reaction for an older play record.
+  const toyName=social&&e.kind==='play'&&typeof e.condition==='string'&&e.condition.startsWith('おもちゃ：')?e.condition.slice('おもちゃ：'.length):null;
+  const toyMemory=FURNITURE_FORMS.toy.includes(toyName)&&typeof e.result==='string'&&/^(おしゃべり|たんけん|そっと見ていた)／(おしゃべり|たんけん|そっと見ていた)$/.test(e.result)
+    ?{name:toyName,reactions:e.result.split('／')}:null;
   return {
-    title:social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',
+    title:toyMemory?toyMemory.name+'で遊んだ日':social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',
     name:b?.name||'',names:birds.map(member=>member.name),birds,
     date:day(e?.tick??world.tick),event:e?.kind||'family',
-    source:'game',caption:'おもちの文鳥ぐらし・ゲームの記念カード'
+    ...(toyMemory?{toyMemory}:{}),source:'game',caption:'おもちの文鳥ぐらし・ゲームの記念カード'
   };
 }
 

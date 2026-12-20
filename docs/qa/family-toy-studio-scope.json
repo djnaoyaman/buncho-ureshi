@@ -1,0 +1,40 @@
+{
+  "baseCommit": "15ff64bda00e0736bb339254f95f2f0c415b47c9",
+  "reason": "Project actual recorded toy and two ordered reactions into editable studio ornaments and labels, without changing the game save or existing studio schema.",
+  "changedSource": {
+    "src/diary-paper.js": {
+      "before": "071a96883f869de344059af5ebf78e566a0fde962a471d4aef198a3a4fb11646",
+      "after": "964b59415645d11a680ee76081ed53755c01875b54750599af971b63d839ce60"
+    },
+    "src/studio.js": {
+      "before": "1f59d7bd1e9f47b4aad7eac21d726edf01dffbb9dff73eaf44de51b8e0f29af8",
+      "after": "16efc2c10b09c653aa4ab2814e2e3521ea101a89874225439a821e6c4ba130ac"
+    }
+  },
+  "sourceEdits": {
+    "src/diary-paper.js": [
+      {
+        "before": "import { eventText } from './engine.js';\n\n",
+        "after": "import { eventText } from './engine.js';\nimport { FURNITURE_FORMS } from './furniture-forms.js';\n\n"
+      },
+      {
+        "before": "  const birds=[...cast.values()];\n  return {\n    title:social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',\n    name:b?.name||'',names:birds.map(member=>member.name),birds,\n    date:day(e?.tick??world.tick),event:e?.kind||'family',\n    source:'game',caption:'おもちの文鳥ぐらし・ゲームの記念カード'\n  };\n",
+        "after": "  const birds=[...cast.values()];\n  // The event remembers the toy and both actual reactions. Never substitute\n  // today's equipped toy or guess a reaction for an older play record.\n  const toyName=social&&e.kind==='play'&&typeof e.condition==='string'&&e.condition.startsWith('おもちゃ：')?e.condition.slice('おもちゃ：'.length):null;\n  const toyMemory=FURNITURE_FORMS.toy.includes(toyName)&&typeof e.result==='string'&&/^(おしゃべり|たんけん|そっと見ていた)／(おしゃべり|たんけん|そっと見ていた)$/.test(e.result)\n    ?{name:toyName,reactions:e.result.split('／')}:null;\n  return {\n    title:toyMemory?toyMemory.name+'で遊んだ日':social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',\n    name:b?.name||'',names:birds.map(member=>member.name),birds,\n    date:day(e?.tick??world.tick),event:e?.kind||'family',\n    ...(toyMemory?{toyMemory}:{}),source:'game',caption:'おもちの文鳥ぐらし・ゲームの記念カード'\n  };\n"
+      }
+    ],
+    "src/studio.js": [
+      {
+        "before": "import { BRAND_ASSET, BRAND_SIZE } from './visuals.js';\n/* Original browser-local Java sparrow atelier. No service calls or image uploads. */\n",
+        "after": "import { BRAND_ASSET, BRAND_SIZE } from './visuals.js';\nimport { FURNITURE_FORMS } from './furniture-forms.js';\n/* Original browser-local Java sparrow atelier. No service calls or image uploads. */\n"
+      },
+      {
+        "before": " }\n if(seed.event||seed.date){\n",
+        "after": " }\n // A saved toy memory becomes a little illustrated scene, not a screenshot.\n // All motifs and each bird's reaction are separate editable studio objects.\n const memory=seed.toyMemory;\n const toyIndex=FURNITURE_FORMS.toy.indexOf(memory?.name);\n const toyScene=index===2&&seed.source==='game'&&seed.event==='play'&&birds.length===2&&\n  toyIndex>=0&&Array.isArray(memory.reactions)&&memory.reactions.length===2&&\n  memory.reactions.every(action=>['おしゃべり','たんけん','そっと見ていた'].includes(action));\n if(toyScene){\n  const scenes=[\n   {bg:5,pal:5,shapes:[['medallion',.5,.23,135],['ribbon',.5,.41,155,90],['flower',.5,.60,150]]},\n   {bg:4,pal:1,shapes:[['medallion',.5,.22,145],['medallion',.5,.43,145],['medallion',.5,.64,145]]},\n   {bg:2,pal:0,shapes:[['branch',.5,.42,365,90],['ribbon',.5,.27,175],['ribbon',.5,.43,175],['ribbon',.5,.59,175]]},\n   {bg:6,pal:3,shapes:[['flower',.5,.31,245],['medallion',.5,.61,160]]},\n   {bg:2,pal:4,shapes:[['ribbon',.5,.22,270],['medallion',.43,.43,125],['medallion',.57,.43,125],['medallion',.5,.65,105]]},\n   {bg:5,pal:6,shapes:[['branch',.5,.42,365,90],['leaf',.44,.36,155,-45],['leaf',.56,.50,155,45],['leaf',.5,.65,130]]},\n   {bg:3,pal:7,shapes:[['ribbon',.5,.25,175,-10],['ribbon',.5,.44,175,10],['ribbon',.5,.63,175,-10]]},\n   {bg:1,pal:2,shapes:[['medallion',.5,.29,180],['flower',.5,.29,105],['medallion',.5,.60,180],['flower',.5,.60,105]]}\n  ];\n  const scene=scenes[toyIndex];s.background=scene.bg;s.palette=scene.pal;\n  const p=STUDIO_PALETTES[s.palette];\n  s.items=scene.shapes.map(([kind,x,y,w,r=0])=>item(kind,x,y,w,{r,color:kind==='flower'?p[4]:p[3]}));\n  birds.forEach((b,i)=>{\n   const x=i?.79:.21,name=clean(b.name||names[i],16),reaction=memory.reactions[i];\n   s.items.push(bird(x,reaction==='たんけん'?.29:.32,265,b.color,b.stage,name));\n   if(name)s.items.push(item('text',x,.55,330,{text:name,color:p[2]}));\n   s.items.push(item('text',x,.68,330,{text:reaction,color:p[2]}));\n  });\n }\n if(seed.event||seed.date){\n"
+      },
+      {
+        "before": "  const message=clean([label,date].filter(Boolean).join('　'),48);\n  if(message)s.items.push(item('text',.5,.82,298,{text:message,color:STUDIO_PALETTES[s.palette][2]}));\n }\n",
+        "after": "  const message=clean([label,date].filter(Boolean).join('　'),48);\n  if(message)s.items.push(item('text',.5,toyScene?.87:.82,298,{text:message,color:STUDIO_PALETTES[s.palette][2]}));\n }\n"
+      }
+    ]
+  }
+}

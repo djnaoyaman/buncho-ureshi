@@ -1,9 +1,8 @@
 {
-  "base": "540123e07f0f5de717479747a650fe0a05f33bee",
+  "base": "15ff64bda00e0736bb339254f95f2f0c415b47c9",
   "tests": [
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/home-room-selection.spec.js",
-    "tests/browser/bird-diary-focus.spec.js"
+    "tests/browser/bird-diary-focus.spec.js",
+    "tests/browser/studio.spec.js"
   ],
-  "reason": "設置済み玩具と相手を選び、家族の個体別の実行動・拒否・実際の日記と記念カード導線・再読み込み時の合成セーブ保護をChrome/WebKitで確認。部屋の接点、既存の会話・家族の記憶と工房導線も回帰検査。"
+  "reason": "家族が選んだ実際の玩具と個体別の反応を日記から編集可能な作品に変える導線、以前の作品の保護・取り消し・再読み込み・PNG保存、合成ゲームセーブ不変、既存の工房の回帰をChrome/WebKitで確認。遊びや保存のルールは変更しない。"
 }

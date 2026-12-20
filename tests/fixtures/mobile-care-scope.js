@@ -3,6 +3,28 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+// The family toy studio edge projects saved toys into art. Verify both
+// actual runtime and reversible old bytes, leaving every older digest intact.
+const familyToyStudio=JSON.parse(readCurrent('docs/qa/family-toy-studio-scope.json'));
+assert.equal(familyToyStudio.baseCommit,'15ff64bda00e0736bb339254f95f2f0c415b47c9');
+assert.deepEqual(Object.keys(familyToyStudio.changedSource),['src/diary-paper.js', 'src/studio.js']);
+assert.deepEqual(Object.keys(familyToyStudio.sourceEdits),Object.keys(familyToyStudio.changedSource));
+const beforeFamilyToyStudio=new Map();
+for(const [file,edge] of Object.entries(familyToyStudio.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
+ let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ for(const edit of [...familyToyStudio.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);beforeFamilyToyStudio.set(file,source);
+}
+const readBeforeFamilyToyStudio=file=>beforeFamilyToyStudio.has(file)?Buffer.from(beforeFamilyToyStudio.get(file)):readCurrent(file);
+function afterFamilyToyStudio(file,prior){
+ const edge=familyToyStudio.changedSource[file];if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+}
 // The family toy edge uses real individual actions in a shared turn. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.
 const familyToy=JSON.parse(readCurrent('docs/qa/family-toy-scope.json'));
@@ -12,7 +34,7 @@ assert.deepEqual(Object.keys(familyToy.sourceEdits),Object.keys(familyToy.change
 const beforeFamilyToy=new Map();
 for(const [file,edge] of Object.entries(familyToy.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
- let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ let source=readBeforeFamilyToyStudio(file).toString('utf8');assert.equal(sha(source),edge.after,file);
  for(const edit of [...familyToy.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
   assert.equal(source.split(edit.after).length,2,file);
@@ -20,10 +42,10 @@ for(const [file,edge] of Object.entries(familyToy.changedSource)){
  }
  assert.equal(sha(source),edge.before,file);beforeFamilyToy.set(file,source);
 }
-const readBeforeFamilyToy=file=>beforeFamilyToy.has(file)?Buffer.from(beforeFamilyToy.get(file)):readCurrent(file);
+const readBeforeFamilyToy=file=>beforeFamilyToy.has(file)?Buffer.from(beforeFamilyToy.get(file)):readBeforeFamilyToyStudio(file);
 function afterFamilyToy(file,prior){
- const edge=familyToy.changedSource[file];if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+ const edge=familyToy.changedSource[file];if(!edge)return afterFamilyToyStudio(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeFamilyToyStudio(file)),edge.after,file);return afterFamilyToyStudio(file,edge.after);
 }
 // The home toy edge uses existing care and autonomous motion. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.

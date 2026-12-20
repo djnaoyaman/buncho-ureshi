@@ -18,6 +18,10 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['family toy studio reversible src/diary-paper.js','docs/qa/family-toy-studio-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/diary-paper.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['family toy studio runtime src/diary-paper.js','src/diary-paper.js',text=>text+'\n/* synthetic tamper */'],
+ ['family toy studio reversible src/studio.js','docs/qa/family-toy-studio-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/studio.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['family toy studio runtime src/studio.js','src/studio.js',text=>text+'\n/* synthetic tamper */'],
  ['family toy reversible src/game.js','docs/qa/family-toy-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['family toy runtime src/game.js','src/game.js',text=>text+'\n/* synthetic tamper */'],
  ['family toy reversible src/engine.js','docs/qa/family-toy-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
