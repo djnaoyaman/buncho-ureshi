@@ -93,7 +93,7 @@ function produceDroppings(w){
 }
 export function collectDropping(w,droppingId,expectedRevision,now=w.lifecycle?.seenAt??Date.now()){
   if(expectedRevision!==undefined&&expectedRevision!==w.revision)return {changed:false,gemAward:0,droppingId,message:'おうちが変わったよ。もう一度見つけてね。'};
-  if(w.careRules)syncCareSchedule(w,careTime(now));
+  if(w.careRules){if(now>w.careRules.seenAt+15000)protectAbsentCare(w,careTime(now));syncCareSchedule(w,careTime(now));}
   const index=w.gems.droppings.findIndex(d=>d.id===droppingId);
   if(index<0||w.field.place!=='home')return {changed:false,gemAward:0,droppingId,message:index<0?'もうきれいになっているよ。':'おうちで見つけてね。'};
   const [drop]=w.gems.droppings.splice(index,1),gemAward=grantGems(w,w.careRules?awardCareExtra(w,careDropUnits(GEM_RULES.collect)):GEM_RULES.collect);
@@ -698,7 +698,7 @@ export function advanceTo(w,now=Date.now(),{present=false}={}){
  const growing=due>0&&now>=w.lifecycle.seenAt&&w.careRules&&w.birds.some(b=>b.home==='resident'&&(b.stage==='egg'||b.stage==='chick'));
  let careRenewed=false;
  const settleCare=at=>{
-  const care=syncCareSchedule(w,careTime(at));
+  const care=syncCareSchedule(w,careTime(at),{present});
   if(care.renewed&&!careRenewed){careRenewed=true;bumpRevision(w);}
  };
  if(!growing)settleCare(now);
@@ -833,7 +833,7 @@ export function petBird(w, birdId, now=w.lifecycle?.seenAt??Date.now(), expected
   return {...careResult('pet',birdId,true,result.before,result.after,0,`${bird.name}「ぴっ♪」`,'success'),gemAward,goldAward,nextAt:result.nextAt};
 }
 export function cleanGarden(w,now=w.lifecycle?.seenAt??Date.now()) {
-  if(w.careRules)syncCareSchedule(w,careTime(now));
+  if(w.careRules){if(now>w.careRules.seenAt+15000)protectAbsentCare(w,careTime(now));syncCareSchedule(w,careTime(now));}
   const before = w.care.cleanliness;
   const wait = remaining(w.care.lastCleanTick, w.tick, CARE_RULES.cleanCooldownTicks);
   const droppingCount = w.field.place === 'home' ? w.gems.droppings.length : 0;

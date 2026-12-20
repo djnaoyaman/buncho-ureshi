@@ -20,7 +20,7 @@ test('care fills shared real-window bars, not fast ticks, and one meal arms only
  for(let i=0;i<30;i++){assert.equal(engine.feedBird(w,b.id,now).gemAward,0);assert.equal(engine.petBird(w,b.id,now).gemAward,0);assert.equal(engine.talkToBird(w,b.id,'おやすみ',now).gemAward,0);}
  assert.equal(w.decor.points,gems+10);engine.advanceTicks(w,100);assert.equal(b.needs.food,100);assert.equal(b.needs.energy,100);assert.equal(w.gems.droppings.filter(d=>d.birdId===b.id).length,1);
  engine.collectDropping(w,w.gems.droppings.find(d=>d.birdId===b.id).id,w.revision);engine.advanceTicks(w,100);assert.equal(w.gems.droppings.filter(d=>d.birdId===b.id).length,0);engine.validateWorld(w);
- w.paused=true;engine.advanceTo(w,now+8*3600000);assert.equal(b.needs.food,90);assert.equal(b.needs.energy,90);engine.advanceTo(w,now+8*3600000);assert.equal(b.needs.energy,90);
+ w.paused=true;engine.advanceTo(w,now+8*3600000,{present:true});assert.equal(b.needs.food,90);assert.equal(b.needs.energy,90);engine.advanceTo(w,now+8*3600000,{present:true});assert.equal(b.needs.energy,90);
 });
 test('IDB concurrent care pays exactly the remaining shared bar and persists clock-only sync',async()=>{
  const platform={indexedDB:new IDBFactory(),navigator:{}};const a=await openGameStore(platform),b=await openGameStore(platform);await a.transact(()=>engine.createWorld(now));

@@ -9,9 +9,9 @@ import {careFamily} from '../src/family-care.js';
 const DAY=86400000,NOW=Date.parse('2026-11-12T12:00:00+09:00');
 function world(){const w=createWorld(NOW);w.paused=true;for(const b of w.birds)b.needs.food=b.needs.energy=100;return w;}
 test('24/48 hours, fractional reloads and 137 split updates produce identical bounded bars',()=>{
- const a=world(),b=world();advanceTo(a,NOW+DAY);assert.equal(a.birds[0].needs.food,70);
+ const a=world(),b=world();advanceTo(a,NOW+DAY,{present:true});assert.equal(a.birds[0].needs.food,70);
  for(let i=1;i<=137;i++)syncRelaxedCare(b,NOW+Math.floor(DAY*i/137));assert.equal(b.birds[0].needs.food,70);assert.deepEqual(b.careRules,a.careRules);
- const c=parseSave(serializeWorld(b));advanceTo(c,NOW+2*DAY);assert.equal(c.birds[0].needs.food,40);advanceTo(c,NOW+50*DAY);assert.equal(c.birds[0].needs.food,40);assert.equal(c.lifecycle.birds[0].death,null);validateWorld(c);
+ const c=parseSave(serializeWorld(b));advanceTo(c,NOW+2*DAY,{present:true});assert.equal(c.birds[0].needs.food,40);advanceTo(c,NOW+50*DAY);assert.equal(c.birds[0].needs.food,40);assert.equal(c.lifecycle.birds[0].death,null);validateWorld(c);
 });
 test('low old values stay low, newcomers/nestlings are not charged for time before joining/growth',()=>{
  const w=world();w.birds[0].needs.food=20;syncRelaxedCare(w,NOW+DAY);assert.equal(w.birds[0].needs.food,20);
@@ -87,7 +87,7 @@ for(const days of [7,28])test(`actual engine fairness matrix for ${days} days: h
   if(caretaker)for(let d=0;d<days;d+=7)assert.equal(hireCaretaker(w,7,economyToken(w),START).changed,true);
   let base=0,extra=0;
   for(let d=0;d<days;d++)for(const hour of visits===1?[21]:[8,18,21]){
-   const at=START+d*DAY+hour*3600000;advanceTo(w,at);base+=claimCareBase(w,economyToken(w),at).gemAward;
+   const at=START+d*DAY+hour*3600000;advanceTo(w,at,{present:true});base+=claimCareBase(w,economyToken(w),at).gemAward;
    for(const kind of ['feed','pet'])for(let n=0;n<5;n++){const r=careFamily(w,kind,economyToken(w),at);extra+=r.gemAward;if(!r.changed)break;}
    assert(w.careRules.extraUsed<=10);assert.equal(w.lifecycle.birds.some(s=>s.death),false);
   }
@@ -102,7 +102,7 @@ test('a return just before a known treatment deadline still provides a full day 
 });
 
 test('successful feeding removes the return-grace prompt when the ordinary food deadline is later and no illness remains',async()=>{
- const {renderLifeCarePanel}=await import('../src/life-care-ui.js');const w=world(),at=NOW+4*DAY;advanceTo(w,at);assert.match(renderLifeCarePanel(w),/data-return-care/);
+ const {renderLifeCarePanel}=await import('../src/life-care-ui.js');const w=world(),at=NOW+4*DAY;w.birds[0].needs.food=80;advanceTo(w,at);assert.match(renderLifeCarePanel(w),/data-return-care/);
  for(let i=0;i<3;i++)feedBird(w,'b1',at);assert.equal(w.lifecycle.birds[0].lastCareAt,at);assert.doesNotMatch(renderLifeCarePanel(w),/data-return-care/);
  w.lifecycle.birds[0].condition={kind:'injury',sinceAt:NOW,deadlineAt:NOW+DAY};assert.match(renderLifeCarePanel(w),/data-return-care/);validateWorld(w);
 });

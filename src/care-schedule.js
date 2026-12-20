@@ -62,9 +62,9 @@ const renew = n => Math.min(n, Math.max(40, n - 40));
 /** Returns changed metadata even if no bird needs renewal: caller MUST persist it.
  * Pause stops story simulation, not real care slots. Long absence opens one slot only.
  */
-export function syncCareSchedule(world, now) {
+export function syncCareSchedule(world, now, options = {present:!world.careRules||now-world.careRules.seenAt<=15000}) {
   time(now);
-  if(world.careRules)return syncRelaxedCare(world,now);
+  if(world.careRules)return syncRelaxedCare(world,now,options);
   if (world.careSchedule === undefined) return {changed: initializeCareSchedule(world, now), renewed: false, rollback: false};
   validateCareSchedule(world.careSchedule);
   const state = world.careSchedule;

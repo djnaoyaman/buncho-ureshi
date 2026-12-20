@@ -19,8 +19,9 @@ export function validateRelaxedCare(w){
  for(const s of r.birds){if(!shape(s,['birdId','at','foodRemainder','energyRemainder','healthGraceUntil'])||!ids.has(s.birdId)||seen.has(s.birdId)||!integer(s.at,r.startedAt,r.seenAt)||!integer(s.foodRemainder,0,DAY-1)||!integer(s.energyRemainder,0,DAY-1)||!integer(s.healthGraceUntil,0,Math.min(MAX,r.seenAt+DAY)))fail();seen.add(s.birdId);}
  return r;
 }
-/** O(birds), exact integer carry, no polling/feeding reset of elapsed time. */
-export function syncRelaxedCare(w,now){
+/** O(birds), exact integer carry of observed time only. Away intervals advance
+ * the bookkeeping clock but never spend the birds’ food or energy. */
+export function syncRelaxedCare(w,now,{present=true}={}){
  const r=w.careRules;if(!r)return null;if(!integer(now))throw Error('端末の日時を確認してください。');
  if(now<r.seenAt)return {changed:false,renewed:false,rollback:true};
  let changed=now!==r.seenAt,renewed=false;
@@ -33,8 +34,10 @@ export function syncRelaxedCare(w,now){
   let from=s.at;
   if(contract&&contract.until>from&&contract.fromAt<=now){
    // Known paid interval restores bars; only time after its end can decrease them.
+   if(b.needs.food!==100||b.needs.energy!==100)renewed=true;
    b.needs.food=b.needs.energy=100;s.foodRemainder=s.energyRemainder=0;from=Math.min(now,contract.until);
   }
+  if(!present){s.at=now;continue;} // Preserve even sub-point observed carry.
   const elapsed=now-from;
   for(const stat of ['food','energy']){
    const key=stat+'Remainder',before=b.needs[stat],bound=Math.min(before,40);
@@ -57,7 +60,7 @@ export function awardCareExtra(w,units){
  r.extraUsed+=amount;r.extraRemainder=r.extraUsed===10?0:total% DEN;return amount;
 }
 export function applyRelaxedCare(w,bird,kind,now,text=''){
- const sync=syncRelaxedCare(w,now),stat=kind==='feed'?'food':'energy',s=relaxedBird(w,bird.id),before=bird.needs[stat];
+ const sync=syncRelaxedCare(w,now,{present:now-w.careRules.seenAt<=15000}),stat=kind==='feed'?'food':'energy',s=relaxedBird(w,bird.id),before=bird.needs[stat];
  if(kind==='talk'&&!String(text).trim())return {changed:false,reason:'empty',gemAward:0,before,after:before,scheduleChanged:sync.changed};
  if(before>=100)return {changed:false,reason:'full',gemAward:0,before,after:before,scheduleChanged:sync.changed};
  const after=Math.min(100,before+20),key=stat+'Remainder';
@@ -89,8 +92,8 @@ export function rebaseRelaxedCare(w,now){
 }
 export function reconcileRelaxedCare(incoming,current,now){
  const same=incoming.worldId===current.worldId,at=Math.max(now,incoming.careRules.seenAt,same?current.careRules.seenAt:0);
- const result=syncRelaxedCare(incoming,at);if(!same)return result;
- const snapshot=JSON.parse(JSON.stringify(current));syncRelaxedCare(snapshot,at);
+ const result=syncRelaxedCare(incoming,at,{present:false});if(!same)return result;
+ const snapshot=JSON.parse(JSON.stringify(current));syncRelaxedCare(snapshot,at,{present:false});
  for(const b of allBirds(incoming)){const old=allBirds(snapshot).find(x=>x.id===b.id);if(!old||b.home==='departed'||old.home==='departed'||!['juvenile','adult'].includes(b.stage))continue;
   for(const stat of ['food','energy'])if(old.needs[stat]>b.needs[stat]){b.needs[stat]=old.needs[stat];relaxedBird(incoming,b.id)[stat+'Remainder']=relaxedBird(snapshot,b.id)[stat+'Remainder'];}
  }
