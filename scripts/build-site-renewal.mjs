@@ -1,6 +1,6 @@
 // Add an isolated editorial layer AFTER the unchanged legacy/game build.
 // Never rewrite an existing runtime/asset file: /game keeps its exact document and dependency graph.
-import {cp,readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
+import {cp,readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {PAGE_CATALOG,BASE_PATH} from '../src/metadata.js';
 import {photos,birdVideo} from '../src/data/photos.js';
@@ -12,16 +12,7 @@ import {renderOmochi} from '../site/omochi.js';
 import {renderEncyclopedia,renderEncyclopediaChapters,renderArticleBase,renderEditorialArticle} from '../site/encyclopedia.js';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const baseline=JSON.parse(await readFile('site/game-protected-baseline.json','utf8'));
-async function assertGame(){
- const changed={},removed={},added={};
- for(const [path,expected]of Object.entries(baseline.files)){
-  try{const actual=hash(await readFile('dist/'+path));if(actual!==expected)changed[path]={before:expected,after:actual};}
-  catch(e){if(e.code!=='ENOENT')throw e;removed[path]=expected;}
- }
- for(const file of await readdir('dist/game-fast/src')){const path='game-fast/src/'+file;if(/^chunk-.*\.js$/.test(file)&&!Object.hasOwn(baseline.files,path))added[path]=hash(await readFile('dist/'+path));}
- console.log('FEATURE_DIAGNOSTIC '+JSON.stringify({changed,removed,added}));
- throw Error('Diagnostic only: review exact protected output changes before restoring strict guard');
-}
+async function assertGame(){for(const [path,expected]of Object.entries(baseline.files)){if(hash(await readFile('dist/'+path))!==expected)throw Error('Protected game/shared output changed: '+path);}}
 await assertGame();
 await mkdir('dist/site',{recursive:true});
 for(const file of ['articles.js','home.js','renewal.css','hero.webp','feather.svg','brush.svg','encyclopedia.js','encyclopedia.css','omochi.js','omochi.css'])await cp('site/'+file,'dist/site/'+file);
