@@ -91,7 +91,7 @@ export function makeStudioTemplate(index=0,seed={}){
  if(index===2&&seed.source==='game'&&seed.event==='expedition'&&birds.length===2){
   const motifs={
    'brook:listen':{bg:4,pal:2,shapes:[['medallion',.23,.76,180],['medallion',.5,.76,90],['medallion',.77,.76,180]]},
-   'brook:look':{bg:4,pal:2,shapes:[['medallion',.5,.76,450],['medallion',.5,.76,300],['medallion',.5,.76,150]]},
+   'brook:look':{bg:4,pal:2,shapes:[['medallion',.5,.79,310],['medallion',.5,.79,205],['medallion',.5,.79,100]]},
    'grove:listen':{bg:5,pal:5,shapes:[['leaf',.24,.76,190,-35],['leaf',.5,.76,110,35],['leaf',.76,.76,190,-35]]},
    'grove:look':{bg:5,pal:5,shapes:[['leaf',.49,.81,270,-35],['leaf',.51,.81,270,35]]},
    'flower:listen':{bg:6,pal:1,shapes:[['flower',.22,.76,105],['flower',.49,.76,105],['flower',.76,.76,220]]},
@@ -105,7 +105,7 @@ export function makeStudioTemplate(index=0,seed={}){
    birds.forEach((b,i)=>{
     const x=i?.65:.35,name=clean(b.name,16);
     s.items.push(bird(x,.37,285,b.color,'adult',name));
-    if(name)s.items.push(item('text',x,.57,250,{text:name,color:p[2]}));
+    if(name)s.items.push(item('text',x,.57,330,{text:name,color:p[2]}));
    });
   }
  }
