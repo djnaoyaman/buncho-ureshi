@@ -28,8 +28,8 @@ body[data-world="buncho"] .finch-garden .expedition-gift .expedition-discovery,.
 
 /* The child saves the rhythm or shape they actually chose, with no sound or
    animation required. Old keepsakes without an approach remain unchanged. */
-.expedition-observation{position:absolute;z-index:2;left:25%;right:25%;top:47%;height:29%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2% 2%;box-sizing:border-box;border:1px solid #8d9075;border-radius:9%;background:#fff9e9f5;color:#40522c;text-align:center;font:700 clamp(11px,3.4cqw,14px)/1.3 "Noto Serif JP","Yu Mincho",serif}
-.expedition-observation svg{width:100%;height:auto;max-height:13cqw;display:block;flex:none}
+.expedition-observation{position:absolute;z-index:2;left:25%;right:25%;top:47%;height:29%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2% 2%;box-sizing:border-box;border:1px solid #8d9075;border-radius:9%;background:#fff9e9f5;color:#40522c;text-align:center;font:700 clamp(11px,calc(3.4 * var(--game-cqw,1cqw)),14px)/1.3 "Noto Serif JP","Yu Mincho",serif}
+.expedition-observation svg{width:100%;height:auto;max-height:calc(13 * var(--game-cqw,1cqw));display:block;flex:none}
 [data-keepsake-approach=listen] .keepsake-bird-0{rotate:3deg}
 [data-keepsake-approach=listen] .keepsake-bird-1{rotate:-3deg}
 [data-keepsake-approach=look] .keepsake-bird-0{rotate:-3deg}
