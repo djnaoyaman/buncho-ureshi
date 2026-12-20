@@ -50,3 +50,23 @@ test('freely compare both observations before claiming; final choice persists an
   const legacy=structuredClone(heard);delete legacy.expedition.entries[0].approach;validateExpedition(legacy);assert.equal(expeditionObservation(legacy.expedition.entries[0]),'');
  }
 });
+
+test('optional comparison can be resumed later, but cannot overwrite a completed or legacy observation',()=>{
+ const w=start(ready());chooseExpedition(w,'listen',expeditionToken(w));
+ for(const block of [
+  current=>{current.paused=true;},
+  current=>{current.encounters.garden.open=false;},
+  current=>{current.encounters.garden.id=GARDEN_IDS[1];},
+  current=>{current.encounters.active={id:'test'};},
+  current=>{current.encounters.raptor.active={id:'test'};}
+ ]){
+  const waiting=structuredClone(w);block(waiting);const before=structuredClone(waiting);
+  assert.equal(chooseExpedition(waiting,'look',expeditionToken(waiting)).changed,false);
+  assert.deepEqual(waiting,before);
+ }
+ const resumed=structuredClone(w);assert.equal(chooseExpedition(resumed,'look',expeditionToken(resumed)).changed,true);
+ assert.equal(resumed.expedition.entries[0].approach,'look');
+ const legacy=structuredClone(w);delete legacy.expedition.entries[0].approach;const before=structuredClone(legacy);
+ assert.equal(chooseExpedition(legacy,'look',expeditionToken(legacy)).changed,false);assert.deepEqual(legacy,before);
+ finish(legacy);validateExpedition(legacy);
+});
