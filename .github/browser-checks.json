@@ -1,9 +1,7 @@
 {
-  "base": "c4aea7b66b20bfcd635eaab0c698ee0f6442c5b3",
+  "base": "2bad7ed09fa0b785ee9f5a20dc726cc0f8ca9495",
   "tests": [
-    "tests/browser/bird-diary-focus.spec.js",
-    "tests/browser/diary-paper.spec.js",
-    "tests/browser/studio.spec.js"
+    "tests/browser/garden-story-controls.spec.js"
   ],
-  "reason": "実際のふれあい記録から2羽の記念カードを作り、別個体との取り違え、下書き保護・もどす・再読込・PNG保存、日記の全記録と工房の既存機能をChrome/WebKitで回帰検査。"
+  "reason": "320/375幅で庭の探検を開き、音なし・動き軽減で観察を選び直し、記念カード・日記の一致と一度だけの報酬、既存の庭イベント操作をChrome/WebKitで回帰検査。"
 }

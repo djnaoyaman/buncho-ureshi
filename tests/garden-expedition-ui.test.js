@@ -20,3 +20,22 @@ test('unacquainted birds and interruption explain availability without mutating 
 test('diary shortcut opens host without leaving the garden or touching rewards',async()=>{const w=ready(),win=new Window();let opened=0;win.document.body.innerHTML='<div id="root"></div>';const root=win.document.querySelector('#root');const panel=mountEncounterPanel(root,{getWorld:()=>w,initialMode:'garden',onDiary:()=>opened++,transact:async fn=>{fn(w);validateWorld(w);}});try{root.querySelector('[data-expedition-start=brook]').click();await settle();root.querySelector('[data-expedition-choice=listen]').click();await settle();root.querySelector('[data-expedition-complete]').click();await settle();const before=structuredClone(w);root.querySelector('[data-expedition-diary]').click();assert.equal(opened,1);assert.deepEqual(w,before);assert.match(readFileSync('src/game.js','utf8'),/onDiary:\(\)=>\{fieldViewRequest\+\+;cancelCareEffects\(\);setMessage\(''\);sheetOpen=false;panel='diary';render\(\);focusPanel\(\);\}/);}finally{panel.destroy();win.happyDOM.abort();}});
 
 test('illustrated keepsakes vary across 18 memories and the pending choice does not spoil the discovery',async()=>{const {expeditionKeepsakeArt}=await import('../src/garden-expedition-ui.js');const artwork=new Set();for(const path of ['brook','grove','flower'])for(const pair of ['chat-chat','chat-play','chat-watch','play-play','play-watch','watch-watch']){const e={path,discovery:`${path}-${pair}`};artwork.add(expeditionKeepsakeArt(e));assert.match(expeditionKeepsakeArt(e),/role="img" aria-label=/);}assert.equal(artwork.size,18);const w=ready();startExpedition(w,'brook',ids(w),expeditionToken(w));assert.doesNotMatch(renderExpeditionDiary(w),/data-expedition-art/);const listening=structuredClone(w),looking=structuredClone(w);chooseExpedition(listening,'listen',expeditionToken(listening));chooseExpedition(looking,'look',expeditionToken(looking));assert.notEqual(expeditionNarrative(listening.expedition.entries[0]),expeditionNarrative(looking.expedition.entries[0]));assert.match(renderExpedition(listening),/data-expedition-art/);assert.match(renderExpeditionDiary(listening),/data-expedition-art/);});
+
+test('the two observations have different illustrated clues; only the saved choice appears in the diary',async()=>{
+ const {expeditionKeepsakeArt}=await import('../src/garden-expedition-ui.js');
+ for(const path of ['brook','grove','flower']){
+  const w=ready();startExpedition(w,path,ids(w),expeditionToken(w));
+  assert.doesNotMatch(renderExpeditionDiary(w),/data-expedition-observation/);
+  chooseExpedition(w,'listen',expeditionToken(w));
+  const e=w.expedition.entries[0],listen=expeditionKeepsakeArt(e);
+  assert.match(listen,/data-expedition-observation="listen"/);
+  assert.match(renderExpedition(w),/data-expedition-choice="look">こんどは/);
+  chooseExpedition(w,'look',expeditionToken(w));
+  const look=expeditionKeepsakeArt(e);
+  assert.match(look,/data-expedition-observation="look"/);assert.notEqual(listen,look);
+  assert.match(renderExpedition(w),/data-expedition-choice="listen">こんどは/);
+  completeExpedition(w,expeditionToken(w));
+  const diary=renderExpeditionDiary(w);assert.match(diary,/data-expedition-observation="look"/);assert.doesNotMatch(diary,/data-expedition-observation="listen"/);
+  const legacy=structuredClone(e);delete legacy.approach;assert.doesNotMatch(expeditionKeepsakeArt(legacy),/data-expedition-observation/);
+ }
+});

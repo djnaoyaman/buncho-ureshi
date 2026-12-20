@@ -2,7 +2,7 @@ import {gardenStoryArt,storyRewardNote,storyFriendPicker} from './garden-story-a
 import {pausedEventMessage} from './garden-event-status-ui.js';
 import {gardenById} from './data/gardens.js';
 import {GARDEN_REGULARS} from './garden-friends.js';
-import {expeditionStatus} from './garden-expedition.js';
+import {expeditionStatus,expeditionObservation} from './garden-expedition.js';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const title='<ruby>鳥<rt>とり</rt></ruby>たちの<ruby>小<rt>ちい</rt></ruby>さな<ruby>探検<rt>たんけん</rt></ruby>';
 export const EXPEDITION_PATH_LABELS=Object.freeze({brook:'みずべの ほとり',grove:'こかげの こみち',flower:'はなの まわり'});
@@ -40,6 +40,17 @@ function trailConversation(e){
  const replies={chat:'「いっしょに しらべよう。なにが みつかるかな？」',watch:'「あわてずに みてみよう。ちいさな ひみつが ありそう」',play:'「おもしろそう！ おとや かたちを まねしてみようよ」'};
  return `<div class="expedition-conversation"><p><strong>${esc(a?.name||'ともだち')}</strong>${questions[e.path]}</p><p><strong>${esc(b?.name||'ともだち')}</strong>${replies[b?.favorite]||replies.watch}</p></div><p class="expedition-question">ふたりと いっしょに、どうやって しらべる？</p><div class="leaf-gift-choices"><button type="button" data-expedition-choice="listen">みみを すます<small>おとと リズムを みつけよう</small></button><button type="button" data-expedition-choice="look">じっくり みる<small>いろと かたちを みつけよう</small></button><button type="button" data-expedition-later>つづきは あとで</button></div><p class="leaf-gift-note">どちらも せいかい。おれいは おなじだよ。</p>`;
 }
+// Picture the actual clue, including a visible rhythm for muted play.
+const observationPictures={
+ brook:{listen:['ぽちゃん・ころん・ぽちゃん','<circle cx="25" cy="25" r="12"/><circle cx="65" cy="25" r="5"/><circle cx="105" cy="25" r="12"/>'],look:['まるい なみと そら','<ellipse cx="65" cy="25" rx="48" ry="18" fill="#bfdde3"/><ellipse cx="65" cy="25" rx="34" ry="12"/><ellipse cx="65" cy="25" rx="18" ry="6"/><path d="M29 25h72" stroke="#fffdf6" stroke-width="3"/>']},
+ grove:{listen:['さらさら・かさこそ・さらさら','<path d="M12 37Q12 9 38 9Q38 37 12 37ZM51 32Q52 15 69 15Q68 32 51 32ZM82 37Q82 9 108 9Q108 37 82 37Z" fill="#8aa77e"/><path d="m12 37 26-28m13 23 18-17m13 22 26-28"/>'],look:['ハートの かげ','<path d="M65 42 29 18Q23 2 42 4Q54 3 65 16Q76 3 88 4Q107 2 101 18Z" fill="#d5b78a"/><path d="M65 42 65 16" stroke="#fffdf6" stroke-width="2"/>']},
+ flower:{listen:['そよ・そよ・ふわり','<path d="M10 25q12-15 24 0m14 0q12-15 24 0m12 5q15-27 36 0" stroke="#a47984"/><circle cx="22" cy="25" r="4" fill="#edc6ca"/><circle cx="60" cy="25" r="4" fill="#edc6ca"/><circle cx="102" cy="30" r="7" fill="#edc6ca"/>'],look:['ちがう はなびらの もよう','<g fill="#edc6ca"><ellipse cx="31" cy="25" rx="17" ry="11" transform="rotate(-35 31 25)"/><ellipse cx="98" cy="25" rx="13" ry="17" transform="rotate(25 98 25)"/></g><path d="m20 31 23-12m46-5 17 21" stroke="#a47984"/><path d="m59 25 12 0" stroke="#aaa28c" stroke-dasharray="2 4"/>']}
+};
+function observationStamp(e){
+ const picture=observationPictures[e.path]?.[e.approach],label=expeditionObservation(e);
+ if(!picture||!label)return '';
+ return `<span class="expedition-observation" data-expedition-observation="${e.approach}"><svg viewBox="0 0 130 50" aria-hidden="true" focusable="false" fill="none" stroke="#567d71" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${picture[1]}</svg><span>${picture[0]}</span></span>`;
+}
 /** Art is a pure projection of the original participants; no save/reward changes. */
 export function expeditionKeepsakeArt(e,base='/buncho-ureshi/'){
  const path=['brook','grove','flower'].includes(e.path)?e.path:'grove';
@@ -52,7 +63,7 @@ export function expeditionKeepsakeArt(e,base='/buncho-ureshi/'){
   const src=`${esc(base)}game-art/${color}.webp`;
   return `<span class="keepsake-bird keepsake-bird-${i}" data-keepsake-actor="${esc(b.id)}" data-keepsake-color="${color}"><img src="${src}" alt="" width="1160" height="1359" loading="lazy" draggable="false">${path==='brook'?`<img class="keepsake-reflection" src="${src}" alt="" width="1160" height="1359" loading="lazy" draggable="false">`:''}</span>`;
  }).join('');
- return `<div class="expedition-keepsake-art" data-expedition-art="${esc(e.discovery)}" data-keepsake-place="${path}" data-keepsake-pose="${pose}" role="img" aria-label="${esc(name)}の え${actors.length?'。'+actors.map(b=>esc(b.name)).join(' と '):''}"><img class="keepsake-paper" src="${esc(base)}game-art/keepsakes/${path}.webp" width="960" height="960" alt="" loading="lazy" draggable="false"><span class="keepsake-scene">${portraits}</span><span class="keepsake-lettering"><span class="keepsake-title">${esc(artTitle)}</span><span class="keepsake-signature">${actors.map(b=>esc(b.name)).join(' と ')}${actors.length?' の おもいで':'ふたりの おもいで'}</span></span></div>`;
+ return `<div class="expedition-keepsake-art" data-expedition-art="${esc(e.discovery)}" data-keepsake-place="${path}" data-keepsake-pose="${pose}"${expeditionObservation(e)?` data-keepsake-approach="${e.approach}"`:''} role="img" aria-label="${esc(name)}の え${expeditionObservation(e)?'。'+esc(expeditionObservation(e))+'。'+esc(observationPictures[e.path][e.approach][0]):''}${actors.length?'。'+actors.map(b=>esc(b.name)).join(' と '):''}"><img class="keepsake-paper" src="${esc(base)}game-art/keepsakes/${path}.webp" width="960" height="960" alt="" loading="lazy" draggable="false"><span class="keepsake-scene">${portraits}</span>${observationStamp(e)}<span class="keepsake-lettering"><span class="keepsake-title">${esc(artTitle)}</span><span class="keepsake-signature">${actors.map(b=>esc(b.name)).join(' と ')}${actors.length?' の おもいで':'ふたりの おもいで'}</span></span></div>`;
 }
 const discoveryLabel=e=>esc(expeditionDiscovery(e)[0]);
 const result=(e,base)=>`<div class="expedition-discovery"><div class="expedition-keepsake">${expeditionKeepsakeArt(e,base)}</div><p><strong>ふたりの はっけん：${discoveryLabel(e)}</strong><br>${esc(expeditionDiscovery(e)[1])}</p></div>`;
@@ -68,7 +79,7 @@ export function renderExpedition(w,{base='/buncho-ureshi/',celebrationId=null}={
  else if(blocked)body=`<p data-expedition-unavailable>${blocked}</p>`;
  else if(active&&e.gardenId!==w.encounters.garden.id)body=`<p>たんけんの つづきは「${esc(gardenById(e.gardenId)?.name||'もとの にわ')}」にあるよ。いつ もどっても だいじょうぶ。</p><button type="button" data-expedition-go-garden="${esc(e.gardenId)}">つづきの にわへ</button>`;
  else if(active&&e.approach===null)body=scene(e,base)+`<p class="expedition-step">たんけんちゅう · ${EXPEDITION_PATH_LABELS[e.path]}</p>`+trailConversation(e);
- else if(active)body=scene(e,base)+`<h4>${EXPEDITION_PATH_LABELS[e.path]}</h4>`+expeditionNarrative(e)+result(e,base)+'<p>この はっけんを にっきに のこそう。</p><div class="leaf-gift-choices"><button type="button" data-expedition-complete>おもいでを もちかえる</button><button type="button" data-expedition-later>つづきは あとで</button></div>';
+ else if(active)body=scene(e,base)+`<h4>${EXPEDITION_PATH_LABELS[e.path]}</h4>`+expeditionNarrative(e)+result(e,base)+`<p>この はっけんを にっきに のこそう。</p><div class="leaf-gift-choices"><button type="button" data-expedition-complete>おもいでを もちかえる</button>${expeditionObservation(e)?`<button type="button" data-expedition-choice="${e.approach==='listen'?'look':'listen'}">${e.approach==='listen'?'こんどは よく みる':'こんどは みみを すます'}</button>`:''}<button type="button" data-expedition-later>つづきは あとで</button></div>`;
  else if(e&&e.completedTick!==null&&e.id===celebrationId)body=`<div class="expedition-celebration" role="status"><p class="expedition-step">たんけんの おもいで</p><h4>いっしょに みつけたね！</h4>${scene(e,base)}${result(e,base)}${returnConversation(e)}<p class="leaf-gift-note">${e.goldAward} Gold を うけとりずみ。おもいでは にっきに のこったよ。</p></div><div class="leaf-gift-choices">${diaryButton()}<button type="button" data-expedition-next>${s.remaining.length?'べつの たんけんを みる':'にわへ もどる'}</button></div>`;
  else if(s.phase==='complete')body=`<p>みっつの たんけんが、おもいでに なったよ。ふたりで みつけたものは、にっきで いつでも よみかえせるよ。</p>${e?scene(e,base)+result(e,base):''}${diaryButton()}`;
  else if(s.known.length<2)body='<p>にわの ともだちと おはなししたり、あそんだりしてみよう。ふたりと こうりゅうしたら、たんけんに さそえるよ。</p><p class="leaf-gift-note">なかよしの てんすうは ひつようないよ。いそがなくて だいじょうぶ。</p>';

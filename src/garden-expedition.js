@@ -6,6 +6,14 @@ import {crowScene} from './garden-crows.js';
 export const EXPEDITION_ENABLED=true;
 export const EXPEDITION_PATHS=Object.freeze(['brook','grove','flower']);
 export const EXPEDITION_REWARDS=Object.freeze({gold:2,affinity:1});
+// One discovery can be observed in two ways. The final choice is already saved
+// in approach; keep the original discovery ID, participants and reward intact.
+const observationNames={
+ brook:{listen:'みずの リズム',look:'そらの うつった なみ'},
+ grove:{listen:'はっぱの リズム',look:'ハートの こもれび'},
+ flower:{listen:'はなかぜの リズム',look:'はなびらの もよう'}
+};
+export const expeditionObservation=e=>EXPEDITION_PATHS.includes(e?.path)&&['listen','look'].includes(e?.approach)?observationNames[e.path][e.approach]:'';
 export const initialExpedition=()=>({version:1,entries:[]});
 export const expeditionToken=w=>({worldId:w.worldId,revision:w.revision});
 const current=(w,t)=>t?.worldId===w.worldId&&t.revision===w.revision;
@@ -50,7 +58,7 @@ export function startExpedition(w,path,actorIds,token){
 export function chooseExpedition(w,choice,token){
  if(!current(w,token))return {changed:false,reason:'stale'};
  const s=expeditionStatus(w),e=s.entry;
- if(s.phase!=='active'||!s.safe||e.gardenId!==w.encounters.garden.id||e.approach!==null||!['listen','look'].includes(choice))return {changed:false,reason:'unavailable'};
+ if(s.phase!=='active'||!s.safe||e.gardenId!==w.encounters.garden.id||!Object.hasOwn(e,'approach')||e.approach===choice||!['listen','look'].includes(choice))return {changed:false,reason:'unavailable'};
  e.approach=choice;bump(w);return {changed:true};
 }
 export function completeExpedition(w,token){
@@ -71,5 +79,11 @@ export function expeditionFriendRecollection(w,id,kind='chat'){
  if(!e)return '';
  const place={brook:'みずべの こみち',grove:'こかげの こみち',flower:'はなの こみち'}[e.path];
  const partner=definition(e.actorIds.find(actor=>actor!==id))?.name||'ともだち';
+ const observation=expeditionObservation(e);
+ if(observation){
+  if(kind==='watch')return `${partner}と みつけた ${observation}を おもいだして、${e.approach==='listen'?'そっと みみを すませているよ。':'ちいさな かたちを じっと みているよ。'}`;
+  if(kind==='play')return `${partner}と みつけた ${observation}を、${e.approach==='listen'?'あしぶみで まねして あそんでいるよ。':'からだの かたちで まねして あそんでいるよ。'}`;
+  return `「${partner}と みつけた ${observation}、たのしかったね」`;
+ }
  return kind==='watch'?`${partner}と ${place}で みつけたものを おもいだし、きょうも じっと ながめているよ。`:kind==='play'?`${partner}と ${place}を たんけんしたときのように、きょうも あたらしい あそびを さがしているよ。`:`「${partner}と いった ${place}、たのしかったね。いっしょだから みつけられたんだね」`;
 }
