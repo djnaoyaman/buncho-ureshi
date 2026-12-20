@@ -213,3 +213,76 @@ test.describe('retry opening a saved garden after a temporary startup failure',(
   exact(await record(page),w);
  });
 });
+
+test.describe('unexpected game mount rejection has an explicit safe retry',()=>{
+ test.use({hasTouch:true,reducedMotion:'reduce'});
+ for(const [width,height,font,phase] of [[320,568,16,'early'],[320,568,32,'late'],[568,320,32,'late']])test(`${width}×${height}, ${font}px text, ${phase} mount fault`,async({page})=>{
+  await page.clock.install({time:NOW});
+  await page.setViewportSize({width,height});
+  await page.addInitScript(({now,font})=>{
+   Date.now=()=>now;
+   localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');
+   localStorage.setItem('buncho.music.v1','{"enabled":false}');
+   localStorage.setItem('buncho-game-device-choice-v1','continue');
+   document.addEventListener('DOMContentLoaded',()=>{document.documentElement.style.fontSize=font+'px';},{once:true});
+   const fault=phase=>{
+    if(sessionStorage.getItem('qa-mount-fault')!==phase)return;
+    sessionStorage.setItem('qa-mount-attempts',String(Number(sessionStorage.getItem('qa-mount-attempts')||0)+1));
+    throw new Error('synthetic mount fault '+phase);
+   };
+   const innerHTML=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
+   Object.defineProperty(Element.prototype,'innerHTML',{...innerHTML,set(value){
+    if(this.id==='game-root'&&String(value).includes('class="game-loading"'))fault('early');
+    return innerHTML.set.call(this,value);
+   }});
+   const dispatch=Document.prototype.dispatchEvent;
+   Document.prototype.dispatchEvent=function(event){
+    if(event.type==='buncho-game-ready')fault('late');
+    return dispatch.call(this,event);
+   };
+   const transaction=IDBDatabase.prototype.transaction;
+   IDBDatabase.prototype.transaction=function(stores,mode,...rest){
+    if(this.name==='buncho-ureshi-garden-v1'&&mode==='readwrite')
+     sessionStorage.setItem('qa-mount-writes',String(Number(sessionStorage.getItem('qa-mount-writes')||0)+1));
+    return transaction.call(this,stores,mode,...rest);
+   };
+  },{now:NOW,font});
+  await page.goto('');
+  const world=fixture();
+  await record(page,world);
+  await page.evaluate(phase=>{sessionStorage.setItem('qa-mount-fault',phase);sessionStorage.setItem('qa-mount-attempts','0');sessionStorage.setItem('qa-mount-writes','0');},phase);
+  const path='game/?qa=mount-retry';
+  await page.goto(path);
+  const recovery=page.locator('.game-start-recovery'),retry=recovery.getByRole('button',{name:'もういちど開く'});
+  await expect(recovery.getByRole('heading',{name:'ゲームを開けませんでした'})).toBeVisible();
+  await expect(recovery).not.toContainText('synthetic mount fault');
+  await expect(recovery.locator('button')).toHaveCount(1);
+  await expect(page.locator('.game-main')).toHaveCount(0);
+  await expect(page.locator('.game-scene-controls-toggle')).toBeHidden();
+  expect(await record(page)).toEqual(world);
+  const counters=()=>page.evaluate(()=>({attempts:Number(sessionStorage.getItem('qa-mount-attempts')),writes:Number(sessionStorage.getItem('qa-mount-writes'))}));
+  const before=await counters();expect(before.attempts).toBe(1);
+  // No background save transactions, new attempts or repaint after a partial mount.
+  await page.evaluate(()=>{document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('resize'));});
+  await page.clock.fastForward(10000);
+  expect(await counters()).toEqual(before);
+  await expect(recovery).toBeVisible();
+  await retry.scrollIntoViewIfNeeded();
+  const hit=await retry.evaluate(button=>{
+   const r=button.getBoundingClientRect();
+   return {x:r.x+r.width/2,y:r.y+r.height/2,w:r.width,h:r.height,hits:[[.5,.5],[.18,.25],[.82,.25],[.18,.75],[.82,.75]].map(([u,v])=>button.contains(document.elementFromPoint(r.x+u*r.width,r.y+v*r.height))),wide:document.documentElement.scrollWidth<=innerWidth+1};
+  });
+  expect(hit.w).toBeGreaterThanOrEqual(44);expect(hit.h).toBeGreaterThanOrEqual(44);expect(hit.hits).toEqual([true,true,true,true,true]);expect(hit.wide).toBe(true);
+  await Promise.all([page.waitForEvent('framenavigated',f=>f===page.mainFrame()),page.touchscreen.tap(hit.x,hit.y)]);
+  await expect(recovery).toBeVisible();
+  expect((await counters()).attempts).toBe(2);
+  await expect(page).toHaveURL(/\/game\/\?qa=mount-retry$/);
+  expect(await record(page)).toEqual(world);
+  await page.evaluate(()=>sessionStorage.removeItem('qa-mount-fault'));
+  await retry.click();
+  await expect(page.locator('.game-main .game-room')).toBeVisible();
+  await expect(recovery).toHaveCount(0);
+  await expect(page).toHaveURL(/\/game\/\?qa=mount-retry$/);
+  exact(await record(page),world);
+ });
+});
