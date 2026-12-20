@@ -1,8 +1,8 @@
 {
-  "base": "6f50a9144bb9f237f94e443b63057789c2ff27c1",
+  "base": "b36ffb85f8ffbbfa38e07a5095e04b6c579a4c8b",
   "tests": [
     "tests/browser/welcome-away-presentation.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "留守1・7・30日の合成セーブで床・満腹・元気が減らず、留守だけで新規診断が発生せず、成長・時計・個体・再読込が保たれることをChromeとWebKitで検査。通常のお世話と手紙も回帰検査する。"
+  "reason": "留守の日も基本のおこづかいが残り、床や満腹・元気に関係なく受け取れる。合成セーブで30日までの蓄積、両通貨の受取・再読込・二重受取防止、スマホのタップ、従来の文鳥とのふれあい・手紙をChromeとWebKitで検査する。"
 }

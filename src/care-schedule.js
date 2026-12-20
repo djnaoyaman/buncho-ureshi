@@ -31,6 +31,14 @@ export function careDay(now) {
   const info = dateInfo(now);
   return {...info, hours: info.weekend || info.holiday === true ? [7, 12, 17, 20] : [7, 17, 20], holidayCoverageKnown: info.holiday !== null};
 }
+// The new allowance starts on this JST date; expired pre-release days are not recreated.
+// Both wallets use the same calendar arithmetic, without adding saved fields.
+export const ALLOWANCE_START_DAY = '2026-12-21';
+export function savedAllowanceAmount(day,startedDay,lastReceivedDay) {
+  const ms = d => Date.parse(d+'T00:00:00Z');
+  const first = Math.max(ms(startedDay), ms(day<ALLOWANCE_START_DAY?day:ALLOWANCE_START_DAY), lastReceivedDay===null?-Infinity:ms(lastReceivedDay)+DAY);
+  return 30*Math.max(0,1+Math.floor((ms(day)-first)/DAY));
+}
 /** latest boundary includes yesterday's 20:00 before 07:00; all values are UTC ms. */
 export function careWindow(now) {
   time(now);

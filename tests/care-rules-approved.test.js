@@ -53,7 +53,7 @@ test('migration happens once from its actual timestamp, keeps values and known d
 test('same-world stale import cannot reopen rewards and different worlds keep their own ledgers',()=>{
  const current=world(),incoming=structuredClone(current);claimCareBase(current,economyToken(current),NOW);current.birds[0].needs.food=80;feedBird(current,'b1',NOW);const before=structuredClone(current);reconcileImportedCare(incoming,current,NOW);assert.equal(claimCareBase(incoming,economyToken(incoming),NOW).gemAward,0);assert.equal(incoming.careRules.extraUsed,current.careRules.extraUsed);assert.deepEqual(current,before);
  const other=world();other.worldId+='other';reconcileImportedCare(other,current,NOW);assert.equal(other.careRules.lastBaseDay,null);
- const replacement=prepareWorldReplacement(current,before,NOW+DAY,'replacement');assert.equal(replacement.careRules.lastBaseDay,replacement.careRules.day);validateWorld(replacement);
+ const replacement=prepareWorldReplacement(current,before,NOW+DAY,'replacement');assert.equal(replacement.careRules.lastBaseDay,before.careRules.lastBaseDay);assert.equal(replacement.careRules.startedAt,before.careRules.startedAt);validateWorld(replacement);
 });
 test('clock rollback neither refills nor reopens receipts; huge future jump is bounded',()=>{
  const w=world();claimCareBase(w,economyToken(w),NOW);syncRelaxedCare(w,NOW+DAY);const before=structuredClone(w);assert.equal(syncRelaxedCare(w,NOW).rollback,true);assert.deepEqual(w,before);

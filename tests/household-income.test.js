@@ -2,7 +2,7 @@ import {stripGrowthPace} from './fixtures/growth-legacy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {IDBFactory} from 'fake-indexeddb';
-import {createWorld,createBird,validateWorld,readCompatibleWorld,advanceTo,feedBird,petBird,talkToBird,economyToken,householdIncomeStatus,claimHouseholdIncome,hireCaretaker,serializeWorld,parseSave} from '../src/engine.js';
+import {claimCareBase,createWorld,createBird,validateWorld,readCompatibleWorld,advanceTo,feedBird,petBird,talkToBird,economyToken,householdIncomeStatus,claimHouseholdIncome,hireCaretaker,serializeWorld,parseSave} from '../src/engine.js';
 import {openGameStore,DB_NAME,STORAGE_KEY} from '../src/game-store.js';
 const NOW=Date.parse('2026-11-10T12:00:00+09:00'), DAY=86400000;
 function ready(now=NOW){const w=createWorld(now);w.paused=true;for(const b of w.birds)b.needs.food=b.needs.energy=100;return w;}
@@ -17,21 +17,21 @@ test('Gold stays separate while care shares the approved 10-Gem cap and stale-cl
  const w=createWorld(NOW);assert.equal(feedBird(w,'b1',NOW,economyToken(w)).goldAward,0);assert.equal(petBird(w,'b1',NOW,economyToken(w)).goldAward,0);assert.equal(w.decor.points,30);assert.equal(w.economy.gold,0);
  w.birds[0].needs.energy=80;const r=talkToBird(w,'b1','こんにちは',NOW,economyToken(w));assert.equal(r.gemAward,0);assert.equal(r.goldAward,0);assert.equal(w.economy.gold,0);
 });
-test('family care requirements exclude guests, eggs, chicks and departed birds; cleaning is checked even away',()=>{
+test('basic allowance never requires care, even with mixed stages and an untidy home away from home',()=>{
  const w=ready();for(const stage of ['egg','chick']){const b=createBird(w,{home:'resident',stage});b.needs.food=b.needs.energy=0;}
  const guest=createBird(w,{home:'visitor'});guest.needs.food=guest.needs.energy=0;
- assert.equal(householdIncomeStatus(w).ready,true);w.birds[0].needs.food=80;assert.equal(claim(w).goldAward,0);w.birds[0].needs.food=100;w.birds[0].needs.energy=80;assert.equal(claim(w).goldAward,0);w.birds[0].needs.energy=100;
- w.care.cleanliness=20;w.field.place='park';assert.equal(householdIncomeStatus(w).reason,'care');w.care.cleanliness=21;assert.equal(claim(w).goldAward,30);
+ w.birds[0].needs.food=80;w.birds[0].needs.energy=80;w.care.cleanliness=20;w.field.place='park';
+ assert.equal(householdIncomeStatus(w).ready,true);const before=structuredClone(w);assert.equal(claim(w).goldAward,30);assert.deepEqual(w.birds,before.birds);assert.deepEqual(w.care,before.care);assert.equal(claim(w).goldAward,0);
 });
 test('hospital shortage does not block household reward and caretaker retains24/day with income',()=>{
  const w=ready();w.lifecycle.birds[0].condition={kind:'respiratory',sinceAt:NOW,deadlineAt:NOW+DAY};assert.equal(householdIncomeStatus(w).ready,true);assert.equal(claim(w).goldAward,30);validateWorld(w);
  const c=ready();c.economy.gold=c.economy.lifetimeGold=100;assert.equal(hireCaretaker(c,1,economyToken(c),NOW).goldSpent,24);assert.equal(claim(c).goldAward,30);assert.equal(c.economy.gold,106);
 });
-test('JST midnight opens one new reward, rollback cannot reopen yesterday and missed days do not accumulate',()=>{
+test('JST midnight opens one new allowance, rollback cannot reopen yesterday, and pre-release missed days are not recreated',()=>{
  const at=Date.parse('2026-11-10T23:59:59+09:00'),w=ready(at);assert.equal(claim(w,at).goldAward,30);
  const next=at+1000;advanceTo(w,next);for(const b of w.birds)b.needs.food=b.needs.energy=100;
  assert.equal(claim(w,next).goldAward,30);assert.equal(claim(w,at).goldAward,0);
- // Observe a later day without advancing paused story; renew care before claiming.
+ // Before the new policy, historical expired days are not recreated.
  advanceTo(w,next+2*DAY);for(const b of w.birds)b.needs.food=b.needs.energy=100;w.care.cleanliness=100;
  assert.equal(claim(w,next+2*DAY).goldAward,30);assert.equal(w.economy.gold,90);validateWorld(w);
 });
@@ -96,4 +96,16 @@ test('local v12 migration preserves exact wrapper and keeps original v11 and res
  const s=await openGameStore({localStorage:storage,navigator:{locks:{request:async(k,fn)=>fn()}}});const w=await s.transact(w=>w);
  assert.equal(values.get(STORAGE_KEY+'-migration-v12'),raw);assert.equal(values.get(STORAGE_KEY+'-migration-v11'),'{"keep":"old clock copy"}');assert.deepEqual(await s.migrationBackup(12),old);assert.equal(await s.hasResetBackup(),true);
  await s.resetWorld(w.worldId);assert.equal(values.get(STORAGE_KEY+'-migration-v12'),raw);s.close();
+});
+
+test('banked amounts survive concurrent IDB tabs and a failed write without duplicate credit',async()=>{
+ const at=Date.parse('2026-12-28T12:00:00+09:00'),start=at-7*DAY,initial=ready(start);claimCareBase(initial,economyToken(initial),start);claim(initial,start);
+ const indexedDB=new IDBFactory();await seed(indexedDB,initial);const a=await openGameStore({indexedDB}),b=await openGameStore({indexedDB});
+ try{
+  await assert.rejects(a.transact(w=>{claimCareBase(w,economyToken(w),at);claim(w,at);throw Error('simulated failure');}),/simulated failure/);
+  assert.deepEqual(await b.transact(w=>w),initial);
+  const token=economyToken(await a.transact(w=>w));let ga,gb;await Promise.all([a.transact(w=>{ga=claimCareBase(w,token,at);return w;}),b.transact(w=>{gb=claimCareBase(w,token,at);return w;})]);assert.equal(ga.gemAward+gb.gemAward,210);
+  const token2=economyToken(await b.transact(w=>w));let x,y;await Promise.all([a.transact(w=>{x=claimHouseholdIncome(w,token2,at);return w;}),b.transact(w=>{y=claimHouseholdIncome(w,token2,at);return w;})]);assert.equal(x.goldAward+y.goldAward,210);
+  const after=await a.transact(w=>w);assert.equal(after.decor.points,initial.decor.points+210);assert.equal(after.economy.gold,initial.economy.gold+210);validateWorld(after);
+ }finally{a.close();b.close();}
 });

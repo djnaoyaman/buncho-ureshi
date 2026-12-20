@@ -14,14 +14,20 @@ import {advanceRaptorState} from './garden-raptors.js';
 import {getProtagonistId,initializeProtagonist,syncProtagonist,validateProtagonist,protagonistStatus,familySuccessorCandidates,selectFamilyProtagonist,recordedFamilySuccession} from './protagonist.js';
 import {accidentLifeBird,rebaseLifecycleClock,initializeLifecycle,registerLifeBird,syncLifecycle,nextLifecycleDeadline,LIFE_RULES,validateLifecycle,isAlive,lifeStatus,noteLifeFeeding,noteLifeConflict,treatLifeBird,hireLifeCaretaker,honorLifeBird} from './life-care.js';
 import {initialEncounterState,validateEncounterState,encounterSystem,upgradeEncounterState,cageVisitorCount,expireEncounterVisitors} from './encounters.js';
-import {initialEconomy,validateEconomy,syncEconomy,reserveAutomaticGems,awardHouseholdGold,ECONOMY_RULES} from './economy.js';
+import {initialEconomy,validateEconomy,syncEconomy,reserveAutomaticGems,awardHouseholdGold,householdAllowanceAmount,ECONOMY_RULES} from './economy.js';
 /** A deterministic, offline story simulation with fictional lifecycle rules. No real husbandry advice. */
 import { initializeCareSchedule, validateCareSchedule, syncCareSchedule, applyScheduledCare, reconcileImportedCare as reconcileScheduledCare, careWindow, careDay } from './care-schedule.js';
 import { directLineNameFields, newDefaultNameFields, automaticNaming, manualNaming, legacyNaming, isValidNaming } from './bird-names.js';
 export const SAVE_VERSION = 22;
 const careTime = now => Math.max(0, Math.min(253402268399999, now));
 export { careWindow };
-export function reconcileImportedCare(incoming,current,now){const result=reconcileScheduledCare(incoming,current,now);reconcileFoodGrowth(incoming,current);return result;}
+export function reconcileImportedCare(incoming,current,now){const result=reconcileScheduledCare(incoming,current,now);reconcileFoodGrowth(incoming,current);
+ if(incoming.worldId===current.worldId){
+  const e=incoming.economy,local=current.economy;syncEconomy(e,Math.max(now,e.seenAt,local.seenAt)); 
+  const h=e.household,received=local.household.lastClaimedDay;
+  if(received!==null&&received>=h.startedDay&&(h.lastClaimedDay===null||received>h.lastClaimedDay))h.lastClaimedDay=received;
+ }
+ return result;}
 export const TICK_MS = 60000;
 export const MAX_SAVE_BYTES = 64000000;
 const MAX_DATE_MS = 8640000000000000;
@@ -245,16 +251,10 @@ export function claimAutomaticGift(w,giftId,expectedToken,now=Date.now()){
 }
 /** Pure presentation of the last synchronized world; claim rechecks fresh state. */
 export function householdIncomeStatus(w){
- const e=w.economy,h=e.household;
- if(e.day<h.startedDay)return {ready:false,reason:'migration',message:`毎日のお世話のお礼は${h.startedDay}から。日本時間で1日30 Gold、来なかった日のお取り置きはありません。`};
- if(h.lastClaimedDay===e.day)return {ready:false,reason:'claimed',message:'今日の30 Goldは受け取りました。また明日、会いに来てね。'};
- const family=w.birds.filter(b=>b.home==='resident'&&isAlive(w,b));
- const hungry=family.filter(b=>['juvenile','adult'].includes(b.stage)&&b.needs.food<100).length;
- const tired=family.filter(b=>['juvenile','adult'].includes(b.stage)&&b.needs.energy<100).length;
- const tasks=[...(hungry?[`ごはん ${hungry}羽`]:[]),...(tired?[`ふれあい ${tired}羽`]:[]),...(w.care.cleanliness<=20?['おうちの掃除']:[])];
- if(tasks.length)return {ready:false,reason:'care',message:`お礼の前に：${tasks.join('・')}。通院は受取の条件ではありません。`};
- if(e.gold>ECONOMY_RULES.balanceMax-ECONOMY_RULES.householdGold)return {ready:false,reason:'full',message:'Goldのお財布がいっぱい。30 Gold分の空きができたら受け取れます。'};
- return {ready:true,reason:'ready',message:'暮らしを確認したら、家庭で1日30 Gold。飼育員に任せたお世話も対象です。'};
+ const e=w.economy,amount=householdAllowanceAmount(e);
+ if(!amount)return {ready:false,amount,reason:e.day<e.household.startedDay?'migration':'claimed',message:'今うけとれる分はないよ。'};
+ if(e.gold>ECONOMY_RULES.balanceMax-amount)return {ready:false,amount,reason:'full',message:'Goldのおさいふがいっぱいだよ。うけとる分は残るよ。'};
+ return {ready:true,amount,reason:'ready',message:'すきなときに、うけとってね。'};
 }
 export function claimHouseholdIncome(w,expectedToken,now=Date.now()){
  if(!currentToken(w,expectedToken))return staleEconomy();
@@ -262,12 +262,12 @@ export function claimHouseholdIncome(w,expectedToken,now=Date.now()){
  const status=householdIncomeStatus(w);
  if(!status.ready)return {changed:false,goldAward:0,message:status.message};
  const goldAward=awardHouseholdGold(w.economy);if(goldAward)bumpRevision(w);
- return {changed:goldAward>0,goldAward,message:goldAward?'今日の暮らしを確認しました。30 Goldを受け取ったよ。':status.message};
+ return {changed:goldAward>0,goldAward,message:goldAward?`${goldAward} Goldを受け取ったよ。`:status.message};
 }
 export function claimCareBase(w,token,now=Date.now()){
  if(!currentToken(w,token))return staleEconomy();
  advanceTo(w,now);const gemAward=grantGems(w,takeCareBase(w));if(gemAward)bumpRevision(w);
- return {changed:gemAward>0,gemAward,goldAward:0,message:gemAward?'きょうの30 Gemsを、うけとったよ。':careBaseStatus(w).message};
+ return {changed:gemAward>0,gemAward,goldAward:0,message:gemAward?`${gemAward} Gemsを、うけとったよ。`:careBaseStatus(w).message};
 }
 export function ordinaryFurnitureCatalog(w){return DECOR_SLOTS.flatMap(({id:slot})=>DECOR_COLORS.map(({id:color})=>({id:`${slot}-${color}-cozy`,slot,color,tier:'cozy',gold:ECONOMY_RULES.ordinaryFurnitureGold,owned:w.decor.inventory.some(i=>i.id===`${slot}-${color}-cozy`)})));}
 export function buyOrdinaryFurniture(w,itemId,expectedToken,now=Date.now()){

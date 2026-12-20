@@ -1,7 +1,7 @@
 /** Single-player economy. All mutations belong in the engine's fresh-world transaction.
  * Trial balancing values, not user-confirmed prices. No external IO or paid currency.
  */
-import {careDay,careWindow} from './care-schedule.js';
+import {careDay,careWindow,savedAllowanceAmount} from './care-schedule.js';
 export const ECONOMY_RULES=Object.freeze({householdGold:30,ordinaryFurnitureGold:16,weekdayAuto:30,holidayAuto:40,pendingMax:40,balanceMax:1000000000});
 export const AUTO_GEMS=Object.freeze({play:2,bath:2,reconcile:3,movein:10,pair:30,egg:25,hatch:35,grow:20});
 const integer=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -36,7 +36,9 @@ export function reserveAutomaticGems(e,kind){
  e.pending.amount+=amount;e.reserved+=amount;return amount;
 }
 /** Called only after the engine checks the household, in the fresh-world transaction. */
+export function householdAllowanceAmount(e){return savedAllowanceAmount(e.day,e.household.startedDay,e.household.lastClaimedDay);}
 export function awardHouseholdGold(e){
- if(e.day<e.household.startedDay||e.household.lastClaimedDay===e.day||e.gold>ECONOMY_RULES.balanceMax-ECONOMY_RULES.householdGold)return 0;
- const amount=ECONOMY_RULES.householdGold;e.gold+=amount;e.lifetimeGold=Math.min(ECONOMY_RULES.balanceMax,e.lifetimeGold+amount);e.household.lastClaimedDay=e.day;return amount;
+ const amount=householdAllowanceAmount(e);
+ if(!amount||e.gold>ECONOMY_RULES.balanceMax-amount)return 0;
+ e.gold+=amount;e.lifetimeGold=Math.min(ECONOMY_RULES.balanceMax,e.lifetimeGold+amount);e.household.lastClaimedDay=e.day;return amount;
 }

@@ -18,6 +18,20 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['allowance bank reversible src/engine.js','docs/qa/allowance-bank-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['allowance bank runtime src/engine.js','src/engine.js',text=>text+'\n/* synthetic tamper */'],
+ ['allowance bank reversible src/care-rules.js','docs/qa/allowance-bank-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/care-rules.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['allowance bank runtime src/care-rules.js','src/care-rules.js',text=>text+'\n/* synthetic tamper */'],
+ ['allowance bank reversible src/care-schedule.js','docs/qa/allowance-bank-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/care-schedule.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['allowance bank runtime src/care-schedule.js','src/care-schedule.js',text=>text+'\n/* synthetic tamper */'],
+ ['allowance bank reversible src/economy.js','docs/qa/allowance-bank-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/economy.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['allowance bank runtime src/economy.js','src/economy.js',text=>text+'\n/* synthetic tamper */'],
+ ['allowance bank reversible src/game.js','docs/qa/allowance-bank-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['allowance bank runtime src/game.js','src/game.js',text=>text+'\n/* synthetic tamper */'],
+ ['allowance bank reversible src/game-help.js','docs/qa/allowance-bank-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game-help.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['allowance bank runtime src/game-help.js','src/game-help.js',text=>text+'\n/* synthetic tamper */'],
+ ['allowance bank reversible src/caretaker-recruitment-ui.js','docs/qa/allowance-bank-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/caretaker-recruitment-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['allowance bank runtime src/caretaker-recruitment-ui.js','src/caretaker-recruitment-ui.js',text=>text+'\n/* synthetic tamper */'],
  ['rest floor reversible src/engine.js','docs/qa/rest-floor-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['rest floor runtime src/engine.js','src/engine.js',text=>text+'\n/* synthetic tamper */'],
  ['rest floor reversible src/care-rules.js','docs/qa/rest-floor-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/care-rules.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
