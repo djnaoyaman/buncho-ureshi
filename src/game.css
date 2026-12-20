@@ -3800,3 +3800,12 @@ body[data-world="buncho"] #game-root > .game-start-recovery {
 .game-start-recovery-card .game-start-retry{background:#38634e;color:#fffdf5;border-color:#38634e}
 .game-start-recovery-card button:focus-visible{outline:3px solid #294c3e;outline-offset:3px}
 body[data-world="buncho"]:has(#game-root > .game-start-recovery) .game-scene-controls-toggle{display:none}
+
+/* Let the selected bird's existing name be the quiet room's visual anchor.
+   The old pale foot glow alone is hard to see on the light painted perches.
+   Invert the name plate, not the illustration, and keep every contact,
+   label dimension, role icon and touch target unchanged. */
+.game-app .game-room[data-field="home"] button.game-room-bird[aria-pressed="true"]>.game-home-role{
+ background:#285641!important;color:#fffdf5;border-color:#244738;
+ box-shadow:inset 0 0 0 1px #fffdf580;
+}

@@ -1,8 +1,20 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const read=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+// Verify the new exact CSS edge first, then replay the unchanged older ledger
+// against its genuine prior bytes. No prior hash or source history is replaced.
+const homeSelection=JSON.parse(readCurrent('docs/qa/home-selected-name-scope.json'));
+assert.equal(homeSelection.baseCommit,'262270e9b3d0e64f40dd9659b241dd840ef09767');
+assert.deepEqual(Object.keys(homeSelection.changedSource),['src/game.css']);
+const homeSelectionFile='src/game.css',homeSelectionEdge=homeSelection.changedSource[homeSelectionFile];
+const homeSelectionCurrent=readCurrent(homeSelectionFile).toString('utf8');
+assert.equal(sha(homeSelectionCurrent),homeSelectionEdge.after);
+assert.ok(homeSelection.cssAppend.length&&homeSelectionCurrent.endsWith(homeSelection.cssAppend));
+const homeSelectionBefore=homeSelectionCurrent.slice(0,-homeSelection.cssAppend.length);
+assert.equal(sha(homeSelectionBefore),homeSelectionEdge.before);
+const read=file=>file===homeSelectionFile?Buffer.from(homeSelectionBefore):readCurrent(file);
 const scope=JSON.parse(read('docs/qa/mobile-care-scope.json'));
 assert.equal(scope.baseCommit,'1dbb5ca1b7c364d1d1611b19b5c890081a6aa3bf');
 const letter=JSON.parse(read('docs/qa/home-letter-scope.json'));
@@ -1160,10 +1172,18 @@ for(const [file,edge] of Object.entries(scope.changedSource)){
 export function afterMobileCare(file,prior){
  const edge=scope.changedSource[file];
  if(edge)assert.equal(edge.before,prior,file);
- return afterLetter(file,edge?.after??prior);
+ const latest=afterLetter(file,edge?.after??prior);
+ if(file!==homeSelectionFile)return latest;
+ assert.equal(latest,homeSelectionEdge.before,file);
+ assert.equal(sha(readCurrent(file)),homeSelectionEdge.after,file);
+ return homeSelectionEdge.after;
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),homeSelectionEdge.after);
+ assert.ok(source.endsWith(homeSelection.cssAppend));
+ source=source.slice(0,-homeSelection.cssAppend.length);
+ assert.equal(sha(source),homeSelectionEdge.before);
  // Undo the initial save retry before the older reviewed rules.
  assert.equal(sha(source),startRetry.changedSource[file].after);
  source=beforeStartRetry.get(file);

@@ -1,0 +1,11 @@
+{
+  "baseCommit": "262270e9b3d0e64f40dd9659b241dd840ef09767",
+  "purpose": "Use the existing name badge as a readable, nonmoving visual anchor for the selected home bird. Keep the same role icons, full accessible name, physical contacts, text size and every save value; no new elements, assets, effects or gameplay.",
+  "changedSource": {
+    "src/game.css": {
+      "before": "dd6ec1fcfd9d20ac6ac985b7d6bb6967a646c82591f39c48558ff976fc960b2e",
+      "after": "46e4ef059aca866ba0f1be89133112f007e9242c91fe4133d644d0cb82d6ca87"
+    }
+  },
+  "cssAppend": "\n/* Let the selected bird's existing name be the quiet room's visual anchor.\n   The old pale foot glow alone is hard to see on the light painted perches.\n   Invert the name plate, not the illustration, and keep every contact,\n   label dimension, role icon and touch target unchanged. */\n.game-app .game-room[data-field=\"home\"] button.game-room-bird[aria-pressed=\"true\"]>.game-home-role{\n background:#285641!important;color:#fffdf5;border-color:#244738;\n box-shadow:inset 0 0 0 1px #fffdf580;\n}\n"
+}

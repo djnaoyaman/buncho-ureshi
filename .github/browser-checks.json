@@ -1,7 +1,7 @@
 {
-  "base": "6bae276c55d83b9282cd36de47312f0cc3981795",
+  "base": "262270e9b3d0e64f40dd9659b241dd840ef09767",
   "tests": [
-    "tests/browser/home-care-response.spec.js"
+    "tests/browser/home-room-selection.spec.js"
   ],
-  "reason": "なでた個体の性格に合う既存ポーズを表示。Chrome・WebKitで合成3個体のしぐさ・落ち着くまでの時間・個体切替・保存の完全一致、既存の無音・動き軽減・失敗時の反応なしを確認。"
+  "reason": "既存の文鳥名札を選択時のみ濃い色と明るい文字で明確化。Chrome/WebKitの320/375/402px、3個体、通常・拡大文字・タッチ・動き軽減で名前の対比、鳥の位置・当たり判定・名前の寸法不変および保存全体の一致を確認。"
 }
