@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWorld,advanceTo,advanceTicks,cleanGarden,serializeWorld,parseSave,validateWorld,householdIncomeStatus,hireCaretaker,feedBird,economyToken,CARE_RULES,SAVE_VERSION,TICK_MS} from '../src/engine.js';
 import {lifeStatus,LIFE_RULES} from '../src/life-care.js';
+import {syncRelaxedCare} from '../src/care-rules.js';
 const NOW=Date.parse('2026-11-10T12:00:00+09:00'),HOUR=3600000;
 const world=()=>createWorld(NOW);
 test('100 to20 takes36 hours; integer boundaries remain exact',()=>{
@@ -62,11 +63,17 @@ test('clock rollback never reactivates an expired cleaning contract',()=>{
 
 test('care before story catch-up cannot erase cleaning already covered by the contract',()=>{
  const paid=()=>{const w=world();w.economy.gold=w.economy.lifetimeGold=200;hireCaretaker(w,1,economyToken(w),NOW);return w;};
- const a=paid(),b=paid();feedBird(a,'b1',NOW+36*HOUR);advanceTo(a,NOW+36*HOUR,{present:true});advanceTo(b,NOW+24*HOUR,{present:true});feedBird(b,'b1',NOW+36*HOUR);advanceTo(b,NOW+36*HOUR,{present:true});
+ const a=paid(),b=paid();syncRelaxedCare(a,NOW+36*HOUR,{present:true});feedBird(a,'b1',NOW+36*HOUR);advanceTo(a,NOW+36*HOUR,{present:true});advanceTo(b,NOW+24*HOUR,{present:true});syncRelaxedCare(b,NOW+36*HOUR,{present:true});feedBird(b,'b1',NOW+36*HOUR);advanceTo(b,NOW+36*HOUR,{present:true});
  assert.equal(a.care.cleanliness,73);assert.deepEqual(a.care,b.care);assert.deepEqual(a.lifecycle.birds,b.lifecycle.birds);assert.equal(a.economy.gold,176);assert.equal(a.decor.points,b.decor.points);assert.equal(lifeStatus(a,'b1').lastCareAt,NOW+36*HOUR);validateWorld(a);validateWorld(b);
 });
 test('a caretaker ending between story ticks retains the same cleaning with either resume pattern',()=>{
  const paid=()=>{const w=world();w.economy.gold=w.economy.lifetimeGold=200;hireCaretaker(w,1,economyToken(w),NOW+30000);return w;};
  const a=paid(),b=paid();advanceTo(a,NOW+36*HOUR+30000,{present:true});advanceTo(b,NOW+24*HOUR+30000,{present:true});advanceTo(b,NOW+36*HOUR+30000,{present:true});
  assert.equal(a.care.cleanliness,73);assert.deepEqual(a.care,b.care);assert.deepEqual(a.lifecycle.birds,b.lifecycle.birds);assert.equal(lifeStatus(a,'b1').lastCareAt,NOW+24*HOUR+30000);validateWorld(a);validateWorld(b);
+});
+
+test('return after paid cleaning leaves a full bird full instead of fabricating a new feed stamp',()=>{
+ const w=world();w.economy.gold=w.economy.lifetimeGold=200;hireCaretaker(w,1,economyToken(w),NOW);
+ const at=NOW+36*HOUR;assert.equal(feedBird(w,'b1',at).reason,'full');advanceTo(w,at);
+ assert.equal(w.care.cleanliness,73);assert.equal(lifeStatus(w,'b1').lastCareAt,NOW+24*HOUR);assert.equal(w.birds[0].needs.food,100);assert.equal(w.economy.gold,176);validateWorld(w);
 });
