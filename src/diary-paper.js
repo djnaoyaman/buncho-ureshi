@@ -56,11 +56,13 @@ export function gameCardSeed(world,b,e) {
   const birds=[...cast.values()];
   // The event remembers the toy and both actual reactions. Never substitute
   // today's equipped toy or guess a reaction for an older play record.
-  const toyName=social&&e.kind==='play'&&typeof e.condition==='string'&&e.condition.startsWith('おもちゃ：')?e.condition.slice('おもちゃ：'.length):null;
+  const reunion=social&&typeof e.condition==='string'&&e.condition.startsWith('再会：');
+  const condition=reunion?e.condition.slice('再会：'.length):e?.condition;
+  const toyName=social&&e.kind==='play'&&typeof condition==='string'&&condition.startsWith('おもちゃ：')?condition.slice('おもちゃ：'.length):null;
   const toyMemory=FURNITURE_FORMS.toy.includes(toyName)&&typeof e.result==='string'&&/^(おしゃべり|たんけん|そっと見ていた)／(おしゃべり|たんけん|そっと見ていた)$/.test(e.result)
     ?{name:toyName,reactions:e.result.split('／')}:null;
   return {
-    title:toyMemory?toyMemory.name+'で遊んだ日':social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',
+    title:reunion?(toyMemory?toyMemory.name+'でまた会えた日':e.kind==='bath'?'また会えた日の水浴び':'また会えた日'):toyMemory?toyMemory.name+'で遊んだ日':social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',
     name:b?.name||'',names:birds.map(member=>member.name),birds,
     date:day(e?.tick??world.tick),event:e?.kind||'family',
     ...(toyMemory?{toyMemory}:{}),source:'game',caption:'おもちの文鳥ぐらし・ゲームの記念カード'
