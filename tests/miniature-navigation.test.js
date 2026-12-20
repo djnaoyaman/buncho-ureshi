@@ -2,6 +2,24 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // Certify only startup-recovery selectors and reverse this exact suffix.
+ const recovery=JSON.parse(readFileSync(new URL('../docs/qa/initial-open-retry-scope.json',import.meta.url),'utf8'));
+ const recoveryEdge=recovery.changedSource['src/game.css'],recoverySha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(recoverySha(source),recoveryEdge.after);
+ assert.ok(recovery.cssAppend&&source.endsWith(recovery.cssAppend));
+ const recoveryRules=[...recovery.cssAppend.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
+ assert.deepEqual(recoveryRules,[
+  'body[data-world="buncho"] #game-root > .game-start-recovery',
+  '.game-start-recovery-card',
+  '.game-start-recovery-card h2',
+  '.game-start-recovery-card p',
+  '.game-start-recovery-card button',
+  '.game-start-recovery-card .game-start-retry',
+  '.game-start-recovery-card button:focus-visible',
+  'body[data-world="buncho"]:has(#game-root > .game-start-recovery) .game-scene-controls-toggle'
+ ]);
+ source=source.slice(0,-recovery.cssAppend.length);
+ assert.equal(recoverySha(source),recoveryEdge.before);
  // Verify the roster's exact suffix and its selectors before all older guards.
  const roster=JSON.parse(readFileSync(new URL('../docs/qa/roster-search-scope.json',import.meta.url),'utf8'));
  const rosterEdge=roster.changedSource['src/game.css'],rosterEdits=roster.sourceEdits['src/game.css'];

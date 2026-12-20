@@ -23,6 +23,36 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const startRetry=JSON.parse(read('docs/qa/initial-open-retry-scope.json'));
+assert.equal(startRetry.baseCommit,'1da0687d52864e885f15361f5cf04e6455586294');
+assert.deepEqual(Object.keys(startRetry.changedSource),['src/game.js','src/game.css']);
+assert.deepEqual(Object.keys(startRetry.sourceEdits),['src/game.js']);
+const beforeStartRetry=new Map();
+for(const [file,edge] of Object.entries(startRetry.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ let source=read(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ if(file==='src/game.css'){
+  assert.ok(startRetry.cssAppend&&source.endsWith(startRetry.cssAppend));
+  source=source.slice(0,-startRetry.cssAppend.length);
+ }else{
+  for(const edit of [...startRetry.sourceEdits[file]].reverse()){
+   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+   assert.equal(source.split(edit.after).length,2,file);
+   source=source.replace(edit.after,edit.before);
+  }
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeStartRetry.set(file,source);
+}
+function afterStartRetry(file,prior){
+ const edge=startRetry.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const rosterSearch=JSON.parse(read('docs/qa/roster-search-scope.json'));
 assert.equal(rosterSearch.baseCommit,'9d9c7a2071deb58772f4783f44d8e367c42661f6');
 assert.deepEqual(Object.keys(rosterSearch.changedSource),['src/game.js','src/game.css']);
@@ -31,7 +61,7 @@ const beforeRosterSearch=new Map();
 for(const [file,edge] of Object.entries(rosterSearch.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=read(file).toString('utf8');
+ let source=beforeStartRetry.get(file)??read(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  for(const edit of [...rosterSearch.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
@@ -43,10 +73,10 @@ for(const [file,edge] of Object.entries(rosterSearch.changedSource)){
 }
 function afterRosterSearch(file,prior){
  const edge=rosterSearch.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterStartRetry(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(beforeStartRetry.get(file)??read(file)),edge.after,file);
+ return afterStartRetry(file,edge.after);
 }
 const diaryFocus=JSON.parse(read('docs/qa/bird-diary-focus-scope.json'));
 assert.equal(diaryFocus.baseCommit,'162c4bcc08074aa012a378ca9d4fb1ea44155f2c');
@@ -1059,7 +1089,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
- // Undo the exact roster-only edge before the previously reviewed rules.
+ // Undo the initial save retry before the older reviewed rules.
+ assert.equal(sha(source),startRetry.changedSource[file].after);
+ source=beforeStartRetry.get(file);
+ assert.equal(sha(source),startRetry.changedSource[file].before);
  assert.equal(sha(source),rosterSearch.changedSource[file].after);
  source=beforeRosterSearch.get(file);
  assert.equal(sha(source),rosterSearch.changedSource[file].before);

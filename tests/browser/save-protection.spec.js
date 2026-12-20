@@ -154,3 +154,62 @@ test.describe('recovery is within a single panel scroll and old record tools sta
   await disclosure.locator('summary').click();await expect(disclosure.locator('button').first()).toBeHidden();exact(await record(page),initial);
  });
 });
+
+test.describe('retry opening a saved garden after a temporary startup failure',()=>{
+ test.use({hasTouch:true,reducedMotion:'reduce'});
+ for(const [width,height,font,kind] of [[320,568,16,'write'],[320,568,32,'write'],[568,320,32,'read']])test(`${width}×${height}, ${font}px text, ${kind} failure`,async({page})=>{
+  await page.clock.install({time:NOW});
+  await page.setViewportSize({width,height});
+  await page.addInitScript(({now,font})=>{
+   Date.now=()=>now;
+   localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));
+   localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));
+   localStorage.setItem('buncho-game-device-choice-v1','continue');
+   document.addEventListener('DOMContentLoaded',()=>{document.documentElement.style.fontSize=font+'px';},{once:true});
+   const transaction=IDBDatabase.prototype.transaction;
+   IDBDatabase.prototype.transaction=function(stores,mode,...rest){
+    const fault=sessionStorage.getItem('qa-startup-fault');
+    if(this.name==='buncho-ureshi-garden-v1'&&(fault==='read'||fault==='write'&&mode==='readwrite'))
+     throw new DOMException('synthetic startup fault',fault==='write'?'QuotaExceededError':'SecurityError');
+    return transaction.call(this,stores,mode,...rest);
+   };
+  },{now:NOW,font});
+  await page.goto('');
+  const w=fixture();
+  await record(page,w);
+  await page.evaluate(k=>sessionStorage.setItem('qa-startup-fault',k),kind);
+  await page.goto('game/?qa=initial-retry');
+  const recovery=page.locator('.game-start-recovery'),retry=recovery.getByRole('button',{name:'もういちど開く'});
+  await expect(recovery.getByRole('heading',{name:'保存を開けませんでした'})).toBeVisible();
+  await expect(recovery).toContainText('いまの保存は削除していません。');
+  await expect(page.locator('.game-main')).toHaveCount(0);
+  await expect(page.locator('.game-scene-controls-toggle')).toBeHidden();
+  if(kind==='write'){
+   expect(await record(page)).toEqual(w);
+   const pending=page.waitForEvent('download');
+   await recovery.getByRole('button',{name:'最後の保存を書き出す'}).click();
+   const file=await pending,stream=await file.createReadStream(),parts=[];
+   for await(const chunk of stream)parts.push(chunk);
+   expect(Buffer.concat(parts).toString()).toBe(serializeWorld(w));
+   expect(await record(page)).toEqual(w);
+  }else await expect(recovery.locator('[data-rescue-download]')).toHaveCount(0);
+  await retry.scrollIntoViewIfNeeded();
+  const hit=await retry.evaluate(button=>{
+   const r=button.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+   return {x,y,w:r.width,h:r.height,hits:[[.5,.5],[.18,.25],[.82,.25],[.18,.75],[.82,.75]].map(([u,v])=>button.contains(document.elementFromPoint(r.x+u*r.width,r.y+v*r.height))),wide:document.documentElement.scrollWidth<=innerWidth+1};
+  });
+  expect(hit.w).toBeGreaterThanOrEqual(44);expect(hit.h).toBeGreaterThanOrEqual(44);
+  expect(hit.hits).toEqual([true,true,true,true,true]);expect(hit.wide).toBe(true);
+  // Retry while still unavailable: no new world or destructive action.
+  await Promise.all([page.waitForEvent('framenavigated',f=>f===page.mainFrame()),page.touchscreen.tap(hit.x,hit.y)]);
+  await expect(recovery).toBeVisible();
+  await expect(page).toHaveURL(/\/game\/\?qa=initial-retry$/);
+  await page.evaluate(()=>sessionStorage.removeItem('qa-startup-fault'));
+  expect(await record(page)).toEqual(w);
+  await retry.click();
+  await expect(page.locator('.game-main .game-room')).toBeVisible();
+  await expect(recovery).toHaveCount(0);
+  await expect(page).toHaveURL(/\/game\/\?qa=initial-retry$/);
+  exact(await record(page),w);
+ });
+});

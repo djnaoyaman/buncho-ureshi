@@ -1,0 +1,23 @@
+{
+  "baseCommit": "1da0687d52864e885f15361f5cf04e6455586294",
+  "reason": "保存を開けないときだけ、ユーザーが同じURLを明示的に再読み込みし、旧保存を書き出す操作を短い画面でも選べるようにする。保存処理・初回トランザクション・エンジン・時計・乱数は変更しない。",
+  "changedSource": {
+    "src/game.js": {
+      "before": "9346f9042d8d81649dcd8e041f2fdb04930049c66415196f93fed82f600ed6a0",
+      "after": "c72f15db0f7a67c811824790322069b7f36cd9b6d58190be4b4e5383bf076b08"
+    },
+    "src/game.css": {
+      "before": "6377f19c7bcd87cc19120243e1f6e1074d4dfa6333ca91f15f882731e4478d63",
+      "after": "dd6ec1fcfd9d20ac6ac985b7d6bb6967a646c82591f39c48558ff976fc960b2e"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "    const kind=saveErrorKind(e),advice=kind==='full'?'空き容量を増やしてから、もう一度開いてね。':kind==='denied'?'このサイトの保存設定を確認してね。':'ほかのタブを閉じて、再読み込みしてください。';\n    root.innerHTML=`<div role=\"alert\"><h2>保存を開けませんでした</h2><p>${escape(saveProblemText(kind)||e.message)}</p><p>いまの保存は削除していません。${advice}</p>${rescue?'<button type=\"button\" data-rescue-download>最後の保存を書き出す</button><p role=\"status\"></p>':''}</div>`;\n    const button=root.querySelector('[data-rescue-download]');\n    if(button)button.addEventListener('click',()=>{\n      const status=button.nextElementSibling;\n      try{downloadSave(rescue);status.textContent='ダウンロードを始めました。端末で確認してね。';}\n      catch{status.textContent='書き出せませんでした。保存は変更していません。';}\n    });\n    return()=>button?.remove();",
+        "after": "    const kind=saveErrorKind(e),advice=kind==='full'?'空き容量を増やしてから、もう一度開いてね。':kind==='denied'?'このサイトの保存設定を確認してね。':'ほかのタブを閉じてから、もう一度開いてね。';\n    root.innerHTML=`<div class=\"game-start-recovery\"><section class=\"game-start-recovery-card\"><div role=\"alert\"><h2>保存を開けませんでした</h2><p>いまの保存は削除していません。</p><p>${escape(saveProblemText(kind)||e.message)}</p><p>${advice}</p></div><button class=\"game-start-retry\" type=\"button\" data-start-retry>もういちど開く</button>${rescue?'<button type=\"button\" data-rescue-download>最後の保存を書き出す</button><p role=\"status\"></p>':''}</section></div>`;\n    const retryButton=root.querySelector('[data-start-retry]');\n    const retryOpen=()=>root.ownerDocument.defaultView.location.reload();\n    retryButton.addEventListener('click',retryOpen);\n    const button=root.querySelector('[data-rescue-download]');\n    if(button)button.addEventListener('click',()=>{\n      const status=button.nextElementSibling;\n      try{downloadSave(rescue);status.textContent='ダウンロードを始めました。端末で確認してね。';}\n      catch{status.textContent='書き出せませんでした。保存は変更していません。';}\n    });\n    return()=>{retryButton.removeEventListener('click',retryOpen);retryButton.remove();button?.remove();};"
+      }
+    ]
+  },
+  "cssAppend": "\n/* Only the save-open failure screen: allow a safe retry and export on a short phone. */\nbody[data-world=\"buncho\"] #game-root > .game-start-recovery {\n position:absolute;inset:0;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;\n padding:calc(70px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));\n background:#edf1e5;color:#294c3e;\n}\n.game-start-recovery-card {\n box-sizing:border-box;max-width:28rem;margin:0 auto;padding:clamp(14px,4vw,24px);\n border:1px solid #adbda3;border-radius:20px;background:#fffdf5;\n font-size:max(16px,1rem);line-height:1.55;overflow-wrap:anywhere;\n}\n.game-start-recovery-card h2{margin:0 0 .5em;font-size:max(20px,1.25rem);line-height:1.35}\n.game-start-recovery-card p{margin:.4em 0}\n.game-start-recovery-card button{\n display:block;box-sizing:border-box;width:100%;min-height:48px;margin-top:.75rem;padding:.55em .7em;\n border:2px solid #65836c;border-radius:12px;background:#fffdf5;color:#294c3e;\n font:inherit;font-weight:700;white-space:normal;overflow-wrap:anywhere;cursor:pointer;\n}\n.game-start-recovery-card .game-start-retry{background:#38634e;color:#fffdf5;border-color:#38634e}\n.game-start-recovery-card button:focus-visible{outline:3px solid #294c3e;outline-offset:3px}\nbody[data-world=\"buncho\"]:has(#game-root > .game-start-recovery) .game-scene-controls-toggle{display:none}\n"
+}
