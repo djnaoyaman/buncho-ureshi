@@ -3,6 +3,28 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+// The garden studio edge projects completed observations into editable art. Verify both
+// actual runtime and reversible old bytes, leaving every older digest intact.
+const gardenStudio=JSON.parse(readCurrent('docs/qa/garden-studio-scope.json'));
+assert.equal(gardenStudio.baseCommit,'0b1ef6e09dd4b095bffff789bfde1da4a395af7c');
+assert.deepEqual(Object.keys(gardenStudio.changedSource),['src/game.js', 'src/garden-expedition-ui.js', 'src/studio.js']);
+assert.deepEqual(Object.keys(gardenStudio.sourceEdits),Object.keys(gardenStudio.changedSource));
+const beforeGardenStudio=new Map();
+for(const [file,edge] of Object.entries(gardenStudio.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
+ let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ for(const edit of [...gardenStudio.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);beforeGardenStudio.set(file,source);
+}
+const readBeforeGardenStudio=file=>beforeGardenStudio.has(file)?Buffer.from(beforeGardenStudio.get(file)):readCurrent(file);
+function afterGardenStudio(file,prior){
+ const edge=gardenStudio.changedSource[file];if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+}
 // The garden observation edge uses existing expedition choice and memories. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.
 const gardenObservation=JSON.parse(readCurrent('docs/qa/garden-observation-scope.json'));
@@ -12,7 +34,7 @@ assert.deepEqual(Object.keys(gardenObservation.sourceEdits),Object.keys(gardenOb
 const beforeGardenObservation=new Map();
 for(const [file,edge] of Object.entries(gardenObservation.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
- let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ let source=readBeforeGardenStudio(file).toString('utf8');assert.equal(sha(source),edge.after,file);
  for(const edit of [...gardenObservation.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
   assert.equal(source.split(edit.after).length,2,file);
@@ -20,10 +42,10 @@ for(const [file,edge] of Object.entries(gardenObservation.changedSource)){
  }
  assert.equal(sha(source),edge.before,file);beforeGardenObservation.set(file,source);
 }
-const readBeforeGardenObservation=file=>beforeGardenObservation.has(file)?Buffer.from(beforeGardenObservation.get(file)):readCurrent(file);
+const readBeforeGardenObservation=file=>beforeGardenObservation.has(file)?Buffer.from(beforeGardenObservation.get(file)):readBeforeGardenStudio(file);
 function afterGardenObservation(file,prior){
- const edge=gardenObservation.changedSource[file];if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+ const edge=gardenObservation.changedSource[file];if(!edge)return afterGardenStudio(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeGardenStudio(file)),edge.after,file);return afterGardenStudio(file,edge.after);
 }
 // The shared memory artwork edge uses existing diary and studio state. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.

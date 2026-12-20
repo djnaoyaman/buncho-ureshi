@@ -1,5 +1,5 @@
 import {renderShowcaseDiary} from './garden-showcase-ui.js';
-import {renderExpeditionDiary} from './garden-expedition-ui.js';
+import {renderExpeditionDiary,expeditionStudioSeed} from './garden-expedition-ui.js';
 import {renderLeafDiary} from './garden-leaf-event-ui.js';
 import { trackEvent } from './analytics.js';
 import {createGardenAnalytics,predatorSnapshot} from './garden-analytics.js';
@@ -2294,6 +2294,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(button.dataset.gameSelect){sheetOpen=false;fieldViewRequest++;cancelCareEffects();selected=button.dataset.gameSelect;panel='profile';diaryFocus=null;lastReply='';render();focusPanel();if(panel==='family')centerFamily();return;}
     if(button.dataset.gameArticle){cancelCareEffects();goArticle(button.dataset.gameArticle);return;}
     if(button.dataset.gameArt){cancelCareEffects();const b=findBird(world,button.dataset.gameArt);if(b)goArt(artPayload(b));return;}
+    if(button.dataset.gameExpeditionArt){const seed=expeditionStudioSeed(world,button.dataset.gameExpeditionArt);if(seed){cancelCareEffects();goArt(seed);}return;}
     if(button.dataset.gameEventArt){cancelCareEffects();const e=[...(world.journal||[]),...world.events].find(e=>e.id===button.dataset.gameEventArt);if(e)goArt(artPayload(findBird(world,e.ids[0]),e));return;}
     if(button.dataset.pairDecision){let result;const committed=await mutate(w=>{result=resolvePairProposal(w,button.dataset.pairEvent,button.dataset.pairDecision==='accept',economyToken(w));return w;},'',undefined,{bump:false});if(committed&&result?.changed){setMessage(result.message);render();}return;}
     if(button.dataset.gameTalk){await talkAction(button.dataset.gameTalk,button.id==='game-talk-call',button.dataset.homePlay,button.dataset.homeCompanion);return;}

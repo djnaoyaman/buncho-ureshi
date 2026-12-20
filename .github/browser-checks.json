@@ -1,7 +1,9 @@
 {
-  "base": "2bad7ed09fa0b785ee9f5a20dc726cc0f8ca9495",
+  "base": "0b1ef6e09dd4b095bffff789bfde1da4a395af7c",
   "tests": [
-    "tests/browser/garden-story-controls.spec.js"
+    "tests/browser/garden-story-controls.spec.js",
+    "tests/browser/bird-diary-focus.spec.js",
+    "tests/browser/studio.spec.js"
   ],
-  "reason": "320/375幅の庭で音なし・動き軽減の観察選び直し、記念カードと日記の一致、一度だけの報酬、実ゲームIndexedDB保存と再読み込み、既存庭イベント操作をChrome/WebKitで回帰検査。"
+  "reason": "庭の実ゲームで取得した観察を日記から工房へ渡し、既存作品の保護、参加した鳥・選んだ観察の編集可能な構図、編集・undo/redo・再読み込み・PNG保存、全セーブ不変をChrome/WebKitで確認。既存家族カード・工房全体も回帰検査。"
 }
