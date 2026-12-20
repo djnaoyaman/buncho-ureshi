@@ -57,6 +57,8 @@ test('each bird remembers its own last play conversation across a serialized ret
  a.preference='水浴び';a.personality={curiosity:80,sociability:50,caution:20};
  b.preference='静かな枝';b.needs.energy=80;
  assert.equal(homePlayRecall(w,c),null);
+ assert.equal(homePlayPlan(w,c,undefined),null);
+ assert.equal(homePlayPlan(w,c,'recall-explore'),null);
  talkToBird(w,a.id,'遊ぼう',NOW,economyToken(w));
  inviteHomePlay(w,b.id,'bath',NOW,economyToken(w));
  if(b.memories.at(-1).kind!=='user-bath')talkToBird(w,b.id,'水浴びしよう',NOW,economyToken(w));

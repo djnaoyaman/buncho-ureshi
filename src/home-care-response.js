@@ -102,7 +102,7 @@ export function homePlayRecall(world,bird){
  * the energy BEFORE the ordinary conversation care takes effect. */
 export function homePlayPlan(world,bird,choice){
  if(!eligible(world,bird))return null;
- const recall=homePlayRecall(world,bird),remembering=recall?.choice===choice;
+ const recall=homePlayRecall(world,bird),remembering=!!recall&&recall.choice===choice;
  if(!['favorite','bath','rest'].includes(choice)&&!remembering)return null;
  let action,why='';
  const cautious=bird.personality.caution>Math.max(bird.personality.curiosity,bird.personality.sociability);
