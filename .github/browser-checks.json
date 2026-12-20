@@ -3,5 +3,5 @@
   "tests": [
     "tests/browser/garden-story-controls.spec.js"
   ],
-  "reason": "320/375幅で庭の探検を開き、音なし・動き軽減で観察を選び直し、記念カード・日記の一致と一度だけの報酬、既存の庭イベント操作をChrome/WebKitで回帰検査。"
+  "reason": "320/375幅の庭で音なし・動き軽減の観察選び直し、記念カードと日記の一致、一度だけの報酬、実ゲームIndexedDB保存と再読み込み、既存庭イベント操作をChrome/WebKitで回帰検査。"
 }

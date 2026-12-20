@@ -77,3 +77,49 @@ test('a child can compare visible clues, bring one back and reread the same clue
  expect(await saved.locator('svg').innerHTML()).toBe(first);
  expect(await page.evaluate(()=>eventWorld.economy.gold-eventBefore.economy.gold)).toBe(2);
 });
+
+test('native game saves the chosen observation through IndexedDB and restores it into the diary after reload',async({page})=>{
+ test.setTimeout(90000);
+ const {setup}=await import('../fixtures/garden-terrain-browser.js');
+ const save=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
+  const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onerror=()=>reject(r.error);
+  r.onsuccess=()=>{const db=r.result,t=db.transaction('world','readonly'),q=t.objectStore('world').get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error);};
+ }));
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await setup(page,'komorebi',375,false,false,{nativeSource:true,quietPredators:true,height:667,prepareWorld:w=>{
+  w.settings.careSound=false;
+  w.encounters.gardenFriends.regulars.slice(0,2).forEach(r=>r.lastInteractionTick=w.tick);
+ }});
+ const before=await save();
+ const card=page.locator('[data-garden-details="expedition"]');
+ await card.locator(':scope > summary').click();
+ await card.locator('[data-expedition-actor="0"]').selectOption({index:0});
+ await card.locator('[data-expedition-actor="1"]').selectOption({index:1});
+ await card.locator('[data-expedition-start="grove"]').click();
+ await card.locator('[data-expedition-choice="listen"]').click();
+ await expect(card.locator('[data-expedition-observation]')).toHaveAttribute('data-expedition-observation','listen');
+ const chosen=await save();
+ expect(chosen.expedition.entries.at(-1).approach).toBe('listen');
+ await card.locator('[data-expedition-choice="look"]').click();
+ await expect(card.locator('[data-expedition-observation]')).toHaveAttribute('data-expedition-observation','look');
+ const compare=await save();
+ const expected=structuredClone(chosen);expected.expedition.entries.at(-1).approach='look';expected.revision=compare.revision;
+ expect(compare).toEqual(expected);
+ await card.locator('[data-expedition-complete]').click();
+ await expect(card.locator('[data-expedition-diary]')).toBeVisible();
+ await card.locator('[data-expedition-diary]').click();
+ const souvenir=page.locator('.expedition-diary [data-expedition-observation]');
+ await expect(souvenir).toHaveAttribute('data-expedition-observation','look');
+ await expect(souvenir).toContainText('ハートの かげ');
+ const earned=await save();
+ expect(earned.economy.gold).toBe(before.economy.gold+2);
+ expect(earned.birds).toEqual(before.birds);expect(earned.seed).toBe(before.seed);
+ await page.reload();await page.clock.runFor(2500);
+ if(await page.locator('#game-welcome-close').isVisible())await page.locator('#game-welcome-close').click();
+ const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+ await page.locator('[data-game-open-menu]').click();await page.locator('.game-secondary-menu [data-game-panel="diary"]').click();
+ await expect(souvenir).toHaveAttribute('data-expedition-observation','look');
+ const restored=await save();
+ expect(restored.expedition).toEqual(earned.expedition);
+ expect(restored.economy.gold).toBe(earned.economy.gold);
+});
