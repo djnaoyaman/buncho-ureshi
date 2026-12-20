@@ -1,7 +1,8 @@
 {
-  "base": "262270e9b3d0e64f40dd9659b241dd840ef09767",
+  "base": "3a256354895a5a49270b9a9896bb3bbc313899df",
   "tests": [
-    "tests/browser/home-room-selection.spec.js"
+    "tests/browser/quiet-garden-return.spec.js",
+    "tests/browser/garden-dock-readable.spec.js"
   ],
-  "reason": "既存の文鳥名札を選択時のみ濃い色と明るい文字で明確化。Chrome/WebKitの320/375/402px、3個体、通常・拡大文字・タッチ・動き軽減で名前の対比、鳥の位置・当たり判定・名前の寸法不変および保存全体の一致を確認。"
+  "reason": "縦持ちの通常密度の庭で操作をたたんだ時だけ既存の帰宅ボタンを下端へ移動して文字を表示。Chrome/WebKitの320px・375px・拡大文字におけるタップ判定、鳥との非重複、通常・密集時の元の経路、操作の前後で合成セーブの完全一致、帰宅後の既存の状態遷移を検証。既存の庭の4操作も回帰検査。"
 }
