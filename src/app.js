@@ -625,8 +625,10 @@ function render(route) {
           else if (typeof cleanup === "function") cleanup();
         })
         .catch((error) => {
-          if (active && gameRoot.isConnected)
-            gameRoot.innerHTML = `<p>ゲームをひらけませんでした。読み直してみてください。</p><p>${esc(error.message)}</p>`;
+          if (!active || !gameRoot.isConnected) return;
+          console.warn("Game startup failed", error);
+          gameRoot.innerHTML = '<div class="game-start-recovery"><section class="game-start-recovery-card"><div role="alert"><h2>ゲームを開けませんでした</h2><p>もういちど開いてみてね。</p></div><button class="game-start-retry" type="button" data-start-retry>もういちど開く</button></section></div>';
+          gameRoot.querySelector('[data-start-retry]').addEventListener('click', () => gameRoot.ownerDocument.defaultView.location.reload(), {once:true});
         });
       return () => { active = false; musicCleanup(); if (typeof gameCleanup === "function") gameCleanup(); };
     }});

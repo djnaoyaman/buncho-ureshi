@@ -23,6 +23,31 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const mountRetry=JSON.parse(read('docs/qa/game-mount-retry-scope.json'));
+assert.equal(mountRetry.baseCommit,'53cba4147fc704b15e626710e5e4d1c4e14f1380');
+assert.deepEqual(Object.keys(mountRetry.changedSource),['src/app.js','src/game.js']);
+assert.deepEqual(Object.keys(mountRetry.sourceEdits),Object.keys(mountRetry.changedSource));
+const beforeMountRetry=new Map();
+for(const [file,edge] of Object.entries(mountRetry.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ let source=read(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ for(const edit of [...mountRetry.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeMountRetry.set(file,source);
+}
+function afterMountRetry(file,prior){
+ const edge=mountRetry.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const startRetry=JSON.parse(read('docs/qa/initial-open-retry-scope.json'));
 assert.equal(startRetry.baseCommit,'1da0687d52864e885f15361f5cf04e6455586294');
 assert.deepEqual(Object.keys(startRetry.changedSource),['src/game.js','src/game.css']);
@@ -31,7 +56,7 @@ const beforeStartRetry=new Map();
 for(const [file,edge] of Object.entries(startRetry.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=read(file).toString('utf8');
+ let source=beforeMountRetry.get(file)??read(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  if(file==='src/game.css'){
   assert.ok(startRetry.cssAppend&&source.endsWith(startRetry.cssAppend));
@@ -48,10 +73,10 @@ for(const [file,edge] of Object.entries(startRetry.changedSource)){
 }
 function afterStartRetry(file,prior){
  const edge=startRetry.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterMountRetry(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(beforeMountRetry.get(file)??read(file)),edge.after,file);
+ return afterMountRetry(file,edge.after);
 }
 const rosterSearch=JSON.parse(read('docs/qa/roster-search-scope.json'));
 assert.equal(rosterSearch.baseCommit,'9d9c7a2071deb58772f4783f44d8e367c42661f6');
