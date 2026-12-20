@@ -1,5 +1,5 @@
 {
-  "source": "a1833d7f923d021a60f4da400ee6bf4da9cb2b80 + readable garden story entrances",
+  "source": "491caedd010a35f178dc92e070720f91889b8bfe + studio draft replacement safeguards",
   "files": {
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "apple-touch-icon.png": "54aceebdade1893630e0e42528c1f7a122f38c1a20814be558ef624f60311bc0",
@@ -478,18 +478,18 @@
     "game-endings/raptors-v1.mp4": "af1bfda652dfd258eef229ac90393f67b21f407d3a482a1494fd55cb3f4060fa",
     "game-endings/raptors-v5-credits.txt": "ea533ac3a24729cd196d39b40018c62556215c65ad7c90865c7d952de615c29e",
     "game-endings/raptors-v5.mp4": "6dfec74cf2396262a08daddcef163425b2818695822c35898fea2cc3818b6d1b",
-    "game-fast/src/app.js": "2f1b85d1ff0f8911103a49cae4eec7a386ea9d0520359ae9a9cb540689da97eb",
+    "game-fast/src/app.js": "46bdb663540bc00002130a2558574b72aef5b272aa84a44f69ab9b8fab1d0926",
     "game-fast/src/chunk-Q24YWGIC.js": "065e464bccd3e639ab553abc2f0a26b438394eebcb9c6744e769afab119fde17",
     "game-fast/src/chunk-QEGYD76V.js": "ae6910f38ada3ff3a06c6ec8ab24751ae082ff343817e7fef4f3f338e286b07a",
-    "game-fast/src/encounter-ui.js": "f3c7eafff1c7a63babd0586551feaeb70eb36412038917312ea8bcc7018aca2e",
-    "game-fast/src/game.js": "5dde085a53e848cf06e6320abc8ef9e23e505d8f29add9e210d6fa5bf5c39582",
+    "game-fast/src/encounter-ui.js": "ac0478b4da08b203436ca22f8027c88b37e766d256123f1c117354874866cda2",
+    "game-fast/src/game.js": "7e9206b89f4136aaf196105620f9ff4b779aa704600212b6904827f28046d6f6",
     "game-icons/apple-touch-icon-v1.png": "4c1ba0dabf2c2743a6d388f4f42684669da94607cccd41a9bd73ea9a6aff7236",
     "game-icons/icon-192-v1.png": "ce953d8ed6e3bf979aab39d0fdfd9f41eb90c2187642cb5f8b3c307ab7ad9d92",
     "game-icons/icon-512-v1.png": "1aa5fef5990eb356619868309db94622669ac892313c76f7b2e45ef43342294f",
     "game-icons/icon-maskable-512-v1.png": "43ba91d1638f613dd799f83cad72eab22e1dbebc1303cab78842f74ee16dd2c2",
     "game-ogp-v1.png": "86f30cf4c458cca369b3dedafd80d014f9659485aead4820b99d1021a60cb21c",
     "game.webmanifest": "6c4da5e23f3c1b30fd11413c790f4d10e84055afee1602cfc8712a5f5a308232",
-    "game/index.html": "9e799b5becfce151cd361d57b7f1566e6a2a4ac409517b3e06e12592239a501a",
+    "game/index.html": "c3ca80851b1b7b8ced6020a394f5b4e5e9479dc109e86f91d6beb53dffc39c36",
     "icon-192.png": "b0027c76a8bf237fd00c18ba07478171140e05d5365dbf45719bc92540186578",
     "icon-512.png": "681457c9616c111ee5bd5a4b4ffcd1d1e323eb6cb5465feff310d3434fa819ef",
     "icon-maskable-512.png": "b745b491b93873a74ceb27ff4360263362ba81d0145bbedae717b01324eceb97",
@@ -563,7 +563,7 @@
     "sitemap.xml": "f31934b2499be5c3df4ea52210fabde0b28e59282688d422b91e2f713b6946b9",
     "src/analytics-loader.js": "55f970f99499ca5d79fecbc4994f6e4dd0810b79a49e88056309adaec3ec2069",
     "src/analytics.js": "18801bf5f294a9f90c17c0efeafd2e8152af494bfed4f30f46c032a34a8e90ed",
-    "src/app.js": "e90f5e89f7b8dbb860e210fd2caac85ff2b501aae692442949d459c8f64932fc",
+    "src/app.js": "e8df85dbca06765ccd133b82a20bd65cf5e66540d0de2649541de4cbc036a100",
     "src/away-reports.js": "519fd585618eddc69e97d36786a54acb94c0fc01c872ed01f67ac1ab5d332e78",
     "src/away-session.js": "77adc2d0ad39314061a05876a9bc7c649250ec37494cae616031a513bde7156f",
     "src/bird-names.js": "a02061d29a669a41a0eec9c38a5667f78df2480edd2387cf4ba4d4b39dd9d74d",
@@ -600,7 +600,7 @@
     "src/diary-paper.css": "256007284efe93a2af118b5bd467cd05b430ab04cc776bae778dce678ed40090",
     "src/diary-paper.js": "c3d10a2d00fe768083f611ba7ecef1145f1805a564a3167fb4e94e512015b8b0",
     "src/economy.js": "8b5acdc9041b3451e5554ed4314b7459fdad8603378a204c6bcfe2dae33d53dd",
-    "src/editorial-parallax.js": "4825de6002cf765913fdd2a1b9591112aac997c14015bb3cd2ed9122699c30f7",
+    "src/editorial-parallax.js": "2b92fad8d188a9b350340e6320c12065a73ac8ca6b54fdbef31b66e0817343a0",
     "src/editorial-photo-focus.js": "1580a99aab4973e1f9485c89af5cf6804388d8cbae0bc2bd8c1f1ec5510adc84",
     "src/encounter-body-art.js": "a8966d45d6be74aeb929bcfce202e11e7b7c57ae884b10be76e9b7224a1a3943",
     "src/encounter-controller.js": "fbfa997e48d4431c7b49bb480265b5b54419cb441c616ba30ffc7c42f3223c29",
@@ -637,14 +637,14 @@
     "src/game-startup-retry.js": "289c350bd1e9db7e2bd3668ead2c650026398a0277b4e99bfdca181e5fb91b01",
     "src/game-store.js": "c16c55c2577f5788c314613e3d55996faad659a9b3d158cb57cb65a3e8d07ed3",
     "src/game.css": "ab5688e4153f24b5d8ab41d36e69bbd8c7b2da85bd77b1d7b1e0e9016f5bbc95",
-    "src/game.js": "48a7c69e2658717903bce327bac465d56684250305bfef77aa3101406ded1b2e",
+    "src/game.js": "3be6030e386d9753a4ded289799d9030cd4b1fdb1c3e0a9ad356c596bea3c6e0",
     "src/garden-about-booklet.css": "c98275a127b4c576aa32b52ec57599a6c6494208ec9c7d4b1d91ceb10e6fcb72",
     "src/garden-about-booklet.js": "fd431062ea7519804cc8a94333c047c74406236cc5052dcfd1bb7c3ef79f51e5",
     "src/garden-actor-flight.js": "e1b1d0adc285555162cf9404401ebcdb0f305fa89be3eb65d7961078debce333",
     "src/garden-actor-motion.js": "46ef02c9e8aa27d10ad0345cc6bb4c7ba63ffc72232e33bd97ed9b7fc2ab339c",
     "src/garden-actor-path.js": "42b64539ccd88cb8af3484a4b6ce78c5688259f77f4fee502759b175afd4a805",
     "src/garden-actor-state.js": "90da3ddeccf0cd815f35dc055d9ec034f16f932881ea43314c471248d59f1d52",
-    "src/garden-analytics.js": "8af5b339f7d25b4f20c2c62fc57e4cb91258e64eaf864176c5839e02ca218b3c",
+    "src/garden-analytics.js": "f1e6a83bea2b6de359aea3ba439dd194c3887265b342758a81ae43b8f406dff2",
     "src/garden-bird-motion.js": "6d58e923cdd25539f34f3614cd1653177ade08dd67b5521f5bf3f75ed28377d4",
     "src/garden-companion-ui.js": "ce79ffb45bf85a1d74ad685779e0c81e0a4c0d0aeb81e41aae1fd2ecb1e505c2",
     "src/garden-crow-ui.js": "e2cf00616741841c6fd2df6c7504ff2d98a26607f874440bb14c0eafea3f91d0",
@@ -695,7 +695,7 @@
     "src/life-menu-icons.js": "38f6b651ff4b5db1c55a1702017a09d8a8289998300fb7a5fae1935b27d331ed",
     "src/memorial-designs.js": "24e25e662030818b877aa729eec7a5187f44d5c8339eadb04cb3b768f55eb0b7",
     "src/memorial.css": "7ebfc2a808ba12866ff242ddc99ce522716f95a23b30321e244c8efcc2acb9e5",
-    "src/metadata.js": "ce5f30fd3722f8c2ae9a3d91a9f4e1d21bfb77c036d438e883404f8c2557e7dc",
+    "src/metadata.js": "e7e44d6d90d23bb56fc37b94a50c652f0f89172547280831165cef3834258e59",
     "src/morph-ui.css": "5e64b7e128192af213206b1b123fb31da794a2ff555c8887d8f780f8719dc3a4",
     "src/morph-ui.js": "3bba66e8c12211b34878ffb1fe1366e153ad8734e2c183d2e35756950d116692",
     "src/owner-peek.js": "019da2da097df586b79d99d6d2f679794f43908bd036e182c8d27d1397320fcf",
@@ -710,7 +710,7 @@
     "src/storage.js": "96bb67a0ab4af4954899f1a86c47cc31a39b2c6428a760ca4882740b1e856c66",
     "src/studio-transfer.js": "25eb37ab8acce90391d193edf2074865d2ee362898501c139c105f97c1a67348",
     "src/studio.css": "eb0e53cdc947c8e474f4892e92f8ac4e2acad8a05c344b956bf399cec2ed0e56",
-    "src/studio.js": "494a61000a5944769ed2f66337099ed7f48bf9807c42b622dfe86cc25aa88a25",
+    "src/studio.js": "66bc53b8a23054189548ff0be7c2dc32a214d63b6cbed90af783fae66d632169",
     "src/style.css": "bef0311721d26b5df514252957f16f1060455927aea7a605fe8bc40b07fe942e",
     "src/visuals.js": "1b96e53f2393e3d246841f2761374c7f369e78c9f0db2a33f108d95688d4c634",
     "src/world-birds.js": "9ae92d4c8108af757aafb3785d5747f6fe2249189c029e6786868ff3574b92cc",
@@ -15966,6 +15966,55 @@
         "game-fast/src/chunk-QEGYD76V.js": "ae6910f38ada3ff3a06c6ec8ab24751ae082ff343817e7fef4f3f338e286b07a"
       },
       "reason": "Three existing story entrance text labels within 52px touch targets; glyph-fit correction and scoped closed-state CSS only. Exact output delta from draft diagnostic Actions 50555403478, including derived cache versions and one fast-entry chunk replacement. No game logic, save, assets, clock or RNG edits."
+    },
+    {
+      "base": "491caedd010a35f178dc92e070720f91889b8bfe",
+      "previousSource": "a1833d7f923d021a60f4da400ee6bf4da9cb2b80 + readable garden story entrances",
+      "changed": {
+        "game-fast/src/app.js": {
+          "before": "2f1b85d1ff0f8911103a49cae4eec7a386ea9d0520359ae9a9cb540689da97eb",
+          "after": "46bdb663540bc00002130a2558574b72aef5b272aa84a44f69ab9b8fab1d0926"
+        },
+        "game-fast/src/encounter-ui.js": {
+          "before": "f3c7eafff1c7a63babd0586551feaeb70eb36412038917312ea8bcc7018aca2e",
+          "after": "ac0478b4da08b203436ca22f8027c88b37e766d256123f1c117354874866cda2"
+        },
+        "game-fast/src/game.js": {
+          "before": "5dde085a53e848cf06e6320abc8ef9e23e505d8f29add9e210d6fa5bf5c39582",
+          "after": "7e9206b89f4136aaf196105620f9ff4b779aa704600212b6904827f28046d6f6"
+        },
+        "game/index.html": {
+          "before": "9e799b5becfce151cd361d57b7f1566e6a2a4ac409517b3e06e12592239a501a",
+          "after": "c3ca80851b1b7b8ced6020a394f5b4e5e9479dc109e86f91d6beb53dffc39c36"
+        },
+        "src/app.js": {
+          "before": "e90f5e89f7b8dbb860e210fd2caac85ff2b501aae692442949d459c8f64932fc",
+          "after": "e8df85dbca06765ccd133b82a20bd65cf5e66540d0de2649541de4cbc036a100"
+        },
+        "src/editorial-parallax.js": {
+          "before": "4825de6002cf765913fdd2a1b9591112aac997c14015bb3cd2ed9122699c30f7",
+          "after": "2b92fad8d188a9b350340e6320c12065a73ac8ca6b54fdbef31b66e0817343a0"
+        },
+        "src/game.js": {
+          "before": "48a7c69e2658717903bce327bac465d56684250305bfef77aa3101406ded1b2e",
+          "after": "3be6030e386d9753a4ded289799d9030cd4b1fdb1c3e0a9ad356c596bea3c6e0"
+        },
+        "src/garden-analytics.js": {
+          "before": "8af5b339f7d25b4f20c2c62fc57e4cb91258e64eaf864176c5839e02ca218b3c",
+          "after": "f1e6a83bea2b6de359aea3ba439dd194c3887265b342758a81ae43b8f406dff2"
+        },
+        "src/metadata.js": {
+          "before": "ce5f30fd3722f8c2ae9a3d91a9f4e1d21bfb77c036d438e883404f8c2557e7dc",
+          "after": "e7e44d6d90d23bb56fc37b94a50c652f0f89172547280831165cef3834258e59"
+        },
+        "src/studio.js": {
+          "before": "494a61000a5944769ed2f66337099ed7f48bf9807c42b622dfe86cc25aa88a25",
+          "after": "66bc53b8a23054189548ff0be7c2dc32a214d63b6cbed90af783fae66d632169"
+        }
+      },
+      "removed": {},
+      "added": {},
+      "reason": "Only src/studio.js runtime source changes: explicit choice for a memorial when a valid draft exists, no mount-time rewrite of valid drafts, confirmation before replacing an edited/restored template, existing undo. Exact derived output delta from diagnostic Actions 50563198889; nine other outputs change only through cache/import version propagation. No changes to game save schema, identity, clock, RNG, source assets or fast bundle chunk inventory."
     }
   ]
 }
