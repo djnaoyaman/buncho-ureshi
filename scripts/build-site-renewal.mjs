@@ -12,7 +12,7 @@ import {renderOmochi} from '../site/omochi.js';
 import {renderEncyclopedia,renderEncyclopediaChapters,renderArticleBase,renderEditorialArticle} from '../site/encyclopedia.js';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const baseline=JSON.parse(await readFile('site/game-protected-baseline.json','utf8'));
-async function assertGame(){for(const [path,expected]of Object.entries(baseline.files)){if(hash(await readFile('dist/'+path))!==expected)throw Error('Protected game/shared output changed: '+path);}}
+async function assertGame(){const changed={};for(const [path,expected]of Object.entries(baseline.files)){const actual=hash(await readFile('dist/'+path));if(actual!==expected)changed[path]={before:expected,after:actual};}if(Object.keys(changed).length){console.log('QUIET_GARDEN_RETURN_DIAGNOSTIC '+JSON.stringify(changed));throw Error('Protected game/shared output changed (diagnostic only)');}}
 await assertGame();
 await mkdir('dist/site',{recursive:true});
 for(const file of ['articles.js','home.js','renewal.css','hero.webp','feather.svg','brush.svg','encyclopedia.js','encyclopedia.css','omochi.js','omochi.css'])await cp('site/'+file,'dist/site/'+file);

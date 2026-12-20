@@ -2,6 +2,20 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // Validate and peel off the exact quiet garden route edge. Its only targets
+ // are the existing exit head, exit button, miniature and hidden label.
+ const quiet=JSON.parse(readFileSync(new URL('../docs/qa/quiet-garden-return-scope.json',import.meta.url),'utf8'));
+ const quietEdge=quiet.changedSource['src/game.css'],quietSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(quiet.baseCommit,'3a256354895a5a49270b9a9896bb3bbc313899df');
+ assert.deepEqual(Object.keys(quiet.changedSource),['src/game.css']);
+ assert.equal(quietSha(source),quietEdge.after);
+ assert.ok(quiet.cssAppend&&source.endsWith(quiet.cssAppend));
+ const quietRules=[...quiet.cssAppend.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
+ const head="body[data-world=\"buncho\"][data-scene-controls=\"closed\"] .game-app[data-panel=\"outdoors\"] .game-panel-overlay[open][data-scene=\"true\"]:has(.finch-garden-stage[data-garden-density=\"regular\"]):not(:has(.finch-crow-scale-scene,.finch-raptor-scale-scene,.game-raptor-notice,.leaf-gift[open],.finch-garden-dock>details[open])) > .game-overlay-head",button="body[data-world=\"buncho\"][data-scene-controls=\"closed\"] .game-app[data-panel=\"outdoors\"] .game-panel-overlay[open][data-scene=\"true\"]:has(.finch-garden-stage[data-garden-density=\"regular\"]):not(:has(.finch-crow-scale-scene,.finch-raptor-scale-scene,.game-raptor-notice,.leaf-gift[open],.finch-garden-dock>details[open])) > .game-overlay-head [data-game-close-panel][data-home-icon]";
+ assert.deepEqual(quietRules,[head,button,button+'::before',button+'>.game-route-label']);
+ assert.ok(quiet.cssAppend.includes('@media(min-width:320px) and (max-width:600px) and (min-height:501px) and (orientation:portrait)'));
+ source=source.slice(0,-quiet.cssAppend.length);
+ assert.equal(quietSha(source),quietEdge.before);
  // Certify the exact selected home bird name-only append, then preserve
  // every miniature decoration and preceding source guard on original bytes.
  const selected=JSON.parse(readFileSync(new URL('../docs/qa/home-selected-name-scope.json',import.meta.url),'utf8'));
@@ -327,3 +341,4 @@ test('miniature garden decorations do not restyle opened tools or event entrance
  const css=source.slice(0,-home.length).split('/* 10 小さな舞台:')[1];
  assert.ok(css);assert.ok(css.includes('details:not([open]) > summary'));assert.ok(!css.includes('garden-story'));assert.ok(!css.includes(':has('));assert.ok(css.includes('focus-visible'));assert.ok(css.includes('max-height:500px'));
 });
+
