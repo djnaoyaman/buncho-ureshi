@@ -23,6 +23,31 @@ const placement=JSON.parse(read('docs/qa/room-garden-spacing-scope.json'));
 assert.equal(placement.baseCommit,'0469e7b98f8756b1b8009c0e6d2b9d7563c9a72d');
 assert.equal(placement.sourceCommit,'6a57624091281d34e57b85d7d50e04070205a25e');
 assert.deepEqual(Object.keys(placement.changedSource),['src/game.js','src/garden-actor-motion.js']);
+const petPose=JSON.parse(read('docs/qa/pet-personality-pose-scope.json'));
+assert.equal(petPose.baseCommit,'6bae276c55d83b9282cd36de47312f0cc3981795');
+assert.deepEqual(Object.keys(petPose.changedSource),['src/home-care-response.js']);
+assert.deepEqual(Object.keys(petPose.sourceEdits),Object.keys(petPose.changedSource));
+const beforePetPose=new Map();
+for(const [file,edge] of Object.entries(petPose.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);
+ assert.notEqual(edge.before,edge.after,file);
+ let source=read(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ for(const edit of [...petPose.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforePetPose.set(file,source);
+}
+function afterPetPose(file,prior){
+ const edge=petPose.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(read(file)),edge.after,file);
+ return edge.after;
+}
 const petReply=JSON.parse(read('docs/qa/pet-personality-reply-scope.json'));
 assert.equal(petReply.baseCommit,'a63b4ab906bd43d18d74356d3c3f16993c5ba117');
 assert.deepEqual(Object.keys(petReply.changedSource),['src/game.js','src/home-care-response.js']);
@@ -31,7 +56,7 @@ const beforePetReply=new Map();
 for(const [file,edge] of Object.entries(petReply.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);
  assert.notEqual(edge.before,edge.after,file);
- let source=read(file).toString('utf8');
+ let source=beforePetPose.get(file)??read(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  for(const edit of [...petReply.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
@@ -43,10 +68,10 @@ for(const [file,edge] of Object.entries(petReply.changedSource)){
 }
 function afterPetReply(file,prior){
  const edge=petReply.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterPetPose(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(read(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(beforePetPose.get(file)??read(file)),edge.after,file);
+ return afterPetPose(file,edge.after);
 }
 const mountRetry=JSON.parse(read('docs/qa/game-mount-retry-scope.json'));
 assert.equal(mountRetry.baseCommit,'53cba4147fc704b15e626710e5e4d1c4e14f1380');

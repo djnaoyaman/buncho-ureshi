@@ -234,3 +234,37 @@ test.describe('silent individual pet replies on a small screen',()=>{
   await expect.poll(()=>record(page)).toEqual(expected);
  });
 });
+
+test('individual native pet poses before settling, with exact saves and no stale reply',async({page})=>{
+ const w=colorPlayWorld();w.paused=false;w.settings.motion=true;
+ const profiles=[
+  [{curiosity:90,sociability:45,caution:30},'tilt','おもしろい'],
+  [{curiosity:30,sociability:90,caution:45},'preen','いっしょ'],
+  [{curiosity:25,sociability:40,caution:90},'rest','そっと']
+ ];
+ const birds=[w.birds[0],createBird(w,{home:'resident'}),createBird(w,{home:'resident'})];
+ birds.forEach((bird,i)=>{bird.personality=profiles[i][0];bird.needs.energy=40;});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.clock.install({time:NOW});
+ await start(page,w,320);await page.clock.pauseAt(NOW+60000);
+ await page.locator('#game-open-bird').click();
+ const pet=page.locator('#game-care-pet'),reply=page.locator('.game-bird-sheet .game-care-feedback');
+ for(let i=0;i<birds.length;i++){
+  const bird=birds[i];await expect(pet).toHaveAttribute('data-care-bird-id',bird.id);
+  const expected=await record(page);petBird(expected,bird.id,NOW,economyToken(expected));
+  await pet.press('Enter');
+  await expect(pet).toHaveAttribute('data-home-response',profiles[i][1]);
+  await expect(pet.locator('.game-sprite')).toHaveAttribute('data-pose',profiles[i][1]);
+  await expect(reply).toContainText(profiles[i][2]);
+  await expect.poll(()=>record(page)).toEqual(expected);
+  await page.clock.runFor(1200);
+  await expect(pet).toHaveAttribute('data-home-response','rest');
+  await expect(pet.locator('.game-sprite')).toHaveAttribute('data-pose','rest');
+  expect(await record(page)).toEqual(expected);
+  if(i<birds.length-1){
+   await page.locator('.game-bird-sheet [data-bird-step="1"]').click();
+   await expect(reply).toHaveCount(0);
+   await expect(pet).toHaveAttribute('data-home-response','');
+  }
+ }
+});
