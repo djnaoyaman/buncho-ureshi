@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {createBird,validateWorld} from '../../src/engine.js';
+import {createBird,renameBird,validateWorld} from '../../src/engine.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 
 async function record(page,w){
@@ -13,7 +13,7 @@ test.use({hasTouch:true,reducedMotion:'reduce'});
 for(const [width,height,font] of [[320,667,16],[375,667,16],[402,874,32]])test(`the selected name stays readable without shifting any home bird at ${width}px / ${font}px text`,async({page})=>{
  const w=colorPlayWorld();
  const birds=[w.birds[0],createBird(w,{home:'resident'}),createBird(w,{home:'resident'})];
- birds.forEach((b,i)=>{b.name=['もち','はな','ゆき'][i];b.action={kind:'rest',target:null,startedTick:0};});
+ birds.forEach((b,i)=>{renameBird(w,b.id,['もち','はな','ゆき'][i]);b.action={kind:'rest',target:null,startedTick:0};});
  validateWorld(w);
  await page.setViewportSize({width,height});await page.addInitScript(now=>{Date.now=()=>now;Math.random=()=>.99;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},NOW);
  await page.goto('');await record(page,w);await page.goto('game/');
