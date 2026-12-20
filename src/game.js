@@ -184,15 +184,18 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     let rescue=null;
     try{if(store)rescue=await store.exportSnapshot();}catch{}finally{store?.close();}
     if(!root.isConnected)return()=>{};
-    const kind=saveErrorKind(e),advice=kind==='full'?'空き容量を増やしてから、もう一度開いてね。':kind==='denied'?'このサイトの保存設定を確認してね。':'ほかのタブを閉じて、再読み込みしてください。';
-    root.innerHTML=`<div role="alert"><h2>保存を開けませんでした</h2><p>${escape(saveProblemText(kind)||e.message)}</p><p>いまの保存は削除していません。${advice}</p>${rescue?'<button type="button" data-rescue-download>最後の保存を書き出す</button><p role="status"></p>':''}</div>`;
+    const kind=saveErrorKind(e),advice=kind==='full'?'空き容量を増やしてから、もう一度開いてね。':kind==='denied'?'このサイトの保存設定を確認してね。':'ほかのタブを閉じてから、もう一度開いてね。';
+    root.innerHTML=`<div class="game-start-recovery"><section class="game-start-recovery-card"><div role="alert"><h2>保存を開けませんでした</h2><p>いまの保存は削除していません。</p><p>${escape(saveProblemText(kind)||e.message)}</p><p>${advice}</p></div><button class="game-start-retry" type="button" data-start-retry>もういちど開く</button>${rescue?'<button type="button" data-rescue-download>最後の保存を書き出す</button><p role="status"></p>':''}</section></div>`;
+    const retryButton=root.querySelector('[data-start-retry]');
+    const retryOpen=()=>root.ownerDocument.defaultView.location.reload();
+    retryButton.addEventListener('click',retryOpen);
     const button=root.querySelector('[data-rescue-download]');
     if(button)button.addEventListener('click',()=>{
       const status=button.nextElementSibling;
       try{downloadSave(rescue);status.textContent='ダウンロードを始めました。端末で確認してね。';}
       catch{status.textContent='書き出せませんでした。保存は変更していません。';}
     });
-    return()=>button?.remove();
+    return()=>{retryButton.removeEventListener('click',retryOpen);retryButton.remove();button?.remove();};
   }
   if(!alive||!root.isConnected){store.close();return()=>{};}
   let guideStorage;try{guideStorage=root.ownerDocument.defaultView.localStorage;}catch{}

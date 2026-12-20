@@ -3778,3 +3778,24 @@ body[data-world="buncho"][data-scene-controls="open"] .game-app[data-panel="gard
 @media(max-width:480px){
   .game-roster-catalog .game-roster{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(calc((100% - 1.25rem)/2),6rem)),1fr))}
 }
+
+/* Only the save-open failure screen: allow a safe retry and export on a short phone. */
+body[data-world="buncho"] #game-root > .game-start-recovery {
+ position:absolute;inset:0;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;
+ padding:calc(70px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+ background:#edf1e5;color:#294c3e;
+}
+.game-start-recovery-card {
+ box-sizing:border-box;max-width:28rem;margin:0 auto;padding:clamp(14px,4vw,24px);
+ border:1px solid #adbda3;border-radius:20px;background:#fffdf5;
+ font-size:max(16px,1rem);line-height:1.55;overflow-wrap:anywhere;
+}
+.game-start-recovery-card h2{margin:0 0 .5em;font-size:max(20px,1.25rem);line-height:1.35}
+.game-start-recovery-card p{margin:.4em 0}
+.game-start-recovery-card button{
+ display:block;box-sizing:border-box;width:100%;min-height:48px;margin-top:.75rem;padding:.55em .7em;
+ border:2px solid #65836c;border-radius:12px;background:#fffdf5;color:#294c3e;
+ font:inherit;font-weight:700;white-space:normal;overflow-wrap:anywhere;cursor:pointer;
+}
+.game-start-recovery-card .game-start-retry{background:#38634e;color:#fffdf5;border-color:#38634e}
+.game-start-recovery-card button:focus-visible{outline:3px solid #294c3e;outline-offset:3px}
