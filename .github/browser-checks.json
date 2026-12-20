@@ -1,9 +1,9 @@
 {
-  "base": "b1bfbcd5dba0f00ed991ef730f425543508c9066",
+  "base": "ca5af6f91d86001be8f203decc515d41bb87f2f5",
   "tests": [
     "tests/browser/quiet-home-outbound.spec.js",
     "tests/browser/quiet-garden-return.spec.js",
     "tests/browser/home-room-selection.spec.js"
   ],
-  "reason": "通常の縦持ち・既存下端レール付きのおうちで、操作をたたんだときも既存のおにわボタンを利用可能にする。Chrome/WebKitの320px・375px・拡大文字でタッチ領域、文鳥・名札・案内との非重複、元の開閉操作と合成セーブ完全一致を検証。庭からの帰宅と名札の回帰も確認。"
+  "reason": "縦長の通常レイアウト（401〜600px、741px以上）で既存のおにわボタンを片手で操作できる位置に表示。従来の狭いレール、拡大文字、水浴び、案内・短い画面・対象外幅での従来操作、鳥・名札との非重複、合成セーブ完全一致と庭からの帰宅をChrome/WebKitで検証。"
 }

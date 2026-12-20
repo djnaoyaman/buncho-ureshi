@@ -2,6 +2,19 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // Validate the reversible wide quiet home route edge and its exact selectors.
+ const wideOutbound=JSON.parse(readFileSync(new URL('../docs/qa/wide-quiet-home-outbound-scope.json',import.meta.url),'utf8'));
+ const wideOutboundEdge=wideOutbound.changedSource['src/game.css'],wideOutboundSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(wideOutbound.baseCommit,'ca5af6f91d86001be8f203decc515d41bb87f2f5');
+ assert.deepEqual(Object.keys(wideOutbound.changedSource),['src/game.css']);
+ assert.equal(wideOutboundSha(source),wideOutboundEdge.after);
+ assert.ok(wideOutbound.cssAppend&&source.endsWith(wideOutbound.cssAppend));
+ const wideOutboundRules=[...wideOutbound.cssAppend.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
+ const wideOutboundNav="body[data-world=\"buncho\"][data-scene-controls=\"closed\"] .game-app[data-panel=\"garden\"]:not(:has(.game-bird-sheet[open])) .game-main:has(.game-room[data-field=\"home\"][data-portrait-packing=\"normal\"][data-portrait-controls=\"normal\"][data-home-crowded=\"false\"][data-has-nestlings=\"false\"]):not(:has(>.game-welcome,>.game-first-care,>.game-first-care-resume,>.life-game-notice,>.game-save-strip,>.game-message:not(:empty),.game-menu-notices:not([hidden]),.game-auto-gift,.finch-cage-guest,[data-adoption-open],.game-pair-invitation,.game-reunion-button,.game-home-camera-reset:not([hidden]))) .game-field-nav";
+ assert.deepEqual(wideOutboundRules,[wideOutboundNav,wideOutboundNav+'>button:not([data-game-panel="outdoors"])',wideOutboundNav+'>button[data-game-panel="outdoors"]',wideOutboundNav+'>button[data-game-panel="outdoors"]>.game-nav-miniature']);
+ assert.ok(wideOutbound.cssAppend.includes('@media(min-width:401px) and (max-width:600px) and (min-height:741px) and (max-aspect-ratio:13/20) and (orientation:portrait)'));
+ source=source.slice(0,-wideOutbound.cssAppend.length);
+ assert.equal(wideOutboundSha(source),wideOutboundEdge.before);
  // Validate the reversible quiet home route edge and its exact selectors.
  const outbound=JSON.parse(readFileSync(new URL('../docs/qa/quiet-home-outbound-scope.json',import.meta.url),'utf8'));
  const outboundEdge=outbound.changedSource['src/game.css'],outboundSha=text=>createHash('sha256').update(text).digest('hex');
