@@ -25,7 +25,7 @@ for (const holidayCoverageKnown of [true,false]) {
   // The approved care/life rules intentionally change these two blocks;
   // preserve the story disclosure exactly and assert every changed fact separately.
   for(const key of ['help-care','help-life']){const text=plain(result.querySelector(`[data-game-details="${key}"]`));
-   assert.match(text,key==='help-care'?/24時間で30ずつ、40まで/:/留守のあいだ.*それだけで亡くならない/s);
+   assert.match(text,key==='help-care'?/遊んでいる時間だけ、24時間で30ずつ、40まで.*お休みしてもへらないよ/:/留守のあいだ.*それだけで亡くならない/s);
    if(key==='help-care'){for(const fact of ['30 Gems','10 Gems','30 Gold','元気がいっぱいでも'])assert(text.includes(fact),fact);}
    else for(const fact of ['10年','3日間','24時間','12 Gold','24 Gold','寿命と事故'])assert(text.includes(fact),fact);
   }
@@ -69,8 +69,8 @@ test('only authored content is rendered, with no executable or untrusted input i
 });
 test('deadline, cost, care schedule and safety remain unchanged',()=>{
  const text=plain(dom(renderGameHelp()));
- for(const expected of ['24時間で30ずつ','40まで','10年','3日間','24時間','12 Gold','24 Gold','家族が6羽','「いいよ」とえらんだときだけ','むりにさわらない','録音したものではない','AIの絵','ゲームの外へ送ることもない','お手本ではない','本物のおもちは、女の子の白文鳥']) assert(text.includes(expected),expected);
- assert.match(text,/物語を止めても、おなかと元気の時間は止まらない/);
+ for(const expected of ['24時間で30ずつ','40まで','お休みしてもへらないよ','10年','3日間','24時間','12 Gold','24 Gold','家族が6羽','「いいよ」とえらんだときだけ','むりにさわらない','録音したものではない','AIの絵','ゲームの外へ送ることもない','お手本ではない','本物のおもちは、女の子の白文鳥']) assert(text.includes(expected),expected);
+ assert.match(text,/物語を止めていても、画面を開いて遊んでいる時間は、おなかと元気がゆっくりへる/);
  assert.doesNotMatch(text,/ガチャ|エド|12時間/);
  assert.doesNotMatch(text,/この年の祝日/);
  assert.match(plain(dom(renderGameHelp({holidayCoverageKnown:false}))),/この年の祝日は、まだゲームに入っていない/);

@@ -18,6 +18,14 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['rest care reversible src/engine.js','docs/qa/rest-care-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['rest care runtime src/engine.js','src/engine.js',text=>text+'\n/* synthetic tamper */'],
+ ['rest care reversible src/care-rules.js','docs/qa/rest-care-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/care-rules.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['rest care runtime src/care-rules.js','src/care-rules.js',text=>text+'\n/* synthetic tamper */'],
+ ['rest care reversible src/care-schedule.js','docs/qa/rest-care-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/care-schedule.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['rest care runtime src/care-schedule.js','src/care-schedule.js',text=>text+'\n/* synthetic tamper */'],
+ ['rest care reversible src/game-help.js','docs/qa/rest-care-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game-help.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['rest care runtime src/game-help.js','src/game-help.js',text=>text+'\n/* synthetic tamper */'],
  ['family reunion reversible src/engine.js','docs/qa/family-reunion-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['family reunion runtime src/engine.js','src/engine.js',text=>text+'\n/* synthetic tamper */'],
  ['family reunion reversible src/game.js','docs/qa/family-reunion-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

@@ -66,3 +66,28 @@ for(const [width,height,font,mixed] of [[320,568,16,false],[320,667,32,false],[4
  expect(await history.locator('time').evaluateAll(nodes=>nodes.map(n=>n.dateTime))).toEqual(reports.map(r=>r.day));
  expect(await record(page)).toEqual(after);
 });
+
+for(const days of [1,7,30])test(`return after ${days} days preserves a family’s saved food and energy`,async({page})=>{
+ const w=colorPlayWorld(),other=createBird(w,{home:'resident',sex:'male'}),at=NOW+days*86400000;
+ renameBird(w,w.birds[0].id,'おもちテスト');renameBird(w,other.id,'そらテスト');
+ w.birds[0].needs.food=80;w.birds[0].needs.energy=60;other.needs.food=55;other.needs.energy=95;
+ validateWorld(w);await page.setViewportSize({width:375,height:667});
+ await page.addInitScript(now=>{
+  Date.now=()=>now;Math.random=()=>.99;
+  localStorage.setItem('buncho.analytics.disabled','1');
+  localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));
+  localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));
+ },at);
+ await page.goto('');await record(page,w);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await expect.poll(async()=>(await record(page))?.careRules?.seenAt).toBe(at);
+ const check=async()=>{
+  const after=await record(page);
+  expect(after.birds).toEqual(w.birds);
+  for(const key of ['worldId','seed','tick','clock','journal','decor','studio','gems','archive','events'])expect(after[key],key).toEqual(w[key]);
+  expect(after.economy.gold).toBe(w.economy.gold);
+  expect(after.lifecycle.birds.every(b=>!b.death&&!b.condition)).toBe(true);
+  validateWorld(after);
+ };
+ await check();await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await check();
+});

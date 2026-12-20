@@ -77,19 +77,22 @@ test('an intentional pause or a pending decision still suppresses absent story t
  validateWorld(w);validateWorld(waiting);
 });
 
-test('care decay starts at fledging, with identical whole bars and fractions across absent checkpoints',()=>{
- function run(minutes){
+test('care decay starts at fledging only during observed time, with identical bars and fractions across checkpoints',()=>{
+ function run(minutes,present=true){
   const w=createWorld(now);
   const dad=createBird(w,{home:'resident',sex:'male'});
   const child=createBird(w,{home:'resident',stage:'egg',generation:1,parents:['b1',dad.id]});
-  for(const t of minutes)advanceTo(w,now+t*TICK_MS);
+  for(const t of minutes)advanceTo(w,now+t*TICK_MS,{present});
   const b=reload(w).birds.find(b=>b.id===child.id);
   const {foodRemainder,energyRemainder}=w.careRules.birds.find(s=>s.birdId===b.id);
   return {stage:b.stage,food:b.needs.food,energy:b.needs.energy,foodRemainder,energyRemainder};
  }
  assert.deepEqual(run([5376]),run([1008,5376]));
- assert.deepEqual(run([5376]),{stage:'adult',food:40,energy:40,foodRemainder:0,energyRemainder:0});
+ assert.equal(run([5376]).food,40);assert.equal(run([5376]).energy,40);
  assert.deepEqual(run([1600]),run([336,1009.5,1600]));
  assert.equal(run([1600]).food,68);
  assert.equal(run([1008]).food,80);
+ assert.deepEqual(run([5376],false),run([1008,5376],false));
+ assert.deepEqual(run([5376],false),{stage:'adult',food:80,energy:80,foodRemainder:0,energyRemainder:0});
+ assert.equal(run([1600],false).food,80);
 });
