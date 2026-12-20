@@ -34,7 +34,19 @@ async function seedMissedAmbientDraw(page){
 // unchanged historical contract explicitly on a synthetic registry fallback;
 // the separate native cases below never alter source or registry.
 async function useHistoricalTrailForMaskedGarden(page){
- let requests=0;
+ let pages=0,requests=0;
+ // The production entry is bundled and can inline the terrain registry.
+ // Load the same build's versioned original modules in this historical
+ // fixture alone, so its single source override reaches every importer.
+ await page.route(/\/game\/(?:index\.html)?(?:\?.*)?$/,async route=>{
+  const response=await route.fetch(),html=await response.text();
+  expect(response.ok()).toBe(true);
+  const entry=/<script type="module" src="game-fast\/src\/app\.js\?v=([a-f0-9-]+)-[a-f0-9]{12}"/g;
+  expect([...html.matchAll(entry)]).toHaveLength(1);
+  pages++;
+  await route.fulfill({response,body:html.replace(entry,'<script type="module" src="src/app.js?v=$1"')
+   .replace(/<link rel="modulepreload" href="game-fast\/[^"]+">/g,'')});
+ });
  const line='export const actorTerrainFor = id => GARDEN_ACTOR_TERRAIN[id] || null;';
  await page.route(/\/src\/data\/garden-actor-terrain\.js(?:\?.*)?$/,async route=>{
   const response=await route.fetch(),source=await response.text();
@@ -44,7 +56,10 @@ async function useHistoricalTrailForMaskedGarden(page){
   await route.fulfill({response,body:source.replace(line,
    "export const actorTerrainFor = id => id === 'bird-masked-finch' ? null : GARDEN_ACTOR_TERRAIN[id] || null;")});
  });
- return ()=>expect(requests,'historical registry fixture must actually be served').toBeGreaterThan(0);
+ return ()=>{
+  expect(pages,'historical unbundled entry must actually be served').toBeGreaterThan(0);
+  expect(requests,'historical registry fixture must actually be served').toBeGreaterThan(0);
+ };
 }
 const snapshot=page=>page.evaluate(()=>{
  const stage=document.querySelector('.finch-garden-stage'),root=stage.closest('.finch-garden');
