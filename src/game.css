@@ -3814,18 +3814,18 @@ body[data-world="buncho"]:has(#game-root > .game-start-recovery) .game-scene-con
    Dense flocks, predator scenes, open cards and nonportrait layouts keep the
    original upper exit; the existing return action and bird positions are unchanged. */
 @media(min-width:320px) and (max-width:600px) and (min-height:501px) and (orientation:portrait){
- body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="outdoors"] .game-panel-overlay[open][data-scene="true"]:has(.finch-garden-stage[data-garden-density="regular"]):not(:has(.finch-crow-scale-scene,.finch-raptor-scale-scene,.game-raptor-notice,.leaf-gift[open],.finch-garden-dock>details[open])) > .game-overlay-head{
+ body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="outdoors"] .game-panel-overlay[open][data-scene="true"]:has(.finch-garden-stage[data-garden-density="regular"]):not(:has(.finch-crow-scale-scene,.finch-raptor-scale-scene,.game-raptor-notice,.finch-crow-notice,.leaf-gift[open],.finch-garden-dock>details[open])) > .game-overlay-head{
   top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));background:none;
  }
- body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="outdoors"] .game-panel-overlay[open][data-scene="true"]:has(.finch-garden-stage[data-garden-density="regular"]):not(:has(.finch-crow-scale-scene,.finch-raptor-scale-scene,.game-raptor-notice,.leaf-gift[open],.finch-garden-dock>details[open])) > .game-overlay-head [data-game-close-panel][data-home-icon]{
+ body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="outdoors"] .game-panel-overlay[open][data-scene="true"]:has(.finch-garden-stage[data-garden-density="regular"]):not(:has(.finch-crow-scale-scene,.finch-raptor-scale-scene,.game-raptor-notice,.finch-crow-notice,.leaf-gift[open],.finch-garden-dock>details[open])) > .game-overlay-head [data-game-close-panel][data-home-icon]{
   width:auto!important;min-width:100px;height:52px!important;min-height:52px;
   padding:4px 10px!important;gap:4px;flex-direction:row;border-radius:14px;
   background:#fffaf0!important;color:#304f43!important;font-size:max(14px,.875rem)!important;
  }
- body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="outdoors"] .game-panel-overlay[open][data-scene="true"]:has(.finch-garden-stage[data-garden-density="regular"]):not(:has(.finch-crow-scale-scene,.finch-raptor-scale-scene,.game-raptor-notice,.leaf-gift[open],.finch-garden-dock>details[open])) > .game-overlay-head [data-game-close-panel][data-home-icon]::before{
+ body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="outdoors"] .game-panel-overlay[open][data-scene="true"]:has(.finch-garden-stage[data-garden-density="regular"]):not(:has(.finch-crow-scale-scene,.finch-raptor-scale-scene,.game-raptor-notice,.finch-crow-notice,.leaf-gift[open],.finch-garden-dock>details[open])) > .game-overlay-head [data-game-close-panel][data-home-icon]::before{
   width:28px;height:28px;flex-basis:28px;
  }
- body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="outdoors"] .game-panel-overlay[open][data-scene="true"]:has(.finch-garden-stage[data-garden-density="regular"]):not(:has(.finch-crow-scale-scene,.finch-raptor-scale-scene,.game-raptor-notice,.leaf-gift[open],.finch-garden-dock>details[open])) > .game-overlay-head [data-game-close-panel][data-home-icon]>.game-route-label{
+ body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="outdoors"] .game-panel-overlay[open][data-scene="true"]:has(.finch-garden-stage[data-garden-density="regular"]):not(:has(.finch-crow-scale-scene,.finch-raptor-scale-scene,.game-raptor-notice,.finch-crow-notice,.leaf-gift[open],.finch-garden-dock>details[open])) > .game-overlay-head [data-game-close-panel][data-home-icon]>.game-route-label{
   position:static;width:auto;height:auto;padding:0;margin:0;overflow:visible;clip-path:none;
   white-space:nowrap;line-height:1.2;
  }
