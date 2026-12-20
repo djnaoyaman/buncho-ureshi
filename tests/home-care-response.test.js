@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createWorld,createBird,feedBird,petBird,talkToBird,cleanGarden,economyToken} from '../src/engine.js';
 import {careFamily} from '../src/family-care.js';
 import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply} from '../src/home-care-response.js';
+import {poseAtlas} from '../src/bird-poses.js';
 const NOW=Date.UTC(2026,10,16);
 function world(){const w=createWorld(NOW);w.birds[0].needs.food=w.birds[0].needs.energy=40;return w;}
 for(const kind of ['feed','pet','talk','name','clean'])test(`${kind}: only committed output, no reward/history/RNG mutation`,()=>{
@@ -104,4 +105,27 @@ test('a pet reply is never manufactured from an unavailable, stale, different or
  b.home=committed.birds[0].home;w.field.place='garden';assert.equal(petCareReply(w,b,receipt),null);
  w.field.place='home';w.lifecycle.birds[0].condition={kind:'injury'};assert.equal(petCareReply(w,b,receipt),null);
  assert.equal(petCareReply(w,null,receipt),null);
+});
+
+test('committed pet pose matches the individual reply using only native adult and juvenile frames',()=>{
+ const profiles=[
+  [{curiosity:25,sociability:40,caution:90},40,'rest','そっと'],
+  [{curiosity:90,sociability:45,caution:30},40,'tilt','おもしろい'],
+  [{curiosity:30,sociability:90,caution:45},40,'preen','いっしょ'],
+  [{curiosity:30,sociability:50,caution:30},40,'rest','のんびり'],
+  [{curiosity:90,sociability:45,caution:30},0,'rest','ひとやすみ']
+ ];
+ for(const color of ['white','sakura','cinnamon','silver'])for(const stage of ['adult','juvenile'])for(const [personality,energy,pose,caption] of profiles){
+  const w=world(),b=w.birds[0];b.color=color;b.stage=stage;b.personality=personality;b.needs.energy=energy;
+  const r=petBird(w,b.id,NOW,economyToken(w));
+  const feedback={...r,saved:true,worldId:w.worldId,revision:w.revision};
+  const response=homeCareResponse(w,feedback,{saved:true}),before=structuredClone(w);
+  assert(response);const native=stage==='juvenile'&&pose==='tilt'?'right':pose;
+  assert.equal(homeResponsePose(response,b),native);
+  assert(Object.hasOwn(poseAtlas(color,stage).poses,native));
+  assert(petCareReply(w,b,feedback).includes(caption));
+  assert.equal(homeResponsePose({...response,phase:'settled'},b),'rest');
+  assert.equal(homeResponsePose({...response,targets:['other']},b),null);
+  assert.deepEqual(w,before);
+ }
 });

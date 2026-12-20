@@ -1,0 +1,26 @@
+{
+  "baseCommit": "6bae276c55d83b9282cd36de47312f0cc3981795",
+  "reason": "Use existing native bird frames to express the same personality as a committed pet reply. Juveniles have no tilt frame, so use their original right-facing frame. No new assets, timers, saves, identities, clock, RNG or rewards.",
+  "changedSource": {
+    "src/home-care-response.js": {
+      "before": "89b5a6679060a389664edd31c7e66a8ad35a5e734ab7595bbed97f8c232118e9",
+      "after": "fb75d7a50c10d47f45fbca8b3b3305e9022a7194df7bd85cd72071ef39bc9ce9"
+    }
+  },
+  "sourceEdits": {
+    "src/home-care-response.js": [
+      {
+        "before": "export function homeResponsePose(response,bird){",
+        "after": "// The reply and native pose describe the same individual. Juvenile atlases\n// have no tilt frame; use the real right-facing frame instead.\nfunction petResponseStyle(bird){\n const {curiosity,sociability,caution}=bird.personality;\n if(bird.needs.energy<40)return ['rest','ぴぃ… ひとやすみ。'];\n if(caution>Math.max(curiosity,sociability))return ['rest','ぴぃ… そっと、ありがとう。'];\n if(curiosity>sociability)return [bird.stage==='juvenile'?'right':'tilt','ぴっ？ ゆびって おもしろいね。'];\n if(sociability>65)return ['preen','ぴぴっ！ いっしょだね。'];\n return ['rest','ぴっ。のんびり、いいね。'];\n}\nexport function homeResponsePose(response,bird){"
+      },
+      {
+        "before": "response.kind==='pet'?'preen':'tilt';",
+        "after": "response.kind==='pet'?petResponseStyle(bird)[0]:'tilt';"
+      },
+      {
+        "before": " const {curiosity,sociability,caution}=bird.personality;\n const line=bird.needs.energy<40?'ぴぃ… ひとやすみ。':\n    caution>Math.max(curiosity,sociability)?'ぴぃ… そっと、ありがとう。':\n    curiosity>sociability?'ぴっ？ ゆびって おもしろいね。':\n    sociability>65?'ぴぴっ！ いっしょだね。':'ぴっ。のんびり、いいね。';",
+        "after": " const [,line]=petResponseStyle(bird);"
+      }
+    ]
+  }
+}

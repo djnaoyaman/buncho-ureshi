@@ -18,9 +18,19 @@ export function homeCareResponse(world,result,{kind=result?.kind,birdId=result?.
  if(!room&&!targets.length)return null;
  return {worldId:world.worldId,revision:world.revision,kind,targets,room,phase:'answer'};
 }
+// The reply and native pose describe the same individual. Juvenile atlases
+// have no tilt frame; use the real right-facing frame instead.
+function petResponseStyle(bird){
+ const {curiosity,sociability,caution}=bird.personality;
+ if(bird.needs.energy<40)return ['rest','ぴぃ… ひとやすみ。'];
+ if(caution>Math.max(curiosity,sociability))return ['rest','ぴぃ… そっと、ありがとう。'];
+ if(curiosity>sociability)return [bird.stage==='juvenile'?'right':'tilt','ぴっ？ ゆびって おもしろいね。'];
+ if(sociability>65)return ['preen','ぴぴっ！ いっしょだね。'];
+ return ['rest','ぴっ。のんびり、いいね。'];
+}
 export function homeResponsePose(response,bird){
  if(!response?.targets.includes(bird.id))return null;
- return response.phase==='settled'?'rest':response.kind==='feed'?'peck':response.kind==='pet'?'preen':'tilt';
+ return response.phase==='settled'?'rest':response.kind==='feed'?'peck':response.kind==='pet'?petResponseStyle(bird)[0]:'tilt';
 }
 
 /** A short, presentation-only reply for a completed pet gesture. Do not
@@ -30,11 +40,7 @@ export function petCareReply(world,bird,feedback){
     feedback.worldId!==world.worldId||feedback.revision!==world.revision||
     !(feedback.changed&&feedback.reason==='success'||!feedback.changed&&feedback.reason==='full'))return null;
  if(!homeCareResponse(world,feedback,{saved:true})?.targets.includes(bird.id))return null;
- const {curiosity,sociability,caution}=bird.personality;
- const line=bird.needs.energy<40?'ぴぃ… ひとやすみ。':
-    caution>Math.max(curiosity,sociability)?'ぴぃ… そっと、ありがとう。':
-    curiosity>sociability?'ぴっ？ ゆびって おもしろいね。':
-    sociability>65?'ぴぴっ！ いっしょだね。':'ぴっ。のんびり、いいね。';
+ const [,line]=petResponseStyle(bird);
  return (feedback.perched?'ゆびに、とまった。':feedback.reason==='full'?'元気いっぱい。':'')+line;
 }
 
