@@ -1,14 +1,11 @@
 {
-  "base": "9d9c7a2071deb58772f4783f44d8e367c42661f6",
+  "base": "a1833d7f923d021a60f4da400ee6bf4da9cb2b80",
   "tests": [
-    "tests/browser/roster-search.spec.js",
-    "tests/browser/roster-cards.spec.js",
-    "tests/browser/profile-cards.spec.js",
-    "tests/browser/bird-diary-focus.spec.js",
-    "tests/browser/reading-scroll.spec.js",
-    "tests/browser/mobile-readable.spec.js",
-    "tests/browser/full-stage.spec.js",
-    "tests/browser/game-viewport.spec.js"
+    "tests/browser/garden-event-position.spec.js",
+    "tests/browser/garden-story-controls.spec.js",
+    "tests/browser/garden-dock-readable.spec.js",
+    "tests/browser/garden-masked-fixed-pane.spec.js",
+    "tests/browser/garden-story-scenes.spec.js"
   ],
-  "reason": "長期プレイの名簿で、同名の個体を正確に絞り込み、ひらがな・カタカナ・表記の違いを吸収。合成セーブで名前、個体ID、血縁、日記、通貨、時計、乱数の完全比較。少数の名簿・従来の2列と復帰・外部更新、紹介と個体別日記、読みやすさと小画面・画面遷移を既存ChromeとWebKitで回帰確認。"
+  "reason": "庭の物語入口の短い表記を追加。既存の52px当たり判定・間隔、320px/横画面・200%拡大、10羽の庭、動きを抑えた設定、キーボード開閉・フォーカス復帰、既存の物語場面とセーブ全項目をChrome/WebKitで回帰検査。 #34は現mainで平地型に移行済みのため、実ソースの10羽・回転・タップおよび空きのある庭の飛翔/着地を別に検査。旧固定中庭3ケースは同じビルドの非バンドル実ソースで合成データの旧地形選択を明示的に模擬し、カメラ・全個体・飛翔・当たり判定の元の契約を全維持。"
 }

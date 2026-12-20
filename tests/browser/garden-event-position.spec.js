@@ -33,7 +33,7 @@ for(const size of [{width:320,height:568},{width:375,height:667},{width:402,heig
  await page.evaluate(()=>document.body.dataset.sceneControls='open');
  for(const name of ['leaf-gift','expedition','showcase']){
   const card=page.locator(`[data-garden-details="${name}"]`),summary=card.locator(':scope > summary');
-  await expect(summary).toBeVisible();await expect(summary).toHaveText('');
+  await expect(summary).toBeVisible();await expect(summary).toHaveText({'leaf-gift':'はっぱ',expedition:'たんけん',showcase:'発表会'}[name]);await expect(summary.locator('.garden-story-label')).toBeVisible();
   const box=await summary.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.width).toBeLessThanOrEqual(56);expect(box.height).toBeGreaterThanOrEqual(44);
   await summary.click();const close=card.locator('.garden-story-header [data-garden-story-close]');await expect(close).toBeVisible();
   await expect(card.locator('.garden-story-title')).toBeVisible();
