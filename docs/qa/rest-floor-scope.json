@@ -1,0 +1,78 @@
+{
+  "baseCommit": "6f50a9144bb9f237f94e443b63057789c2ff27c1",
+  "reason": "Only observed story ticks soil the floor. Preserve the exact unfinished interval and real cleaning stamp; restart pending exposure on return without changing recorded diagnoses, actual care, paid contracts, family history or RNG.",
+  "changedSource": {
+    "src/engine.js": {
+      "before": "cab61a801b74daf098fc3e7020109a88801d3f17414bd197a75613b5715f6d9b",
+      "after": "e1afbfe4ad0eb634987e92e99dfd0368e35dfd02a5ac235bf37a9580b4d4b172"
+    },
+    "src/care-rules.js": {
+      "before": "822614be9f7a19517fed0ae9e862ba4b5cab01383a487d49dcc8d869eaf81f1a",
+      "after": "a5b73d58c3f021f9c4811b9cc2a3346e25707ef937deb7b33781f8a6370630f3"
+    },
+    "src/game-help.js": {
+      "before": "e98b3707b0d6187330ace4628e475455aec50a8b0cffe667dc97774205a9ef03",
+      "after": "00f1edfaccf4a94cabab653e50b1ee3415cd84d1ae4213bf48989482fde1351a"
+    }
+  },
+  "sourceEdits": {
+    "src/engine.js": [
+      {
+        "before": " * Cleaning is the phase origin; no new save fields or story random draws. */\nfunction soilFloor(w,fromTick,now,fromAt){\n const origin=w.care.lastCleanTick??0,interval=CARE_RULES.soilIntervalTicks;\n const contract=w.lifecycle?.caretaker,at=Math.max(now,w.lifecycle?.seenAt??now);\n",
+        "after": " * Cleaning is the phase origin; no new save fields or story random draws. */\nfunction soilFloor(w,fromTick,now,fromAt,present=true){\n const interval=CARE_RULES.soilIntervalTicks;\n const offset=w.careRules?.floorOffset??0,origin=(w.care.lastCleanTick??0)+offset;\n if(!present&&w.careRules){\n  // Keep the unfinished observed interval without rewriting the actual cleaning stamp.\n  const next=(offset+(w.tick-fromTick)%interval)%interval;\n  if(next)w.careRules.floorOffset=next;else delete w.careRules.floorOffset;\n }\n const contract=w.lifecycle?.caretaker,at=Math.max(now,w.lifecycle?.seenAt??now);\n"
+      },
+      {
+        "before": " }\n const amount=Math.floor((w.tick-origin)/interval)-Math.floor((dirtyFrom-origin)/interval);\n",
+        "after": " }\n if(!present&&w.careRules)return;\n const amount=Math.floor((w.tick-origin)/interval)-Math.floor((dirtyFrom-origin)/interval);\n"
+      },
+      {
+        "before": "}\nexport function stepWorld(w, now=w.lifecycle?.seenAt??Date.now(), {observe=true}={}) {\n  const economySynced=syncEconomy(w.economy,careTime(now));if(economySynced)bumpRevision(w);\n  if (w.paused || !Number.isSafeInteger(w.tick + 1) || w.clock.originAt+(w.tick+1-w.clock.originTick)*TICK_MS > MAX_DATE_MS) return w;\n  w.tick++; synchronizeLife(w,careTime(now),true,observe); soilFloor(w,w.tick-1,careTime(now)); grow(w); synchronizeProtagonist(w,!observe); expireEncounterVisitors(w); visits(w,now);\n  if(w.field.place==='friend'&&findBird(w,w.field.hostId)?.home==='resident')w.field={place:'home',hostId:null,enteredTick:w.tick};\n",
+        "after": "}\nexport function stepWorld(w, now=w.lifecycle?.seenAt??Date.now(), {observe=true,present=true}={}) {\n  const economySynced=syncEconomy(w.economy,careTime(now));if(economySynced)bumpRevision(w);\n  if (w.paused || !Number.isSafeInteger(w.tick + 1) || w.clock.originAt+(w.tick+1-w.clock.originTick)*TICK_MS > MAX_DATE_MS) return w;\n  w.tick++; synchronizeLife(w,careTime(now),true,observe); soilFloor(w,w.tick-1,careTime(now),undefined,present); grow(w); synchronizeProtagonist(w,!observe); expireEncounterVisitors(w); visits(w,now);\n  if(w.field.place==='friend'&&findBird(w,w.field.hostId)?.home==='resident')w.field={place:'home',hostId:null,enteredTick:w.tick};\n"
+      },
+      {
+        "before": "/** Absence advances growth and age, without replaying thousands of social visits. */\nfunction advanceAbsentStory(w,count,now,settleCare){\n const start=w.tick,startAt=w.lastUpdated,end=start+count;\n",
+        "after": "/** Absence advances growth and age, without replaying thousands of social visits. */\nfunction advanceAbsentStory(w,count,now,settleCare,present){\n const start=w.tick,startAt=w.lastUpdated,end=start+count;\n"
+      },
+      {
+        "before": "  const elapsed=tick-w.tick;w.tick=tick;\n  soilFloor(w,tick-elapsed,careTime(nextAt),startAt+(tick-elapsed-start)*TICK_MS);\n  synchronizeLife(w,careTime(nextAt),true,false);\n",
+        "after": "  const elapsed=tick-w.tick;w.tick=tick;\n  soilFloor(w,tick-elapsed,careTime(nextAt),startAt+(tick-elapsed-start)*TICK_MS,present);\n  synchronizeLife(w,careTime(nextAt),true,false);\n"
+      },
+      {
+        "before": " * known real deadline before observing new illness or returning an outside heir. */\nfunction advanceShortStory(w,count,now,settleCare){\n const start=w.tick,startAt=w.lastUpdated,end=start+count;\n",
+        "after": " * known real deadline before observing new illness or returning an outside heir. */\nfunction advanceShortStory(w,count,now,settleCare,present){\n const start=w.tick,startAt=w.lastUpdated,end=start+count;\n"
+      },
+      {
+        "before": "  if(tickAt<=nextAt){\n   const before=w.tick;stepWorld(w,careTime(nextAt),{observe:false});\n   if(w.tick===before)break; // The existing counter/date guard may refuse a tick.\n",
+        "after": "  if(tickAt<=nextAt){\n   const before=w.tick;stepWorld(w,careTime(nextAt),{observe:false,present});\n   if(w.tick===before)break; // The existing counter/date guard may refuse a tick.\n"
+      },
+      {
+        "before": "  const before={birds:allBirds(w).length,tick:w.tick};\n  w.lastUpdated=startAt;advanceAbsentStory(w,due,now,growing?settleCare:null);w.lastUpdated+=due*TICK_MS;\n  w.offlineSummary={ticks:due,skipped:0,newBirds:allBirds(w).length-before.birds,fromTick:before.tick,toTick:w.tick};\n",
+        "after": "  const before={birds:allBirds(w).length,tick:w.tick};\n  w.lastUpdated=startAt;advanceAbsentStory(w,due,now,growing?settleCare:null,present);w.lastUpdated+=due*TICK_MS;\n  w.offlineSummary={ticks:due,skipped:0,newBirds:allBirds(w).length-before.birds,fromTick:before.tick,toTick:w.tick};\n"
+      },
+      {
+        "before": "  if(now<w.lifecycle.seenAt)return w;\n  w.lastUpdated=startAt;advanceShortStory(w,due,now,growing?settleCare:null);w.lastUpdated+=due*TICK_MS;\n  return w;\n",
+        "after": "  if(now<w.lifecycle.seenAt)return w;\n  w.lastUpdated=startAt;advanceShortStory(w,due,now,growing?settleCare:null,present);w.lastUpdated+=due*TICK_MS;\n  return w;\n"
+      },
+      {
+        "before": "  w.care.lastCleanTick = w.tick;\n  bumpRevision(w);\n",
+        "after": "  w.care.lastCleanTick = w.tick;\n  if(w.careRules)delete w.careRules.floorOffset;\n  bumpRevision(w);\n"
+      }
+    ],
+    "src/care-rules.js": [
+      {
+        "before": " const r=w.careRules,fail=()=>{throw Error('保存データを読み込めません：新しいお世話の記録が不正です。');};\n if(!shape(r,['version','startedAt','seenAt','day','lastBaseDay','extraUsed','extraRemainder','birds'])||r.version!==1||!integer(r.startedAt)||!integer(r.seenAt,r.startedAt)||r.day!==careDay(r.seenAt).date||r.lastBaseDay!==null&&(!date(r.lastBaseDay)||r.lastBaseDay>r.day)||!integer(r.extraUsed,0,10)||!integer(r.extraRemainder,0,DEN-1)||r.extraUsed===10&&r.extraRemainder!==0||!Array.isArray(r.birds)||r.birds.length!==allBirds(w).length)fail();\n const ids=new Set(allBirds(w).map(b=>b.id)),seen=new Set();\n",
+        "after": " const r=w.careRules,fail=()=>{throw Error('保存データを読み込めません：新しいお世話の記録が不正です。');};\n if(!shape(r,['version','startedAt','seenAt','day','lastBaseDay','extraUsed','extraRemainder','birds',...(Object.hasOwn(r??{},'floorOffset')?['floorOffset']:[])])||Object.hasOwn(r,'floorOffset')&&!integer(r.floorOffset,1,26)||r.version!==1||!integer(r.startedAt)||!integer(r.seenAt,r.startedAt)||r.day!==careDay(r.seenAt).date||r.lastBaseDay!==null&&(!date(r.lastBaseDay)||r.lastBaseDay>r.day)||!integer(r.extraUsed,0,10)||!integer(r.extraRemainder,0,DEN-1)||r.extraUsed===10&&r.extraRemainder!==0||!Array.isArray(r.birds)||r.birds.length!==allBirds(w).length)fail();\n const ids=new Set(allBirds(w).map(b=>b.id)),seen=new Set();\n"
+      },
+      {
+        "before": "  const life=w.lifecycle.birds.find(s=>s.birdId===b.id),s=relaxedBird(w,b.id);if(!life||life.death||b.home!=='resident')continue;\n  const c=w.lifecycle.caretaker,covered=c&&c.fromAt<=now?Math.min(now,c.until):0;\n",
+        "after": "  const life=w.lifecycle.birds.find(s=>s.birdId===b.id),s=relaxedBird(w,b.id);if(!life||life.death||b.home!=='resident')continue;\n  // Pending exposure is not a diagnosis or a care stamp. Start a fresh\n  // observation window after actual absence, never count time nobody played.\n  if(now>w.lifecycle.seenAt&&(life.dirtySinceAt!==null||life.lowSinceAt!==null)){\n   life.dirtySinceAt=life.lowSinceAt=null;changed=true;\n  }\n  const c=w.lifecycle.caretaker,covered=c&&c.fromAt<=now?Math.min(now,c.until):0;\n"
+      }
+    ],
+    "src/game-help.js": [
+      {
+        "before": "<section class=\"kids-guide\" data-help-food><h4>ごはんをえらんでみよう</h4><ol class=\"kids-steps\"><li><strong>文鳥{ぶんちょう}のお世話{せわ}をひらく</strong>「ごはんをえらぶ」をひらこう。</li><li><strong>すきなごはんをえらぶ</strong>4つとも無料{むりょう}。ゲームのおこづかいも使{つか}わないよ。</li><li><strong>「ごはん」を押{お}す</strong>おなかがすいていたら食{た}べるよ。えらぶだけでは食{た}べないよ。</li></ol><p>おうちの幼鳥{ようちょう}は、ごはんによって大人{おとな}になるまでの待{ま}ち時間{じかん}が少{すこ}し短{みじか}くなるよ。このおまけは、ほんとうの24時間{じかん}に1回{かい}。全部{ぜんぶ}あわせても、もとの待{ま}ち時間{じかん}の5分{ぶん}の1までだよ。</p><p>いつものごはんでも、ちゃんと育{そだ}つよ。どれも、おなかのふえ方{かた}とお礼{れい}は同{おな}じ。寿命{じゅみょう}や健康{けんこう}は変{か}わらないよ。本物{ほんもの}の鳥{とり}の食事{しょくじ}のお手本{てほん}にはしないでね。</p></section>\n<p data-game-cleanliness-help>そうじをして床{ゆか}が100になると、20までへるのは、ほんとうの時間{じかん}で約{やく}36時間{じかん}だよ。物語{ものがたり}を止{と}めているあいだは、床{ゆか}もよごれないよ。留守{るす}から戻{もど}ったら、体調{たいちょう}も見{み}てあげよう。</p>\n<section data-help-update=\"care-gems\" class=\"game-help-mini-guide\"><p><strong>きょうの30 Gems</strong></p><p>「暮{く}らしのメニュー」で、すきなときに受{う}け取{と}れるよ。お世話{せわ}の前{まえ}でもいいよ。何羽{なんわ}いても、飼育員{しいくいん}さんがいても、おうちで1日{にち}30 Gemsだよ。</p><p>ごはんやふれあいで回復{かいふく}したぶんと、落{お}とし物{もの}のお礼{れい}をあわせた追加分{ついかぶん}は、おうちで1日{にち}10 Gemsまで。Goldとは別{べつ}だよ。日付{ひづけ}は日本{にほん}の時刻{じこく}で変{か}わるよ。来{こ}なかった日{ひ}の取{と}り置{お}きはないよ。</p></section>\n",
+        "after": "<section class=\"kids-guide\" data-help-food><h4>ごはんをえらんでみよう</h4><ol class=\"kids-steps\"><li><strong>文鳥{ぶんちょう}のお世話{せわ}をひらく</strong>「ごはんをえらぶ」をひらこう。</li><li><strong>すきなごはんをえらぶ</strong>4つとも無料{むりょう}。ゲームのおこづかいも使{つか}わないよ。</li><li><strong>「ごはん」を押{お}す</strong>おなかがすいていたら食{た}べるよ。えらぶだけでは食{た}べないよ。</li></ol><p>おうちの幼鳥{ようちょう}は、ごはんによって大人{おとな}になるまでの待{ま}ち時間{じかん}が少{すこ}し短{みじか}くなるよ。このおまけは、ほんとうの24時間{じかん}に1回{かい}。全部{ぜんぶ}あわせても、もとの待{ま}ち時間{じかん}の5分{ぶん}の1までだよ。</p><p>いつものごはんでも、ちゃんと育{そだ}つよ。どれも、おなかのふえ方{かた}とお礼{れい}は同{おな}じ。寿命{じゅみょう}や健康{けんこう}は変{か}わらないよ。本物{ほんもの}の鳥{とり}の食事{しょくじ}のお手本{てほん}にはしないでね。</p></section>\n<p data-game-cleanliness-help>そうじをして床{ゆか}が100になると、20までへるのは、遊{あそ}んでいる時間{じかん}で約{やく}36時間{じかん}だよ。留守{るす}のあいだや、物語{ものがたり}を止{と}めているあいだは、床{ゆか}もよごれないよ。留守{るす}の時間{じかん}だけで新{あたら}しい病気{びょうき}にはならないよ。</p>\n<section data-help-update=\"care-gems\" class=\"game-help-mini-guide\"><p><strong>きょうの30 Gems</strong></p><p>「暮{く}らしのメニュー」で、すきなときに受{う}け取{と}れるよ。お世話{せわ}の前{まえ}でもいいよ。何羽{なんわ}いても、飼育員{しいくいん}さんがいても、おうちで1日{にち}30 Gemsだよ。</p><p>ごはんやふれあいで回復{かいふく}したぶんと、落{お}とし物{もの}のお礼{れい}をあわせた追加分{ついかぶん}は、おうちで1日{にち}10 Gemsまで。Goldとは別{べつ}だよ。日付{ひづけ}は日本{にほん}の時刻{じこく}で変{か}わるよ。来{こ}なかった日{ひ}の取{と}り置{お}きはないよ。</p></section>\n"
+      }
+    ]
+  }
+}

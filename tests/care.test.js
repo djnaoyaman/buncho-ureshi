@@ -51,7 +51,7 @@ test('floor cleanliness has no effect on autonomous state, reproduction or bound
  const clean=createWorld(0),dirty=createWorld(0);dirty.care.cleanliness=0;
  advanceTo(clean,TICK_MS*100000000);advanceTo(dirty,TICK_MS*100000000);
  assert.equal(clean.tick,100000000);assert.deepEqual(clean.birds,dirty.birds);assert.deepEqual(clean.events,dirty.events);assert.equal(clean.seed,dirty.seed);
- assert.equal(clean.care.cleanliness,0);assert.equal(dirty.care.cleanliness,0);assert.ok(clean.birds.every(b=>b.mood>=35&&b.needs.energy>=12));
+ assert.equal(clean.care.cleanliness,100);assert.equal(dirty.care.cleanliness,0);assert.ok(clean.birds.every(b=>b.mood>=35&&b.needs.energy>=12));
  for(const b of clean.birds)if(b.partner)assert.equal(isRelated(clean,b.id,b.partner),false);
  const tick=clean.tick;advanceTo(clean,TICK_MS*100000000);assert.equal(clean.tick,tick);assert.deepEqual(parseSave(serializeWorld(clean)),clean);
 });

@@ -14,7 +14,7 @@ export function initializeRelaxedCare(w,now){
 }
 export function validateRelaxedCare(w){
  const r=w.careRules,fail=()=>{throw Error('保存データを読み込めません：新しいお世話の記録が不正です。');};
- if(!shape(r,['version','startedAt','seenAt','day','lastBaseDay','extraUsed','extraRemainder','birds'])||r.version!==1||!integer(r.startedAt)||!integer(r.seenAt,r.startedAt)||r.day!==careDay(r.seenAt).date||r.lastBaseDay!==null&&(!date(r.lastBaseDay)||r.lastBaseDay>r.day)||!integer(r.extraUsed,0,10)||!integer(r.extraRemainder,0,DEN-1)||r.extraUsed===10&&r.extraRemainder!==0||!Array.isArray(r.birds)||r.birds.length!==allBirds(w).length)fail();
+ if(!shape(r,['version','startedAt','seenAt','day','lastBaseDay','extraUsed','extraRemainder','birds',...(Object.hasOwn(r??{},'floorOffset')?['floorOffset']:[])])||Object.hasOwn(r,'floorOffset')&&!integer(r.floorOffset,1,26)||r.version!==1||!integer(r.startedAt)||!integer(r.seenAt,r.startedAt)||r.day!==careDay(r.seenAt).date||r.lastBaseDay!==null&&(!date(r.lastBaseDay)||r.lastBaseDay>r.day)||!integer(r.extraUsed,0,10)||!integer(r.extraRemainder,0,DEN-1)||r.extraUsed===10&&r.extraRemainder!==0||!Array.isArray(r.birds)||r.birds.length!==allBirds(w).length)fail();
  const ids=new Set(allBirds(w).map(b=>b.id)),seen=new Set();
  for(const s of r.birds){if(!shape(s,['birdId','at','foodRemainder','energyRemainder','healthGraceUntil'])||!ids.has(s.birdId)||seen.has(s.birdId)||!integer(s.at,r.startedAt,r.seenAt)||!integer(s.foodRemainder,0,DAY-1)||!integer(s.energyRemainder,0,DAY-1)||!integer(s.healthGraceUntil,0,Math.min(MAX,r.seenAt+DAY)))fail();seen.add(s.birdId);}
  return r;
@@ -76,6 +76,11 @@ export function protectAbsentCare(w,now){
  if(!w.careRules)return false;let changed=false;
  for(const b of allBirds(w)){
   const life=w.lifecycle.birds.find(s=>s.birdId===b.id),s=relaxedBird(w,b.id);if(!life||life.death||b.home!=='resident')continue;
+  // Pending exposure is not a diagnosis or a care stamp. Start a fresh
+  // observation window after actual absence, never count time nobody played.
+  if(now>w.lifecycle.seenAt&&(life.dirtySinceAt!==null||life.lowSinceAt!==null)){
+   life.dirtySinceAt=life.lowSinceAt=null;changed=true;
+  }
   const c=w.lifecycle.caretaker,covered=c&&c.fromAt<=now?Math.min(now,c.until):0;
   const deadline=Math.min(Math.max(life.lastCareAt,covered)+3*DAY,life.condition?.deadlineAt??Infinity);
   const target=Math.min(MAX,now+DAY);

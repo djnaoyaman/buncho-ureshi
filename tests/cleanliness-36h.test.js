@@ -11,7 +11,7 @@ test('100 to20 takes36 hours; integer boundaries remain exact',()=>{
   const w=world();advanceTo(w,NOW+minutes*TICK_MS,{present:true});assert.equal(w.care.cleanliness,expected,`${minutes} minutes`);assert(Number.isInteger(w.care.cleanliness));validateWorld(w);
  }
 });
-test('one long absence, repeated short resumptions and direct steps retain the same fractional interval',()=>{
+test('one long observed interval, repeated short resumptions and direct steps retain the same fractional interval',()=>{
  const a=world(),b=world(),c=world();advanceTo(a,NOW+241*TICK_MS,{present:true});
  for(let i=1;i<=241;i++)advanceTo(b,NOW+i*TICK_MS,{present:true});
  advanceTicks(c,241,NOW);
@@ -75,5 +75,36 @@ test('a caretaker ending between story ticks retains the same cleaning with eith
 test('return after paid cleaning leaves a full bird full instead of fabricating a new feed stamp',()=>{
  const w=world();w.economy.gold=w.economy.lifetimeGold=200;hireCaretaker(w,1,economyToken(w),NOW);
  const at=NOW+36*HOUR;assert.equal(feedBird(w,'b1',at).reason,'full');advanceTo(w,at);
- assert.equal(w.care.cleanliness,73);assert.equal(lifeStatus(w,'b1').lastCareAt,NOW+24*HOUR);assert.equal(w.birds[0].needs.food,100);assert.equal(w.economy.gold,176);validateWorld(w);
+ assert.equal(w.care.cleanliness,100);assert.equal(lifeStatus(w,'b1').lastCareAt,NOW+24*HOUR);assert.equal(w.birds[0].needs.food,100);assert.equal(w.economy.gold,176);validateWorld(w);
+});
+
+test('1, 7 and 30 days away preserve floor, genuine care history and unfinished interval',()=>{
+ for(const days of [1,7,30]){
+  let w=world();advanceTo(w,NOW+26*TICK_MS,{present:true});
+  w.care.cleanliness=20;
+  const life=lifeStatus(w,'b1');life.dirtySinceAt=NOW;life.lowSinceAt=NOW;w.birds[0].needs.food=w.birds[0].needs.energy=40;
+  const before=structuredClone(w),at=NOW+26*TICK_MS+days*24*HOUR;
+  advanceTo(w,at);
+  assert.equal(w.care.cleanliness,20);assert.equal(w.care.lastCleanTick,before.care.lastCleanTick);
+  assert.equal(w.tick,before.tick+days*1440);assert.equal(w.seed,before.seed);
+  assert.equal(w.worldId,before.worldId);assert.equal(w.birds[0].id,before.birds[0].id);assert.equal(w.birds[0].name,before.birds[0].name);
+  assert.equal(lifeStatus(w,'b1').lastCareAt,before.lifecycle.birds[0].lastCareAt);
+  assert.equal(lifeStatus(w,'b1').condition,null);assert.equal(lifeStatus(w,'b1').death,null);
+  assert.equal(lifeStatus(w,'b1').dirtySinceAt,at);assert.equal(lifeStatus(w,'b1').lowSinceAt,at);
+  w=parseSave(serializeWorld(w));advanceTo(w,at+TICK_MS,{present:true});assert.equal(w.care.cleanliness,19);validateWorld(w);
+  cleanGarden(w);assert.equal(w.careRules.floorOffset,undefined);validateWorld(w);
+ }
+});
+test('active exposure still diagnoses, while already diagnosed illness keeps its real dates',()=>{
+ const w=world();w.paused=true;w.care.cleanliness=20;advanceTo(w,NOW+HOUR,{present:true});
+ advanceTo(w,NOW+25*HOUR,{present:true});const condition=structuredClone(lifeStatus(w,'b1').condition);
+ assert.equal(condition.kind,'respiratory');
+ advanceTo(w,NOW+7*24*HOUR);assert.deepEqual(lifeStatus(w,'b1').condition,condition);assert.equal(lifeStatus(w,'b1').death,null);validateWorld(w);
+});
+test('short rest freezes the floor phase, including after reload, without adding a cleaning stamp',()=>{
+ let w=world();advanceTo(w,NOW+25*TICK_MS,{present:true});advanceTo(w,NOW+28*TICK_MS);
+ assert.equal(w.care.cleanliness,100);assert.equal(w.careRules.floorOffset,3);assert.equal(w.care.lastCleanTick,null);
+ w=parseSave(serializeWorld(w));advanceTo(w,NOW+29*TICK_MS,{present:true});assert.equal(w.care.cleanliness,100);
+ advanceTo(w,NOW+30*TICK_MS,{present:true});assert.equal(w.care.cleanliness,99);
+ for(const value of [-1,0,27,1.5,'3']){const invalid=structuredClone(w);invalid.careRules.floorOffset=value;assert.throws(()=>validateWorld(invalid));}
 });

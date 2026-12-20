@@ -18,6 +18,12 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['rest floor reversible src/engine.js','docs/qa/rest-floor-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['rest floor runtime src/engine.js','src/engine.js',text=>text+'\n/* synthetic tamper */'],
+ ['rest floor reversible src/care-rules.js','docs/qa/rest-floor-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/care-rules.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['rest floor runtime src/care-rules.js','src/care-rules.js',text=>text+'\n/* synthetic tamper */'],
+ ['rest floor reversible src/game-help.js','docs/qa/rest-floor-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game-help.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['rest floor runtime src/game-help.js','src/game-help.js',text=>text+'\n/* synthetic tamper */'],
  ['rest care reversible src/engine.js','docs/qa/rest-care-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['rest care runtime src/engine.js','src/engine.js',text=>text+'\n/* synthetic tamper */'],
  ['rest care reversible src/care-rules.js','docs/qa/rest-care-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/care-rules.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
