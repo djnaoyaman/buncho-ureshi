@@ -18,6 +18,16 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['home discovery reversible src/engine.js','docs/qa/home-discovery-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['home discovery runtime src/engine.js','src/engine.js',text=>text+'\n/* synthetic tamper */'],
+ ['home discovery reversible src/game.js','docs/qa/home-discovery-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['home discovery runtime src/game.js','src/game.js',text=>text+'\n/* synthetic tamper */'],
+ ['home discovery reversible src/diary-paper.js','docs/qa/home-discovery-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/diary-paper.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['home discovery runtime src/diary-paper.js','src/diary-paper.js',text=>text+'\n/* synthetic tamper */'],
+ ['home discovery reversible src/studio.js','docs/qa/home-discovery-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/studio.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['home discovery runtime src/studio.js','src/studio.js',text=>text+'\n/* synthetic tamper */'],
+ ['home discovery reversible src/garden-expedition.js','docs/qa/home-discovery-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['home discovery runtime src/garden-expedition.js','src/garden-expedition.js',text=>text+'\n/* synthetic tamper */'],
  ['allowance bank reversible src/engine.js','docs/qa/allowance-bank-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['allowance bank runtime src/engine.js','src/engine.js',text=>text+'\n/* synthetic tamper */'],
  ['allowance bank reversible src/care-rules.js','docs/qa/allowance-bank-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/care-rules.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

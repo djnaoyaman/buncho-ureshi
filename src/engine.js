@@ -2,7 +2,7 @@ import {furnitureFormName} from './furniture-forms.js';
 import {FOOD_CATALOG,initialFoodGrowth,foodDefinition,validateFoodGrowth,applyFoodGrowth,rebaseFoodGrowth,reconcileFoodGrowth} from './food-growth.js';
 export {FOOD_CATALOG};
 import {validateShowcase} from './garden-showcase.js';
-import {initialExpedition,validateExpedition} from './garden-expedition.js';
+import {initialExpedition,validateExpedition,expeditionObservation,homeDiscoveryMemory,HOME_DISCOVERY_REACTIONS} from './garden-expedition.js';
 import {initialLeafEvent,validateLeafEvent} from './garden-leaf-event.js';
 import {initialCollectionEndings,validateCollectionEndings,syncCollectionEndings} from './collection-endings.js';
 import {initializeRelaxedCare,registerRelaxedBird,validateRelaxedCare,protectAbsentCare,rebaseRelaxedCare,careBaseStatus,takeCareBase,awardCareExtra,careDropUnits} from './care-rules.js';
@@ -510,6 +510,38 @@ export function inviteHomeCompanion(w,birdId,companionId,token,toyChoice=null){
   if(toys)return {topic:'play',answer:(reunion?'また会えたね。':'')+toys[0].name+'で、'+a.name+'は '+toyLabels[toys[0].action]+'、'+b.name+'は '+toyLabels[toys[1].action]+'。',homePlayPose:toys[0].pose,gemAward:0,goldAward:0,careChanged:false};
   return {topic:kind,answer:(reunion?'また会えたね。':'')+names+(bath?'は いっしょに水浴びしたよ。':gentle?'は のんびり遊んだよ。':'は いっしょに遊んだよ。'),homePlayPose:bath?'preen':a.stage==='juvenile'?'right':'tilt',gemAward:0,goldAward:0,careChanged:false};
 }
+// The child brings a remembered discovery home, not a consumable item.
+const homeDiscoveryEligible=(w,b)=>w.field.place==='home'&&!w.encounters.garden.open&&!w.encounters.raptor.active?.hostile&&
+  b?.home==='resident'&&['adult','juvenile'].includes(b.stage)&&isAlive(w,b)&&
+  !w.birds.some(x=>x.home==='resident'&&lifeStatus(w,x)?.condition);
+export function homeDiscoveryChoices(w,b){
+  if(!homeDiscoveryEligible(w,b))return [];
+  return w.expedition.entries.filter(e=>e.completedTick!==null&&expeditionObservation(e))
+    .map(e=>({choice:'discovery:'+e.id,label:expeditionObservation(e)}));
+}
+export function inviteHomeDiscovery(w,birdId,choice,token){
+  const reply=(reason,answer)=>({reason,answer,gemAward:0,goldAward:0,careChanged:false});
+  if(!currentToken(w,token))return reply('stale','おうちが変わったよ。もう一度えらんでね。');
+  const b=w.birds.find(x=>x.id===birdId);
+  if(!homeDiscoveryChoices(w,b).some(e=>e.choice===choice))return reply('unavailable','いまは そっと見守ろう。');
+  if(b.needs.food<35||b.action.kind==='nest'||b.action.target!==null)return reply('busy',b.name+'は いまは ほかのことをしているよ。');
+  const entry=w.expedition.entries.find(e=>'discovery:'+e.id===choice);
+  const {curiosity,sociability,caution}=b.personality;
+  const quiet=b.needs.energy<40||b.preference==='静かな枝'||caution>Math.max(curiosity,sociability);
+  const action=quiet?'rest':entry.approach==='listen'?(b.preference==='探検'&&curiosity>sociability?'explore':'talk'):(b.preference==='おしゃべり'&&sociability>curiosity?'talk':'explore');
+  const condition='庭のはっけん：'+entry.path+':'+entry.approach,result=HOME_DISCOVERY_REACTIONS[entry.approach][action];
+  const prior=w.journal.some(e=>e.kind==='garden-memory'&&e.ids[0]===b.id&&e.condition===condition);
+  // Only the first meeting with each observation becomes a lasting memory.
+  // Journal-only: never displace an existing everyday entry or bird memory.
+  if(!prior&&w.nextEvent>=Number.MAX_SAFE_INTEGER)return reply('unavailable','いまは 記録をふやせないよ。');
+  setAction(w,b,action);
+  if(!prior){
+    if(b.needs.energy>=40){b.mood=clamp(b.mood+3);b.needs.play=clamp(b.needs.play+4);}
+    w.journal.push({id:'e'+w.nextEvent++,kind:'garden-memory',ids:[b.id],condition,result,data:{},tick:w.tick,at:w.lifecycle.seenAt});
+  }
+  bumpRevision(w);
+  return {topic:'play',answer:expeditionObservation(entry)+'。'+b.name+'は '+result+'よ。',homePlayPose:action==='rest'?'rest':action==='talk'?'preen':b.stage==='juvenile'?'right':'tilt',gemAward:0,goldAward:0,careChanged:false};
+}
 function grow(w) {
   for (const b of allBirds(w).filter(b=>isAlive(w,b))) {
     const age = w.tick - b.stageTick;
@@ -883,6 +915,7 @@ export function talkToBird(w, birdId, text, now=w.lifecycle?.seenAt??Date.now(),
 }
 export function eventText(w, e) {
   const n = e.ids.map(i => birdName(w, i));
+  const discovery=homeDiscoveryMemory(e);if(discovery)return discovery.observation+'。'+n[0]+'は '+e.result+'よ。';
   const reunion=['play','bath'].includes(e.kind)&&typeof e.condition==='string'&&e.condition.startsWith('再会：');
   const condition=reunion?e.condition.slice('再会：'.length):e.condition;
   if(e.kind==='play'&&typeof condition==='string'&&condition.startsWith('おもちゃ：')&&/^(おしゃべり|たんけん|そっと見ていた)／(おしゃべり|たんけん|そっと見ていた)$/.test(e.result)){
@@ -1021,7 +1054,10 @@ function validateVersion(input, version) {
     const ids=new Set(w.birds.map(b=>b.id)),seen=new Set();
     for(const e of w.journal){
       const legacy=typeof e?.id==='string'&&/^legacy-pair-b[1-9]\d*$/.test(e.id),number=Number(e?.id?.slice(1));
-      if(!shape(e,['id','kind','ids','condition','result','data','tick','at'])||seen.has(e.id)||!['welcome','adopt','movein','pair','egg','hatch','grow','depart','death','succession','pair-proposal','pair-declined'].includes(e.kind)||!Array.isArray(e.ids)||!e.ids.length||e.ids.length>3||new Set(e.ids).size!==e.ids.length||e.ids.some(id=>!ids.has(id))||!integer(e.tick,0,w.tick)||!integer(e.at,0,MAX_DATE_MS)||!str(e.condition,120)||!str(e.result,120)||(!legacy&&(!/^e[1-9]\d*$/.test(e.id)||!integer(number,1,w.nextEvent-1)))||(legacy&&e.kind!=='pair'))fail('大切な日記が不正です。');
+      const discovery=version>=22?homeDiscoveryMemory(e):null;
+      if(discovery&&!(Array.isArray(w.expedition?.entries)&&w.expedition.entries.some(entry=>entry.path===discovery.path&&entry.approach===discovery.approach&&Number.isSafeInteger(entry.completedTick)&&entry.completedTick<=e.tick)))fail('庭の思い出の観察が不正です。');
+
+      if(!shape(e,['id','kind','ids','condition','result','data','tick','at'])||seen.has(e.id)||(!discovery&&!['welcome','adopt','movein','pair','egg','hatch','grow','depart','death','succession','pair-proposal','pair-declined'].includes(e.kind))||!Array.isArray(e.ids)||!e.ids.length||e.ids.length>3||new Set(e.ids).size!==e.ids.length||e.ids.some(id=>!ids.has(id))||!integer(e.tick,0,w.tick)||!integer(e.at,0,MAX_DATE_MS)||!str(e.condition,120)||!str(e.result,120)||(!legacy&&(!/^e[1-9]\d*$/.test(e.id)||!integer(number,1,w.nextEvent-1)))||(legacy&&e.kind!=='pair'))fail('大切な日記が不正です。');
       const count=['pair','succession','pair-proposal','pair-declined'].includes(e.kind)?2:e.kind==='egg'?3:['grow','hatch'].includes(e.kind)?1+findBird(w,e.ids[0]).parents.length:e.kind==='depart'?e.ids.length:1;
       if(e.ids.length!==count||e.kind==='depart'&&count>2||e.ids.some(id=>findBird(w,id).bornTick>e.tick)||(['grow','hatch','egg'].includes(e.kind)&&e.ids.slice(1).join()!==findBird(w,e.ids[0]).parents.join()))fail('大切な日記の家族が不正です。');
       if(['grow','hatch'].includes(e.kind)?!shape(e.data,['stage'])||!(e.kind==='hatch'?['chick']:['juvenile','adult']).includes(e.data.stage):!shape(e.data,[]))fail('大切な日記の追加情報が不正です。');
