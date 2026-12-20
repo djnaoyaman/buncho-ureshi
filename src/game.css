@@ -3830,3 +3830,17 @@ body[data-world="buncho"]:has(#game-root > .game-start-recovery) .game-scene-con
   white-space:nowrap;line-height:1.2;
  }
 }
+
+/* Reuse the existing garden destination in the free bottom rail of calm homes.
+   Leave all guide, letter, notice, nest and crowded layouts on their established routes. */
+@media(min-width:320px) and (max-width:600px) and (min-height:501px) and (orientation:portrait){
+ body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="garden"]:not(:has(.game-bird-sheet[open])) .game-main:has(.game-room[data-field="home"][data-portrait-packing^="rail"][data-portrait-controls="normal"][data-home-crowded="false"][data-has-nestlings="false"]):not(:has(>.game-welcome,>.game-first-care,>.game-first-care-resume,>.life-game-notice,>.game-save-strip,>.game-message:not(:empty),.game-menu-notices:not([hidden]),.game-auto-gift,[data-adoption-open],.game-pair-invitation,.game-reunion-button,.game-home-camera-reset:not([hidden]))) .game-field-nav{
+  display:flex!important;top:auto;bottom:calc(4px + env(safe-area-inset-bottom,0px));left:auto;right:max(4px,env(safe-area-inset-right,0px));width:auto;height:auto;max-width:none;margin:0;padding:0;border:0;background:none;
+ }
+ body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="garden"]:not(:has(.game-bird-sheet[open])) .game-main:has(.game-room[data-field="home"][data-portrait-packing^="rail"][data-portrait-controls="normal"][data-home-crowded="false"][data-has-nestlings="false"]):not(:has(>.game-welcome,>.game-first-care,>.game-first-care-resume,>.life-game-notice,>.game-save-strip,>.game-message:not(:empty),.game-menu-notices:not([hidden]),.game-auto-gift,[data-adoption-open],.game-pair-invitation,.game-reunion-button,.game-home-camera-reset:not([hidden]))) .game-field-nav>button:not([data-game-panel="outdoors"]){display:none!important}
+ body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="garden"]:not(:has(.game-bird-sheet[open])) .game-main:has(.game-room[data-field="home"][data-portrait-packing^="rail"][data-portrait-controls="normal"][data-home-crowded="false"][data-has-nestlings="false"]):not(:has(>.game-welcome,>.game-first-care,>.game-first-care-resume,>.life-game-notice,>.game-save-strip,>.game-message:not(:empty),.game-menu-notices:not([hidden]),.game-auto-gift,[data-adoption-open],.game-pair-invitation,.game-reunion-button,.game-home-camera-reset:not([hidden]))) .game-field-nav>button[data-game-panel="outdoors"]{
+  display:flex!important;min-width:100px;width:auto;min-height:52px;height:52px;padding:4px 10px;gap:4px;flex-direction:row;justify-content:center;border-radius:14px!important;
+  background:#fffaf0!important;color:#304f43!important;font-size:max(14px,.875rem)!important;line-height:1.2;box-shadow:0 2px 8px #604b3d1f;
+ }
+ body[data-world="buncho"][data-scene-controls="closed"] .game-app[data-panel="garden"]:not(:has(.game-bird-sheet[open])) .game-main:has(.game-room[data-field="home"][data-portrait-packing^="rail"][data-portrait-controls="normal"][data-home-crowded="false"][data-has-nestlings="false"]):not(:has(>.game-welcome,>.game-first-care,>.game-first-care-resume,>.life-game-notice,>.game-save-strip,>.game-message:not(:empty),.game-menu-notices:not([hidden]),.game-auto-gift,[data-adoption-open],.game-pair-invitation,.game-reunion-button,.game-home-camera-reset:not([hidden]))) .game-field-nav>button[data-game-panel="outdoors"]>.game-nav-miniature{width:28px;height:28px;flex-basis:28px}
+}

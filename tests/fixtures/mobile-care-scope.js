@@ -4,16 +4,26 @@ import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
 // Certify the quiet garden navigation edge on the actual runtime bytes.
+const outbound=JSON.parse(readCurrent('docs/qa/quiet-home-outbound-scope.json'));
+assert.equal(outbound.baseCommit,'b1bfbcd5dba0f00ed991ef730f425543508c9066');
+assert.deepEqual(Object.keys(outbound.changedSource),['src/game.css']);
+const outboundFile='src/game.css',outboundEdge=outbound.changedSource[outboundFile];
+const outboundCurrent=readCurrent(outboundFile).toString('utf8');
+assert.equal(sha(outboundCurrent),outboundEdge.after);
+assert.ok(outbound.cssAppend.length&&outboundCurrent.endsWith(outbound.cssAppend));
+const outboundBefore=outboundCurrent.slice(0,-outbound.cssAppend.length);
+assert.equal(sha(outboundBefore),outboundEdge.before);
+const readBeforeOutbound=file=>file===outboundFile?Buffer.from(outboundBefore):readCurrent(file);
 const gardenReturn=JSON.parse(readCurrent('docs/qa/quiet-garden-return-scope.json'));
 assert.equal(gardenReturn.baseCommit,'3a256354895a5a49270b9a9896bb3bbc313899df');
 assert.deepEqual(Object.keys(gardenReturn.changedSource),['src/game.css']);
 const gardenReturnFile='src/game.css',gardenReturnEdge=gardenReturn.changedSource[gardenReturnFile];
-const gardenReturnCurrent=readCurrent(gardenReturnFile).toString('utf8');
+const gardenReturnCurrent=readBeforeOutbound(gardenReturnFile).toString('utf8');
 assert.equal(sha(gardenReturnCurrent),gardenReturnEdge.after);
 assert.ok(gardenReturn.cssAppend.length&&gardenReturnCurrent.endsWith(gardenReturn.cssAppend));
 const gardenReturnBefore=gardenReturnCurrent.slice(0,-gardenReturn.cssAppend.length);
 assert.equal(sha(gardenReturnBefore),gardenReturnEdge.before);
-const readBeforeGardenReturn=file=>file===gardenReturnFile?Buffer.from(gardenReturnBefore):readCurrent(file);
+const readBeforeGardenReturn=file=>file===gardenReturnFile?Buffer.from(gardenReturnBefore):readBeforeOutbound(file);
 // Verify the previous exact CSS edge, then replay the unchanged older ledger
 // against its genuine prior bytes. No prior hash or source history is replaced.
 const homeSelection=JSON.parse(readCurrent('docs/qa/home-selected-name-scope.json'));
@@ -1188,11 +1198,17 @@ export function afterMobileCare(file,prior){
  assert.equal(latest,homeSelectionEdge.before,file);
  assert.equal(sha(readBeforeGardenReturn(file)),homeSelectionEdge.after,file);
  assert.equal(homeSelectionEdge.after,gardenReturnEdge.before,file);
- assert.equal(sha(readCurrent(file)),gardenReturnEdge.after,file);
- return gardenReturnEdge.after;
+ assert.equal(sha(readBeforeOutbound(file)),gardenReturnEdge.after,file);
+ assert.equal(gardenReturnEdge.after,outboundEdge.before,file);
+ assert.equal(sha(readCurrent(file)),outboundEdge.after,file);
+ return outboundEdge.after;
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),outboundEdge.after);
+ assert.ok(source.endsWith(outbound.cssAppend));
+ source=source.slice(0,-outbound.cssAppend.length);
+ assert.equal(sha(source),outboundEdge.before);
  assert.equal(sha(source),gardenReturnEdge.after);
  assert.ok(source.endsWith(gardenReturn.cssAppend));
  source=source.slice(0,-gardenReturn.cssAppend.length);

@@ -2,6 +2,19 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // Validate the reversible quiet home route edge and its exact selectors.
+ const outbound=JSON.parse(readFileSync(new URL('../docs/qa/quiet-home-outbound-scope.json',import.meta.url),'utf8'));
+ const outboundEdge=outbound.changedSource['src/game.css'],outboundSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(outbound.baseCommit,'b1bfbcd5dba0f00ed991ef730f425543508c9066');
+ assert.deepEqual(Object.keys(outbound.changedSource),['src/game.css']);
+ assert.equal(outboundSha(source),outboundEdge.after);
+ assert.ok(outbound.cssAppend&&source.endsWith(outbound.cssAppend));
+ const outboundRules=[...outbound.cssAppend.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
+ const outboundNav="body[data-world=\"buncho\"][data-scene-controls=\"closed\"] .game-app[data-panel=\"garden\"]:not(:has(.game-bird-sheet[open])) .game-main:has(.game-room[data-field=\"home\"][data-portrait-packing^=\"rail\"][data-portrait-controls=\"normal\"][data-home-crowded=\"false\"][data-has-nestlings=\"false\"]):not(:has(>.game-welcome,>.game-first-care,>.game-first-care-resume,>.life-game-notice,>.game-save-strip,>.game-message:not(:empty),.game-menu-notices:not([hidden]),.game-auto-gift,[data-adoption-open],.game-pair-invitation,.game-reunion-button,.game-home-camera-reset:not([hidden]))) .game-field-nav";
+ assert.deepEqual(outboundRules,[outboundNav,outboundNav+'>button:not([data-game-panel="outdoors"])',outboundNav+'>button[data-game-panel="outdoors"]',outboundNav+'>button[data-game-panel="outdoors"]>.game-nav-miniature']);
+ assert.ok(outbound.cssAppend.includes('@media(min-width:320px) and (max-width:600px) and (min-height:501px) and (orientation:portrait)'));
+ source=source.slice(0,-outbound.cssAppend.length);
+ assert.equal(outboundSha(source),outboundEdge.before);
  // Validate and peel off the exact quiet garden route edge. Its only targets
  // are the existing exit head, exit button, miniature and hidden label.
  const quiet=JSON.parse(readFileSync(new URL('../docs/qa/quiet-garden-return-scope.json',import.meta.url),'utf8'));
