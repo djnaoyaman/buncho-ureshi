@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld,createBird,talkToBird,economyToken,validateWorld} from '../src/engine.js';
+import {homePlayPlan,inviteHomePlay} from '../src/home-play.js';
+import {homeCareResponse,homeResponsePose} from '../src/home-care-response.js';
+import {poseAtlas} from '../src/bird-poses.js';
+import {fieldPositions} from '../src/field-visuals.js';
+const NOW=Date.UTC(2026,10,16);
+const fresh=()=>{const w=createWorld(NOW,42);w.paused=true;w.birds[0].needs.energy=80;return w;};
+for(const [preference,action,words,memory] of [
+ ['水浴び','bath','水浴びしよう','user-bath'],['探検','explore','遊ぼう','user-play'],
+ ['おしゃべり','talk','こんにちは','user-hello'],['静かな枝','rest','おやすみ','user-rest']
+])test('favorite invitation follows '+preference+' and only uses ordinary conversation care',()=>{
+ const w=fresh(),b=w.birds[0];b.preference=preference;
+ createBird(w,{home:'resident'});const before=structuredClone(w),token=economyToken(w);
+ const plan=homePlayPlan(w,b,'favorite');assert.deepEqual(w,before);
+ assert.equal(plan.action,action);assert.equal(plan.words,words);
+ const expected=structuredClone(w),ordinary=talkToBird(expected,b.id,words,NOW,token);
+ expected.birds[0].action={kind:action,target:null,startedTick:w.tick};
+ const result=inviteHomePlay(w,b.id,'favorite',NOW,token);
+ assert.equal(result.gemAward,ordinary.gemAward);assert.equal(result.goldAward,ordinary.goldAward);
+ assert.equal(b.memories.at(-1).kind,memory);assert.match(result.answer,new RegExp(preference));
+ assert.deepEqual(w,expected);assert.equal(w.seed,before.seed);validateWorld(w);
+ const reply=homeCareResponse(w,result,{kind:'talk',birdId:b.id,saved:true,contact:true});
+ assert.equal(homeResponsePose(reply,b),plan.pose);
+ assert.equal(homeResponsePose({...reply,phase:'settled'},b),plan.pose);
+ assert.ok(poseAtlas(b.color,b.stage).poses[plan.pose]);
+});
+test('same bird can explore, bathe at a different contact, or rest; tired and cautious birds may stay quiet',()=>{
+ const w=fresh(),b=w.birds[0];b.preference='探検';b.personality={curiosity:80,sociability:55,caution:20};
+ const initial=fieldPositions([b],'wide','home').get(b.id);
+ inviteHomePlay(w,b.id,'favorite',NOW,economyToken(w));assert.equal(b.action.kind,'explore');
+ inviteHomePlay(w,b.id,'bath',NOW,economyToken(w));assert.equal(b.action.kind,'bath');
+ const bathing=fieldPositions([b],'wide','home').get(b.id);assert.notDeepEqual([bathing.x,bathing.y],[initial.x,initial.y]);
+ inviteHomePlay(w,b.id,'rest',NOW,economyToken(w));assert.equal(b.action.kind,'rest');
+ b.needs.energy=30;let plan=homePlayPlan(w,b,'bath');assert.equal(plan.action,'rest');
+ inviteHomePlay(w,b.id,'bath',NOW,economyToken(w));assert.equal(b.action.kind,'rest');
+ b.needs.energy=90;b.personality={curiosity:25,sociability:35,caution:90};
+ plan=homePlayPlan(w,b,'bath');assert.equal(plan.action,'rest');assert.match(plan.answer,/またこんど/);
+ b.preference='水浴び';assert.equal(homePlayPlan(w,b,'bath').action,'bath');
+});
+test('invalid, stale, away, ill and nestling requests leave the entire world untouched',()=>{
+ for(const variant of ['invalid','stale','park','departed','egg','chick','ill','dead','hostile']){
+  const w=fresh(),b=w.birds[0];let choice='favorite',token=economyToken(w);
+  if(variant==='invalid')choice='bogus';if(variant==='stale')token.revision--;
+  if(variant==='park')w.field.place='park';if(variant==='departed')b.home='departed';
+  if(['egg','chick'].includes(variant))b.stage=variant;
+  if(variant==='ill')w.lifecycle.birds[0].condition={kind:'injury'};
+  if(variant==='dead')w.lifecycle.birds[0].death={cause:'illness',at:NOW,tick:0};
+  if(variant==='hostile')w.encounters.raptor.active={hostile:true};
+  const before=structuredClone(w),result=inviteHomePlay(w,b.id,choice,NOW,token);
+  assert.ok(result.reason);assert.deepEqual(w,before);assert.equal(result.gemAward,0);
+ }
+});

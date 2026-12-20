@@ -16,7 +16,7 @@ export function homeCareResponse(world,result,{kind=result?.kind,birdId=result?.
  targets=[...new Set(targets)].filter(id=>eligible(birds.find(b=>b.id===id)));
  const room=['clean','drop'].includes(kind)&&result.changed;
  if(!room&&!targets.length)return null;
- return {worldId:world.worldId,revision:world.revision,kind,targets,room,phase:'answer'};
+ return {worldId:world.worldId,revision:world.revision,kind,targets,room,phase:'answer',...(kind==='talk'&&['preen','tilt','right','rest'].includes(result.homePlayPose)?{playPose:result.homePlayPose}:{})};
 }
 // The reply and native pose describe the same individual. Juvenile atlases
 // have no tilt frame; use the real right-facing frame instead.
@@ -30,6 +30,7 @@ function petResponseStyle(bird){
 }
 export function homeResponsePose(response,bird){
  if(!response?.targets.includes(bird.id))return null;
+ if(response.playPose)return response.playPose;
  return response.phase==='settled'?'rest':response.kind==='feed'?'peck':response.kind==='pet'?petResponseStyle(bird)[0]:'tilt';
 }
 

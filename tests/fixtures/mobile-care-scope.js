@@ -3,6 +3,30 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+// The home invitation edge uses existing action/memory fields. Verify both
+// actual runtime and reversible old bytes, leaving every older digest intact.
+const homePlay=JSON.parse(readCurrent('docs/qa/home-play-invitations-scope.json'));
+assert.equal(homePlay.baseCommit,'6c3c89ff567392f71beadde5018ad93a76dc0a0c');
+assert.deepEqual(Object.keys(homePlay.changedSource),['src/game.js','src/home-care-response.js']);
+assert.deepEqual(Object.keys(homePlay.sourceEdits),Object.keys(homePlay.changedSource));
+assert.deepEqual(Object.keys(homePlay.newSource),['src/home-play.js']);
+assert.equal(sha(readCurrent('src/home-play.js')),homePlay.newSource['src/home-play.js']);
+const beforeHomePlay=new Map();
+for(const [file,edge] of Object.entries(homePlay.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
+ let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ for(const edit of [...homePlay.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);beforeHomePlay.set(file,source);
+}
+const readBeforeHomePlay=file=>beforeHomePlay.has(file)?Buffer.from(beforeHomePlay.get(file)):readCurrent(file);
+function afterHomePlay(file,prior){
+ const edge=homePlay.changedSource[file];if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+}
 // Certify the quiet garden navigation edge on the actual runtime bytes.
 // Reconstruct the exact prior presentation before replaying the older edges.
 const welcomeFold=JSON.parse(readCurrent('docs/qa/welcome-away-presentation-scope.json'));
@@ -12,7 +36,7 @@ assert.deepEqual(Object.keys(welcomeFold.sourceEdits),['src/game.js']);
 const beforeWelcomeFold=new Map();
 for(const [file,edge] of Object.entries(welcomeFold.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeHomePlay(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  if(file==='src/game.css'){
   assert.ok(welcomeFold.cssAppend.length&&source.endsWith(welcomeFold.cssAppend));
@@ -25,13 +49,13 @@ for(const [file,edge] of Object.entries(welcomeFold.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeWelcomeFold.set(file,source);
 }
-const readBeforeWelcomeFold=file=>beforeWelcomeFold.has(file)?Buffer.from(beforeWelcomeFold.get(file)):readCurrent(file);
+const readBeforeWelcomeFold=file=>beforeWelcomeFold.has(file)?Buffer.from(beforeWelcomeFold.get(file)):readBeforeHomePlay(file);
 function afterWelcomeFold(file,prior){
  const edge=welcomeFold.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterHomePlay(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(readCurrent(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(readBeforeHomePlay(file)),edge.after,file);
+ return afterHomePlay(file,edge.after);
 }
 const wideOutbound=JSON.parse(readCurrent('docs/qa/wide-quiet-home-outbound-scope.json'));
 assert.equal(wideOutbound.baseCommit,'ca5af6f91d86001be8f203decc515d41bb87f2f5');

@@ -1,0 +1,54 @@
+{
+  "baseCommit": "6c3c89ff567392f71beadde5018ad93a76dc0a0c",
+  "changedSource": {
+    "src/game.js": {
+      "before": "70ff849cd89b51a313c0edb78030f817a461974d121a4a940d6277d75c71d836",
+      "after": "b48d984fa054cd05805707ceda85a2e052cf581fe4c9d8a41b23c0d92ef2358d"
+    },
+    "src/home-care-response.js": {
+      "before": "fb75d7a50c10d47f45fbca8b3b3305e9022a7194df7bd85cd72071ef39bc9ce9",
+      "after": "1c02de53ce0b6b90e51e6a2ef1ca41663d4eaa73e801df1fad88162f5aa74c88"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply} from './home-care-response.js';\n",
+        "after": "import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply} from './home-care-response.js';\nimport {inviteHomePlay} from './home-play.js';\n"
+      },
+      {
+        "before": "  function talkControls(b){return `<div class=\"game-talk\"><div class=\"game-talk-choices\">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id=\"game-talk-${i}\" data-game-talk=\"${t}\" ${canTalk(b)?'':'disabled'}>${t}</button>`).join('')}</div><form data-game-form=\"talk\"><label class=\"game-sr-only\" for=\"game-words\">じゆうに話しかける</label><div class=\"game-input-row\"><input id=\"game-words\" data-game-draft-bird=\"${b.id}\" data-game-draft-world=\"${escape(world.worldId)}\" name=\"words\" maxlength=\"100\" required ${canTalk(b)?'':'disabled'} placeholder=\"ことばをかける…\"><button id=\"game-talk-send\" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}\n",
+        "after": "  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home';return `<div class=\"game-talk\"><div class=\"game-talk-choices\">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id=\"game-talk-${i}\" data-game-talk=\"${t}\" ${atHome&&i!==2?`data-home-play=\"${['favorite','bath','','rest'][i]}\"`:''} ${canTalk(b)?'':'disabled'}>${atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}</div><form data-game-form=\"talk\"><label class=\"game-sr-only\" for=\"game-words\">じゆうに話しかける</label><div class=\"game-input-row\"><input id=\"game-words\" data-game-draft-bird=\"${b.id}\" data-game-draft-world=\"${escape(world.worldId)}\" name=\"words\" maxlength=\"100\" required ${canTalk(b)?'':'disabled'} placeholder=\"ことばをかける…\"><button id=\"game-talk-send\" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}\n"
+      },
+      {
+        "before": "    return `<header class=\"game-sheet-heading\"><div><div><h2 id=\"game-sheet-title\">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id=\"game-sheet-close\" type=\"button\" data-game-close-bird aria-label=\"文鳥の操作をとじる\">とじる</button></header>${careGesture?.birdId===b.id?`<span class=\"game-sheet-cheer\" aria-hidden=\"true\">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${careControls(b)}${urgent?'':health}${friendGoodbye(b)}<details class=\"game-sheet-talk\" data-game-details=\"sheet-talk\"><summary>もっと話す</summary>${talkControls(b)}</details>${error?`<p class=\"game-warning\" role=\"alert\">${escape(error)}</p>`:''}<footer class=\"game-sheet-footer\"><button data-game-panel=\"settings\">音・暮らしの設定</button><button type=\"button\" data-game-panel=\"profile\">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class=\"game-sheet-message\" role=\"status\">${escape(message)}</p>`:''}`;\n",
+        "after": "    return `<header class=\"game-sheet-heading\"><div><div><h2 id=\"game-sheet-title\">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id=\"game-sheet-close\" type=\"button\" data-game-close-bird aria-label=\"文鳥の操作をとじる\">とじる</button></header>${careGesture?.birdId===b.id?`<span class=\"game-sheet-cheer\" aria-hidden=\"true\">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${careControls(b)}${urgent?'':health}${friendGoodbye(b)}<details class=\"game-sheet-talk\" data-game-details=\"sheet-talk\"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${talkControls(b)}</details>${error?`<p class=\"game-warning\" role=\"alert\">${escape(error)}</p>`:''}<footer class=\"game-sheet-footer\"><button data-game-panel=\"settings\">音・暮らしの設定</button><button type=\"button\" data-game-panel=\"profile\">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class=\"game-sheet-message\" role=\"status\">${escape(message)}</p>`:''}`;\n"
+      },
+      {
+        "before": "    if(button.dataset.gameTalk){await talkAction(button.dataset.gameTalk,button.id==='game-talk-call');return;}\n",
+        "after": "    if(button.dataset.gameTalk){await talkAction(button.dataset.gameTalk,button.id==='game-talk-call',button.dataset.homePlay);return;}\n"
+      },
+      {
+        "before": "  async function talkAction(text,callName=false){\n",
+        "after": "  async function talkAction(text,callName=false,playChoice=null){\n"
+      },
+      {
+        "before": "      const committed=await mutate(w=>{const reply=talkToBird(w,birdId,text,gestureAt,token,{callName});responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false,careIntent:intent});\n",
+        "after": "      const committed=await mutate(w=>{const reply=playChoice?inviteHomePlay(w,birdId,playChoice,gestureAt,token):talkToBird(w,birdId,text,gestureAt,token,{callName});responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false,careIntent:intent});\n"
+      }
+    ],
+    "src/home-care-response.js": [
+      {
+        "before": " return {worldId:world.worldId,revision:world.revision,kind,targets,room,phase:'answer'};\n",
+        "after": " return {worldId:world.worldId,revision:world.revision,kind,targets,room,phase:'answer',...(kind==='talk'&&['preen','tilt','right','rest'].includes(result.homePlayPose)?{playPose:result.homePlayPose}:{})};\n"
+      },
+      {
+        "before": " if(!response?.targets.includes(bird.id))return null;\n",
+        "after": " if(!response?.targets.includes(bird.id))return null;\n if(response.playPose)return response.playPose;\n"
+      }
+    ]
+  },
+  "newSource": {
+    "src/home-play.js": "09952d8044698410fa1a0166b3b6148e55ad52f5e1214aeebb2b3aef7b6db3c2"
+  }
+}
