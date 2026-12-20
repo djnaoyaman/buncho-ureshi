@@ -1,8 +1,8 @@
 {
-  "base": "d9639de7a0f704413bbd0570959faee8aab7ef2f",
+  "base": "6c3c89ff567392f71beadde5018ad93a76dc0a0c",
   "tests": [
-    "tests/browser/welcome-away-presentation.spec.js",
-    "tests/browser/quiet-home-outbound.spec.js"
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/profile-cards.spec.js"
   ],
-  "reason": "おかえりのお手紙の連続する同一の観察文を表示だけ集約。7日の日付・個体の区別・名前・日記・既読以外の合成セーブ完全一致、320〜430px・拡大文字・無音・低動作での開閉と既存の庭への動線をChrome/WebKitで確認。"
+  "reason": "おうちで好きな遊び・水浴び・休憩を選ぶと個体の好み・元気・慎重さに応じて実際の行動と記憶が変わる。既存会話の報酬・乱数・家族・時計・日記を保護し、選択した子の反応・低動作・無音・保存再読込、および紹介画面と自由会話の従来動作をChrome/WebKitで確認。"
 }

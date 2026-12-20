@@ -1,5 +1,6 @@
 import {allBirds} from './world-birds.js';
 import {lifeStatus} from './life-care.js';
+import {talkToBird,economyToken} from './engine.js';
 /** Ephemeral receipt of a completed action, never an instruction to the engine.
  * Caller supplies only transaction results after a successful durable commit. */
 export function homeCareResponse(world,result,{kind=result?.kind,birdId=result?.birdId,saved=false,contact=false}={}){
@@ -16,7 +17,7 @@ export function homeCareResponse(world,result,{kind=result?.kind,birdId=result?.
  targets=[...new Set(targets)].filter(id=>eligible(birds.find(b=>b.id===id)));
  const room=['clean','drop'].includes(kind)&&result.changed;
  if(!room&&!targets.length)return null;
- return {worldId:world.worldId,revision:world.revision,kind,targets,room,phase:'answer'};
+ return {worldId:world.worldId,revision:world.revision,kind,targets,room,phase:'answer',...(kind==='talk'&&['preen','tilt','right','rest'].includes(result.homePlayPose)?{playPose:result.homePlayPose}:{})};
 }
 // The reply and native pose describe the same individual. Juvenile atlases
 // have no tilt frame; use the real right-facing frame instead.
@@ -30,6 +31,7 @@ function petResponseStyle(bird){
 }
 export function homeResponsePose(response,bird){
  if(!response?.targets.includes(bird.id))return null;
+ if(response.playPose)return response.playPose;
  return response.phase==='settled'?'rest':response.kind==='feed'?'peck':response.kind==='pet'?petResponseStyle(bird)[0]:'tilt';
 }
 
@@ -66,4 +68,43 @@ export function nameCallReply(world,response,bird,feedback,gestureAt,previous=''
    line=feedback.perched?'ゆび、あったかいね。':'なでなで、きもちよかった。';
  }
  return {tone,text:prefix+line};
+}
+
+const eligible=(world,bird)=>world.field.place==='home'&&!world.encounters?.raptor?.active?.hostile&&
+ bird&&bird.home!=='departed'&&['adult','juvenile'].includes(bird.stage)&&
+ !lifeStatus(world,bird)?.death&&!lifeStatus(world,bird)?.condition&&
+ !world.birds.some(b=>b.home==='resident'&&lifeStatus(world,b)?.condition);
+const PLAY=Object.freeze({
+ bath:{words:'水浴びしよう',pose:'preen',line:'水浴びをして、羽をととのえたよ。'},
+ explore:{words:'遊ぼう',pose:'tilt',line:'きょろきょろ。おうちの中をたんけんするよ。'},
+ talk:{words:'こんにちは',pose:'tilt',line:'ぴぴっ！ おしゃべりしよう。'},
+ rest:{words:'おやすみ',pose:'rest',line:'そばで ゆっくり。いっしょに ひとやすみ。'}
+});
+const favorites=Object.freeze({'水浴び':'bath','探検':'explore','おしゃべり':'talk','静かな枝':'rest'});
+/** An invitation, not an order. Decide using existing individual traits and
+ * the energy BEFORE the ordinary conversation care takes effect. */
+export function homePlayPlan(world,bird,choice){
+ if(!['favorite','bath','rest'].includes(choice)||!eligible(world,bird))return null;
+ let action,why='';
+ if(choice==='rest')action='rest';
+ else if(bird.needs.energy<40){action='rest';why='いまは ちょっと ねむいな。';}
+ else if(choice==='favorite'){action=favorites[bird.preference]||'talk';why='好きなのは '+bird.preference+'。';}
+ else if(bird.preference!=='水浴び'&&bird.personality.caution>Math.max(bird.personality.curiosity,bird.personality.sociability)){
+  action='rest';why='水場は またこんど。';
+ }else action='bath';
+ const plan=PLAY[action];
+ return {action,words:plan.words,pose:bird.stage==='juvenile'&&plan.pose==='tilt'?'right':plan.pose,answer:bird.name+'「'+why+plan.line+'」'};
+}
+/** Reuse the existing conversation transaction, its shared care budget and
+ * memory, without awarding anything extra, changing identity or drawing RNG. */
+export function inviteHomePlay(world,birdId,choice,now,token){
+ const expected=economyToken(world);
+ if(token?.worldId!==expected.worldId||token?.revision!==expected.revision)
+  return {reason:'stale',answer:'おうちが変わったよ。もう一度選んでね。',gemAward:0,goldAward:0,careChanged:false};
+ const bird=world.birds.find(b=>b.id===birdId),plan=homePlayPlan(world,bird,choice);
+ if(!plan)return {reason:'unavailable',answer:'いまは そっと見守ろう。',gemAward:0,goldAward:0,careChanged:false};
+ const result=talkToBird(world,birdId,plan.words,now,token);
+ if(!result.topic||result.reason||!eligible(world,bird))return result;
+ bird.action={kind:plan.action,target:null,startedTick:world.tick};
+ return {...result,answer:plan.answer,homePlayPose:plan.pose};
 }
