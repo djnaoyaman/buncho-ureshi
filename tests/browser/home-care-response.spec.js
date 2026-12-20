@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {feedBird,petBird,talkToBird,economyToken,createBird,collectDropping,cleanGarden,validateWorld} from '../../src/engine.js';
+import {feedBird,petBird,talkToBird,economyToken,createBird,collectDropping,cleanGarden,validateWorld,inviteHomeCompanion} from '../../src/engine.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 import {advanceObservedWorld} from '../../src/away-session.js';
 import {inviteHomePlay} from '../../src/home-care-response.js';
@@ -330,5 +330,29 @@ test('a returning child can choose the older play topic of this bird, not anothe
  await expect(sheet.locator('#game-care-pet')).toHaveAttribute('data-care-bird-id',c.id);
  await expect(recall).toHaveCount(0);
  await expect(sheet.locator('[data-home-play="bath"]')).toHaveText('水浴びしよう');
+ expect(await record(page)).toEqual(expected);
+});
+
+test('a child can choose a companion for real shared play; a sleepy bird can decline',async({page})=>{
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',name:'ゆき'}),c=createBird(w,{home:'resident',name:'そら'});
+ for(const x of [a,b,c]){x.preference='水浴び';x.personality={curiosity:70,sociability:60,caution:20};}
+ c.needs.energy=30;
+ await page.emulateMedia({reducedMotion:'reduce'});await start(page,w,320);
+ const sheet=page.locator('.game-bird-sheet');
+ await page.locator('#game-open-bird').click();await sheet.locator('.game-sheet-talk>summary').click();
+ await sheet.locator('[data-game-details="home-companions-'+a.id+'"]>summary').click();
+ const baseline=await record(page);
+ await sheet.locator('[data-home-companion="'+c.id+'"]').click();
+ await expect(sheet.locator('.game-reply')).toContainText('ゆっくりしたい');
+ await expect(sheet.locator('#game-care-pet')).toHaveAttribute('data-home-response','');
+ expect(await record(page)).toEqual(baseline);
+ const expected=structuredClone(baseline),result=inviteHomeCompanion(expected,a.id,b.id,economyToken(expected));
+ await sheet.locator('[data-home-companion="'+b.id+'"]').click();
+ await expect(sheet.locator('.game-reply')).toHaveText(result.answer);
+ await expect(sheet.locator('#game-care-pet')).toHaveAttribute('data-home-response','preen');
+ await expect.poll(()=>record(page)).toEqual(expected);
+ await page.locator('#game-sheet-close').click();
+ for(const x of [a,b])await expect(page.locator('.game-room-bird[data-bird-id="'+x.id+'"]')).toHaveAttribute('data-action','bath');
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  expect(await record(page)).toEqual(expected);
 });
