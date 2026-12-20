@@ -1,0 +1,58 @@
+{
+  "baseCommit": "ae7661d72fc56f99c6b608d80d9e5c0174312189",
+  "reason": "Invite a bird to use the currently equipped toy with individual reactions and safe autonomous interest, using existing care transactions and preserving the save schema.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "e9d53d1129e6dffba13796c06593d145d88cf5eabfbcc048db97eb9f968dfa3f",
+      "after": "56fad21e90f5886f7e63d6c15d44428838ecd82e00260c1d6315f6585407a278"
+    },
+    "src/home-care-response.js": {
+      "before": "72c06871e4636fbc228ed5b6dacd3a848720abbebc7c91bd1ca0f89bf3883f44",
+      "after": "4026f6147c8a4478e94ea1626dc1ea2fefa4faae7da6ac05fd0d6d9378e930bf"
+    },
+    "src/home-autonomy.js": {
+      "before": "f3db0981d7294aa1737504d639332c419c57290883be32ccb22102ab5a3bb609",
+      "after": "9f7d05f22e00a53aa336830fddc3dd1c743dd2c339aec674e57ebbb05e8b55e3"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "import {GAME_VIEW_EVENT} from './game-environment.js';\nimport {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall} from './home-care-response.js';\nimport {renderNextEnjoyments} from './game-next-goals.js';\n",
+        "after": "import {GAME_VIEW_EVENT} from './game-environment.js';\nimport {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection} from './home-care-response.js';\nimport {renderNextEnjoyments} from './game-next-goals.js';\n"
+      },
+      {
+        "before": "    },\n    contacts:(room,node,bird)=>{\n",
+        "after": "    },\n    furnitureDirection:(room,node,bird)=>{\n      const plan=homeToyChoice(world,findBird(world,node.dataset.birdId));\n      const toy=room.querySelector('[data-equipped-slot=\"toy\"]'),rect=toy?.getBoundingClientRect();\n      const view=root.querySelector('.game-main')?.getBoundingClientRect();\n      if(!rect||!view||rect.right<=view.left||rect.left>=view.right||rect.bottom<=view.top||rect.top>=view.bottom)return null;\n      return homeToyDirection(plan,bird,rect,node.dataset.action);\n    },\n    contacts:(room,node,bird)=>{\n"
+      },
+      {
+        "before": "  }\n  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null;return `<div class=\"game-talk\"><div class=\"game-talk-choices\">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id=\"game-talk-${i}\" data-game-talk=\"${t}\" ${atHome&&i!==2?`data-home-play=\"${['favorite','bath','','rest'][i]}\"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id=\"game-talk-recall\" data-game-talk=\"遊ぼう\" data-home-play=\"recall-explore\" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}</div>${atHome?homeCompanionChoices(b):''}<form data-game-form=\"talk\"><label class=\"game-sr-only\" for=\"game-words\">じゆうに話しかける</label><div class=\"game-input-row\"><input id=\"game-words\" data-game-draft-bird=\"${b.id}\" data-game-draft-world=\"${escape(world.worldId)}\" name=\"words\" maxlength=\"100\" required ${canTalk(b)?'':'disabled'} placeholder=\"ことばをかける…\"><button id=\"game-talk-send\" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}\n  function switchableBirds(){return panel==='garden'?fieldBirds(world):allBirds(world).filter(b=>b.home!=='departed'||b.id===selected);}\n",
+        "after": "  }\n  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null;return `<div class=\"game-talk\"><div class=\"game-talk-choices\">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id=\"game-talk-${i}\" data-game-talk=\"${t}\" ${atHome&&i!==2?`data-home-play=\"${['favorite','bath','','rest'][i]}\"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id=\"game-talk-recall\" data-game-talk=\"遊ぼう\" data-home-play=\"recall-explore\" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type=\"button\" data-game-talk=\"おもちゃ\" data-home-play=\"${escape(toy.choice)}\" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}</div>${atHome?homeCompanionChoices(b):''}<form data-game-form=\"talk\"><label class=\"game-sr-only\" for=\"game-words\">じゆうに話しかける</label><div class=\"game-input-row\"><input id=\"game-words\" data-game-draft-bird=\"${b.id}\" data-game-draft-world=\"${escape(world.worldId)}\" name=\"words\" maxlength=\"100\" required ${canTalk(b)?'':'disabled'} placeholder=\"ことばをかける…\"><button id=\"game-talk-send\" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}\n  function switchableBirds(){return panel==='garden'?fieldBirds(world):allBirds(world).filter(b=>b.home!=='departed'||b.id===selected);}\n"
+      }
+    ],
+    "src/home-care-response.js": [
+      {
+        "before": "import {lifeStatus} from './life-care.js';\nimport {talkToBird,economyToken} from './engine.js';\n/** Ephemeral receipt of a completed action, never an instruction to the engine.\n",
+        "after": "import {lifeStatus} from './life-care.js';\nimport {talkToBird,economyToken,DECOR_COLORS} from './engine.js';\nimport {furnitureFormName} from './furniture-forms.js';\n/** Ephemeral receipt of a completed action, never an instruction to the engine.\n"
+      },
+      {
+        "before": "});\nconst favorites=Object.freeze({'水浴び':'bath','探検':'explore','おしゃべり':'talk','静かな枝':'rest'});\n",
+        "after": "});\n// Forms already belong to the installed item, not to a new skill tree.\nconst toyModes=Object.freeze({mint:'rhythm',rose:'explore',sky:'explore',lemon:'watch',lavender:'watch',peach:'watch',cream:'explore',aqua:'rhythm'});\nexport function homeToyChoice(world,bird){\n if(!eligible(world,bird))return null;\n const id=world.decor?.equipped?.toy,item=world.decor?.inventory?.find(x=>x.id===id&&x.slot==='toy');\n if(!item||!Object.hasOwn(toyModes,item.color))return null;\n const color=DECOR_COLORS.find(x=>x.id===item.color);\n if(!color)return null;\n const name=furnitureFormName('toy',color.hex),mode=toyModes[item.color];\n const {curiosity,sociability,caution}=bird.personality;\n const cautious=caution>Math.max(curiosity,sociability),tired=bird.needs.energy<40;\n let action='rest',line='そばで ゆっくり みているね。';\n if(tired)line='いまは ねむいから、また あそぼうね。';\n else if(cautious&&mode!=='watch')line='まずは ここから ながめるね。';\n else if(mode==='rhythm'&&(sociability>=55||bird.preference==='おしゃべり')){\n  action='talk';line='ぴぴっ！ いつもの おとに あわせて おしゃべり。';\n }else if(mode==='explore'&&(curiosity>=55||bird.preference==='探検')){\n  action='explore';line='かたちが おもしろいね。ちかくから たんけんしよう。';\n }else if(mode==='watch')line='ゆれる かたちを ゆっくり みているね。';\n const pose=action==='rest'&&mode==='watch'&&!tired&&!cautious&&curiosity>=55?'tilt':PLAY[action].pose;\n return {choice:'toy:'+id,name,mode,action,words:PLAY[action].words,pose:bird.stage==='juvenile'&&pose==='tilt'?'right':pose,answer:bird.name+'「'+name+'。'+line+'」'};\n}\n// Aim toward the real mounted toy only from a safe, existing contact.\n// A quiet bird (or an unavailable/hidden furnishing) uses ordinary movement.\nexport function homeToyDirection(plan,birdBox,toyBox,action){\n if(!plan||plan.action==='rest'||action!==plan.action||!birdBox||!toyBox||![birdBox.left,birdBox.width,toyBox.left,toyBox.width,toyBox.height].every(Number.isFinite)||birdBox.width<=0||toyBox.width<=0||toyBox.height<=0)return null;\n const delta=toyBox.left+toyBox.width/2-(birdBox.left+birdBox.width/2);\n return Math.abs(delta)>12?delta<0:null;\n}\nconst favorites=Object.freeze({'水浴び':'bath','探検':'explore','おしゃべり':'talk','静かな枝':'rest'});\n"
+      },
+      {
+        "before": " if(!eligible(world,bird))return null;\n const recall=homePlayRecall(world,bird),remembering=!!recall&&recall.choice===choice;\n",
+        "after": " if(!eligible(world,bird))return null;\n const toy=homeToyChoice(world,bird);\n if(toy?.choice===choice)return toy;\n const recall=homePlayRecall(world,bird),remembering=!!recall&&recall.choice===choice;\n"
+      }
+    ],
+    "src/home-autonomy.js": [
+      {
+        "before": "// wholesale, so the controller never retains detached elements for a new scene.\nexport function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintPose,contacts,now=()=>root.ownerDocument.defaultView.performance.now()}){\n const view=root.ownerDocument.defaultView,positions=new Map(),flightCache=new WeakMap();\n",
+        "after": "// wholesale, so the controller never retains detached elements for a new scene.\nexport function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintPose,contacts,furnitureDirection=()=>null,now=()=>root.ownerDocument.defaultView.performance.now()}){\n const view=root.ownerDocument.defaultView,positions=new Map(),flightCache=new WeakMap();\n"
+      },
+      {
+        "before": "   const local=seats.filter(s=>Math.abs(s.dy)<3&&Math.abs(s.dx)<=30);\n   const options={bird,neighbors,clip,preferLeft:(startingAt%2)===1};\n   const plan=(startingAt%3===1&&flight?.ready?chooseHomeMovement({...options,seats:[...seats].sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy)),allowFlight:true,wantFlight:true}):null)\n",
+        "after": "   const local=seats.filter(s=>Math.abs(s.dy)<3&&Math.abs(s.dx)<=30);\n   const options={bird,neighbors,clip,preferLeft:furnitureDirection(room,node,bird)??((startingAt%2)===1)};\n   const plan=(startingAt%3===1&&flight?.ready?chooseHomeMovement({...options,seats:[...seats].sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy)),allowFlight:true,wantFlight:true}):null)\n"
+      }
+    ]
+  }
+}

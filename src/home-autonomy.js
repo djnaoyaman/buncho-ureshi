@@ -14,7 +14,7 @@ const translate=(node,x,y)=>{node.style.translate=x||y?x+'px '+y+'px':'';};
 const usable=rect=>rect&&rect.width>0&&rect.height>0;
 // Eligible home resting poses are purely visual. Render replaces the room
 // wholesale, so the controller never retains detached elements for a new scene.
-export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintPose,contacts,now=()=>root.ownerDocument.defaultView.performance.now()}){
+export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintPose,contacts,furnitureDirection=()=>null,now=()=>root.ownerDocument.defaultView.performance.now()}){
  const view=root.ownerDocument.defaultView,positions=new Map(),flightCache=new WeakMap();
  let run=null,frameId=0,nextAt=null,turn=0,room=null,key=null;
  function resetActive(){
@@ -105,7 +105,7 @@ export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintP
    const neighbors=obstacles.filter(o=>o!==node).map(o=>o.getBoundingClientRect()).filter(usable);
    const seats=contacts(room,node,bird).map(s=>({...s,wing:Math.ceil(bird.width*.27)}));
    const local=seats.filter(s=>Math.abs(s.dy)<3&&Math.abs(s.dx)<=30);
-   const options={bird,neighbors,clip,preferLeft:(startingAt%2)===1};
+   const options={bird,neighbors,clip,preferLeft:furnitureDirection(room,node,bird)??((startingAt%2)===1)};
    const plan=(startingAt%3===1&&flight?.ready?chooseHomeMovement({...options,seats:[...seats].sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy)),allowFlight:true,wantFlight:true}):null)
     ||chooseHomeMovement({...options,seats:local});
    if(!plan&&i!==nodes.length-1)continue;
