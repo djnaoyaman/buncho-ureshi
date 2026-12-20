@@ -26,13 +26,15 @@ for(const [width,height,font,count,guide,shortcut,action='rest'] of [
  [320,568,16,1,false,true],[375,667,16,3,false,true],
  [320,667,32,3,false,true],[402,874,16,1,false,true],
  [430,932,32,3,false,true],[440,956,16,1,false,true,'bath'],
+ [480,741,16,1,false,true],[600,1000,32,3,false,true],
+ [430,932,16,9,false,false],
  [430,932,16,1,true,false],[601,900,16,1,false,false],
  [430,740,16,1,false,false],
  [320,568,16,1,true,false],
 ])test(`quiet home garden route ${width}x${height} ${font}px ${count} bird(s) guide=${guide} action=${action}`,async({page},info)=>{
  const w=colorPlayWorld();
  for(let i=1;i<count;i++)createBird(w,{home:'resident'});
- w.birds.forEach((b,i)=>{renameBird(w,b.id,['もち','はな','ゆき'][i]);b.action={kind:action,target:null,startedTick:0};});
+ w.birds.forEach((b,i)=>{renameBird(w,b.id,(['もち','はな','ゆき'][i]??('ことり'+i)));b.action={kind:action,target:null,startedTick:0};});
  validateWorld(w);
  await page.setViewportSize({width,height});
  await page.addInitScript(({now,guide,id})=>{
