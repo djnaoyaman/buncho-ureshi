@@ -28,6 +28,24 @@ async function seedMissedAmbientDraw(page){
  },{worldId,journal});
  return w=>expect(w.worldId).toBe(worldId);
 }
+// #256 deliberately made #34 a surveyed flat-terrain garden. The original
+// fixed-pane implementation remains in the runtime as a distinct trail path,
+// but is no longer selected by the current terrain registry. Exercise that
+// unchanged historical contract explicitly on a synthetic registry fallback;
+// the separate native cases below never alter source or registry.
+async function useHistoricalTrailForMaskedGarden(page){
+ let requests=0;
+ const line='export const actorTerrainFor = id => GARDEN_ACTOR_TERRAIN[id] || null;';
+ await page.route(/\/src\/data\/garden-actor-terrain\.js(?:\?.*)?$/,async route=>{
+  const response=await route.fetch(),source=await response.text();
+  expect(response.ok()).toBe(true);
+  expect(source.split(line)).toHaveLength(2);
+  requests++;
+  await route.fulfill({response,body:source.replace(line,
+   "export const actorTerrainFor = id => id === 'bird-masked-finch' ? null : GARDEN_ACTOR_TERRAIN[id] || null;")});
+ });
+ return ()=>expect(requests,'historical registry fixture must actually be served').toBeGreaterThan(0);
+}
 const snapshot=page=>page.evaluate(()=>{
  const stage=document.querySelector('.finch-garden-stage'),root=stage.closest('.finch-garden');
  const pane=stage.querySelector('.finch-garden-slide'),plane=pane.querySelector('.finch-garden-image-plane'),p=pane.getBoundingClientRect(),a=plane.getBoundingClientRect();
@@ -51,7 +69,7 @@ const snapshot=page=>page.evaluate(()=>{
    contained:r.left>=p.left&&r.right<=p.right&&r.top>=p.top&&r.bottom<=p.bottom,
    wing:!!wing&&getComputedStyle(wing).visibility==='visible'};
  });
- return {ready:stage.dataset.sceneState,mode:root.dataset.gardenMaskedPlay,status:root.dataset.gardenSharedStatus,
+ return {ready:stage.dataset.sceneState,mode:root.dataset.gardenMaskedPlay,status:root.dataset.gardenSharedStatus,trail:stage.dataset.gardenTrail,motion:stage.dataset.actorMotion,
   imageReady:source.complete&&source.naturalWidth>0,source:source.currentSrc,world:root.dataset.gardenWorld,
   activeBefore:!window.__masked34||(window.__masked34.stage===stage&&window.__masked34.native.every((n,i)=>n===native[i])),
   camera:[p.width,p.height,a.width,a.height,a.left-p.left,a.top-p.top],controls,birds};
@@ -84,10 +102,13 @@ function verify(s,expectedIds,expectedSource){
 
 test.use({hasTouch:true});
 test.setTimeout(120000);
-for(const [first,second] of pairs)test(`#34 fixed courtyard, ${first.width}×${first.height} to ${second.width}×${second.height}, real flight and taps`,async({page},info)=>{
+for(const [first,second] of pairs)test(`#34 historical trail fixed courtyard, ${first.width}×${first.height} to ${second.width}×${second.height}, real flight and taps`,async({page},info)=>{
  const capture=[];
+ const verifyRoute=await useHistoricalTrailForMaskedGarden(page);
  const prepareWorld=await seedMissedAmbientDraw(page);
  await setup(page,garden,first.width,true,'maximum',{height:first.height,nativeSource:true,afterOpenMs:0,prepareWorld});
+ verifyRoute();
+ await expect(page.locator(stage)).toHaveAttribute('data-garden-trail','true');
  // One authored frame after scene media readiness; never poll for a hit.
  await page.clock.runFor(34);
  const take=async()=>{const s=await snapshot(page);capture.push(s);return s;};
@@ -154,11 +175,13 @@ for(const [first,second] of pairs)test(`#34 native terrain, ${first.width}×${fi
  const initial=await snapshot(page), samples=[];
  const verifyNative=async(ids,source)=>{
   const s=await snapshot(page);samples.push(s);
-  expect(s.ready).toBe('ready');expect(s.imageReady).toBe(true);expect(s.source).toBe(source);
+  expect(s.ready).toBe('ready');expect(s.imageReady).toBe(true);expect(s.source).toBe(source);expect(s.mode).toBeUndefined();expect(s.trail).toBeUndefined();
   expect(s.world).toBe(initial.world);expect(s.birds).toHaveLength(10);
-  expect(new Set(s.birds.map(b=>b.id)).size).toBe(10);expect(s.birds.map(b=>b.id)).toEqual(ids);
+  expect(s.birds.every(b=>Boolean(b.id))).toBe(true);expect(new Set(s.birds.map(b=>b.id)).size).toBe(10);expect(s.birds.map(b=>b.id)).toEqual(ids);
   for(const b of s.birds){expect(b.w,JSON.stringify(b)).toBeGreaterThanOrEqual(43.99);expect(b.h,JSON.stringify(b)).toBeGreaterThanOrEqual(43.99);expect(b.hit,JSON.stringify(b)).toBe(true);expect(b.contained,JSON.stringify(b)).toBe(true);}
   for(const c of s.controls.filter(c=>!c.hidden)){expect(c.w,c.s).toBeGreaterThanOrEqual(43.99);expect(c.h,c.s).toBeGreaterThanOrEqual(43.99);expect(c.own,c.s).toBe(true);}
+  for(const s0 of ['[data-garden-scroll=previous]','[data-garden-scroll=next]','[data-jog-center]','[data-garden-jog]'])expect(s.controls.find(c=>c.s===s0).hidden).not.toBe(true);
+  expect(s.birds.map(b=>b.color)).toEqual(expect.arrayContaining(['white','sakura','cinnamon','silver']));
   return s;
  };
  const ids=initial.birds.map(b=>b.id);
@@ -174,4 +197,40 @@ for(const [first,second] of pairs)test(`#34 native terrain, ${first.width}×${fi
   await page.locator('[data-garden-scroll=previous]').tap();await expect(page.locator(stage)).not.toHaveAttribute('data-garden-id',garden);
   await page.locator('[data-garden-scroll=next]').tap();await expect(page.locator(stage)).toHaveAttribute('data-garden-id',garden);
  }finally{await info.attach('masked-current-native-samples',{body:JSON.stringify(samples),contentType:'application/json'});}
+});
+
+
+// The live flat terrain must show a real complete flight when space is free.
+// The historical fixed contract above still checks the more demanding
+// ten-bird flight across rotation without losing its original assertions.
+for(const width of [375,402])test(`#34 native free-space flight and landing ${width}`,async({page},info)=>{
+ const prepareWorld=await seedMissedAmbientDraw(page);
+ const height=width===375?667:874;
+ await setup(page,garden,width,true,true,{height,nativeSource:true,afterOpenMs:0,prepareWorld});
+ const samples=[],phases=[],positions=new Set();
+ let initial,landed,started;
+ try{
+  for(let i=0;i<375&&!landed;i++){
+   await page.clock.runFor(40);
+   const s=await snapshot(page);samples.push(s);
+   expect(s.ready).toBe('ready');expect(s.imageReady).toBe(true);expect(s.mode).toBeUndefined();expect(s.trail).toBeUndefined();
+   expect(s.birds).toHaveLength(1);const b=s.birds[0];
+   expect(b.id).toBe('b1');expect(b.hit,JSON.stringify(b)).toBe(true);expect(b.contained,JSON.stringify(b)).toBe(true);expect(b.w).toBeGreaterThanOrEqual(43.99);expect(b.h).toBeGreaterThanOrEqual(43.99);
+   if(!initial)initial=s;
+   expect(s.source).toBe(initial.source);expect(s.world).toBe(initial.world);
+   if(b.state==='fly'&&b.phase==='rise'&&b.wing)started=true;
+   if(started&&b.state==='fly'){phases.push(b.phase);positions.add(b.x+':'+b.y);}
+   else if(started&&b.phase==='ground')landed=b;
+  }
+  expect(started,'native visible takeoff').toBeTruthy();
+  expect(landed,'native visible landing').toBeTruthy();
+  let last=-1;
+  for(const phase of ['rise','flap','brake','feet','contact','fold']){
+   const index=phases.indexOf(phase);expect(index,phase).toBeGreaterThan(last);last=index;
+  }
+  expect(positions.size).toBeGreaterThan(2);
+  await page.touchscreen.tap(landed.left+landed.w/2,landed.top+landed.h/2);
+  await expect(page.getByRole('dialog',{name:'エド',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'文鳥の操作をとじる',exact:true}).tap();
+ }finally{await info.attach('masked-native-flight-samples',{body:JSON.stringify(samples),contentType:'application/json'});}
 });
