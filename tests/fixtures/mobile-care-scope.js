@@ -7,7 +7,7 @@ const sha=source=>createHash('sha256').update(source).digest('hex');
 // actual runtime and reversible old bytes, leaving every older digest intact.
 const sharedMemory=JSON.parse(readCurrent('docs/qa/shared-memory-card-scope.json'));
 assert.equal(sharedMemory.baseCommit,'c4aea7b66b20bfcd635eaab0c698ee0f6442c5b3');
-assert.deepEqual(Object.keys(sharedMemory.changedSource),['src/diary-paper.js','src/studio.js']);
+assert.deepEqual(Object.keys(sharedMemory.changedSource),['src/diary-paper.js','src/diary-paper.css','src/studio.js']);
 assert.deepEqual(Object.keys(sharedMemory.sourceEdits),Object.keys(sharedMemory.changedSource));
 const beforeSharedMemory=new Map();
 for(const [file,edge] of Object.entries(sharedMemory.changedSource)){

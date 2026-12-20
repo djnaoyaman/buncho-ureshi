@@ -19,6 +19,8 @@ test('optimized protection chain still validates the genuine complete history',t
 });
 for(const [label,path,rewrite] of [
  ['shared memory reversible diary edge','docs/qa/shared-memory-card-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/diary-paper.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
+ ['shared memory reversible presentation edge','docs/qa/shared-memory-card-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/diary-paper.css'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['shared memory runtime presentation bytes','src/diary-paper.css',text=>text+'\n/* synthetic tamper */'],
  ['shared memory reversible studio edge','docs/qa/shared-memory-card-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/studio.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
  ['shared memory runtime diary bytes','src/diary-paper.js',text=>text+'\n// synthetic tamper'],
  ['shared memory runtime studio bytes','src/studio.js',text=>text+'\n// synthetic tamper'],

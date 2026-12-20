@@ -88,7 +88,7 @@ function diaryRows(world, portrait = () => '', birdId = null) {
     // Pass only copied visual fields, not a mutable reference to a saved bird.
     const art = scope === 'milestone' && subject ? portrait({ id: subject.id, name: subject.name, color: subject.color, stage }) : '';
     const image = scope === 'milestone' ? (art ? `<figure class="diary-paper-portrait"><div aria-hidden="true">${art}</div><figcaption>${esc(subject.name)}</figcaption></figure>` : `<p class="diary-paper-no-portrait">${esc(subject?.name || '文鳥')}の記録</p>`) : '';
-    return `<li class="diary-paper-entry"><time${validDate ? ` datetime="${date.toISOString()}"` : ''}>${esc(day(e.tick))}<span class="diary-paper-date">${esc(dateLabel)}</span></time><p class="diary-paper-event">${esc(text)}</p>${image}<details data-game-details="diary-${keyScope}-${esc(e.id)}"><summary>くわしく</summary><p>${esc(e.condition)}。${esc(e.result)}。</p><p>${esc(dateLabel)}</p></details>${(CARD.has(e.kind)||scope==='all'&&!keyScope.endsWith('-highlight')&&socialParticipants(e,byId)) ? `<button type="button" data-game-event-art="${esc(e.id)}">${SOCIAL_CARD.has(e.kind)?'今のすがたで記念カード':'記念カード'}</button>` : ''}</li>`;
+    return `<li class="diary-paper-entry"><time${validDate ? ` datetime="${date.toISOString()}"` : ''}>${esc(day(e.tick))}<span class="diary-paper-date">${esc(dateLabel)}</span></time><p class="diary-paper-event">${esc(text)}</p>${image}<details data-game-details="diary-${keyScope}-${esc(e.id)}"><summary>くわしく</summary><p>${esc(e.condition)}。${esc(e.result)}。</p><p>${esc(dateLabel)}</p></details>${(CARD.has(e.kind)||scope==='all'&&!keyScope.endsWith('-highlight')&&socialParticipants(e,byId)) ? `<button type="button"${SOCIAL_CARD.has(e.kind)?' class="diary-social-card"':''} data-game-event-art="${esc(e.id)}">${SOCIAL_CARD.has(e.kind)?'今のすがたで記念カード':'記念カード'}</button>` : ''}</li>`;
   };
   // Give a short choice of real recent moments, without a second diary or save.
   const recent=[];
@@ -97,7 +97,7 @@ function diaryRows(world, portrait = () => '', birdId = null) {
     if(pair)recent.push({e,pair});
     if(recent.length===3)break;
   }
-  const recentPlay=recent.length?`<h4>いっしょに遊んだ思い出</h4><p class="game-small">今のすがたで、思い出の絵をつくろう。</p><ul class="game-diary diary-paper-play">${recent.map(({e,pair})=>`<li><p class="diary-paper-event">${esc(eventText({birds:pair},{...e,data:e.data||{}}))}</p><p>${esc(day(e.tick))}</p><button type="button" data-game-event-art="${esc(e.id)}">記念カードをつくる</button></li>`).join('')}</ul>`:'';
+  const recentPlay=recent.length?`<h4>いっしょに遊んだ思い出</h4><p class="game-small">今のすがたで、思い出の絵をつくろう。</p><ul class="game-diary diary-paper-play">${recent.map(({e,pair})=>`<li><p class="diary-paper-event">${esc(eventText({birds:pair},{...e,data:e.data||{}}))}</p><p>${esc(day(e.tick))}</p><button type="button" class="diary-social-card" data-game-event-art="${esc(e.id)}">記念カードをつくる</button></li>`).join('')}</ul>`:'';
   return {all, important, row, recentPlay};
 }
 

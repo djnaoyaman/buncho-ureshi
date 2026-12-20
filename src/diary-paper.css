@@ -37,3 +37,9 @@ body[data-world="buncho"] .game-app .game-profile-card-screen .game-profile-acti
 .diary-paper[data-diary-focus] .diary-paper-focus-portrait .game-mini-bird{width:64px;max-width:64px;flex:0 1 64px}
 .diary-paper[data-diary-focus] .diary-paper-focus-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:.5rem 0 .75rem}
 .diary-paper[data-diary-focus] .diary-paper-focus-nav>button{min-height:44px;min-width:0;font-size:max(15px,.94rem);line-height:1.25;padding:6px;white-space:normal;overflow-wrap:anywhere}
+
+/* Recent shared moments stay compact; all retained moments remain in the full diary. */
+.diary-paper .diary-paper-play{margin:.25rem 0 1rem}
+.diary-paper .diary-paper-play>li{padding:.65rem 0}
+.diary-paper .diary-paper-play .diary-paper-event{margin:.15rem 0;font-size:max(16px,1.05rem);line-height:1.65}
+.diary-paper .game-diary button.diary-social-card{font-size:max(16px,1rem);min-height:44px}
