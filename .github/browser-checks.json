@@ -1,8 +1,9 @@
 {
-  "base": "3a256354895a5a49270b9a9896bb3bbc313899df",
+  "base": "b1bfbcd5dba0f00ed991ef730f425543508c9066",
   "tests": [
+    "tests/browser/quiet-home-outbound.spec.js",
     "tests/browser/quiet-garden-return.spec.js",
-    "tests/browser/garden-dock-readable.spec.js"
+    "tests/browser/home-room-selection.spec.js"
   ],
-  "reason": "縦持ちの通常密度の庭で操作をたたんだ時だけ既存の帰宅ボタンを下端へ移動して文字を表示。Chrome/WebKitの320px・375px・拡大文字におけるタップ判定、鳥との非重複、通常・密集時の元の経路、操作の前後で合成セーブの完全一致、帰宅後の既存の状態遷移を検証。既存の庭の4操作も回帰検査。"
+  "reason": "通常の縦持ち・既存下端レール付きのおうちで、操作をたたんだときも既存のおにわボタンを利用可能にする。Chrome/WebKitの320px・375px・拡大文字でタッチ領域、文鳥・名札・案内との非重複、元の開閉操作と合成セーブ完全一致を検証。庭からの帰宅と名札の回帰も確認。"
 }
