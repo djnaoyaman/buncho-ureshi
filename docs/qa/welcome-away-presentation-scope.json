@@ -7,7 +7,7 @@
     },
     "src/game.css": {
       "before": "12dffbf19ece3ca1d7b75f50b8a5cb3074beb181e06a05555f8458084f1b7476",
-      "after": "143dca951cccce30eac914f902a07104872990d1886ede18e6d09a3965b94424"
+      "after": "d447e1a8c89cf6d5bb74fe90e27dcec00ebf6226625f20464c5e13ce62f880ee"
     }
   },
   "sourceEdits": {
@@ -22,5 +22,5 @@
       }
     ]
   },
-  "cssAppend": "\n/* The return letter keeps each dated observation, without repeating the same sentence. */\n.game-welcome .game-away-reports .game-away-dates{display:block}\n.game-welcome .game-away-reports .game-away-dates>time{display:inline;white-space:nowrap;font-size:max(14px,.85em)}\n"
+  "cssAppend": "\n/* The return letter keeps each dated observation, without repeating the same sentence. */\n.game-welcome .game-away-reports .game-away-dates{display:block}\n.game-welcome .game-away-reports .game-away-dates>time{display:inline;white-space:nowrap;font-size:max(14px,.85em)}\nbody[data-world=\"buncho\"] .game-welcome #game-away-summary{padding-inline:6px}\n"
 }

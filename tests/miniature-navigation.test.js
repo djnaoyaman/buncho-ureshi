@@ -8,7 +8,7 @@ test('miniature garden decorations do not restyle opened tools or event entrance
  assert.equal(foldSha(source),foldEdge.after);
  assert.ok(welcomeFold.cssAppend&&source.endsWith(welcomeFold.cssAppend));
  const foldRules=[...welcomeFold.cssAppend.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
- assert.deepEqual(foldRules,['.game-welcome .game-away-reports .game-away-dates','.game-welcome .game-away-reports .game-away-dates>time']);
+ assert.deepEqual(foldRules,['.game-welcome .game-away-reports .game-away-dates','.game-welcome .game-away-reports .game-away-dates>time','body[data-world="buncho"] .game-welcome #game-away-summary']);
  source=source.slice(0,-welcomeFold.cssAppend.length);
  assert.equal(foldSha(source),foldEdge.before);
  // Validate the reversible wide quiet home route edge and its exact selectors.
