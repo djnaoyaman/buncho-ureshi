@@ -18,8 +18,7 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
- ['room art reversible src/studio-transfer.js','docs/qa/room-art-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/studio-transfer.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
- ['room art runtime src/studio-transfer.js','src/studio-transfer.js',text=>text+'\n/* synthetic tamper */'],
+ ['room art added source runtime','src/room-art.js',text=>text+'\n/* synthetic tamper */'],
  ['room art reversible src/studio.js','docs/qa/room-art-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/studio.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['room art runtime src/studio.js','src/studio.js',text=>text+'\n/* synthetic tamper */'],
  ['room art reversible src/game.js','docs/qa/room-art-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

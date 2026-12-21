@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {colorPlayWorld} from './fixtures/color-play.js';
 import {createBird,economyToken,validateWorld} from '../src/engine.js';
 import {makeStudioTemplate} from '../src/studio.js';
-import {ROOM_ART_KEY,studioRoomTheme,validRoomArt,readRoomArt,writeRoomArt,clearRoomArt} from '../src/studio-transfer.js';
+import {ROOM_ART_KEY,studioRoomTheme,validRoomArt,readRoomArt,writeRoomArt,clearRoomArt} from '../src/room-art.js';
 import {homeArtPlan,inviteHomeArt} from '../src/home-care-response.js';
 const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Xl8AAAAASUVORK5CYII=';
 const art=theme=>({version:1,id:'synthetic-art-'+theme,theme,image});

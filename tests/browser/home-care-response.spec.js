@@ -579,6 +579,7 @@ test('an atelier picture becomes a real room frame and a free individual play ch
   return frame;
  };
  const first=await exportFrame(4);expect(first.theme).toBe('friends');
+ if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await page.locator('.game-scene-controls-toggle').click();
  await page.locator('#game-open-bird').click();await page.locator('.game-sheet-talk>summary').click();
  const expected=await record(page);
  const look=page.locator('[data-home-play="art:'+first.id+'"]');
@@ -599,6 +600,7 @@ test('an atelier picture becomes a real room frame and a free individual play ch
  const replacement=JSON.parse(await local(key));expect(replacement.theme).toBe('nature');expect(replacement.id).not.toBe(first.id);expect(replacement.image).not.toBe(first.image);
  expect(await local(draft)).toBe(edited);expect(await record(page)).toEqual(expected);
  await page.locator('[data-studio="room-frame"] a').click();await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art',replacement.id);
+ if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await page.locator('.game-scene-controls-toggle').click();
  await page.locator('#game-open-bird').click();await page.locator('.game-sheet-talk>summary').click();
  const r3=inviteHomeArt(expected,b.id,replacement,economyToken(expected));await page.locator('[data-home-play="art:'+replacement.id+'"]').click();
  await expect(page.locator('.game-sheet-talk .game-reply')).toHaveText(r3.answer);await expect.poll(()=>record(page)).toEqual(expected);expect(expected.birds[0].action.kind).toBe('rest');

@@ -7,8 +7,10 @@ const sha=source=>createHash('sha256').update(source).digest('hex');
 // actual runtime and reversible old bytes, leaving every older digest intact.
 const roomArt=JSON.parse(readCurrent('docs/qa/room-art-scope.json'));
 assert.equal(roomArt.baseCommit,'a4b22a10d6e75222a7cc4fe251d6be433b5f32ca');
-assert.deepEqual(Object.keys(roomArt.changedSource),['src/studio-transfer.js', 'src/studio.js', 'src/game.js', 'src/home-care-response.js', 'src/game.css']);
+assert.deepEqual(Object.keys(roomArt.changedSource),['src/studio.js', 'src/game.js', 'src/home-care-response.js', 'src/game.css']);
 assert.deepEqual(Object.keys(roomArt.sourceEdits),Object.keys(roomArt.changedSource));
+assert.deepEqual(Object.keys(roomArt.addedSource),['src/room-art.js']);
+assert.equal(sha(readCurrent('src/room-art.js')),roomArt.addedSource['src/room-art.js']);
 const beforeRoomArt=new Map();
 for(const [file,edge] of Object.entries(roomArt.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
@@ -1598,6 +1600,10 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ assert.equal(sha(source),roomArt.changedSource[file].after);
+ assert.ok(roomArt.cssAppend&&source.endsWith(roomArt.cssAppend));
+ source=source.slice(0,-roomArt.cssAppend.length);
+ assert.equal(sha(source),roomArt.changedSource[file].before);
  assert.equal(sha(source),welcomeFold.changedSource[file].after);
  assert.ok(source.endsWith(welcomeFold.cssAppend));
  source=source.slice(0,-welcomeFold.cssAppend.length);

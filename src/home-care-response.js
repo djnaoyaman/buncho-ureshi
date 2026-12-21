@@ -1,4 +1,4 @@
-import {validRoomArt} from './studio-transfer.js';
+import {validRoomArt} from './room-art.js';
 import {allBirds} from './world-birds.js';
 import {lifeStatus} from './life-care.js';
 import {talkToBird,economyToken,homeToyReaction,bumpRevision} from './engine.js';

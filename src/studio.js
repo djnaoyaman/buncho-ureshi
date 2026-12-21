@@ -1,4 +1,4 @@
-import { ROOM_ART_KEY,studioRoomTheme,readRoomArt,writeRoomArt,clearRoomArt } from './studio-transfer.js';
+import { ROOM_ART_KEY,studioRoomTheme,readRoomArt,writeRoomArt,clearRoomArt } from './room-art.js';
 import { trackEvent } from './analytics.js';
 import { BRAND_ASSET, BRAND_SIZE } from './visuals.js';
 import { FURNITURE_FORMS } from './furniture-forms.js';
@@ -391,7 +391,7 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  });
  function syncRoomFrame(){let art=null;try{art=readRoomArt(localStorage);}catch{}el('room-frame').hidden=!art;}
  syncRoomFrame();
- on(window,'storage',e=>{if(e.key===ROOM_ART_KEY||e.key===null)syncRoomFrame();});
+ if(root.ownerDocument?.defaultView?.addEventListener)on(root.ownerDocument.defaultView,'storage',e=>{if(e.key===ROOM_ART_KEY||e.key===null)syncRoomFrame();});
  on(btn('room-art'),'click',()=>{
   if(!preparedRoom||el('export-panel').hidden)return;
   try{
