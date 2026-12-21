@@ -178,3 +178,15 @@ for(const [label,path,rewrite] of [
  ['studio draft guard runtime bytes','src/studio.js',text=>text+'\n// synthetic tamper'],
  ['roster search reversible input edge','docs/qa/roster-search-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
  ['roster search reversible presentation edge','docs/qa/roster-search-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.css'][0].after+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['individual diary bytes','src/diary-paper.js',text=>text+'\n// synthetic tamper\n'],
+ ['individual diary reversible edge','docs/qa/bird-diary-focus-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/diary-paper.css'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['latest protected runtime bytes','src/game.js',text=>text+'\n// synthetic tamper\n'],
+ ['latest protected presentation bytes','src/game.css',text=>text+'\n/* synthetic tamper */\n'],
+ ['latest reversible presentation edge','docs/qa/decor-owned-first-scope.json',text=>{const doc=JSON.parse(text);doc.cssAppend+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['older protected runtime bytes','src/preservation-box.js',text=>text+'\n// synthetic tamper\n'],
+ ['reconstructed previous version','docs/qa/return-clearance-scope.json',text=>{const doc=JSON.parse(text);doc.jsEdits[0].before+='\n// synthetic tamper';return JSON.stringify(doc);}],
+ ['earlier ledger edge','docs/qa/talk-retry-scope.json',text=>{const doc=JSON.parse(text);doc.changedSource['src/preservation-box.js'].before='0'.repeat(64);return JSON.stringify(doc);}]
+])test('optimized protection chain rejects '+label,t=>{
+ const f=isolate(t);f.change(path,rewrite);const r=f.run();
+ assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/AssertionError/);
+});
