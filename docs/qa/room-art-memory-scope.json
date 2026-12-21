@@ -1,0 +1,108 @@
+{
+  "baseCommit": "6208588df2883129551a163f54da4bdde9188426",
+  "reason": "Genuine garden diary card carries an optional verified reference through studio and room placement. Recall the actual participant reaction; existing world schema, rewards, clock and RNG unchanged.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "015c8732d04ba48c67de0fdeaf5581895e8cbb8ae0f09ad16e269c37b82c2d98",
+      "after": "c8a7a9a128ad8604c4d6deb7458770b9dc5817fda89fc917953953a23913fa09"
+    },
+    "src/home-care-response.js": {
+      "before": "831c34e42da15d394313e6d231b5e5117330cbdfbe9b3da497022c70f03b04c5",
+      "after": "735cb50397ef67d185e2b09c96aa0493d1a99dca221379031cb31b3d21874a3e"
+    },
+    "src/studio.js": {
+      "before": "96b0f4d7431c46eca4a76e1d49d1e006e18881ebf7088419c3530d011c2d3d0f",
+      "after": "7ed11a077533c782567dd65c155b9d0511bb46292d8c76e06d303faf07e15fad"
+    },
+    "src/room-art.js": {
+      "before": "22bb488f0c6242487f53fb0173796ada0f3ee22057a9c0dc0f92913b7324c1ee",
+      "after": "13d5ad388b367d19d077ba177189928578a0ff686f7fc4c6da0d7d04e9dce5e8"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "import {GAME_VIEW_EVENT} from './game-environment.js';\nimport {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt,homeArtGaze} from './home-care-response.js';\nimport {renderNextEnjoyments} from './game-next-goals.js';\n",
+        "after": "import {GAME_VIEW_EVENT} from './game-environment.js';\nimport {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt,homeArtGaze,roomArtMemoryReference} from './home-care-response.js';\nimport {renderNextEnjoyments} from './game-next-goals.js';\n"
+      },
+      {
+        "before": "    const clip={left:Math.max(0,view.left),right:Math.min(w.innerWidth,view.right),top:Math.max(0,view.top),bottom:Math.min(w.innerHeight,view.bottom)};\n    return homeArtGaze(world,findBird(world,node.dataset.birdId),roomArt.theme,birdBox,frame.getBoundingClientRect(),clip);\n  };\n",
+        "after": "    const clip={left:Math.max(0,view.left),right:Math.min(w.innerWidth,view.right),top:Math.max(0,view.top),bottom:Math.min(w.innerHeight,view.bottom)};\n    return homeArtGaze(world,findBird(world,node.dataset.birdId),roomArt.theme,birdBox,frame.getBoundingClientRect(),clip,roomArt.memory);\n  };\n"
+      },
+      {
+        "before": "  }\n  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null,art=atHome?homeArtPlan(world,b,roomArt):null;return `<div class=\"game-talk\"><div class=\"game-talk-choices\">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id=\"game-talk-${i}\" data-game-talk=\"${t}\" ${atHome&&i!==2?`data-home-play=\"${['favorite','bath','','rest'][i]}\"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id=\"game-talk-recall\" data-game-talk=\"遊ぼう\" data-home-play=\"recall-explore\" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type=\"button\" data-game-talk=\"おもちゃ\" data-home-play=\"${escape(toy.choice)}\" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}${art?`<button type=\"button\" data-game-talk=\"えをみよう\" data-home-play=\"art:${escape(roomArt.id)}\">えを いっしょに見る</button>`:''}</div>${atHome?homeDiscoveryControls(b)+homeCompanionChoices(b):''}<form data-game-form=\"talk\"><label class=\"game-sr-only\" for=\"game-words\">じゆうに話しかける</label><div class=\"game-input-row\"><input id=\"game-words\" data-game-draft-bird=\"${b.id}\" data-game-draft-world=\"${escape(world.worldId)}\" name=\"words\" maxlength=\"100\" required ${canTalk(b)?'':'disabled'} placeholder=\"ことばをかける…\"><button id=\"game-talk-send\" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}\n  function switchableBirds(){return panel==='garden'?fieldBirds(world):allBirds(world).filter(b=>b.home!=='departed'||b.id===selected);}\n",
+        "after": "  }\n  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null,art=atHome?homeArtPlan(world,b,roomArt):null;return `<div class=\"game-talk\"><div class=\"game-talk-choices\">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id=\"game-talk-${i}\" data-game-talk=\"${t}\" ${atHome&&i!==2?`data-home-play=\"${['favorite','bath','','rest'][i]}\"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id=\"game-talk-recall\" data-game-talk=\"遊ぼう\" data-home-play=\"recall-explore\" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type=\"button\" data-game-talk=\"おもちゃ\" data-home-play=\"${escape(toy.choice)}\" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}${art?`<button type=\"button\" data-game-talk=\"えをみよう\" data-home-play=\"art:${escape(roomArt.id)}\">${art.memory?'おもいでの えを 見る':'えを いっしょに見る'}</button>`:''}</div>${atHome?homeDiscoveryControls(b)+homeCompanionChoices(b):''}<form data-game-form=\"talk\"><label class=\"game-sr-only\" for=\"game-words\">じゆうに話しかける</label><div class=\"game-input-row\"><input id=\"game-words\" data-game-draft-bird=\"${b.id}\" data-game-draft-world=\"${escape(world.worldId)}\" name=\"words\" maxlength=\"100\" required ${canTalk(b)?'':'disabled'} placeholder=\"ことばをかける…\"><button id=\"game-talk-send\" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}\n  function switchableBirds(){return panel==='garden'?fieldBirds(world):allBirds(world).filter(b=>b.home!=='departed'||b.id===selected);}\n"
+      },
+      {
+        "before": "  }\n  function artPayload(b, e) { return gameCardSeed(world,b,e); }\n  // Only our captured poll may advance this gesture's token. Never adopt an\n",
+        "after": "  }\n  function artPayload(b, e) { const seed=gameCardSeed(world,b,e),memory=roomArtMemoryReference(world,e);return memory?{...seed,memory}:seed; }\n  // Only our captured poll may advance this gesture's token. Never adopt an\n"
+      }
+    ],
+    "src/home-care-response.js": [
+      {
+        "before": "import {validRoomArt} from './room-art.js';\nimport {allBirds} from './world-birds.js';\n",
+        "after": "import {validRoomArt,validRoomArtMemory} from './room-art.js';\nimport {homeDiscoveryMemory,familyDiscoveryMemory} from './garden-expedition.js';\nimport {allBirds} from './world-birds.js';\n"
+      },
+      {
+        "before": "\n// Looking together at the chosen artwork is a free invitation: the bird's\n",
+        "after": "\nexport function roomArtMemoryReference(world,event){\n if(!event||!world?.journal?.includes(event)||!(homeDiscoveryMemory(event)||familyDiscoveryMemory(event)))return null;\n const ref={worldId:world.worldId,eventId:event.id,at:event.at,ids:[...event.ids]};\n return validRoomArtMemory(ref)?ref:null;\n}\nexport function roomArtMemory(world,bird,ref){\n if(!validRoomArtMemory(ref)||ref.worldId!==world?.worldId||!ref.ids.includes(bird?.id))return null;\n const e=world.journal?.find(e=>e.id===ref.eventId&&e.at===ref.at&&e.ids.length===ref.ids.length&&e.ids.every((id,i)=>id===ref.ids[i]));\n if(!e)return null;\n const personal=homeDiscoveryMemory(e),family=familyDiscoveryMemory(e);\n return personal|| (family?{...family,action:family.actions[e.ids.indexOf(bird.id)]}:null);\n}\n\n// Looking together at the chosen artwork is a free invitation: the bird's\n"
+      },
+      {
+        "before": " if(bird.action.target!==null||['nest','incubate','court','brood'].includes(bird.action.kind))return null;\n let action='rest',line='そばで ゆっくり見よう。';\n if(bird.needs.energy<40||bird.needs.food<40)line='いまは ここで ひとやすみ。';\n else if(caution>Math.max(curiosity,sociability))line='そっと ながめているよ。';\n",
+        "after": " if(bird.action.target!==null||['nest','incubate','court','brood'].includes(bird.action.kind))return null;\n const memory=roomArtMemory(world,bird,art.memory);\n let action='rest',line='そばで ゆっくり見よう。';\n if(bird.needs.energy<40||bird.needs.food<40)line='いまは ここで ひとやすみ。';\n else if(memory){\n  action=memory.action;\n  line=memory.observation+'、おぼえてるよ。'+(action==='talk'?'ぴぴっ！':action==='explore'?'もういちど たんけん！':'そっと ながめよう。');\n }\n else if(caution>Math.max(curiosity,sociability))line='そっと ながめているよ。';\n"
+      },
+      {
+        "before": " const pose=PLAY[action].pose;\n return {action,pose:bird.stage==='juvenile'&&pose==='tilt'?'right':pose,answer:bird.name+'「'+line+'」'};\n}\n",
+        "after": " const pose=PLAY[action].pose;\n return {action,pose:bird.stage==='juvenile'&&pose==='tilt'?'right':pose,answer:bird.name+'「'+line+'」',...(memory?{memory:true}:{})};\n}\n"
+      },
+      {
+        "before": "// This is not a reward, a new action, or a change to the simulation.\nexport function homeArtInterest(world,bird,theme){\n if(!eligible(world,bird)||bird.home!=='resident'||bird.action.kind!=='rest'||bird.action.target!==null||\n    bird.needs.food<60||bird.needs.energy<60)return null;\n const {curiosity,sociability,caution}=bird.personality;\n",
+        "after": "// This is not a reward, a new action, or a change to the simulation.\nexport function homeArtInterest(world,bird,theme,memory=null){\n if(!eligible(world,bird)||bird.home!=='resident'||bird.action.kind!=='rest'||bird.action.target!==null||\n    bird.needs.food<60||bird.needs.energy<60)return null;\n if(roomArtMemory(world,bird,memory))return 2700;\n const {curiosity,sociability,caution}=bird.personality;\n"
+      },
+      {
+        "before": "}\nexport function homeArtGaze(world,bird,theme,birdBox,artBox,clip){\n const duration=homeArtInterest(world,bird,theme);\n const inside=r=>r&&clip&&[r.left,r.right,r.top,r.bottom,clip.left,clip.right,clip.top,clip.bottom].every(Number.isFinite)&&\n",
+        "after": "}\nexport function homeArtGaze(world,bird,theme,birdBox,artBox,clip,memory=null){\n const duration=homeArtInterest(world,bird,theme,memory);\n const inside=r=>r&&clip&&[r.left,r.right,r.top,r.bottom,clip.left,clip.right,clip.top,clip.bottom].every(Number.isFinite)&&\n"
+      }
+    ],
+    "src/studio.js": [
+      {
+        "before": "import { ROOM_ART_KEY,studioRoomTheme,readRoomArt,writeRoomArt,clearRoomArt } from './room-art.js';\nimport { trackEvent } from './analytics.js';\n",
+        "after": "import { ROOM_ART_KEY,validRoomArtMemory,studioRoomTheme,readRoomArt,writeRoomArt,clearRoomArt } from './room-art.js';\nimport { trackEvent } from './analytics.js';\n"
+      },
+      {
+        "before": "const STORE='buncho-ureshi-studio-v1',MAX_ITEMS=36,MAX_PHOTOS=6,HISTORY=50,MAX_SAVE_CHARS=64000;\nconst STATE_KEYS=new Set(['version','format','background','palette','title','items']);\nconst ITEM_KEYS=new Set(['id','kind','x','y','w','r','tint','color','birdColor','birdStage','birdName','text','photoId','clip']);\n",
+        "after": "const STORE='buncho-ureshi-studio-v1',MAX_ITEMS=36,MAX_PHOTOS=6,HISTORY=50,MAX_SAVE_CHARS=64000;\nconst STATE_KEYS=new Set(['version','format','background','palette','title','items','memory']);\nconst ITEM_KEYS=new Set(['id','kind','x','y','w','r','tint','color','birdColor','birdStage','birdName','text','photoId','clip']);\n"
+      },
+      {
+        "before": "  if(clue){\n   s.background=clue.bg;s.palette=clue.pal;\n",
+        "after": "  if(clue){\n   if((homeDiscovery||familyDiscovery)&&validRoomArtMemory(seed.memory))s.memory=clone(seed.memory);\n   s.background=clue.bg;s.palette=clue.pal;\n"
+      },
+      {
+        "before": " const photos=new Set(photoIds),ids=new Set();\n if(!isRecord(v)||Object.keys(v).some(k=>!STATE_KEYS.has(k))||v.version!==1||!['square','portrait'].includes(v.format)||!Number.isInteger(v.background)||v.background<0||v.background>=STUDIO_BACKGROUNDS.length||!Number.isInteger(v.palette)||v.palette<0||v.palette>7||!boundedText(v.title,36)||!Array.isArray(v.items)||v.items.length>MAX_ITEMS)return false;\n for(const o of v.items){if(!isRecord(o)||Object.keys(o).some(k=>!ITEM_KEYS.has(k))||!boundedText(o.id,100)||!o.id.length||ids.has(o.id)||!['bird','photo','branch','leaf','flower','ribbon','medallion','egg','nest','text'].includes(o.kind)||!['x','y','w','r','tint'].every(k=>Number.isFinite(o[k]))||o.x<0||o.x>1||o.y<0||o.y>1||o.w<60||o.w>900||Math.abs(o.r)>360||o.tint<0||o.tint>.8||!/^#[0-9a-f]{6}$/i.test(o.color))return false;ids.add(o.id);if(o.text!==undefined&&!boundedText(o.text,48)||o.birdName!==undefined&&!boundedText(o.birdName,16)||o.birdColor!==undefined&&!['white','sakura','silver','cinnamon','juvenile'].includes(o.birdColor)||o.birdStage!==undefined&&!['egg','chick','juvenile','adult'].includes(o.birdStage)||o.photoId!==undefined&&!boundedText(o.photoId,100)||o.clip!==undefined&&!['rectangle','oval','leaf'].includes(o.clip))return false;if(o.kind==='photo'&&(!boundedText(o.photoId,100)||!photos.has(o.photoId)||(o.clip&&!['rectangle','oval','leaf'].includes(o.clip))))return false;if(o.kind==='text'&&(!boundedText(o.text,48)))return false;if(o.kind==='bird'&&(!['white','sakura','silver','cinnamon','juvenile'].includes(o.birdColor)||(o.birdStage&&!['egg','chick','juvenile','adult'].includes(o.birdStage))||(o.birdName!==undefined&&(!boundedText(o.birdName,16)))))return false;}\n",
+        "after": " const photos=new Set(photoIds),ids=new Set();\n if(!isRecord(v)||Object.keys(v).some(k=>!STATE_KEYS.has(k))||v.version!==1||!['square','portrait'].includes(v.format)||!Number.isInteger(v.background)||v.background<0||v.background>=STUDIO_BACKGROUNDS.length||!Number.isInteger(v.palette)||v.palette<0||v.palette>7||!boundedText(v.title,36)||!Array.isArray(v.items)||v.items.length>MAX_ITEMS||v.memory!==undefined&&!validRoomArtMemory(v.memory))return false;\n for(const o of v.items){if(!isRecord(o)||Object.keys(o).some(k=>!ITEM_KEYS.has(k))||!boundedText(o.id,100)||!o.id.length||ids.has(o.id)||!['bird','photo','branch','leaf','flower','ribbon','medallion','egg','nest','text'].includes(o.kind)||!['x','y','w','r','tint'].every(k=>Number.isFinite(o[k]))||o.x<0||o.x>1||o.y<0||o.y>1||o.w<60||o.w>900||Math.abs(o.r)>360||o.tint<0||o.tint>.8||!/^#[0-9a-f]{6}$/i.test(o.color))return false;ids.add(o.id);if(o.text!==undefined&&!boundedText(o.text,48)||o.birdName!==undefined&&!boundedText(o.birdName,16)||o.birdColor!==undefined&&!['white','sakura','silver','cinnamon','juvenile'].includes(o.birdColor)||o.birdStage!==undefined&&!['egg','chick','juvenile','adult'].includes(o.birdStage)||o.photoId!==undefined&&!boundedText(o.photoId,100)||o.clip!==undefined&&!['rectangle','oval','leaf'].includes(o.clip))return false;if(o.kind==='photo'&&(!boundedText(o.photoId,100)||!photos.has(o.photoId)||(o.clip&&!['rectangle','oval','leaf'].includes(o.clip))))return false;if(o.kind==='text'&&(!boundedText(o.text,48)))return false;if(o.kind==='bird'&&(!['white','sakura','silver','cinnamon','juvenile'].includes(o.birdColor)||(o.birdStage&&!['egg','chick','juvenile','adult'].includes(o.birdStage))||(o.birdName!==undefined&&(!boundedText(o.birdName,16)))))return false;}\n"
+      },
+      {
+        "before": "   const blob=await new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(new Error('encode')),'image/png'));if(destroyed)return;if(ticket!==revision)throw new Error('changed');\n   if(exportURL)URL.revokeObjectURL(exportURL);prepared=blob;preparedRoom={canvas:out,theme:studioRoomTheme(state)};exportURL=URL.createObjectURL(blob);el('export-preview').src=exportURL;el('download').href=exportURL;el('download').download='buncho-'+state.format+'.png';el('export-panel').hidden=false;\n   let share=false;try{share=!!navigator.canShare?.({files:[new File([blob],'buncho-art.png',{type:'image/png'})]});}catch{}btn('share').hidden=!share;el('share-help').textContent=share?'共有先は次の画面でえらべます。':'このブラウザでは直接共有に対応していません。「PNG画像を保存」で保存してから共有してね。';\n",
+        "after": "   const blob=await new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(new Error('encode')),'image/png'));if(destroyed)return;if(ticket!==revision)throw new Error('changed');\n   if(exportURL)URL.revokeObjectURL(exportURL);prepared=blob;preparedRoom={canvas:out,theme:studioRoomTheme(state),memory:state.memory};exportURL=URL.createObjectURL(blob);el('export-preview').src=exportURL;el('download').href=exportURL;el('download').download='buncho-'+state.format+'.png';el('export-panel').hidden=false;\n   let share=false;try{share=!!navigator.canShare?.({files:[new File([blob],'buncho-art.png',{type:'image/png'})]});}catch{}btn('share').hidden=!share;el('share-help').textContent=share?'共有先は次の画面でえらべます。':'このブラウザでは直接共有に対応していません。「PNG画像を保存」で保存してから共有してね。';\n"
+      },
+      {
+        "before": "   thumb.getContext('2d').drawImage(source,0,0,thumb.width,thumb.height);\n   const art={version:1,id:uid(),theme:preparedRoom.theme,image:thumb.toDataURL('image/png')};\n   if(!writeRoomArt(localStorage,art))throw Error('storage');\n",
+        "after": "   thumb.getContext('2d').drawImage(source,0,0,thumb.width,thumb.height);\n   const art={version:1,id:uid(),theme:preparedRoom.theme,image:thumb.toDataURL('image/png'),memory:preparedRoom.memory};\n   if(!writeRoomArt(localStorage,art))throw Error('storage');\n"
+      }
+    ],
+    "src/room-art.js": [
+      {
+        "before": " return motif?themes[motif.kind]:'quiet';\n}\n",
+        "after": " return motif?themes[motif.kind]:'quiet';\n}\n// Optional source reference only: the original journal remains authoritative.\n// No copies of names, reactions, or journal entries are added to either save.\nconst memoryId=id=>typeof id==='string'&&/^[eb][1-9]\\d{0,15}$/.test(id);\nexport function validRoomArtMemory(ref){\n return !!ref&&typeof ref==='object'&&!Array.isArray(ref)&&Object.keys(ref).length===4&&\n  typeof ref.worldId==='string'&&ref.worldId.length>0&&ref.worldId.length<=120&&!/[\\u0000-\\u001f\\u007f]/.test(ref.worldId)&&\n  memoryId(ref.eventId)&&ref.eventId.startsWith('e')&&Number.isSafeInteger(ref.at)&&ref.at>=0&&\n  Array.isArray(ref.ids)&&ref.ids.length>=1&&ref.ids.length<=2&&ref.ids.every(id=>memoryId(id)&&id.startsWith('b'))&&new Set(ref.ids).size===ref.ids.length;\n}\n"
+      },
+      {
+        "before": "  const raw=storage?.getItem(ROOM_ART_KEY);\n  if(!raw||raw.length>ROOM_ART_LIMIT+200)return null;\n  const art=JSON.parse(raw);\n  return validRoomArt(art)?art:null;\n }catch{return null;}\n",
+        "after": "  const raw=storage?.getItem(ROOM_ART_KEY);\n  if(!raw||raw.length>ROOM_ART_LIMIT+600)return null;\n  const art=JSON.parse(raw);\n  if(!validRoomArt(art))return null;\n  if(!validRoomArtMemory(art.memory))delete art.memory;\n  return art;\n }catch{return null;}\n"
+      },
+      {
+        "before": " if(!validRoomArt(art))return false;\n try{storage.setItem(ROOM_ART_KEY,JSON.stringify({version:1,id:art.id,theme:art.theme,image:art.image}));return true;}catch{return false;}\n}\n",
+        "after": " if(!validRoomArt(art))return false;\n try{storage.setItem(ROOM_ART_KEY,JSON.stringify({version:1,id:art.id,theme:art.theme,image:art.image,...(validRoomArtMemory(art.memory)?{memory:art.memory}:{})}));return true;}catch{return false;}\n}\n"
+      }
+    ]
+  }
+}

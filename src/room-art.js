@@ -7,6 +7,15 @@ export function studioRoomTheme(state){
  const motif=(state?.items??[]).filter(o=>Object.hasOwn(themes,o.kind)).reduce((best,o)=>!best||o.w>=best.w?o:best,null);
  return motif?themes[motif.kind]:'quiet';
 }
+// Optional source reference only: the original journal remains authoritative.
+// No copies of names, reactions, or journal entries are added to either save.
+const memoryId=id=>typeof id==='string'&&/^[eb][1-9]\d{0,15}$/.test(id);
+export function validRoomArtMemory(ref){
+ return !!ref&&typeof ref==='object'&&!Array.isArray(ref)&&Object.keys(ref).length===4&&
+  typeof ref.worldId==='string'&&ref.worldId.length>0&&ref.worldId.length<=120&&!/[\u0000-\u001f\u007f]/.test(ref.worldId)&&
+  memoryId(ref.eventId)&&ref.eventId.startsWith('e')&&Number.isSafeInteger(ref.at)&&ref.at>=0&&
+  Array.isArray(ref.ids)&&ref.ids.length>=1&&ref.ids.length<=2&&ref.ids.every(id=>memoryId(id)&&id.startsWith('b'))&&new Set(ref.ids).size===ref.ids.length;
+}
 export function validRoomArt(art){
  if(!art||art.version!==1||typeof art.id!=='string'||!/^[-a-zA-Z0-9]{1,100}$/.test(art.id)||
     !['friends','nature','quiet'].includes(art.theme)||typeof art.image!=='string'||art.image.length>ROOM_ART_LIMIT||
@@ -21,14 +30,16 @@ export function validRoomArt(art){
 export function readRoomArt(storage){
  try{
   const raw=storage?.getItem(ROOM_ART_KEY);
-  if(!raw||raw.length>ROOM_ART_LIMIT+200)return null;
+  if(!raw||raw.length>ROOM_ART_LIMIT+600)return null;
   const art=JSON.parse(raw);
-  return validRoomArt(art)?art:null;
+  if(!validRoomArt(art))return null;
+  if(!validRoomArtMemory(art.memory))delete art.memory;
+  return art;
  }catch{return null;}
 }
 export function writeRoomArt(storage,art){
  if(!validRoomArt(art))return false;
- try{storage.setItem(ROOM_ART_KEY,JSON.stringify({version:1,id:art.id,theme:art.theme,image:art.image}));return true;}catch{return false;}
+ try{storage.setItem(ROOM_ART_KEY,JSON.stringify({version:1,id:art.id,theme:art.theme,image:art.image,...(validRoomArtMemory(art.memory)?{memory:art.memory}:{})}));return true;}catch{return false;}
 }
 export function clearRoomArt(storage){
  try{storage.removeItem(ROOM_ART_KEY);return true;}catch{return false;}

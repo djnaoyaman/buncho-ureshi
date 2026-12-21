@@ -1,9 +1,9 @@
 {
-  "base": "6a666f696569b67500e2ca2b9a268f1eb24226be",
+  "base": "6208588df2883129551a163f54da4bdde9188426",
   "tests": [
     "tests/browser/home-care-response.spec.js",
     "tests/browser/studio.spec.js",
     "tests/browser/home-room-selection.spec.js"
   ],
-  "reason": "工房の作品を文鳥が自分から観察する。実作品と個体の好み、方向、動き軽減、既存のふれあい・部屋選択・工房・全合成セーブの保護をChromeとWebKitで確認する。"
+  "reason": "庭の実際の思い出を工房の作品から自宅で想起する。参加個体のみ実際の反応を再現し、作品の編集・保存・再読込・額の着脱、ふれあい、動き軽減、部屋選択、合成セーブの全値をChrome/WebKitで確認する。"
 }

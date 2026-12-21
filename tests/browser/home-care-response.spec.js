@@ -503,6 +503,36 @@ test('a garden discovery becomes a different home activity for each bird and an 
  await expect(page.locator('[data-studio="canvas"]')).toBeVisible();
  await expect(page.locator('[data-studio="background"]')).toHaveValue('4');
  expect(await record(page)).toEqual(expected);
+ // Editing a genuine diary card preserves its source, including after reload.
+ const title=page.locator('[data-studio="title"]');await title.fill('みずのおもいで');await title.press('Enter');
+ const key='buncho-ureshi-studio-v1',frameKey='buncho-ureshi-room-art-v1';
+ const draft=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+ expect(draft.memory).toEqual({worldId:expected.worldId,eventId:expected.journal.at(-1).id,at:expected.journal.at(-1).at,ids:[b.id]});
+ await page.reload();await expect(title).toHaveValue('みずのおもいで');
+ // A different template is no longer that memory; undo restores the exact draft.
+ page.on('dialog',d=>d.accept());
+ await page.locator('[data-template="0"]').click();
+ expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).memory,key)).toBeUndefined();
+ await page.locator('[data-action="undo"]').click();
+ expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)).toEqual(draft);
+ await page.locator('[data-action="export"]').click();
+ await expect(page.locator('[data-studio="export-panel"]')).toBeVisible({timeout:25000});
+ await page.locator('[data-action="room-art"]').click();
+ const frame=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),frameKey);
+ expect(frame.memory).toEqual(draft.memory);expect(frame.image).toMatch(/^data:image\/png;base64,/);
+ expect(await record(page)).toEqual(expected);
+ await page.locator('[data-studio="room-frame"] a').click();await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art',frame.id);
+ if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await page.locator('.game-scene-controls-toggle').click();
+ await page.locator('#game-open-bird').click();
+ if(await sheet.locator('.game-sheet-talk').getAttribute('open')===null)await sheet.locator('.game-sheet-talk>summary').click();
+ const look=sheet.locator('[data-home-play="art:'+frame.id+'"]');
+ await expect(look).toHaveText('えを いっしょに見る');
+ await sheet.locator('[data-bird-step="1"]').click();
+ if(await sheet.locator('.game-sheet-talk').getAttribute('open')===null)await sheet.locator('.game-sheet-talk>summary').click();
+ await expect(look).toHaveText('おもいでの えを 見る');
+ const recalled=inviteHomeArt(expected,b.id,frame,economyToken(expected));
+ await look.click();await expect(sheet.locator('.game-reply')).toHaveText(recalled.answer);expect(recalled.answer).toContain('おぼえてるよ');
+ await expect.poll(()=>record(page)).toEqual(expected);
 });
 
 test('parent remembers a real discovery and shares it with a chosen child, then both can keep the card',async({page})=>{
