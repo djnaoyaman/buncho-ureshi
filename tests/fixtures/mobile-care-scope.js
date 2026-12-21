@@ -3,6 +3,28 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+// The room art edge preserves earlier game and artwork bytes. Verify both
+// actual runtime and reversible old bytes, leaving every older digest intact.
+const roomArt=JSON.parse(readCurrent('docs/qa/room-art-scope.json'));
+assert.equal(roomArt.baseCommit,'a4b22a10d6e75222a7cc4fe251d6be433b5f32ca');
+assert.deepEqual(Object.keys(roomArt.changedSource),['src/studio-transfer.js', 'src/studio.js', 'src/game.js', 'src/home-care-response.js', 'src/game.css']);
+assert.deepEqual(Object.keys(roomArt.sourceEdits),Object.keys(roomArt.changedSource));
+const beforeRoomArt=new Map();
+for(const [file,edge] of Object.entries(roomArt.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
+ let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ for(const edit of [...roomArt.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);beforeRoomArt.set(file,source);
+}
+const readBeforeRoomArt=file=>beforeRoomArt.has(file)?Buffer.from(beforeRoomArt.get(file)):readCurrent(file);
+function afterRoomArt(file,prior){
+ const edge=roomArt.changedSource[file];if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+}
 // The family discovery edge preserves earlier memories and provenance. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.
 const familyDiscovery=JSON.parse(readCurrent('docs/qa/family-discovery-scope.json'));
@@ -12,7 +34,7 @@ assert.deepEqual(Object.keys(familyDiscovery.sourceEdits),Object.keys(familyDisc
 const beforeFamilyDiscovery=new Map();
 for(const [file,edge] of Object.entries(familyDiscovery.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
- let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ let source=readBeforeRoomArt(file).toString('utf8');assert.equal(sha(source),edge.after,file);
  for(const edit of [...familyDiscovery.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
   assert.equal(source.split(edit.after).length,2,file);
@@ -20,10 +42,10 @@ for(const [file,edge] of Object.entries(familyDiscovery.changedSource)){
  }
  assert.equal(sha(source),edge.before,file);beforeFamilyDiscovery.set(file,source);
 }
-const readBeforeFamilyDiscovery=file=>beforeFamilyDiscovery.has(file)?Buffer.from(beforeFamilyDiscovery.get(file)):readCurrent(file);
+const readBeforeFamilyDiscovery=file=>beforeFamilyDiscovery.has(file)?Buffer.from(beforeFamilyDiscovery.get(file)):readBeforeRoomArt(file);
 function afterFamilyDiscovery(file,prior){
- const edge=familyDiscovery.changedSource[file];if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+ const edge=familyDiscovery.changedSource[file];if(!edge)return afterRoomArt(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeRoomArt(file)),edge.after,file);return afterRoomArt(file,edge.after);
 }
 // The home discovery edge preserves previous saves and memories. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.

@@ -1,3 +1,4 @@
+import {ROOM_ART_KEY,readRoomArt} from './studio-transfer.js';
 import {renderShowcaseDiary} from './garden-showcase-ui.js';
 import {renderExpeditionDiary,expeditionStudioSeed} from './garden-expedition-ui.js';
 import {renderLeafDiary} from './garden-leaf-event-ui.js';
@@ -11,7 +12,7 @@ import {renderHomeScene} from './home-scene.js';
 import {createHomeAutonomy} from './home-autonomy.js';
 import {homeAtmosphere,homeIdlePose} from './home-atmosphere.js';
 import {GAME_VIEW_EVENT} from './game-environment.js';
-import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection} from './home-care-response.js';
+import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt} from './home-care-response.js';
 import {renderNextEnjoyments} from './game-next-goals.js';
 import {renderFoodChoice} from './food-choice-ui.js';
 import {FOOD_CATALOG} from './food-growth.js';
@@ -220,6 +221,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let failedMountCleanup=null,poseTimer;
   try {
   let guideStorage;try{guideStorage=root.ownerDocument.defaultView.localStorage;}catch{}
+  let roomArt=readRoomArt(guideStorage);
   let carePracticeStep=null;
   let guideWorldId=world.worldId,firstGuide=createFirstCareGuide({storage:guideStorage,worldId:guideWorldId,newSave});
   function firstCareText(inSheet){
@@ -836,7 +838,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(!choices.length)return '';
     return `<details data-game-details="home-discovery-${escape(b.id)}"><summary>にわの はっけんを見せる</summary><div class="game-talk-choices">${choices.map(entry=>`<button type="button" data-game-talk="にわの はっけん" data-home-play="${escape(entry.choice)}">${escape(entry.label)}</button>`).join('')}</div></details>`;
   }
-  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null;return `<div class="game-talk"><div class="game-talk-choices">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id="game-talk-${i}" data-game-talk="${t}" ${atHome&&i!==2?`data-home-play="${['favorite','bath','','rest'][i]}"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id="game-talk-recall" data-game-talk="遊ぼう" data-home-play="recall-explore" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type="button" data-game-talk="おもちゃ" data-home-play="${escape(toy.choice)}" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}</div>${atHome?homeDiscoveryControls(b)+homeCompanionChoices(b):''}<form data-game-form="talk"><label class="game-sr-only" for="game-words">じゆうに話しかける</label><div class="game-input-row"><input id="game-words" data-game-draft-bird="${b.id}" data-game-draft-world="${escape(world.worldId)}" name="words" maxlength="100" required ${canTalk(b)?'':'disabled'} placeholder="ことばをかける…"><button id="game-talk-send" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}
+  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null,art=atHome?homeArtPlan(world,b,roomArt):null;return `<div class="game-talk"><div class="game-talk-choices">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id="game-talk-${i}" data-game-talk="${t}" ${atHome&&i!==2?`data-home-play="${['favorite','bath','','rest'][i]}"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id="game-talk-recall" data-game-talk="遊ぼう" data-home-play="recall-explore" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type="button" data-game-talk="おもちゃ" data-home-play="${escape(toy.choice)}" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}${art?`<button type="button" data-game-talk="えをみよう" data-home-play="art:${escape(roomArt.id)}">えを いっしょに見る</button>`:''}</div>${atHome?homeDiscoveryControls(b)+homeCompanionChoices(b):''}<form data-game-form="talk"><label class="game-sr-only" for="game-words">じゆうに話しかける</label><div class="game-input-row"><input id="game-words" data-game-draft-bird="${b.id}" data-game-draft-world="${escape(world.worldId)}" name="words" maxlength="100" required ${canTalk(b)?'':'disabled'} placeholder="ことばをかける…"><button id="game-talk-send" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}
   function switchableBirds(){return panel==='garden'?fieldBirds(world):allBirds(world).filter(b=>b.home!=='departed'||b.id===selected);}
   function birdSwitchControls(){const birds=switchableBirds(),index=birds.findIndex(b=>b.id===selected);return `<nav class="game-bird-switch" aria-label="文鳥を切り替える"><button type="button" data-bird-step="-1" aria-label="前の文鳥" ${birds.length<2?'disabled':''}>‹</button><span>${index+1} / ${birds.length}</span><button type="button" data-bird-step="1" aria-label="次の文鳥" ${birds.length<2?'disabled':''}>›</button></nav>`;}
   function switchBird(direction){const birds=switchableBirds();if(birds.length<2)return;const i=birds.findIndex(b=>b.id===selected);cancelCareEffects();fieldViewRequest++;selected=birds[(i+direction+birds.length)%birds.length].id;lastReply='';replyBird=null;setMessage('');error='';render();const heading=root.querySelector(sheetOpen?'#game-sheet-title':panel==='garden'?'.game-bird-carousel-face':'.game-profile h3');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}}
@@ -1709,7 +1711,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       }
     }
     return `${fieldNavigation()}<div class="game-room" style="--nest-camera-pan:${camera.pan}px;--nest-bowl-shift:${camera.bowlShift}px${scene?`;--home-camera-delta:${homeDelta}px`:''}" data-atmosphere="${atmosphere.state}" data-atmosphere-motion="${atmosphere.animate}" data-home-response="${atmosphere.visible?currentHomeResponse()?.kind||'':''}" data-home-response-phase="${currentHomeResponse()?.phase||''}" data-selected-atmosphere="${atmosphere.selectedState}" data-has-nestlings="${hasNestlings}" data-nest-bowl-shift="${camera.bowlShift>0}" data-compact="${!!compactLayout?.matches}" data-tight-family="${tightFamily}" data-portrait-controls="${portraitControls}" data-portrait-packing="${portraitPacking}" data-many-guests="${cageGuests.length>2}" data-home-crowded="${world.field.place==='home'&&(actors.filter(actor=>!['egg','chick'].includes(actor.stage)).length>8||(compactLayout?.matches&&cageGuests.length>0))}" data-field="${world.field.place}" data-friend-cage="${cage?.id??''}"${cage?' data-friend-camera':''} aria-label="${escape(fieldTitle())}。イラストのゲーム用風景です。">
-      ${world.field.place==='home'?renderHomeScene({base:GAME_ART,furniture:sceneFurniture(null,true,atmosphere.visible?atmosphere:null),atmosphere}):world.field.place==='friend'?`<picture class="game-habitat"><img src="${GAME_ART}${cage.file}" alt="" aria-hidden="true" width="1600" height="1000" decoding="async"></picture>`:`<picture class="game-habitat"><source media="(max-width: 600px)" srcset="${GAME_ART}field-park-tall.webp"><img src="${GAME_ART}field-park-wide.webp" alt="" aria-hidden="true" width="1600" height="1000" decoding="async"></picture>`}
+      ${world.field.place==='home'?renderHomeScene({base:GAME_ART,furniture:sceneFurniture(null,true,atmosphere.visible?atmosphere:null)+(roomArt?`<span class="game-room-art" data-room-art="${escape(roomArt.id)}" data-art-theme="${roomArt.theme}"><img src="${escape(roomArt.image)}" alt="工房で作った絵" draggable="false"></span>`:''),atmosphere}):world.field.place==='friend'?`<picture class="game-habitat"><img src="${GAME_ART}${cage.file}" alt="" aria-hidden="true" width="1600" height="1000" decoding="async"></picture>`:`<picture class="game-habitat"><source media="(max-width: 600px)" srcset="${GAME_ART}field-park-tall.webp"><img src="${GAME_ART}field-park-wide.webp" alt="" aria-hidden="true" width="1600" height="1000" decoding="async"></picture>`}
       ${gemCollectibles()}<span class="game-floor-soil" style="--care-soil-opacity:${careFloorOpacity(getCleanliness(world)).toFixed(3)}" aria-hidden="true"></span>
       ${shown.map(b=>{
         const pos=positions.get(b.id),mobile=mobilePositions.get(b.id),isSelected=b.id===selected;
@@ -2114,6 +2116,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   }
   function syncCarePreference(ev) {
     if(!alive||!root.isConnected)return;
+    if(ev.key===ROOM_ART_KEY||ev.key===null){roomArt=readRoomArt(guideStorage);render();}
     if(ev.key!=='buncho.care-sound-choice.v1')return;
     try {const p=JSON.parse(ev.newValue||'null');if(p?.explicit!==true||typeof p.enabled!=='boolean')return;explicitSound=p.enabled;soundChoice=null;cancelCareEffects();audio.setEnabled(careSoundEnabled());render();} catch {}
   }
@@ -2396,7 +2399,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const unlocked=eligible&&careSoundEnabled()?audio.unlockFromGesture():Promise.resolve(false);
       const current=()=>alive&&root.isConnected&&generation===careGeneration&&selected===birdId&&world.worldId===worldId&&panel===expectedPanel;
       const token=intent.poll?await afterCarePoll(intent,current):intent.token;if(!token)return false;
-      const committed=await mutate(w=>{const reply=companionId?inviteHomeCompanion(w,birdId,companionId,token,playChoice??null):playChoice?.startsWith('discovery:')?inviteHomeDiscovery(w,birdId,playChoice,token):playChoice?inviteHomePlay(w,birdId,playChoice,gestureAt,token):talkToBird(w,birdId,text,gestureAt,token,{callName});responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false,careIntent:intent});
+      const committed=await mutate(w=>{const currentArt=playChoice?.startsWith('art:')?readRoomArt(guideStorage):null;const reply=playChoice?.startsWith('art:')?inviteHomeArt(w,birdId,currentArt?.id===playChoice.slice(4)?currentArt:null,token):companionId?inviteHomeCompanion(w,birdId,companionId,token,playChoice??null):playChoice?.startsWith('discovery:')?inviteHomeDiscovery(w,birdId,playChoice,token):playChoice?inviteHomePlay(w,birdId,playChoice,gestureAt,token):talkToBird(w,birdId,text,gestureAt,token,{callName});responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false,careIntent:intent});
       releaseCareIntent(intent);
       if(committed&&generation===careGeneration&&selected===birdId&&world.worldId===worldId){
         if(current()){
