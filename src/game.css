@@ -3863,3 +3863,17 @@ body[data-world="buncho"]:has(#game-root > .game-start-recovery) .game-scene-con
 .game-welcome .game-away-reports .game-away-dates{display:block}
 .game-welcome .game-away-reports .game-away-dates>time{display:inline;white-space:nowrap;font-size:max(14px,.85em)}
 body[data-world="buncho"] .game-welcome #game-away-summary{padding-inline:6px}
+
+/* The atelier picture is a wall decoration, never a new hit target or
+   collision surface. It follows the room plane behind the living birds. */
+.game-app .game-room[data-field="home"] .game-room-art{
+ position:absolute;z-index:2;left:36%;top:20%;width:12%;max-width:132px;
+ padding:3px;background:#f8edcf;border:3px solid #9b7957;border-radius:4px;
+ box-shadow:1px 3px 5px #46341f45;transform:translate(-50%,-50%);
+ pointer-events:none;user-select:none;
+}
+.game-room-art>img{display:block;width:100%;height:auto;max-height:102px;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+@media(max-width:600px){
+ .game-app .game-room[data-field="home"] .game-room-art{left:42%;top:29%;width:17%;max-width:92px;padding:2px;border-width:2px}
+ .game-room-art>img{max-height:90px}
+}

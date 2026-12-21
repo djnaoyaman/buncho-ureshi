@@ -1,10 +1,9 @@
 {
-  "base": "1dfe9febd561bffc9d79a7b244e0fbaa50fef856",
+  "base": "a4b22a10d6e75222a7cc4fe251d6be433b5f32ca",
   "tests": [
     "tests/browser/home-care-response.spec.js",
-    "tests/browser/garden-story-controls.spec.js",
-    "tests/browser/bird-diary-focus.spec.js",
-    "tests/browser/studio.spec.js"
+    "tests/browser/studio.spec.js",
+    "tests/browser/home-room-selection.spec.js"
   ],
-  "reason": "親が実際に覚えた庭の発見を選んだ子に伝え、個性ごとの行動と家族の永続記憶にする。320px・無音・動きの軽減、合成セーブの再読込と工房への引継ぎ、従来のふれあい・庭の発見・日記・工房の検査をChromeとWebKitで維持する。"
+  "reason": "工房の実際のPNGを一枚だけ部屋に飾り、個体と作品の題材で実行する行動が変わる。320px・無音・動きの軽減、飾る・再訪・交換・取り外し、既存の部屋選択・ふれあい・工房と全合成セーブの保護をChromeとWebKitで検査する。"
 }

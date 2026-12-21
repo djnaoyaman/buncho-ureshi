@@ -1,3 +1,4 @@
+import { ROOM_ART_KEY,studioRoomTheme,readRoomArt,writeRoomArt,clearRoomArt } from './room-art.js';
 import { trackEvent } from './analytics.js';
 import { BRAND_ASSET, BRAND_SIZE } from './visuals.js';
 import { FURNITURE_FORMS } from './furniture-forms.js';
@@ -208,7 +209,7 @@ function shape(c,o,p){
 }
 
 export function mountStudio(root,{photos=[],birdSvg,seed}={}){
- let destroyed=false,selected=null,undo=[],redo=[],drag=null,prepared=null,exportURL=null,revision=0;
+ let destroyed=false,selected=null,undo=[],redo=[],drag=null,prepared=null,preparedRoom=null,exportURL=null,revision=0;
  const sourceURL=s=>{try{if(!boundedText(s,2048)||!s)return '';const u=new URL(s.replace(/^\/photos\//,'photos/'),document.baseURI),folder=new URL('photos/',document.baseURI);return /^https?:$/.test(u.protocol)&&u.origin===location.origin&&!u.username&&!u.password&&u.pathname.startsWith(folder.pathname)&&/\.(?:webp|png|jpe?g)$/i.test(u.pathname)?u.href:'';}catch{return '';}};
  const seenPhotos=new Set();
  const safePhotos=(Array.isArray(photos)?photos:[]).filter(p=>{if(!isRecord(p)||p.artAllowed!==true||!boundedText(p.id,100)||!p.id||seenPhotos.has(p.id)||!boundedText(p.author,512)||!p.author||!boundedText(p.license,32)||!/^(CC0|CC BY (2\.0|3\.0|4\.0))$/.test(p.license)||!boundedText(p.source,2048)||!boundedText(p.licenseUrl,2048)||!safeURL(p.source)||!safeURL(p.licenseUrl)||!sourceURL(p.src)||['title','credit','modifications','alt'].some(k=>p[k]!==undefined&&!boundedText(p[k],1024)))return false;seenPhotos.add(p.id);return true;}).map(p=>({...p,src:sourceURL(p.src),author:plain(p.author),license:plain(p.license),credit:plain(p.credit),source:safeURL(p.source),licenseUrl:safeURL(p.licenseUrl)}));
@@ -239,7 +240,7 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  +'<div class="studio-edit-row"><button type="button" data-action="back">ひとつ後ろ</button><button type="button" data-action="front">ひとつ前</button><button type="button" data-action="duplicate">コピー</button><button type="button" data-action="delete">消す</button></div>'
  +'<p class="studio-small">写真の色を変えた作品はアートです。図鑑の羽色とは区別してね。</p></section>'
  +'<section id="studio-save" class="studio-save" tabindex="-1"><div class="studio-section-heading"><h3>作品をほぞん</h3><a class="studio-back-to-work" href="#studio-work">作品へ</a></div><label>かたち<select data-studio="format"><option value="square">正方形（1400 × 1400）</option><option value="portrait">縦長（1400 × 1750）</option></select></label><button type="button" class="studio-primary" data-action="export">画像をつくる・保存</button>'
- +'<p class="studio-small">画像には作品名・ロゴ・写真のクレジットも入ります。音楽は入りません。</p><div data-studio="export-panel" hidden><img data-studio="export-preview" alt="保存する完成作品"><a data-studio="download" download="buncho-art.png">PNG画像を保存</a><button type="button" data-action="share">画像を共有</button><p data-studio="share-help" class="studio-small"></p></div></section>'
+ +'<p class="studio-small">画像には作品名・ロゴ・写真のクレジットも入ります。音楽は入りません。</p><div data-studio="export-panel" hidden><img data-studio="export-preview" alt="保存する完成作品"><a data-studio="download" download="buncho-art.png">PNG画像を保存</a><button type="button" data-action="share">画像を共有</button><button type="button" data-action="room-art">おうちにかざる</button><p data-studio="share-help" class="studio-small"></p></div><div data-studio="room-frame" hidden><p class="studio-small">この端末のおうちに作品をかざっています。</p><a href="game/">おうちへ</a> <button type="button" data-action="remove-room-art">かざりをはずす</button></div></section>'
  +'</div><aside class="studio-options" aria-label="作品の材料と設定">'
  +'<section id="studio-templates" tabindex="-1"><div class="studio-section-heading"><h3>お手本をえらぶ</h3><a class="studio-back-to-work" href="#studio-work">作品へ</a></div><div data-studio="templates" class="studio-template-grid"></div></section>'
  +'<section><h3>背景といろ</h3><div class="studio-art-backgrounds" data-studio="art-backgrounds" role="group" aria-label="3つのアート背景"></div><label>すべての背景<select data-studio="background"></select></label><div class="studio-palettes" data-studio="palettes" aria-label="配色"></div><p class="studio-small" data-studio="palette-name"></p><label>作品のタイトル<input type="text" data-studio="title" maxlength="36" autocomplete="off"></label><button type="button" data-action="title">タイトルを入れる</button></section>'
@@ -284,7 +285,7 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
 
  function persist(){if(invalidSaved)return;try{localStorage.setItem(STORE,JSON.stringify(state));}catch{tell('この端末では自動保存できません。「画像をつくる・保存」で残してください。');}}
  function remember(){undo.push(clone(state));if(undo.length>HISTORY)undo.shift();redo=[];}
- function invalidate(){revision++;prepared=null;el('export-panel').hidden=true;if(exportURL){URL.revokeObjectURL(exportURL);exportURL=null;}}
+ function invalidate(){revision++;prepared=null;preparedRoom=null;el('export-panel').hidden=true;if(exportURL){URL.revokeObjectURL(exportURL);exportURL=null;}}
  function edit(fn,msg='作品を変えました。'){if(drag)finishDrag({pointerId:drag.pointer});remember();fn();noteEdit();invalidate();refresh();persist();tone('change');tell(msg);}
  function label(o){if(o.kind==='photo')return photoMap.get(o.photoId)?.alt||'文鳥の写真';if(o.kind==='text')return 'ことば「'+o.text+'」';return {bird:(o.birdName?o.birdName+' · ':'')+({white:'白文鳥',sakura:'桜文鳥',silver:'シルバー文鳥',cinnamon:'シナモン文鳥',juvenile:'幼鳥'}[o.birdColor]||'文鳥')+' · '+({egg:'卵',chick:'ひな',juvenile:'幼鳥',adult:'成鳥'}[o.birdStage||'adult'])+'のイラスト',branch:'葉の枝',leaf:'ひとひらの葉',flower:'花',ribbon:'曲線の帯',medallion:'花のメダリオン',egg:'たまご',nest:'巣'}[o.kind]||'素材';}
  function getImage(pid){if(images.has(pid))return images.get(pid);const p=photoMap.get(pid);if(!p)return null;const img=new Image();img.decoding='async';img.onload=()=>{if(!destroyed)draw();};img.onerror=()=>{if(!destroyed)tell('読み込めない写真があります。通信を確かめて、もう一度開いてください。');};img.src=p.src;images.set(pid,img);return img;}
@@ -381,12 +382,34 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
   try{await loadNeeded();if(document.fonts?.ready)await document.fonts.ready;if(destroyed)return;if(ticket!==revision)throw new Error('changed');if(layout().overflow)throw new Error('credits');
    const out=document.createElement('canvas');out.width=1400;out.height=state.format==='portrait'?1750:1400;const c=out.getContext('2d');c.scale(1.4,1.4);draw(c,false);
    const blob=await new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(new Error('encode')),'image/png'));if(destroyed)return;if(ticket!==revision)throw new Error('changed');
-   if(exportURL)URL.revokeObjectURL(exportURL);prepared=blob;exportURL=URL.createObjectURL(blob);el('export-preview').src=exportURL;el('download').href=exportURL;el('download').download='buncho-'+state.format+'.png';el('export-panel').hidden=false;
+   if(exportURL)URL.revokeObjectURL(exportURL);prepared=blob;preparedRoom={canvas:out,theme:studioRoomTheme(state)};exportURL=URL.createObjectURL(blob);el('export-preview').src=exportURL;el('download').href=exportURL;el('download').download='buncho-'+state.format+'.png';el('export-panel').hidden=false;
    let share=false;try{share=!!navigator.canShare?.({files:[new File([blob],'buncho-art.png',{type:'image/png'})]});}catch{}btn('share').hidden=!share;el('share-help').textContent=share?'共有先は次の画面でえらべます。':'このブラウザでは直接共有に対応していません。「PNG画像を保存」で保存してから共有してね。';
    trackEvent('studio_export',{site_area:'studio',format:state.format});
    tell('画像ができました。クレジットまで入っています。「PNG画像を保存」を押してね。');tone('save');
   }catch(e){tell(e.message==='changed'?'作品が変わりました。もう一度「画像をつくる・保存」を押してください。':e.message==='credits'?'写真のクレジットが長すぎて、読みやすく入りません。写真を減らすか、縦長にして保存してください。':e.message==='brand'?'採用ロゴを読み込めず、画像を作れませんでした。通信を確かめて、もう一度開いてください。':'写真をすべて読み込めず、画像を作れませんでした。通信を確かめるか、読み込めない写真を消してやりなおしてください。');}
   finally{if(!destroyed)btn('export').disabled=false;}
+ });
+ function syncRoomFrame(){let art=null;try{art=readRoomArt(localStorage);}catch{}el('room-frame').hidden=!art;}
+ syncRoomFrame();
+ if(root.ownerDocument?.defaultView?.addEventListener)on(root.ownerDocument.defaultView,'storage',e=>{if(e.key===ROOM_ART_KEY||e.key===null)syncRoomFrame();});
+ on(btn('room-art'),'click',()=>{
+  if(!preparedRoom||el('export-panel').hidden)return;
+  try{
+   if(localStorage.getItem(ROOM_ART_KEY)!==null&&!confirm('おうちの絵を、この作品にかえますか？ 工房の作品はそのままです。'))return;
+   const source=preparedRoom.canvas,scale=256/Math.max(source.width,source.height),thumb=document.createElement('canvas');
+   thumb.width=Math.round(source.width*scale);thumb.height=Math.round(source.height*scale);
+   thumb.getContext('2d').drawImage(source,0,0,thumb.width,thumb.height);
+   const art={version:1,id:uid(),theme:preparedRoom.theme,image:thumb.toDataURL('image/png')};
+   if(!writeRoomArt(localStorage,art))throw Error('storage');
+   syncRoomFrame();tell('おうちに かざったよ。文鳥と いっしょに 見てみよう。');
+  }catch{tell('絵をかざれませんでした。前のかざりと工房の作品はそのままです。');}
+ });
+ on(btn('remove-room-art'),'click',()=>{
+  try{
+   if(!confirm('おうちの絵だけを はずしますか？ 工房の作品はそのままです。'))return;
+   if(!clearRoomArt(localStorage))throw Error('storage');
+   syncRoomFrame();tell('おうちの絵を はずしました。');
+  }catch{tell('かざりをはずせませんでした。工房の作品はそのままです。');}
  });
  on(el('download'),'click',()=>{if(prepared)trackEvent('studio_download',{site_area:'studio',format:state.format});});
  on(btn('share'),'click',async()=>{if(!prepared)return;try{await navigator.share({files:[new File([prepared],'buncho-art.png',{type:'image/png'})],title:state.title||'文鳥アート工房'});trackEvent('studio_share',{site_area:'studio',format:state.format});tell('共有画面を閉じました。');}catch(e){tell(e.name==='AbortError'?'共有を取り消しました。作品はそのままです。':'この環境では共有できません。「PNG画像を保存」を使ってください。');}});

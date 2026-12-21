@@ -2,6 +2,22 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ {
+ const roomArt=JSON.parse(readFileSync(new URL('../docs/qa/room-art-scope.json',import.meta.url),'utf8'));
+ const roomEdge=roomArt.changedSource['src/game.css'],roomSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(roomArt.baseCommit,'a4b22a10d6e75222a7cc4fe251d6be433b5f32ca');
+ assert.equal(roomSha(source),roomEdge.after);
+ assert.ok(roomArt.cssAppend&&source.endsWith(roomArt.cssAppend));
+ // The new rules address only the non-interactive picture in the home plane.
+ const css=roomArt.cssAppend.replace(/\/\*[\s\S]*?\*\//g,'').replace('@media(max-width:600px){','').replace(/\}\s*$/,'');
+ const rules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+ const frame='.game-app .game-room[data-field="home"] .game-room-art';
+ assert.deepEqual(rules.map(m=>m[1].trim()),[frame,'.game-room-art>img',frame,'.game-room-art>img']);
+ assert.ok(rules[0][2].includes('pointer-events:none')&&rules[1][2].includes('pointer-events:none'));
+ assert.ok(roomArt.cssAppend.includes('@media(max-width:600px)'));
+ source=source.slice(0,-roomArt.cssAppend.length);
+ assert.equal(roomSha(source),roomEdge.before);
+ }
  const welcomeFold=JSON.parse(readFileSync(new URL('../docs/qa/welcome-away-presentation-scope.json',import.meta.url),'utf8'));
  const foldEdge=welcomeFold.changedSource['src/game.css'],foldSha=text=>createHash('sha256').update(text).digest('hex');
  assert.equal(welcomeFold.baseCommit,'d9639de7a0f704413bbd0570959faee8aab7ef2f');

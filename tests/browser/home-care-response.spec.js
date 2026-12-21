@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {feedBird,petBird,talkToBird,economyToken,createBird,collectDropping,cleanGarden,validateWorld,inviteHomeCompanion,equipDecoration,acceptIndependence,familyReunionOffer,inviteIndependentFamily,dismissHomeFriend} from '../../src/engine.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 import {advanceObservedWorld} from '../../src/away-session.js';
-import {inviteHomePlay,homeToyChoice} from '../../src/home-care-response.js';
+import {inviteHomePlay,homeToyChoice,inviteHomeArt} from '../../src/home-care-response.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
 async function start(page,w,width=375){
  validateWorld(w);await page.setViewportSize({width,height:width===402?874:667});await page.addInitScript(now=>{Date.now=()=>now;Math.random=()=>.99;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},NOW);
@@ -552,4 +552,59 @@ test('parent remembers a real discovery and shares it with a chosen child, then 
  await expect(page.locator('[data-studio="canvas"]')).toBeVisible();
  await expect(page.locator('[data-studio="background"]')).toHaveValue('4');
  expect(await record(page)).toEqual(expected);
+});
+
+// Actual native PNG export, not a fabricated frame or test-only route.
+test('an atelier picture becomes a real room frame and a free individual play choice',async({page})=>{
+ const w=colorPlayWorld();const b=w.birds[0],second=createBird(w,{home:'resident'});
+ for(const bird of [b,second]){bird.needs.food=bird.needs.energy=80;bird.preference='静かな枝';bird.action={kind:'rest',target:null,startedTick:w.tick};}
+ Object.assign(b.personality,{curiosity:20,sociability:85,caution:10});Object.assign(second.personality,{curiosity:85,sociability:20,caution:10});
+ await page.emulateMedia({reducedMotion:'reduce'});await start(page,w,320);
+ const before=await record(page),key='buncho-ureshi-room-art-v1',draft='buncho-ureshi-studio-v1';
+ const local=k=>page.evaluate(k=>localStorage.getItem(k),k);
+ page.on('dialog',d=>d.accept());await page.goto('studio/');
+ const exportFrame=async index=>{
+  await page.locator('[data-template="'+index+'"]').click();
+  const draftBefore=await local(draft);expect(draftBefore).not.toBeNull();
+  await page.locator('[data-action="export"]').click();
+  await expect(page.locator('[data-studio="export-panel"]')).toBeVisible({timeout:25000});
+  await page.locator('[data-action="room-art"]').click();await expect(page.locator('[data-studio="room-frame"]')).toBeVisible();
+  const frame=JSON.parse(await local(key));expect(frame.image).toMatch(/^data:image\/png;base64,/);
+  expect(await local(draft)).toBe(draftBefore);expect(await record(page)).toEqual(before);
+  await page.locator('[data-studio="room-frame"] a').click();await expect(page).toHaveURL(/game\/$/);
+  const img=page.locator('[data-room-art] img');
+  await expect(img).toHaveAttribute('src',frame.image);await expect.poll(()=>img.evaluate(i=>i.naturalWidth)).toBe(256);
+  await expect(img).toHaveCSS('pointer-events','none');
+  await expect(page.locator('[data-room-art]')).toBeInViewport({ratio:.5});
+  return frame;
+ };
+ const first=await exportFrame(4);expect(first.theme).toBe('friends');
+ if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await page.locator('.game-scene-controls-toggle').click();
+ await page.locator('#game-open-bird').click();await page.locator('.game-sheet-talk>summary').click();
+ const expected=await record(page);
+ const look=page.locator('[data-home-play="art:'+first.id+'"]');
+ expect((await look.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ const r=inviteHomeArt(expected,b.id,first,economyToken(expected));await look.click();
+ await expect(page.locator('.game-sheet-talk .game-reply')).toHaveText(r.answer);await expect.poll(()=>record(page)).toEqual(expected);
+ expect(expected.birds[0].action.kind).toBe('talk');
+ await page.locator('.game-bird-sheet [data-bird-step="1"]').click();
+ if(await page.locator('.game-sheet-talk').getAttribute('open')===null)await page.locator('.game-sheet-talk>summary').click();
+ const r2=inviteHomeArt(expected,second.id,first,economyToken(expected));await look.click();
+ await expect(page.locator('.game-sheet-talk .game-reply')).toHaveText(r2.answer);await expect.poll(()=>record(page)).toEqual(expected);
+ expect(expected.birds[1].action.kind).toBe('explore');
+ await page.reload();await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art',first.id);
+ await page.goto('studio/');
+ await page.locator('[data-template="0"]').click();await page.locator('[data-action="export"]').click();
+ await expect(page.locator('[data-studio="export-panel"]')).toBeVisible({timeout:25000});
+ const edited=await local(draft);await page.locator('[data-action="room-art"]').click();
+ const replacement=JSON.parse(await local(key));expect(replacement.theme).toBe('nature');expect(replacement.id).not.toBe(first.id);expect(replacement.image).not.toBe(first.image);
+ expect(await local(draft)).toBe(edited);expect(await record(page)).toEqual(expected);
+ await page.locator('[data-studio="room-frame"] a').click();await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art',replacement.id);
+ if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await page.locator('.game-scene-controls-toggle').click();
+ await page.locator('#game-open-bird').click();await page.locator('.game-sheet-talk>summary').click();
+ const r3=inviteHomeArt(expected,b.id,replacement,economyToken(expected));await page.locator('[data-home-play="art:'+replacement.id+'"]').click();
+ await expect(page.locator('.game-sheet-talk .game-reply')).toHaveText(r3.answer);await expect.poll(()=>record(page)).toEqual(expected);expect(expected.birds[0].action.kind).toBe('rest');
+ await page.goto('studio/');await page.locator('[data-action="remove-room-art"]').click();await expect(page.locator('[data-studio="room-frame"]')).toBeHidden();
+ expect(await local(key)).toBeNull();expect(await local(draft)).toBe(edited);expect(await record(page)).toEqual(expected);
+ await page.goto('game/');await expect(page.locator('.game-room')).toBeVisible();await expect(page.locator('[data-room-art]')).toHaveCount(0);
 });

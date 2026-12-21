@@ -18,6 +18,15 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['room art added source runtime','src/room-art.js',text=>text+'\n/* synthetic tamper */'],
+ ['room art reversible src/studio.js','docs/qa/room-art-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/studio.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['room art runtime src/studio.js','src/studio.js',text=>text+'\n/* synthetic tamper */'],
+ ['room art reversible src/game.js','docs/qa/room-art-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['room art runtime src/game.js','src/game.js',text=>text+'\n/* synthetic tamper */'],
+ ['room art reversible src/home-care-response.js','docs/qa/room-art-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-care-response.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['room art runtime src/home-care-response.js','src/home-care-response.js',text=>text+'\n/* synthetic tamper */'],
+ ['room art reversible src/game.css','docs/qa/room-art-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.css'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['room art runtime src/game.css','src/game.css',text=>text+'\n/* synthetic tamper */'],
  ['family discovery reversible src/engine.js','docs/qa/family-discovery-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['family discovery runtime src/engine.js','src/engine.js',text=>text+'\n/* synthetic tamper */'],
  ['family discovery reversible src/game.js','docs/qa/family-discovery-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

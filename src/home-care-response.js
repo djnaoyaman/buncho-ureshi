@@ -1,6 +1,7 @@
+import {validRoomArt} from './room-art.js';
 import {allBirds} from './world-birds.js';
 import {lifeStatus} from './life-care.js';
-import {talkToBird,economyToken,homeToyReaction} from './engine.js';
+import {talkToBird,economyToken,homeToyReaction,bumpRevision} from './engine.js';
 /** Ephemeral receipt of a completed action, never an instruction to the engine.
  * Caller supplies only transaction results after a successful durable commit. */
 export function homeCareResponse(world,result,{kind=result?.kind,birdId=result?.birdId,saved=false,contact=false}={}){
@@ -143,4 +144,30 @@ export function inviteHomePlay(world,birdId,choice,now,token){
  if(!result.topic||result.reason||!eligible(world,bird))return result;
  bird.action={kind:plan.action,target:null,startedTick:world.tick};
  return {...result,answer:plan.answer,homePlayPose:plan.pose};
+}
+
+// Looking together at the chosen artwork is a free invitation: the bird's
+// real action changes, not its hunger, care allowance, RNG or relationship.
+export function homeArtPlan(world,bird,art){
+ if(!eligible(world,bird)||!art||!validRoomArt(art))return null;
+ const {curiosity,sociability,caution}=bird.personality;
+ if(bird.action.target!==null||['nest','incubate','court','brood'].includes(bird.action.kind))return null;
+ let action='rest',line='そばで ゆっくり見よう。';
+ if(bird.needs.energy<40||bird.needs.food<40)line='いまは ここで ひとやすみ。';
+ else if(caution>Math.max(curiosity,sociability))line='そっと ながめているよ。';
+ else if(art.theme==='nature'&&(curiosity>=sociability||bird.preference==='探検')){action='explore';line='絵の みどり。おうちも たんけんしよう！';}
+ else if(art.theme==='friends'&&(sociability>=curiosity||bird.preference==='おしゃべり')){action='talk';line='絵のなかの なかまたち。ぴぴっ！';}
+ else if(art.theme==='friends'){action='explore';line='あの絵、よく見てみよう。';}
+ else if(art.theme==='nature'){line='絵の みどりを ながめて、のんびり。';}
+ const pose=PLAY[action].pose;
+ return {action,pose:bird.stage==='juvenile'&&pose==='tilt'?'right':pose,answer:bird.name+'「'+line+'」'};
+}
+export function inviteHomeArt(world,birdId,art,token){
+ const expected=economyToken(world),empty={gemAward:0,goldAward:0,careChanged:false};
+ if(token?.worldId!==expected.worldId||token?.revision!==expected.revision)return {...empty,reason:'stale',answer:'もう一度 えらんでね。'};
+ const bird=world.birds.find(b=>b.id===birdId),plan=homeArtPlan(world,bird,art);
+ if(!plan)return {...empty,reason:'unavailable',answer:'いまは そっと見守ろう。'};
+ bird.action={kind:plan.action,target:null,startedTick:world.tick};
+ bumpRevision(world);
+ return {...empty,topic:'play',answer:plan.answer,homePlayPose:plan.pose};
 }
