@@ -685,3 +685,41 @@ test('watching a framed picture is individual, voluntary, and still in quiet mod
  await expect(page.locator('.game-room')).toBeVisible();await expect(page.locator('[data-room-art],[data-home-art-look]')).toHaveCount(0);
  expect(await record(page)).toEqual(before);
 });
+
+test('a genuine hatch picture becomes a family activity for the actual parent and grown chick, with no second payout',async({page})=>{
+ const {advanceTicks,growthDuration}=await import('../../src/engine.js');
+ const {inviteHomeArtTogether}=await import('../../src/home-care-response.js');
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',sex:'male',name:'ゆき'}),c=createBird(w,{home:'resident',stage:'egg',name:'そら',parents:[a.id,b.id],generation:1}),other=createBird(w,{home:'resident',name:'はな'});
+ c.growthPace='legacy';w.paused=false;
+ for(let i=0;i<3;i++)advanceTicks(w,growthDuration(c));
+ w.paused=true;
+ const e=w.journal.find(e=>e.kind==='hatch'&&e.ids[0]===c.id);expect(e).toBeTruthy();expect(c.stage).toBe('adult');
+ for(const bird of [a,b,c,other]){bird.action={kind:'rest',target:null,startedTick:w.tick};bird.needs.food=bird.needs.energy=90;bird.personality={curiosity:80,sociability:60,caution:20};bird.preference='探検';}
+ await page.emulateMedia({reducedMotion:'reduce'});await start(page,w,320);
+ const expected=structuredClone(await record(page));
+ await page.locator('[data-game-open-menu]').click();await page.locator('.game-secondary-menu [data-game-panel="diary"]').click();
+ await page.locator('.diary-paper-pages [data-game-event-art="'+e.id+'"]').click();
+ await expect(page.locator('[data-studio="canvas"]')).toBeVisible();
+ const key='buncho-ureshi-studio-v1',frameKey='buncho-ureshi-room-art-v1';
+ const draft=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+ expect(draft.memory).toEqual({worldId:w.worldId,eventId:e.id,at:e.at,ids:[c.id,a.id,b.id]});
+ await page.locator('[data-action="export"]').click();
+ await expect(page.locator('[data-studio="export-panel"]')).toBeVisible({timeout:25000});
+ await page.locator('[data-action="room-art"]').click();
+ const frame=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),frameKey);expect(frame.memory).toEqual(draft.memory);
+ expect(await record(page)).toEqual(expected);
+ await page.locator('[data-studio="room-frame"] a').click();
+ await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art',frame.id);
+ if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await page.locator('.game-scene-controls-toggle').click();
+ await page.locator('#game-open-bird').click();const sheet=page.locator('.game-bird-sheet');
+ if(await sheet.locator('.game-sheet-talk').getAttribute('open')===null)await sheet.locator('.game-sheet-talk>summary').click();
+ const companion=sheet.locator('[data-home-play="art:'+frame.id+'"][data-home-companion="'+c.id+'"]');
+ await expect(companion).toHaveText('そらと えを見る');await companion.scrollIntoViewIfNeeded();expect((await companion.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await expect(sheet.locator('[data-home-play="art:'+frame.id+'"][data-home-companion="'+other.id+'"]')).toHaveCount(0);
+ const result=inviteHomeArtTogether(expected,a.id,c.id,frame,economyToken(expected));expect(result.topic).toBe('play');
+ await companion.click();await expect(sheet.locator('.game-reply')).toHaveText(result.answer);
+ await expect.poll(()=>record(page)).toEqual(expected);
+ await page.locator('#game-sheet-close').click();
+ for(const id of [a.id,c.id])await expect(page.locator('.game-room-bird[data-bird-id="'+id+'"]')).toHaveAttribute('data-action','explore');
+ await page.reload();await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art',frame.id);expect(await record(page)).toEqual(expected);
+});

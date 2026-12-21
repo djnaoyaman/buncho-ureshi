@@ -1,9 +1,9 @@
 {
-  "base": "6208588df2883129551a163f54da4bdde9188426",
+  "base": "70082b22c5b1ae5e2f38d52ff9a73614d8811bd6",
   "tests": [
     "tests/browser/home-care-response.spec.js",
     "tests/browser/studio.spec.js",
     "tests/browser/home-room-selection.spec.js"
   ],
-  "reason": "庭の実際の思い出を工房の作品から自宅で想起する。参加個体のみ実際の反応を再現し、作品の編集・保存・再読込・額の着脱、ふれあい、動き軽減、部屋選択、合成セーブの全値をChrome/WebKitで確認する。"
+  "reason": "孵化・成長・家族の本当の記念カードを工房から額に入れ、実際の参加者を選んで一緒に見る。既存の日記、個体、保存・再読込・額の着脱・片手操作・動き軽減をChrome/WebKitで合成検証する。"
 }

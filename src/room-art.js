@@ -13,8 +13,8 @@ const memoryId=id=>typeof id==='string'&&/^[eb][1-9]\d{0,15}$/.test(id);
 export function validRoomArtMemory(ref){
  return !!ref&&typeof ref==='object'&&!Array.isArray(ref)&&Object.keys(ref).length===4&&
   typeof ref.worldId==='string'&&ref.worldId.length>0&&ref.worldId.length<=120&&!/[\u0000-\u001f\u007f]/.test(ref.worldId)&&
-  memoryId(ref.eventId)&&ref.eventId.startsWith('e')&&Number.isSafeInteger(ref.at)&&ref.at>=0&&
-  Array.isArray(ref.ids)&&ref.ids.length>=1&&ref.ids.length<=2&&ref.ids.every(id=>memoryId(id)&&id.startsWith('b'))&&new Set(ref.ids).size===ref.ids.length;
+  (memoryId(ref.eventId)&&ref.eventId.startsWith('e')||typeof ref.eventId==='string'&&/^legacy-pair-b[1-9]\d{0,15}$/.test(ref.eventId))&&Number.isSafeInteger(ref.at)&&ref.at>=0&&
+  Array.isArray(ref.ids)&&ref.ids.length>=1&&ref.ids.length<=3&&ref.ids.every(id=>memoryId(id)&&id.startsWith('b'))&&new Set(ref.ids).size===ref.ids.length;
 }
 export function validRoomArt(art){
  if(!art||art.version!==1||typeof art.id!=='string'||!/^[-a-zA-Z0-9]{1,100}$/.test(art.id)||
