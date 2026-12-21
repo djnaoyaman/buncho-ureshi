@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWorld,validateWorld} from '../src/engine.js';
 import {encounterSystem} from '../src/encounters.js';
-import {startExpedition,chooseExpedition,completeExpedition,expeditionToken} from '../src/garden-expedition.js';
+import {startExpedition,chooseExpedition,completeExpedition,revisitExpedition,expeditionToken} from '../src/garden-expedition.js';
 import {expeditionStudioSeed,renderExpeditionDiary} from '../src/garden-expedition-ui.js';
 import {makeStudioTemplate,validateStudioState} from '../src/studio.js';
 
@@ -40,4 +40,17 @@ test('six completed discoveries become distinct editable compositions using the 
   assert.equal(expeditionStudioSeed(w,'no-such-entry'),null);
  }
  assert.equal(patterns.size,6);
+});
+test('both authentic observations become separate editable workshop seeds after a reward-free revisit',()=>{
+ const w=createWorld(Date.UTC(2026,10,14,8));encounterSystem.selectGarden(w,'komorebi',expeditionToken(w));
+ const actors=w.encounters.gardenFriends.regulars.slice(0,2);actors.forEach(r=>r.lastInteractionTick=w.tick);
+ startExpedition(w,'grove',actors.map(r=>r.id),expeditionToken(w));chooseExpedition(w,'listen',expeditionToken(w));completeExpedition(w,expeditionToken(w));
+ const before=structuredClone(w),gold=w.economy.gold,seed=w.seed;
+ revisitExpedition(w,'expedition-grove',expeditionToken(w));validateWorld(w);
+ assert.equal(expeditionStudioSeed(w,'expedition-grove').observation,'grove:listen');
+ assert.equal(expeditionStudioSeed(w,'expedition-grove:look').observation,'grove:look');
+ const diary=renderExpeditionDiary(w);
+ assert.match(diary,/data-expedition-diary-observation="listen"/);assert.match(diary,/data-expedition-diary-observation="look"/);
+ assert.match(diary,/data-game-expedition-art="expedition-grove"/);assert.match(diary,/data-game-expedition-art="expedition-grove:look"/);
+ assert.equal(w.economy.gold,gold);assert.equal(w.seed,seed);assert.deepEqual(w.expedition.entries[0].actorIds,before.expedition.entries[0].actorIds);
 });

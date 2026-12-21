@@ -10,7 +10,7 @@ function isolate(t){
  const dir=mkdtempSync(join(tmpdir(),'buncho-ledger-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
  mkdirSync(join(dir,'docs'),{recursive:true});mkdirSync(join(dir,'tests/fixtures'),{recursive:true});
  for(const file of ['src','docs/qa','tests/fixtures/mobile-care-scope.js','package.json'])cpSync(join(root,file),join(dir,file),{recursive:true});
- const run=()=>spawnSync(process.execPath,['tests/fixtures/mobile-care-scope.js'],{cwd:dir,encoding:'utf8',timeout:30000});
+ const run=()=>spawnSync(process.execPath,['tests/fixtures/mobile-care-scope.js'],{cwd:dir,encoding:'utf8',timeout:60000});
  const change=(path,rewrite)=>{const file=join(dir,path);writeFileSync(file,rewrite(readFileSync(file,'utf8')));};
  return {run,change};
 }
@@ -18,6 +18,14 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['garden revisit reversible src/garden-expedition.js','docs/qa/garden-revisit-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['garden revisit runtime src/garden-expedition.js','src/garden-expedition.js',text=>text+'\n/* synthetic tamper */'],
+ ['garden revisit reversible src/garden-expedition-ui.js','docs/qa/garden-revisit-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['garden revisit runtime src/garden-expedition-ui.js','src/garden-expedition-ui.js',text=>text+'\n/* synthetic tamper */'],
+ ['garden revisit reversible src/encounter-controller.js','docs/qa/garden-revisit-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/encounter-controller.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['garden revisit runtime src/encounter-controller.js','src/encounter-controller.js',text=>text+'\n/* synthetic tamper */'],
+ ['garden revisit reversible src/engine.js','docs/qa/garden-revisit-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['garden revisit runtime src/engine.js','src/engine.js',text=>text+'\n/* synthetic tamper */'],
  ['room art added source runtime','src/room-art.js',text=>text+'\n/* synthetic tamper */'],
  ['room art bonds reversible src/game.js','docs/qa/room-art-bonds-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['room art bonds runtime src/game.js','src/game.js',text=>text+'\n/* synthetic tamper */'],

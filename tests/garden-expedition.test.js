@@ -2,7 +2,7 @@ import {stripFoodGrowth} from './fixtures/growth-legacy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWorld} from '../src/engine.js';
-import {initialExpedition,expeditionStatus,expeditionToken,startExpedition,chooseExpedition,completeExpedition,validateExpedition,EXPEDITION_PATHS} from '../src/garden-expedition.js';
+import {initialExpedition,expeditionStatus,expeditionToken,startExpedition,chooseExpedition,completeExpedition,revisitExpedition,expeditionObservations,validateExpedition,EXPEDITION_PATHS} from '../src/garden-expedition.js';
 import {GARDEN_IDS} from '../src/data/gardens.js';
 const NOW=Date.parse('2026-11-13T12:00:00Z');
 function ready(){const w=createWorld(NOW,31);w.expedition=initialExpedition();w.encounters.garden.open=true;w.encounters.garden.id=GARDEN_IDS[0];for(const r of w.encounters.gardenFriends.regulars)r.lastInteractionTick=0;return w;}
@@ -15,6 +15,17 @@ test('no real-time wait, short resumable story, same garden needed to claim',()=
 test('personality combinations change discovery without consuming PRNG or changing rewards',()=>{const a=ready(),b=ready();start(a);const actors=b.encounters.gardenFriends.regulars.filter(r=>r.favorite==='play').slice(0,2).map(r=>r.id);start(b,'brook',actors);assert.notEqual(a.expedition.entries[0].discovery,b.expedition.entries[0].discovery);finish(a);finish(b);assert.equal(a.economy.gold,b.economy.gold);assert.equal(a.seed,b.seed);});
 test('leaf memory only follows participants from a completed leaf story and is snapshotted',()=>{for(const choice of ['deliver','display']){const w=ready(),actors=ids(w);w.leafEvent.entry={sourceId:actors[0],recipientId:actors[1],choice,completedTick:0};start(w);assert.equal(w.expedition.entries[0].leafMemory,choice);validateExpedition(w);const other=ready();other.leafEvent.entry={sourceId:actors[0],recipientId:actors[1],choice,completedTick:null};start(other);assert.equal(other.expedition.entries[0].leafMemory,null);}});
 test('stale world/revision and repeated completion cannot mutate or award',()=>{const w=ready(),old=expeditionToken(w);start(w);let before=structuredClone(w);assert.equal(completeExpedition(w,old).reason,'stale');assert.equal(completeExpedition(w,{...expeditionToken(w),worldId:'other'}).reason,'stale');assert.deepEqual(w,before);finish(w);before=structuredClone(w);assert.equal(completeExpedition(w,expeditionToken(w)).changed,false);assert.deepEqual(w,before);});
+test('a completed route can reveal its other observation once, preserving original identity, rewards, clock and RNG',()=>{
+ const w=finish(start(ready())),e=w.expedition.entries[0],before=structuredClone(w),token=expeditionToken(w);
+ assert.equal(revisitExpedition(w,e.id,{...token,revision:token.revision-1}).reason,'stale');
+ const out=revisitExpedition(w,e.id,token);
+ assert.deepEqual(out,{changed:true,approach:'listen',observation:'みずの リズム',goldAward:0,affinityAward:0});
+ assert.deepEqual(expeditionObservations(e),[{approach:'look',label:'そらの うつった なみ'},{approach:'listen',label:'みずの リズム'}]);
+ assert.equal(e.approach,before.expedition.entries[0].approach);assert.deepEqual(e.actorIds,before.expedition.entries[0].actorIds);
+ const normalized=structuredClone(w);delete normalized.expedition.entries[0].revisitApproach;normalized.revision=before.revision;
+ assert.deepEqual(normalized,before);validateExpedition(w);
+ const after=structuredClone(w);assert.equal(revisitExpedition(w,e.id,expeditionToken(w)).changed,false);assert.deepEqual(w,after);
+});
 test('pause, home, native encounter, and raptor delay rather than destroy active expedition',()=>{for(const block of [w=>w.paused=true,w=>w.encounters.garden.open=false,w=>w.encounters.active={id:'test'},w=>w.encounters.raptor.active={id:'test'}]){const w=start(ready());block(w);const before=structuredClone(w);assert.equal(completeExpedition(w,expeditionToken(w)).changed,false);assert.deepEqual(w,before);assert.equal(expeditionStatus(w).phase,'active');}});
 test('save caps and missing actor never transfer rewards to other birds',()=>{const w=start(ready());w.economy.gold=w.economy.lifetimeGold=999999999;w.encounters.gardenFriends.regulars.forEach(r=>r.affinity=100);finish(w);assert.equal(w.economy.gold,1e9);assert.equal(w.expedition.entries[0].goldAward,1);assert.ok(w.encounters.gardenFriends.regulars.every(r=>r.affinity===100));const other=start(ready());chooseExpedition(other,'look',expeditionToken(other));other.encounters.gardenFriends.regulars.shift();const before=structuredClone(other);assert.equal(completeExpedition(other,expeditionToken(other)).reason,'friends');assert.deepEqual(other,before);});
 test('strict schema rejects corruption instead of losing earned discoveries',()=>{const base=finish(start(ready()));for(const change of [w=>delete w.expedition,w=>w.expedition.extra=1,w=>w.expedition.version=2,w=>w.expedition.entries.push(structuredClone(w.expedition.entries[0])),w=>w.expedition.entries[0].path='bad',w=>w.expedition.entries[0].actorIds=['b1','b2'],w=>w.expedition.entries[0].discovery='forged',w=>w.expedition.entries[0].completedTick=null,w=>w.expedition.entries[0].goldAward=3,w=>w.expedition.entries[0].leafMemory='deliver',w=>w.expedition.entries[0].startedTick=w.tick+1]){const w=structuredClone(base);change(w);assert.throws(()=>validateExpedition(w));}});

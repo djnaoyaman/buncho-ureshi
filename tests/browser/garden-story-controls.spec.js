@@ -71,10 +71,22 @@ test('a child can compare visible clues, bring one back and reread the same clue
  expect(await page.evaluate(()=>({gold:eventWorld.economy.gold,seed:eventWorld.seed,birds:JSON.stringify(eventWorld.birds),before:JSON.stringify(eventBefore.birds)}))).toEqual(await page.evaluate(()=>({gold:eventBefore.economy.gold,seed:eventBefore.seed,birds:JSON.stringify(eventBefore.birds),before:JSON.stringify(eventBefore.birds)})));
  await card.locator('[data-expedition-complete]').click();
  await expect(card.locator('[data-expedition-diary]')).toBeVisible();
+ const earned=await page.evaluate(()=>structuredClone(eventWorld));
+ const revisit=card.locator('[data-expedition-revisit="expedition-brook"]');
+ await expect(revisit).toContainText('こんどは よく みる');
+ expect((await revisit.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await revisit.click();
+ const returned=await page.evaluate(()=>structuredClone(eventWorld));
+ expect(returned.expedition.entries[0].revisitApproach).toBe('look');
+ const normalized=structuredClone(returned);delete normalized.expedition.entries[0].revisitApproach;normalized.revision=earned.revision;
+ expect(normalized).toEqual(earned);
  await card.locator('[data-expedition-diary]').click();
  const saved=page.locator('.expedition-diary [data-expedition-observation]');
- await expect(saved).toHaveAttribute('data-expedition-observation','listen');
- expect(await saved.locator('svg').innerHTML()).toBe(first);
+ await expect(saved).toHaveCount(2);
+ await expect(saved.nth(0)).toHaveAttribute('data-expedition-observation','listen');
+ await expect(saved.nth(1)).toHaveAttribute('data-expedition-observation','look');
+ expect(await saved.nth(0).locator('svg').innerHTML()).toBe(first);
+ expect(await saved.nth(1).locator('svg').innerHTML()).not.toBe(first);
  expect(await page.evaluate(()=>eventWorld.economy.gold-eventBefore.economy.gold)).toBe(2);
 });
 

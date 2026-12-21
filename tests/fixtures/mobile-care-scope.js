@@ -3,6 +3,28 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+// The garden revisit edge keeps the first discovery intact while adding the
+// other actual observation. Verify current and reversible previous bytes.
+const gardenRevisit=JSON.parse(readCurrent('docs/qa/garden-revisit-scope.json'));
+assert.equal(gardenRevisit.baseCommit,'b5e3ac890154d39a89c46dfc2ab38cfda689ac01');
+assert.deepEqual(Object.keys(gardenRevisit.changedSource),['src/garden-expedition.js','src/garden-expedition-ui.js','src/encounter-controller.js','src/engine.js']);
+assert.deepEqual(Object.keys(gardenRevisit.sourceEdits),Object.keys(gardenRevisit.changedSource));
+const beforeGardenRevisit=new Map();
+for(const [file,edge] of Object.entries(gardenRevisit.changedSource)){
+ assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
+ let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ for(const edit of [...gardenRevisit.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);beforeGardenRevisit.set(file,source);
+}
+const readBeforeGardenRevisit=file=>beforeGardenRevisit.has(file)?Buffer.from(beforeGardenRevisit.get(file)):readCurrent(file);
+function afterGardenRevisit(file,prior){
+ const edge=gardenRevisit.changedSource[file];if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+}
 // The room art bonds edge preserves earlier artwork and family memories. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.
 const artBonds=JSON.parse(readCurrent('docs/qa/room-art-bonds-scope.json'));
@@ -12,7 +34,7 @@ assert.deepEqual(Object.keys(artBonds.sourceEdits),Object.keys(artBonds.changedS
 const beforeArtBonds=new Map();
 for(const [file,edge] of Object.entries(artBonds.changedSource)){
  assert.match(edge.before,/^[0-9a-f]{64}$/);assert.notEqual(edge.before,edge.after,file);
- let source=readCurrent(file).toString('utf8');assert.equal(sha(source),edge.after,file);
+ let source=readBeforeGardenRevisit(file).toString('utf8');assert.equal(sha(source),edge.after,file);
  for(const edit of [...artBonds.sourceEdits[file]].reverse()){
   assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
   assert.equal(source.split(edit.after).length,2,file);
@@ -20,10 +42,10 @@ for(const [file,edge] of Object.entries(artBonds.changedSource)){
  }
  assert.equal(sha(source),edge.before,file);beforeArtBonds.set(file,source);
 }
-const readBeforeArtBonds=file=>beforeArtBonds.has(file)?Buffer.from(beforeArtBonds.get(file)):readCurrent(file);
+const readBeforeArtBonds=file=>beforeArtBonds.has(file)?Buffer.from(beforeArtBonds.get(file)):readBeforeGardenRevisit(file);
 function afterArtBonds(file,prior){
- const edge=artBonds.changedSource[file];if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);return edge.after;
+ const edge=artBonds.changedSource[file];if(!edge)return afterGardenRevisit(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeGardenRevisit(file)),edge.after,file);return afterGardenRevisit(file,edge.after);
 }
 // The room art memory edge preserves earlier artwork and game state. Verify both
 // actual runtime and reversible old bytes, leaving every older digest intact.

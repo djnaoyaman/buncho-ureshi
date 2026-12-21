@@ -14,6 +14,10 @@ const observationNames={
  flower:{listen:'はなかぜの リズム',look:'はなびらの もよう'}
 };
 export const expeditionObservation=e=>EXPEDITION_PATHS.includes(e?.path)&&['listen','look'].includes(e?.approach)?observationNames[e.path][e.approach]:'';
+export const expeditionObservations=e=>{
+ const approaches=[e?.approach,e?.revisitApproach].filter(a=>['listen','look'].includes(a));
+ return [...new Set(approaches)].map(approach=>({approach,label:expeditionObservation({path:e.path,approach})}));
+};
 // A home memory refers to the actual saved observation, not a new item.
 export const HOME_DISCOVERY_REACTIONS=Object.freeze({
  listen:Object.freeze({talk:'リズムにあわせて おしゃべり',explore:'音のするほうを たんけん',rest:'そっと 耳をすませた'}),
@@ -51,8 +55,9 @@ export function validateExpedition(w){
  if(!shape(s,['version','entries'])||s.version!==1||!Array.isArray(s.entries)||s.entries.length>3)fail();
  const paths=new Set();let lastTick=0,active=false;
  for(const e of s.entries){
-  if(!shape(e,['id','path','gardenId','actorIds','startedTick','completedTick','discovery','leafMemory','goldAward',...(Object.hasOwn(e,'approach')?['approach']:[])])||!EXPEDITION_PATHS.includes(e.path)||e.id!==`expedition-${e.path}`||paths.has(e.path)||!GARDEN_IDS.includes(e.gardenId)||!Array.isArray(e.actorIds)||e.actorIds.length!==2||new Set(e.actorIds).size!==2||e.actorIds.some(id=>!definition(id))||!int(e.startedTick,lastTick,w.tick)||active||e.discovery!==discoveryFor(e.path,e.actorIds)||![null,'deliver','display'].includes(e.leafMemory)||!int(e.goldAward,0,EXPEDITION_REWARDS.gold))fail();
+  if(!shape(e,['id','path','gardenId','actorIds','startedTick','completedTick','discovery','leafMemory','goldAward',...(Object.hasOwn(e,'approach')?['approach']:[]),...(Object.hasOwn(e,'revisitApproach')?['revisitApproach']:[])])||!EXPEDITION_PATHS.includes(e.path)||e.id!==`expedition-${e.path}`||paths.has(e.path)||!GARDEN_IDS.includes(e.gardenId)||!Array.isArray(e.actorIds)||e.actorIds.length!==2||new Set(e.actorIds).size!==2||e.actorIds.some(id=>!definition(id))||!int(e.startedTick,lastTick,w.tick)||active||e.discovery!==discoveryFor(e.path,e.actorIds)||![null,'deliver','display'].includes(e.leafMemory)||!int(e.goldAward,0,EXPEDITION_REWARDS.gold))fail();
   if(Object.hasOwn(e,'approach')&&![null,'listen','look'].includes(e.approach))fail();
+  if(Object.hasOwn(e,'revisitApproach')&&(!['listen','look'].includes(e.revisitApproach)||e.completedTick===null||e.revisitApproach===e.approach))fail();
   if(e.completedTick!==null&&e.approach===null)fail();
   if(e.leafMemory!==null&&e.leafMemory!==leafFor(w,e.actorIds))fail();
   if(e.completedTick===null){if(e.goldAward!==0)fail();active=true;lastTick=e.startedTick;}
@@ -93,6 +98,17 @@ export function completeExpedition(w,token){
  for(const r of actors)r.affinity=Math.min(100,r.affinity+EXPEDITION_REWARDS.affinity);
  e.completedTick=w.tick;bump(w);
  return {changed:true,goldAward:e.goldAward,affinityAward:EXPEDITION_REWARDS.affinity,discovery:e.discovery};
+}
+/** Return once to a completed route and record the other genuine observation.
+ * The original participants, discovery and one-time reward never change. */
+export function revisitExpedition(w,id,token){
+ if(!current(w,token))return {changed:false,reason:'stale'};
+ const s=expeditionStatus(w),e=w.expedition?.entries?.find(entry=>entry.id===id);
+ if(!s.safe||!e||e.completedTick===null||e.gardenId!==w.encounters.garden.id||e.revisitApproach||!['listen','look'].includes(e.approach))return {changed:false,reason:'unavailable'};
+ const actors=e.actorIds.map(actor=>w.encounters.gardenFriends.regulars.find(r=>r.id===actor));
+ if(actors.some(r=>!r||r.lastInteractionTick===null))return {changed:false,reason:'friends'};
+ e.revisitApproach=e.approach==='listen'?'look':'listen';bump(w);
+ return {changed:true,approach:e.revisitApproach,observation:expeditionObservation({path:e.path,approach:e.revisitApproach}),goldAward:0,affinityAward:0};
 }
 /** A projection of earned history: ordinary interactions remember the outing without a second payout. */
 export function expeditionFriendRecollection(w,id,kind='chat'){

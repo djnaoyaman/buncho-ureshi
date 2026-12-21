@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createBird,validateWorld,serializeWorld,parseSave,economyToken,homeDiscoveryChoices,inviteHomeDiscovery,eventText} from '../src/engine.js';
 import {colorPlayWorld} from './fixtures/color-play.js';
 import {encounterSystem} from '../src/encounters.js';
-import {startExpedition,chooseExpedition,completeExpedition,expeditionToken} from '../src/garden-expedition.js';
+import {startExpedition,chooseExpedition,completeExpedition,revisitExpedition,expeditionToken} from '../src/garden-expedition.js';
 import {gameCardSeed,renderDiaryPaper} from '../src/diary-paper.js';
 import {makeStudioTemplate,validateStudioState} from '../src/studio.js';
 function discovered(w,path,approach){
@@ -59,4 +59,21 @@ test('only a real completed discovery can appear in a new journal entry; existin
   x=>x.expedition.entries[0].completedTick=null
  ]){const x=structuredClone(w);edit(x);assert.throws(()=>validateWorld(x));}
  assert.deepEqual(w.journal.slice(0,old.journal.length),old.journal);
+});
+test('a returning route adds a distinct child-chosen home memory without changing the first discovery or paying again',()=>{
+ const w=discovered(colorPlayWorld(),'brook','look'),a=w.birds[0];a.needs.food=a.needs.energy=90;
+ w.paused=false;encounterSystem.selectGarden(w,'komorebi',expeditionToken(w));
+ const before=structuredClone(w),gold=w.economy.gold,seed=w.seed;
+ assert.equal(revisitExpedition(w,'expedition-brook',expeditionToken(w)).changed,true);
+ encounterSystem.leaveGarden(w,expeditionToken(w));w.paused=true;
+ assert.deepEqual(homeDiscoveryChoices(w,a),[
+  {choice:'discovery:expedition-brook',label:'そらの うつった なみ'},
+  {choice:'discovery:expedition-brook:listen',label:'みずの リズム'}
+ ]);
+ const reply=inviteHomeDiscovery(w,a.id,'discovery:expedition-brook:listen',economyToken(w));
+ assert.equal(reply.topic,'play');assert.match(reply.answer,/みずの リズム/);
+ assert.equal(w.journal.at(-1).condition,'庭のはっけん：brook:listen');
+ assert.equal(w.economy.gold,gold);assert.equal(w.seed,seed);
+ assert.equal(w.expedition.entries[0].approach,before.expedition.entries[0].approach);
+ validateWorld(w);assert.deepEqual(parseSave(serializeWorld(w)),w);
 });
