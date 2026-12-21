@@ -90,3 +90,42 @@ test('a tired, hungry, nesting, unrelated or stale target does not lose anything
  c.action={kind:'nest',target:null,startedTick:w.tick};let before=structuredClone(w);assert.equal(share(w,a,c,'brook').reason,'rest');assert.deepEqual(w,before);
  c.action={kind:'rest',target:null,startedTick:w.tick};c.stage='chick';before=structuredClone(w);assert.equal(share(w,a,c,'brook').reason,'unavailable');assert.deepEqual(w,before);
 });
+
+test('art from real garden memories follows exact participants across studio save and room placement, without extra rewards',async()=>{
+ const {roomArtMemoryReference,roomArtMemory,writeRoomArt,readRoomArt,ROOM_ART_KEY}=await import('../src/room-art.js');
+ const {homeArtPlan,homeArtInterest,inviteHomeArt}=await import('../src/home-care-response.js');
+ const w=family(),[a,b,c]=w.birds;
+ invite(w,a,'brook');const personal=w.journal.at(-1);
+ share(w,a,c,'brook');const sharedEvent=w.journal.at(-1);
+ const ref=roomArtMemoryReference(w,sharedEvent);
+ assert.deepEqual(ref,{worldId:w.worldId,eventId:sharedEvent.id,at:sharedEvent.at,ids:[a.id,c.id]});
+ assert.equal(roomArtMemoryReference(w,{...sharedEvent}),null);
+ const seed={...gameCardSeed(w,a,sharedEvent),memory:ref},draft=makeStudioTemplate(2,seed);
+ assert.deepEqual(draft.memory,ref);assert.equal(validateStudioState(JSON.parse(JSON.stringify(draft))),true);
+ assert.equal(makeStudioTemplate(0,seed).memory,undefined);
+ assert.equal(makeStudioTemplate(2,{...seed,memory:{...ref,ids:[]}}).memory,undefined);
+ assert.equal(makeStudioTemplate(2,gameCardSeed(w,a,personal)).memory,undefined);
+ assert.equal(validateStudioState({...draft,memory:{...ref,eventId:'<bad>'}}),false);
+ const frame={version:1,id:'synthetic-family',theme:'quiet',image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Xl8AAAAASUVORK5CYII=',memory:draft.memory};
+ const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+ assert.equal(writeRoomArt(storage,frame),true);assert.deepEqual(readRoomArt(storage),frame);
+ values.set(ROOM_ART_KEY,JSON.stringify({...frame,memory:{garbage:true}}));
+ assert.deepEqual(readRoomArt(storage),Object.fromEntries(Object.entries(frame).filter(([k])=>k!=='memory')));
+ Object.assign(b.personality,a.personality);b.preference=a.preference;
+ for(const bird of [a,b,c])bird.action={kind:'rest',target:null,startedTick:w.tick};
+ const before=structuredClone(w);
+ assert.equal(homeArtInterest(w,a,'quiet',ref),2700);assert.equal(homeArtInterest(w,b,'quiet',ref),null);
+ assert.equal(homeArtPlan(w,a,frame).action,'talk');assert.equal(homeArtPlan(w,b,frame).action,'rest');
+ assert.equal(homeArtPlan(w,c,frame).action,'rest');assert.match(homeArtPlan(w,c,frame).answer,/おぼえてるよ/);
+ assert.doesNotMatch(homeArtPlan(w,b,frame).answer,/おぼえてるよ/);
+ for(const invalid of [{...ref,worldId:'other-home'},{...ref,at:ref.at+1},{...ref,ids:[b.id,c.id]},{...ref,eventId:personal.id}]){
+  assert.equal(roomArtMemory(w,a,invalid),null);assert.equal(homeArtPlan(w,a,{...frame,memory:invalid}).action,'rest');
+ }
+ assert.deepEqual(w,before);
+ const r=inviteHomeArt(w,a.id,frame,economyToken(w));
+ assert.equal(r.gemAward,0);assert.equal(r.goldAward,0);assert.equal(r.careChanged,false);
+ before.birds[0].action={kind:'talk',target:null,startedTick:w.tick};before.revision++;
+ assert.deepEqual(w,before);assert.deepEqual(parseSave(serializeWorld(w)),w);
+ a.needs.energy=20;assert.equal(homeArtPlan(w,a,frame).action,'rest');
+ const p=roomArtMemoryReference(w,personal);assert.equal(roomArtMemory(w,a,p).action,'talk');assert.equal(roomArtMemory(w,c,p),null);
+});

@@ -1,4 +1,4 @@
-import {validRoomArt} from './room-art.js';
+import {validRoomArt,roomArtMemory} from './room-art.js';
 import {allBirds} from './world-birds.js';
 import {lifeStatus} from './life-care.js';
 import {talkToBird,economyToken,homeToyReaction,bumpRevision} from './engine.js';
@@ -152,15 +152,20 @@ export function homeArtPlan(world,bird,art){
  if(!eligible(world,bird)||!art||!validRoomArt(art))return null;
  const {curiosity,sociability,caution}=bird.personality;
  if(bird.action.target!==null||['nest','incubate','court','brood'].includes(bird.action.kind))return null;
+ const memory=roomArtMemory(world,bird,art.memory);
  let action='rest',line='そばで ゆっくり見よう。';
  if(bird.needs.energy<40||bird.needs.food<40)line='いまは ここで ひとやすみ。';
+ else if(memory){
+  action=memory.action;
+  line=memory.observation+'、おぼえてるよ。'+(action==='talk'?'ぴぴっ！':action==='explore'?'もういちど たんけん！':'そっと ながめよう。');
+ }
  else if(caution>Math.max(curiosity,sociability))line='そっと ながめているよ。';
  else if(art.theme==='nature'&&(curiosity>=sociability||bird.preference==='探検')){action='explore';line='絵の みどり。おうちも たんけんしよう！';}
  else if(art.theme==='friends'&&(sociability>=curiosity||bird.preference==='おしゃべり')){action='talk';line='絵のなかの なかまたち。ぴぴっ！';}
  else if(art.theme==='friends'){action='explore';line='あの絵、よく見てみよう。';}
  else if(art.theme==='nature'){line='絵の みどりを ながめて、のんびり。';}
  const pose=PLAY[action].pose;
- return {action,pose:bird.stage==='juvenile'&&pose==='tilt'?'right':pose,answer:bird.name+'「'+line+'」'};
+ return {action,pose:bird.stage==='juvenile'&&pose==='tilt'?'right':pose,answer:bird.name+'「'+line+'」',...(memory?{memory:true}:{})};
 }
 export function inviteHomeArt(world,birdId,art,token){
  const expected=economyToken(world),empty={gemAward:0,goldAward:0,careChanged:false};
@@ -174,17 +179,18 @@ export function inviteHomeArt(world,birdId,art,token){
 
 // Match the actual displayed subject to a healthy resting resident's interests.
 // This is not a reward, a new action, or a change to the simulation.
-export function homeArtInterest(world,bird,theme){
+export function homeArtInterest(world,bird,theme,memory=null){
  if(!eligible(world,bird)||bird.home!=='resident'||bird.action.kind!=='rest'||bird.action.target!==null||
     bird.needs.food<60||bird.needs.energy<60)return null;
+ if(roomArtMemory(world,bird,memory))return 2700;
  const {curiosity,sociability,caution}=bird.personality;
  if(theme==='nature'&&caution<=curiosity&&(curiosity>=60&&curiosity>=sociability||bird.preference==='探検'))return 2200;
  if(theme==='friends'&&caution<=sociability&&(sociability>=65&&sociability>=curiosity||bird.preference==='おしゃべり'))return 2500;
  if(theme==='quiet'&&(caution>Math.max(curiosity,sociability)||bird.preference==='静かな枝'))return 2600;
  return null;
 }
-export function homeArtGaze(world,bird,theme,birdBox,artBox,clip){
- const duration=homeArtInterest(world,bird,theme);
+export function homeArtGaze(world,bird,theme,birdBox,artBox,clip,memory=null){
+ const duration=homeArtInterest(world,bird,theme,memory);
  const inside=r=>r&&clip&&[r.left,r.right,r.top,r.bottom,clip.left,clip.right,clip.top,clip.bottom].every(Number.isFinite)&&
   r.right>r.left&&r.bottom>r.top&&r.left>=clip.left&&r.right<=clip.right&&r.top>=clip.top&&r.bottom<=clip.bottom;
  if(!duration||!inside(birdBox)||!inside(artBox))return null;

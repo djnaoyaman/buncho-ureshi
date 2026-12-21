@@ -1,4 +1,4 @@
-import { ROOM_ART_KEY,studioRoomTheme,readRoomArt,writeRoomArt,clearRoomArt } from './room-art.js';
+import { ROOM_ART_KEY,validRoomArtMemory,studioRoomTheme,readRoomArt,writeRoomArt,clearRoomArt } from './room-art.js';
 import { trackEvent } from './analytics.js';
 import { BRAND_ASSET, BRAND_SIZE } from './visuals.js';
 import { FURNITURE_FORMS } from './furniture-forms.js';
@@ -31,7 +31,7 @@ export const STUDIO_ART_BACKGROUNDS=Object.freeze([
 export const STUDIO_BACKGROUNDS=['植物の縁飾り','花のメダリオン','しなやかな帯','木の実の庭','水の波紋','葉の便り','花びらの窓','静かな紙',...STUDIO_ART_BACKGROUNDS.map(x=>x.name)];
 export const STUDIO_TEMPLATES=['文鳥ポスター','植物図譜','家族の肖像','孵化のお祝い','お名前の花園','季節の便り'];
 const STORE='buncho-ureshi-studio-v1',MAX_ITEMS=36,MAX_PHOTOS=6,HISTORY=50,MAX_SAVE_CHARS=64000;
-const STATE_KEYS=new Set(['version','format','background','palette','title','items']);
+const STATE_KEYS=new Set(['version','format','background','palette','title','items','memory']);
 const ITEM_KEYS=new Set(['id','kind','x','y','w','r','tint','color','birdColor','birdStage','birdName','text','photoId','clip']);
 const isRecord=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const boundedText=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\u0000-\u001f\u007f]/.test(v);
@@ -102,6 +102,7 @@ export function makeStudioTemplate(index=0,seed={}){
   };
   const clue=Object.hasOwn(motifs,seed.observation)?motifs[seed.observation]:null;
   if(clue){
+   if((homeDiscovery||familyDiscovery)&&validRoomArtMemory(seed.memory))s.memory=clone(seed.memory);
    s.background=clue.bg;s.palette=clue.pal;
    const p=STUDIO_PALETTES[s.palette];
    s.items=clue.shapes.map(([kind,x,y,w,r=0])=>item(kind,x,y,w,{r,color:p[3]}));
@@ -152,7 +153,7 @@ export function makeStudioTemplate(index=0,seed={}){
 }
 export function validateStudioState(v,photoIds=[]){
  const photos=new Set(photoIds),ids=new Set();
- if(!isRecord(v)||Object.keys(v).some(k=>!STATE_KEYS.has(k))||v.version!==1||!['square','portrait'].includes(v.format)||!Number.isInteger(v.background)||v.background<0||v.background>=STUDIO_BACKGROUNDS.length||!Number.isInteger(v.palette)||v.palette<0||v.palette>7||!boundedText(v.title,36)||!Array.isArray(v.items)||v.items.length>MAX_ITEMS)return false;
+ if(!isRecord(v)||Object.keys(v).some(k=>!STATE_KEYS.has(k))||v.version!==1||!['square','portrait'].includes(v.format)||!Number.isInteger(v.background)||v.background<0||v.background>=STUDIO_BACKGROUNDS.length||!Number.isInteger(v.palette)||v.palette<0||v.palette>7||!boundedText(v.title,36)||!Array.isArray(v.items)||v.items.length>MAX_ITEMS||v.memory!==undefined&&!validRoomArtMemory(v.memory))return false;
  for(const o of v.items){if(!isRecord(o)||Object.keys(o).some(k=>!ITEM_KEYS.has(k))||!boundedText(o.id,100)||!o.id.length||ids.has(o.id)||!['bird','photo','branch','leaf','flower','ribbon','medallion','egg','nest','text'].includes(o.kind)||!['x','y','w','r','tint'].every(k=>Number.isFinite(o[k]))||o.x<0||o.x>1||o.y<0||o.y>1||o.w<60||o.w>900||Math.abs(o.r)>360||o.tint<0||o.tint>.8||!/^#[0-9a-f]{6}$/i.test(o.color))return false;ids.add(o.id);if(o.text!==undefined&&!boundedText(o.text,48)||o.birdName!==undefined&&!boundedText(o.birdName,16)||o.birdColor!==undefined&&!['white','sakura','silver','cinnamon','juvenile'].includes(o.birdColor)||o.birdStage!==undefined&&!['egg','chick','juvenile','adult'].includes(o.birdStage)||o.photoId!==undefined&&!boundedText(o.photoId,100)||o.clip!==undefined&&!['rectangle','oval','leaf'].includes(o.clip))return false;if(o.kind==='photo'&&(!boundedText(o.photoId,100)||!photos.has(o.photoId)||(o.clip&&!['rectangle','oval','leaf'].includes(o.clip))))return false;if(o.kind==='text'&&(!boundedText(o.text,48)))return false;if(o.kind==='bird'&&(!['white','sakura','silver','cinnamon','juvenile'].includes(o.birdColor)||(o.birdStage&&!['egg','chick','juvenile','adult'].includes(o.birdStage))||(o.birdName!==undefined&&(!boundedText(o.birdName,16)))))return false;}
  return new Set(v.items.filter(o=>o.kind==='photo').map(o=>o.photoId)).size<=MAX_PHOTOS;
 }
@@ -382,7 +383,7 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
   try{await loadNeeded();if(document.fonts?.ready)await document.fonts.ready;if(destroyed)return;if(ticket!==revision)throw new Error('changed');if(layout().overflow)throw new Error('credits');
    const out=document.createElement('canvas');out.width=1400;out.height=state.format==='portrait'?1750:1400;const c=out.getContext('2d');c.scale(1.4,1.4);draw(c,false);
    const blob=await new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(new Error('encode')),'image/png'));if(destroyed)return;if(ticket!==revision)throw new Error('changed');
-   if(exportURL)URL.revokeObjectURL(exportURL);prepared=blob;preparedRoom={canvas:out,theme:studioRoomTheme(state)};exportURL=URL.createObjectURL(blob);el('export-preview').src=exportURL;el('download').href=exportURL;el('download').download='buncho-'+state.format+'.png';el('export-panel').hidden=false;
+   if(exportURL)URL.revokeObjectURL(exportURL);prepared=blob;preparedRoom={canvas:out,theme:studioRoomTheme(state),memory:state.memory};exportURL=URL.createObjectURL(blob);el('export-preview').src=exportURL;el('download').href=exportURL;el('download').download='buncho-'+state.format+'.png';el('export-panel').hidden=false;
    let share=false;try{share=!!navigator.canShare?.({files:[new File([blob],'buncho-art.png',{type:'image/png'})]});}catch{}btn('share').hidden=!share;el('share-help').textContent=share?'共有先は次の画面でえらべます。':'このブラウザでは直接共有に対応していません。「PNG画像を保存」で保存してから共有してね。';
    trackEvent('studio_export',{site_area:'studio',format:state.format});
    tell('画像ができました。クレジットまで入っています。「PNG画像を保存」を押してね。');tone('save');
@@ -399,7 +400,7 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
    const source=preparedRoom.canvas,scale=256/Math.max(source.width,source.height),thumb=document.createElement('canvas');
    thumb.width=Math.round(source.width*scale);thumb.height=Math.round(source.height*scale);
    thumb.getContext('2d').drawImage(source,0,0,thumb.width,thumb.height);
-   const art={version:1,id:uid(),theme:preparedRoom.theme,image:thumb.toDataURL('image/png')};
+   const art={version:1,id:uid(),theme:preparedRoom.theme,image:thumb.toDataURL('image/png'),memory:preparedRoom.memory};
    if(!writeRoomArt(localStorage,art))throw Error('storage');
    syncRoomFrame();tell('おうちに かざったよ。文鳥と いっしょに 見てみよう。');
   }catch{tell('絵をかざれませんでした。前のかざりと工房の作品はそのままです。');}

@@ -1,4 +1,4 @@
-import {ROOM_ART_KEY,readRoomArt} from './room-art.js';
+import {ROOM_ART_KEY,readRoomArt,roomArtMemoryReference} from './room-art.js';
 import {renderShowcaseDiary} from './garden-showcase-ui.js';
 import {renderExpeditionDiary,expeditionStudioSeed} from './garden-expedition-ui.js';
 import {renderLeafDiary} from './garden-leaf-event-ui.js';
@@ -431,7 +431,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(!image?.complete||!image.naturalWidth||!view)return null;
     const w=root.ownerDocument.defaultView;
     const clip={left:Math.max(0,view.left),right:Math.min(w.innerWidth,view.right),top:Math.max(0,view.top),bottom:Math.min(w.innerHeight,view.bottom)};
-    return homeArtGaze(world,findBird(world,node.dataset.birdId),roomArt.theme,birdBox,frame.getBoundingClientRect(),clip);
+    return homeArtGaze(world,findBird(world,node.dataset.birdId),roomArt.theme,birdBox,frame.getBoundingClientRect(),clip,roomArt.memory);
   };
   function syncArtCaption(){
     const caption=root.querySelector('.game-main>.game-scene-caption>span'),bird=findBird(world,selected);
@@ -869,7 +869,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(!choices.length)return '';
     return `<details data-game-details="home-discovery-${escape(b.id)}"><summary>にわの はっけんを見せる</summary><div class="game-talk-choices">${choices.map(entry=>`<button type="button" data-game-talk="にわの はっけん" data-home-play="${escape(entry.choice)}">${escape(entry.label)}</button>`).join('')}</div></details>`;
   }
-  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null,art=atHome?homeArtPlan(world,b,roomArt):null;return `<div class="game-talk"><div class="game-talk-choices">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id="game-talk-${i}" data-game-talk="${t}" ${atHome&&i!==2?`data-home-play="${['favorite','bath','','rest'][i]}"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id="game-talk-recall" data-game-talk="遊ぼう" data-home-play="recall-explore" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type="button" data-game-talk="おもちゃ" data-home-play="${escape(toy.choice)}" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}${art?`<button type="button" data-game-talk="えをみよう" data-home-play="art:${escape(roomArt.id)}">えを いっしょに見る</button>`:''}</div>${atHome?homeDiscoveryControls(b)+homeCompanionChoices(b):''}<form data-game-form="talk"><label class="game-sr-only" for="game-words">じゆうに話しかける</label><div class="game-input-row"><input id="game-words" data-game-draft-bird="${b.id}" data-game-draft-world="${escape(world.worldId)}" name="words" maxlength="100" required ${canTalk(b)?'':'disabled'} placeholder="ことばをかける…"><button id="game-talk-send" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}
+  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null,art=atHome?homeArtPlan(world,b,roomArt):null;return `<div class="game-talk"><div class="game-talk-choices">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id="game-talk-${i}" data-game-talk="${t}" ${atHome&&i!==2?`data-home-play="${['favorite','bath','','rest'][i]}"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id="game-talk-recall" data-game-talk="遊ぼう" data-home-play="recall-explore" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type="button" data-game-talk="おもちゃ" data-home-play="${escape(toy.choice)}" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}${art?`<button type="button" data-game-talk="えをみよう" data-home-play="art:${escape(roomArt.id)}">${art.memory?'おもいでの えを 見る':'えを いっしょに見る'}</button>`:''}</div>${atHome?homeDiscoveryControls(b)+homeCompanionChoices(b):''}<form data-game-form="talk"><label class="game-sr-only" for="game-words">じゆうに話しかける</label><div class="game-input-row"><input id="game-words" data-game-draft-bird="${b.id}" data-game-draft-world="${escape(world.worldId)}" name="words" maxlength="100" required ${canTalk(b)?'':'disabled'} placeholder="ことばをかける…"><button id="game-talk-send" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}
   function switchableBirds(){return panel==='garden'?fieldBirds(world):allBirds(world).filter(b=>b.home!=='departed'||b.id===selected);}
   function birdSwitchControls(){const birds=switchableBirds(),index=birds.findIndex(b=>b.id===selected);return `<nav class="game-bird-switch" aria-label="文鳥を切り替える"><button type="button" data-bird-step="-1" aria-label="前の文鳥" ${birds.length<2?'disabled':''}>‹</button><span>${index+1} / ${birds.length}</span><button type="button" data-bird-step="1" aria-label="次の文鳥" ${birds.length<2?'disabled':''}>›</button></nav>`;}
   function switchBird(direction){const birds=switchableBirds();if(birds.length<2)return;const i=birds.findIndex(b=>b.id===selected);cancelCareEffects();fieldViewRequest++;selected=birds[(i+direction+birds.length)%birds.length].id;lastReply='';replyBird=null;setMessage('');error='';render();const heading=root.querySelector(sheetOpen?'#game-sheet-title':panel==='garden'?'.game-bird-carousel-face':'.game-profile h3');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}}
@@ -2042,7 +2042,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     syncFamilyClockDialog();
     if(homeScene&&(oldSharedMeal||nextSharedMeal))root.querySelector('.game-main').scrollLeft=0;
   }
-  function artPayload(b, e) { return gameCardSeed(world,b,e); }
+  function artPayload(b, e) { const seed=gameCardSeed(world,b,e),memory=roomArtMemoryReference(world,e);return memory?{...seed,memory}:seed; }
   // Only our captured poll may advance this gesture's token. Never adopt an
   // arbitrary newer revision: a peer write must still fail the engine guard.
   function reserveCareIntent(token=economyToken(world)){
