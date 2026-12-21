@@ -47,3 +47,31 @@ test('the same individual responds to different actual themes; the same frame di
  assert.equal(inviteHomeArt(w,second.id,art('friends'),{...economyToken(w),revision:w.revision-1}).reason,'stale');
  assert.deepEqual(w,before);
 });
+
+test('art interest is an individual, stationary, optional observation and does not write the world',async()=>{
+ const {homeArtGaze}=await import('../src/home-care-response.js'),{homeFrame}=await import('../src/home-autonomy.js');
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',stage:'juvenile'});
+ for(const x of [a,b]){x.needs.food=x.needs.energy=85;x.action={kind:'rest',target:null,startedTick:w.tick};x.preference='水浴び';}
+ a.personality={curiosity:85,sociability:20,caution:10};
+ b.personality={curiosity:20,sociability:85,caution:10};
+ const before=structuredClone(w),clip={left:0,right:320,top:0,bottom:660},bird={left:150,right:190,top:400,bottom:480};
+ const left={left:70,right:100,top:180,bottom:220},right={left:210,right:260,top:180,bottom:220},above={left:150,right:190,top:180,bottom:220};
+ assert.deepEqual(homeArtGaze(w,a,'nature',bird,left,clip),{pose:'left',duration:2200});
+ assert.deepEqual(homeArtGaze(w,a,'nature',bird,right,clip),{pose:'right',duration:2200});
+ assert.deepEqual(homeArtGaze(w,a,'nature',bird,above,clip),{pose:'back',duration:2200});
+ assert.equal(homeArtGaze(w,b,'nature',bird,left,clip),null);
+ assert.equal(homeArtGaze(w,a,'friends',bird,left,clip),null);
+ assert.deepEqual(homeArtGaze(w,b,'friends',bird,left,clip),{pose:'left',duration:2500});
+ assert.equal(homeArtGaze(w,a,'quiet',bird,left,clip),null);
+ assert.equal(homeArtGaze(w,a,'nature',bird,{...left,left:-1},clip),null);
+ assert.equal(homeArtGaze(w,a,'nature',{...bird,top:-1},left,clip),null);
+ assert.equal(homeArtGaze(w,a,null,bird,left,clip),null);
+ assert.deepEqual(homeFrame('gaze',.5,0,'right'),{progress:0,height:0,phase:'ground',pose:'right'});
+ assert.equal(homeFrame('gaze',1,0,'right').pose,null);
+ assert.deepEqual(w,before);validateWorld(w);
+ for(const mutate of [x=>x.needs.food=50,x=>x.needs.energy=50,x=>x.action.kind='eat',x=>x.action.kind='bath',x=>x.action.target=b.id,x=>x.home='departed',x=>x.personality.caution=99]){
+  const v=structuredClone(w);mutate(v.birds[0]);assert.equal(homeArtGaze(v,v.birds[0],'nature',bird,left,clip),null);
+ }
+ const cautious=structuredClone(w);cautious.birds[0].personality.caution=99;
+ assert.deepEqual(homeArtGaze(cautious,cautious.birds[0],'quiet',bird,left,clip),{pose:'left',duration:2600});
+});

@@ -608,3 +608,50 @@ test('an atelier picture becomes a real room frame and a free individual play ch
  expect(await local(key)).toBeNull();expect(await local(draft)).toBe(edited);expect(await record(page)).toEqual(expected);
  await page.goto('game/');await expect(page.locator('.game-room')).toBeVisible();await expect(page.locator('[data-room-art]')).toHaveCount(0);
 });
+
+// Different displayed subjects attract different resting birds themselves.
+// The atelier export and the explicit invitation are exercised above.
+test('watching a framed picture is individual, voluntary, and still in quiet mode',async({page})=>{
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',name:'そら'});
+ w.paused=false;w.settings.motion=true;
+ for(const bird of [a,b]){bird.needs.food=bird.needs.energy=90;bird.preference='水浴び';bird.action={kind:'rest',target:null,startedTick:w.tick};}
+ a.personality={curiosity:85,sociability:20,caution:10};b.personality={curiosity:20,sociability:85,caution:10};
+ await page.emulateMedia({reducedMotion:'no-preference'});await start(page,w,402);
+ const before=await record(page);
+ const frame=async theme=>{
+  await page.evaluate(theme=>{
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+   const ctx=canvas.getContext('2d');ctx.fillStyle=theme==='nature'?'#598f60':'#f0bf88';ctx.fillRect(0,0,64,64);
+   localStorage.setItem('buncho-ureshi-room-art-v1',JSON.stringify({version:1,id:'synthetic-'+theme,theme,image:canvas.toDataURL('image/png')}));
+  },theme);
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+  await expect(page.locator('[data-room-art]')).toHaveAttribute('data-art-theme',theme);
+  await expect.poll(()=>page.locator('[data-room-art] img').evaluate(i=>i.naturalWidth)).toBe(64);
+ };
+ const node=x=>page.locator('.game-room-bird[data-bird-id="'+x.id+'"]');
+ const direction=x=>node(x).evaluate(n=>{
+  const b=n.getBoundingClientRect(),p=document.querySelector('[data-room-art]').getBoundingClientRect();
+  const dx=(p.left+p.right-b.left-b.right)/2;return Math.abs(dx)<8?'back':dx<0?'left':'right';
+ });
+ await frame('nature');
+ await expect(node(a)).toHaveAttribute('data-home-autonomy','gaze',{timeout:15000});
+ const pose=await direction(a);await expect(node(a).locator('.game-sprite')).toHaveAttribute('data-pose',pose);
+ const box=await node(a).boundingBox();
+ await expect(node(b)).not.toHaveAttribute('data-home-autonomy','gaze');
+ await expect(page.locator('.game-scene-caption')).toContainText('えを 見てるよ');
+ await page.waitForTimeout(250);expect(await node(a).boundingBox()).toEqual(box);
+ await expect(node(a)).not.toHaveAttribute('data-home-autonomy','gaze',{timeout:5000});
+ expect(await record(page)).toEqual(before);
+ await page.emulateMedia({reducedMotion:'reduce'});await frame('friends');
+ await expect(node(b)).toHaveAttribute('data-home-art-look',await direction(b));
+ await expect(node(b).locator('.game-sprite')).toHaveAttribute('data-pose',await direction(b));
+ await expect(node(a)).not.toHaveAttribute('data-home-art-look',/left|right|back/);
+ const quietBox=await node(b).boundingBox();await page.waitForTimeout(1500);
+ expect(await node(b).boundingBox()).toEqual(quietBox);
+ await expect(page.locator('[data-home-autonomy]')).toHaveCount(0);
+ expect(await record(page)).toEqual(before);
+ // Removing the actual picture also removes its look; no collectible or timer.
+ await page.evaluate(()=>localStorage.removeItem('buncho-ureshi-room-art-v1'));await page.reload();
+ await expect(page.locator('.game-room')).toBeVisible();await expect(page.locator('[data-room-art],[data-home-art-look]')).toHaveCount(0);
+ expect(await record(page)).toEqual(before);
+});
