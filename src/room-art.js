@@ -1,6 +1,5 @@
 // A single, explicitly chosen snapshot, separate from both the studio draft
 // and the game world. The reduced-size PNG contains the original credit panel.
-import {homeDiscoveryMemory,familyDiscoveryMemory} from './garden-expedition.js';
 export const ROOM_ART_KEY='buncho-ureshi-room-art-v1';
 const ROOM_ART_LIMIT=360000,ROOM_ART_SIZE=256;
 const themes=Object.freeze({bird:'friends',egg:'friends',nest:'friends',flower:'nature',leaf:'nature',branch:'nature'});
@@ -16,18 +15,6 @@ export function validRoomArtMemory(ref){
   typeof ref.worldId==='string'&&ref.worldId.length>0&&ref.worldId.length<=120&&!/[\u0000-\u001f\u007f]/.test(ref.worldId)&&
   memoryId(ref.eventId)&&ref.eventId.startsWith('e')&&Number.isSafeInteger(ref.at)&&ref.at>=0&&
   Array.isArray(ref.ids)&&ref.ids.length>=1&&ref.ids.length<=2&&ref.ids.every(id=>memoryId(id)&&id.startsWith('b'))&&new Set(ref.ids).size===ref.ids.length;
-}
-export function roomArtMemoryReference(world,event){
- if(!event||!world?.journal?.includes(event)||!(homeDiscoveryMemory(event)||familyDiscoveryMemory(event)))return null;
- const ref={worldId:world.worldId,eventId:event.id,at:event.at,ids:[...event.ids]};
- return validRoomArtMemory(ref)?ref:null;
-}
-export function roomArtMemory(world,bird,ref){
- if(!validRoomArtMemory(ref)||ref.worldId!==world?.worldId||!ref.ids.includes(bird?.id))return null;
- const e=world.journal?.find(e=>e.id===ref.eventId&&e.at===ref.at&&e.ids.length===ref.ids.length&&e.ids.every((id,i)=>id===ref.ids[i]));
- if(!e)return null;
- const personal=homeDiscoveryMemory(e),family=familyDiscoveryMemory(e);
- return personal|| (family?{...family,action:family.actions[e.ids.indexOf(bird.id)]}:null);
 }
 export function validRoomArt(art){
  if(!art||art.version!==1||typeof art.id!=='string'||!/^[-a-zA-Z0-9]{1,100}$/.test(art.id)||

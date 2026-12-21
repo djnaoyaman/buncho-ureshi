@@ -1,4 +1,4 @@
-import {ROOM_ART_KEY,readRoomArt,roomArtMemoryReference} from './room-art.js';
+import {ROOM_ART_KEY,readRoomArt} from './room-art.js';
 import {renderShowcaseDiary} from './garden-showcase-ui.js';
 import {renderExpeditionDiary,expeditionStudioSeed} from './garden-expedition-ui.js';
 import {renderLeafDiary} from './garden-leaf-event-ui.js';
@@ -12,7 +12,7 @@ import {renderHomeScene} from './home-scene.js';
 import {createHomeAutonomy} from './home-autonomy.js';
 import {homeAtmosphere,homeIdlePose} from './home-atmosphere.js';
 import {GAME_VIEW_EVENT} from './game-environment.js';
-import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt,homeArtGaze} from './home-care-response.js';
+import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt,homeArtGaze,roomArtMemoryReference} from './home-care-response.js';
 import {renderNextEnjoyments} from './game-next-goals.js';
 import {renderFoodChoice} from './food-choice-ui.js';
 import {FOOD_CATALOG} from './food-growth.js';

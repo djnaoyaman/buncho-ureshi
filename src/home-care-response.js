@@ -1,4 +1,5 @@
-import {validRoomArt,roomArtMemory} from './room-art.js';
+import {validRoomArt,validRoomArtMemory} from './room-art.js';
+import {homeDiscoveryMemory,familyDiscoveryMemory} from './garden-expedition.js';
 import {allBirds} from './world-birds.js';
 import {lifeStatus} from './life-care.js';
 import {talkToBird,economyToken,homeToyReaction,bumpRevision} from './engine.js';
@@ -144,6 +145,19 @@ export function inviteHomePlay(world,birdId,choice,now,token){
  if(!result.topic||result.reason||!eligible(world,bird))return result;
  bird.action={kind:plan.action,target:null,startedTick:world.tick};
  return {...result,answer:plan.answer,homePlayPose:plan.pose};
+}
+
+export function roomArtMemoryReference(world,event){
+ if(!event||!world?.journal?.includes(event)||!(homeDiscoveryMemory(event)||familyDiscoveryMemory(event)))return null;
+ const ref={worldId:world.worldId,eventId:event.id,at:event.at,ids:[...event.ids]};
+ return validRoomArtMemory(ref)?ref:null;
+}
+export function roomArtMemory(world,bird,ref){
+ if(!validRoomArtMemory(ref)||ref.worldId!==world?.worldId||!ref.ids.includes(bird?.id))return null;
+ const e=world.journal?.find(e=>e.id===ref.eventId&&e.at===ref.at&&e.ids.length===ref.ids.length&&e.ids.every((id,i)=>id===ref.ids[i]));
+ if(!e)return null;
+ const personal=homeDiscoveryMemory(e),family=familyDiscoveryMemory(e);
+ return personal|| (family?{...family,action:family.actions[e.ids.indexOf(bird.id)]}:null);
 }
 
 // Looking together at the chosen artwork is a free invitation: the bird's

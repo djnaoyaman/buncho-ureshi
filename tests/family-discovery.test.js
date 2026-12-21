@@ -92,8 +92,8 @@ test('a tired, hungry, nesting, unrelated or stale target does not lose anything
 });
 
 test('art from real garden memories follows exact participants across studio save and room placement, without extra rewards',async()=>{
- const {roomArtMemoryReference,roomArtMemory,writeRoomArt,readRoomArt,ROOM_ART_KEY}=await import('../src/room-art.js');
- const {homeArtPlan,homeArtInterest,inviteHomeArt}=await import('../src/home-care-response.js');
+ const {writeRoomArt,readRoomArt,ROOM_ART_KEY}=await import('../src/room-art.js');
+ const {homeArtPlan,homeArtInterest,inviteHomeArt,roomArtMemoryReference,roomArtMemory}=await import('../src/home-care-response.js');
  const w=family(),[a,b,c]=w.birds;
  invite(w,a,'brook');const personal=w.journal.at(-1);
  share(w,a,c,'brook');const sharedEvent=w.journal.at(-1);
