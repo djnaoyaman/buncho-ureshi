@@ -2,7 +2,7 @@ import {createEncounterPetResponse} from './encounter-pet-response.js';
 import {syncStoryFriendPortraits} from './garden-story-art-ui.js';
 import {startShowcase,completeShowcase,buyShowcaseItem} from './garden-showcase.js';
 import {syncGardenKeepsakeLayout} from './garden-keepsake-layout.js';
-import {startExpedition,chooseExpedition,completeExpedition} from './garden-expedition.js';
+import {startExpedition,chooseExpedition,completeExpedition,revisitExpedition} from './garden-expedition.js';
 import {startLeafEvent,chooseLeafEvent,completeLeafEvent,setLeafKeepsakeDisplay} from './garden-leaf-event.js';
 import {createGardenJogFeedback} from './garden-jog-feedback.js';
 import {createPettingClock} from './petting-clock.js';
@@ -298,7 +298,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       if(result)notice=result.changed?'':result.reason==='stale'?'べつの がめんで ようすが かわったよ。もういちど みてみよう。':'いまの もちものと ともだちを かくにんしてね。';
       render();const d=root.querySelector('[data-garden-details=showcase]');if(d){d.open=true;if(result?.changed&&(button.hasAttribute('data-showcase-start')||button.hasAttribute('data-showcase-complete')))d.scrollTop=0;d.querySelector('[data-garden-story-close]')?.focus({preventScroll:true});}return;
     }
-    if(button.matches('[data-expedition-start],[data-expedition-choice],[data-expedition-complete],[data-expedition-later],[data-expedition-go-garden],[data-expedition-diary],[data-expedition-next]')){
+    if(button.matches('[data-expedition-start],[data-expedition-choice],[data-expedition-complete],[data-expedition-revisit],[data-expedition-later],[data-expedition-go-garden],[data-expedition-diary],[data-expedition-next]')){
       const card=button.closest('[data-expedition-world]');if(!card||mode!=='garden')return;
       if(button.hasAttribute('data-expedition-diary')){onDiary();return;}
       if(button.hasAttribute('data-expedition-next')){expeditionCelebration=null;render();const d=root.querySelector('[data-garden-details=expedition]');if(d){d.open=getWorld().expedition.entries.length<3;d.querySelector(d.open?'[data-garden-story-close]':'summary')?.focus({preventScroll:true});}return;}
@@ -306,7 +306,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       if(button.hasAttribute('data-expedition-later')){card.open=false;card.querySelector('summary')?.focus({preventScroll:true});return;}
       const expected={worldId:card.dataset.expeditionWorld,revision:Number(card.dataset.expeditionRevision)},actors=[...card.querySelectorAll('[data-expedition-actor]')].map(n=>n.value),path=button.dataset.expeditionStart,token=++generation;
       const entryId=getWorld().expedition.entries.find(e=>e.completedTick===null)?.id;
-      const result=await mutate(w=>path?startExpedition(w,path,actors,expected):button.dataset.expeditionChoice?chooseExpedition(w,button.dataset.expeditionChoice,expected):completeExpedition(w,expected),token);
+      const result=await mutate(w=>path?startExpedition(w,path,actors,expected):button.dataset.expeditionChoice?chooseExpedition(w,button.dataset.expeditionChoice,expected):button.dataset.expeditionRevisit?revisitExpedition(w,button.dataset.expeditionRevisit,expected):completeExpedition(w,expected),token);
       if(result?.changed&&button.hasAttribute('data-expedition-complete'))expeditionCelebration=entryId;
       if(!alive||token!==generation)return;
       if(result)notice=result.changed?'':result.reason==='stale'?'べつの がめんで ようすが かわったよ。もういちど みてみよう。':'ちがう ともだちを ふたり えらんでね。いまは ほかの おはなしの とちゅうかもしれないよ。';

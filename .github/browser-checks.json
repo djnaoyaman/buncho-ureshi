@@ -1,9 +1,7 @@
 {
-  "base": "70082b22c5b1ae5e2f38d52ff9a73614d8811bd6",
+  "base": "b5e3ac890154d39a89c46dfc2ab38cfda689ac01",
   "tests": [
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/studio.spec.js",
-    "tests/browser/home-room-selection.spec.js"
+    "tests/browser/garden-story-controls.spec.js"
   ],
-  "reason": "孵化・成長・家族の本当の記念カードを工房から額に入れ、実際の参加者を選んで一緒に見る。既存の日記、個体、保存・再読込・額の着脱・片手操作・動き軽減をChrome/WebKitで合成検証する。"
+  "reason": "完了した庭の道を別の観察方法でもう一度訪れ、最初の参加者・発見・報酬を保ったまま二つの本当の観察を日記・家族・工房へつなぐ。保存、片手操作、動き軽減、二重報酬防止をChrome/WebKitで合成検証する。"
 }
