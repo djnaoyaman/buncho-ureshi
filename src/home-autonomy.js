@@ -1,8 +1,9 @@
 import {chooseHomeMovement} from './home-autonomy-plan.js';
 import {createActorFlight} from './garden-actor-flight.js';
 
-export function homeFrame(kind,t,lift) {
+export function homeFrame(kind,t,lift,gaze=null) {
  const n=Math.max(0,Math.min(1,t));
+ if(kind==="gaze")return {progress:0,height:0,phase:"ground",pose:n<1?gaze:null};
  if(kind==="peck")return {progress:0,height:0,phase:n<.2||n>.85?"ground":"peck",pose:n>=.2&&n<=.85?"peck":null};
  if(n===1)return {progress:1,height:0,phase:"ground",pose:null};
  if(n<=.1)return {progress:0,height:0,phase:"crouch",pose:"rest"};
@@ -14,7 +15,7 @@ const translate=(node,x,y)=>{node.style.translate=x||y?x+'px '+y+'px':'';};
 const usable=rect=>rect&&rect.width>0&&rect.height>0;
 // Eligible home resting poses are purely visual. Render replaces the room
 // wholesale, so the controller never retains detached elements for a new scene.
-export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintPose,contacts,furnitureDirection=()=>null,now=()=>root.ownerDocument.defaultView.performance.now()}){
+export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintPose,contacts,furnitureDirection=()=>null,artLook=()=>null,now=()=>root.ownerDocument.defaultView.performance.now()}){
  const view=root.ownerDocument.defaultView,positions=new Map(),flightCache=new WeakMap();
  let run=null,frameId=0,nextAt=null,turn=0,room=null,key=null;
  function resetActive(){
@@ -71,7 +72,7 @@ export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintP
   // pointerup/click. A true camera drag instead invalidates the old route.
   if(r.dragged){resetActive();return;}
   if(r.heldAt!=null){r.started+=time-r.heldAt;r.heldAt=null;}
-  const t=Math.max(0,Math.min(1,(time-r.started)/r.duration)),f=homeFrame(r.kind,t,r.lift);
+  const t=Math.max(0,Math.min(1,(time-r.started)/r.duration)),f=homeFrame(r.kind,t,r.lift,r.gaze);
   translate(r.node,r.origin.x+r.dx*f.progress,r.origin.y+r.dy*f.progress-f.height);
   if(r.pose!==f.pose){r.pose=f.pose;paintPose(r.node,f.pose);}
   if(r.flight)r.flight.paint({state:t===1?'rest':'fly',height:f.height/1000,since:r.started,phase:f.phase,
@@ -97,6 +98,15 @@ export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintP
   const obstacles=[...room.querySelectorAll('.game-room-bird,.finch-cage-guest,[data-gem-collect],.game-furnishing:not(.furnishing-paper,.furnishing-perch)'),
    ...frame.querySelectorAll('.game-bottom-dock,.game-field-nav,.game-field-bar,.game-scene-toolbar,.game-scene-caption,.game-welcome:not([data-welcome-no-space]),:scope > :is(.game-first-care,.game-first-care-resume):not([data-guide-no-space]),:scope > .game-auto-gift,:scope > [data-adoption-open]')];
   const startingAt=turn++,think=now();
+  // One occasional, stationary look at the actual framed picture replaces
+  // a movement, rather than adding another timer or moving a hit target.
+  if(startingAt%3===0)for(let i=0;i<nodes.length;i++){
+   const node=nodes[(startingAt+i)%nodes.length],look=artLook(room,node,node.getBoundingClientRect());
+   if(!look)continue;
+   const origin=positions.get(node.dataset.birdId)||{x:0,y:0,anchor:node.dataset.anchor+'|'+node.dataset.tallAnchor};
+   run={kind:'gaze',node,origin,dx:0,dy:0,lift:0,started:think,duration:look.duration,gaze:look.pose,pose:null,flight:null};
+   node.dataset.homeAutonomy='gaze';frameId=view.requestAnimationFrame(paint);return;
+  }
   for(let i=0;i<nodes.length;i++){
    const node=nodes[(startingAt+i)%nodes.length],bird=node.getBoundingClientRect();
    if(!usable(bird)||bird.left<clip.left||bird.right>clip.right||bird.top<clip.top||bird.bottom>clip.bottom)continue;

@@ -19,6 +19,12 @@ test('optimized protection chain still validates the genuine complete history',t
 });
 for(const [label,path,rewrite] of [
  ['room art added source runtime','src/room-art.js',text=>text+'\n/* synthetic tamper */'],
+ ['room art autonomy reversible src/game.js','docs/qa/room-art-autonomy-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['room art autonomy runtime src/game.js','src/game.js',text=>text+'\n/* synthetic tamper */'],
+ ['room art autonomy reversible src/home-care-response.js','docs/qa/room-art-autonomy-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-care-response.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['room art autonomy runtime src/home-care-response.js','src/home-care-response.js',text=>text+'\n/* synthetic tamper */'],
+ ['room art autonomy reversible src/home-autonomy.js','docs/qa/room-art-autonomy-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-autonomy.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['room art autonomy runtime src/home-autonomy.js','src/home-autonomy.js',text=>text+'\n/* synthetic tamper */'],
  ['room art reversible src/studio.js','docs/qa/room-art-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/studio.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['room art runtime src/studio.js','src/studio.js',text=>text+'\n/* synthetic tamper */'],
  ['room art reversible src/game.js','docs/qa/room-art-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

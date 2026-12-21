@@ -1,0 +1,74 @@
+{
+  "baseCommit": "6a666f696569b67500e2ca2b9a268f1eb24226be",
+  "reason": "Stationary autonomous observation of a visible framed subject based on individual interests; same native pose in reduced motion. No save, reward, clock, or RNG change.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "f4fdb009d2b9a6935f302fd2c79e0b6322c0df4064ee284ba464921ca9798ce3",
+      "after": "015c8732d04ba48c67de0fdeaf5581895e8cbb8ae0f09ad16e269c37b82c2d98"
+    },
+    "src/home-care-response.js": {
+      "before": "fef683b2613223ec4422776f5ce90bdaa4f31c731aaa40cf6647a72cb7b1db28",
+      "after": "831c34e42da15d394313e6d231b5e5117330cbdfbe9b3da497022c70f03b04c5"
+    },
+    "src/home-autonomy.js": {
+      "before": "9f7d05f22e00a53aa336830fddc3dd1c743dd2c339aec674e57ebbb05e8b55e3",
+      "after": "03aaa0ac55ed5944ac05f19dfaf22edb5c2e6671f89a735a9c907bb4c059d073"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "import {GAME_VIEW_EVENT} from './game-environment.js';\nimport {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt} from './home-care-response.js';\nimport {renderNextEnjoyments} from './game-next-goals.js';\n",
+        "after": "import {GAME_VIEW_EVENT} from './game-environment.js';\nimport {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt,homeArtGaze} from './home-care-response.js';\nimport {renderNextEnjoyments} from './game-next-goals.js';\n"
+      },
+      {
+        "before": "    if(image.naturalWidth&&image.parentElement?.classList.contains('game-care-illustration'))image.parentElement.dataset.artReady='true';\n  }\n",
+        "after": "    if(image.naturalWidth&&image.parentElement?.classList.contains('game-care-illustration'))image.parentElement.dataset.artReady='true';\n    if(image.naturalWidth&&image.closest?.('[data-room-art]')&&!poseEnabled())updatePoses(true);\n  }\n"
+      },
+      {
+        "before": "  // feeder pecking bare wood. Their real completed meal remains unchanged.\n  const presentedPose=(bird,positions,birds,node,animationPose)=>{\n    const waiting=mealWaiting(node);\n    return animationPose?(waiting&&animationPose==='peck'?'rest':animationPose):poseFor(bird,positions,birds,mealAnchor(node),waiting);\n",
+        "after": "  // feeder pecking bare wood. Their real completed meal remains unchanged.\n  const roomArtLook=(room,node,birdBox)=>{\n    if(!roomArt||!node||!room||room.dataset.field!=='home'||panel!=='garden'||sheetOpen||fieldPending||error||\n       document.hidden||document.body.dataset.gameViewBlocked||currentHomeResponse()||endingPlayer?.active()||\n       root.querySelector('dialog[open],.game-secondary-menu[open],.game-main>.game-welcome:not([data-welcome-no-space]),.game-main>.game-first-care:not([data-guide-no-space])'))return null;\n    const frame=room.querySelector('[data-room-art]'),image=frame?.querySelector('img'),view=root.querySelector('.game-main')?.getBoundingClientRect();\n    if(!image?.complete||!image.naturalWidth||!view)return null;\n    const w=root.ownerDocument.defaultView;\n    const clip={left:Math.max(0,view.left),right:Math.min(w.innerWidth,view.right),top:Math.max(0,view.top),bottom:Math.min(w.innerHeight,view.bottom)};\n    return homeArtGaze(world,findBird(world,node.dataset.birdId),roomArt.theme,birdBox,frame.getBoundingClientRect(),clip);\n  };\n  function syncArtCaption(){\n    const caption=root.querySelector('.game-main>.game-scene-caption>span'),bird=findBird(world,selected);\n    if(!caption||!bird||bird.action.kind!=='rest'||(!roomArt&&!caption.dataset.artLook))return;\n    const node=root.querySelector('.game-room-bird[data-bird-id=\"'+bird.id+'\"]');\n    const looking=!!(node&&(node.dataset.homeArtLook||node.dataset.homeAutonomy==='gaze'));\n    if(!looking&&!caption.dataset.artLook)return;\n    const line=looking?'えを 見てるよ':ACTIONS.rest;\n    if(caption.textContent!==line)caption.textContent=line;\n    if(looking)caption.dataset.artLook='true';else delete caption.dataset.artLook;\n  }\n  const presentedPose=(bird,positions,birds,node,animationPose)=>{\n    const waiting=mealWaiting(node);\n    if(node){\n      delete node.dataset.homeArtLook;\n      // A single static gaze remains readable with motion turned off.\n      if(!animationPose&&!poseEnabled()&&!waiting){\n        const look=roomArtLook(node.closest('.game-room'),node,node.getBoundingClientRect());\n        if(look){node.dataset.homeArtLook=look.pose;return look.pose;}\n      }\n    }\n    return animationPose?(waiting&&animationPose==='peck'?'rest':animationPose):poseFor(bird,positions,birds,mealAnchor(node),waiting);\n"
+      },
+      {
+        "before": "    cameraDragging:()=>!!homePointer?.drag,\n    paintPose:(node,pose)=>{\n",
+        "after": "    cameraDragging:()=>!!homePointer?.drag,\n    artLook:roomArtLook,\n    paintPose:(node,pose)=>{\n"
+      },
+      {
+        "before": "      refreshPoseSubtrees({ownerDocument:document,querySelectorAll:()=>[node]},[b],()=>presentedPose(b,positions,birds,node,pose),birdSvg);\n    },\n",
+        "after": "      refreshPoseSubtrees({ownerDocument:document,querySelectorAll:()=>[node]},[b],()=>presentedPose(b,positions,birds,node,pose),birdSvg);\n      syncArtCaption();\n    },\n"
+      },
+      {
+        "before": "    refreshPoseSubtrees(root,birds,bird=>{const node=root.querySelector('.game-room-bird[data-bird-id=\\\"'+bird.id+'\\\"]');return presentedPose(bird,positions,birds,node,homeAutonomy.pose(node));},birdSvg);\n    homeAutonomy.tick();\n  }\n",
+        "after": "    refreshPoseSubtrees(root,birds,bird=>{const node=root.querySelector('.game-room-bird[data-bird-id=\\\"'+bird.id+'\\\"]');return presentedPose(bird,positions,birds,node,homeAutonomy.pose(node));},birdSvg);\n    homeAutonomy.tick();syncArtCaption();\n  }\n"
+      },
+      {
+        "before": "    placeSceneText();\n    if(focusGuide&&!opening&&!sheetOpen&&panel==='garden'){\n",
+        "after": "    placeSceneText();\n    if(homeScene&&roomArt&&!poseEnabled())updatePoses(true);\n    if(focusGuide&&!opening&&!sheetOpen&&panel==='garden'){\n"
+      }
+    ],
+    "src/home-care-response.js": [
+      {
+        "before": " return {...empty,topic:'play',answer:plan.answer,homePlayPose:plan.pose};\n}\n",
+        "after": " return {...empty,topic:'play',answer:plan.answer,homePlayPose:plan.pose};\n}\n\n// Match the actual displayed subject to a healthy resting resident's interests.\n// This is not a reward, a new action, or a change to the simulation.\nexport function homeArtInterest(world,bird,theme){\n if(!eligible(world,bird)||bird.home!=='resident'||bird.action.kind!=='rest'||bird.action.target!==null||\n    bird.needs.food<60||bird.needs.energy<60)return null;\n const {curiosity,sociability,caution}=bird.personality;\n if(theme==='nature'&&caution<=curiosity&&(curiosity>=60&&curiosity>=sociability||bird.preference==='探検'))return 2200;\n if(theme==='friends'&&caution<=sociability&&(sociability>=65&&sociability>=curiosity||bird.preference==='おしゃべり'))return 2500;\n if(theme==='quiet'&&(caution>Math.max(curiosity,sociability)||bird.preference==='静かな枝'))return 2600;\n return null;\n}\nexport function homeArtGaze(world,bird,theme,birdBox,artBox,clip){\n const duration=homeArtInterest(world,bird,theme);\n const inside=r=>r&&clip&&[r.left,r.right,r.top,r.bottom,clip.left,clip.right,clip.top,clip.bottom].every(Number.isFinite)&&\n  r.right>r.left&&r.bottom>r.top&&r.left>=clip.left&&r.right<=clip.right&&r.top>=clip.top&&r.bottom<=clip.bottom;\n if(!duration||!inside(birdBox)||!inside(artBox))return null;\n const dx=(artBox.left+artBox.right-birdBox.left-birdBox.right)/2;\n // A picture directly above the perch uses the genuine back-facing frame.\n // The wall is behind the bird: its center must still be above the bird.\n if(Math.abs(dx)<8)return artBox.top+artBox.bottom<birdBox.top+birdBox.bottom-16?{pose:'back',duration}:null;\n return {pose:dx<0?'left':'right',duration};\n}\n"
+      }
+    ],
+    "src/home-autonomy.js": [
+      {
+        "before": "\nexport function homeFrame(kind,t,lift) {\n const n=Math.max(0,Math.min(1,t));\n if(kind===\"peck\")return {progress:0,height:0,phase:n<.2||n>.85?\"ground\":\"peck\",pose:n>=.2&&n<=.85?\"peck\":null};\n",
+        "after": "\nexport function homeFrame(kind,t,lift,gaze=null) {\n const n=Math.max(0,Math.min(1,t));\n if(kind===\"gaze\")return {progress:0,height:0,phase:\"ground\",pose:n<1?gaze:null};\n if(kind===\"peck\")return {progress:0,height:0,phase:n<.2||n>.85?\"ground\":\"peck\",pose:n>=.2&&n<=.85?\"peck\":null};\n"
+      },
+      {
+        "before": "// wholesale, so the controller never retains detached elements for a new scene.\nexport function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintPose,contacts,furnitureDirection=()=>null,now=()=>root.ownerDocument.defaultView.performance.now()}){\n const view=root.ownerDocument.defaultView,positions=new Map(),flightCache=new WeakMap();\n",
+        "after": "// wholesale, so the controller never retains detached elements for a new scene.\nexport function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintPose,contacts,furnitureDirection=()=>null,artLook=()=>null,now=()=>root.ownerDocument.defaultView.performance.now()}){\n const view=root.ownerDocument.defaultView,positions=new Map(),flightCache=new WeakMap();\n"
+      },
+      {
+        "before": "  if(r.heldAt!=null){r.started+=time-r.heldAt;r.heldAt=null;}\n  const t=Math.max(0,Math.min(1,(time-r.started)/r.duration)),f=homeFrame(r.kind,t,r.lift);\n  translate(r.node,r.origin.x+r.dx*f.progress,r.origin.y+r.dy*f.progress-f.height);\n",
+        "after": "  if(r.heldAt!=null){r.started+=time-r.heldAt;r.heldAt=null;}\n  const t=Math.max(0,Math.min(1,(time-r.started)/r.duration)),f=homeFrame(r.kind,t,r.lift,r.gaze);\n  translate(r.node,r.origin.x+r.dx*f.progress,r.origin.y+r.dy*f.progress-f.height);\n"
+      },
+      {
+        "before": "  const startingAt=turn++,think=now();\n  for(let i=0;i<nodes.length;i++){\n",
+        "after": "  const startingAt=turn++,think=now();\n  // One occasional, stationary look at the actual framed picture replaces\n  // a movement, rather than adding another timer or moving a hit target.\n  if(startingAt%3===0)for(let i=0;i<nodes.length;i++){\n   const node=nodes[(startingAt+i)%nodes.length],look=artLook(room,node,node.getBoundingClientRect());\n   if(!look)continue;\n   const origin=positions.get(node.dataset.birdId)||{x:0,y:0,anchor:node.dataset.anchor+'|'+node.dataset.tallAnchor};\n   run={kind:'gaze',node,origin,dx:0,dy:0,lift:0,started:think,duration:look.duration,gaze:look.pose,pose:null,flight:null};\n   node.dataset.homeAutonomy='gaze';frameId=view.requestAnimationFrame(paint);return;\n  }\n  for(let i=0;i<nodes.length;i++){\n"
+      }
+    ]
+  }
+}

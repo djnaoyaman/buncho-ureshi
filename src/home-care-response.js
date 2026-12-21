@@ -171,3 +171,26 @@ export function inviteHomeArt(world,birdId,art,token){
  bumpRevision(world);
  return {...empty,topic:'play',answer:plan.answer,homePlayPose:plan.pose};
 }
+
+// Match the actual displayed subject to a healthy resting resident's interests.
+// This is not a reward, a new action, or a change to the simulation.
+export function homeArtInterest(world,bird,theme){
+ if(!eligible(world,bird)||bird.home!=='resident'||bird.action.kind!=='rest'||bird.action.target!==null||
+    bird.needs.food<60||bird.needs.energy<60)return null;
+ const {curiosity,sociability,caution}=bird.personality;
+ if(theme==='nature'&&caution<=curiosity&&(curiosity>=60&&curiosity>=sociability||bird.preference==='探検'))return 2200;
+ if(theme==='friends'&&caution<=sociability&&(sociability>=65&&sociability>=curiosity||bird.preference==='おしゃべり'))return 2500;
+ if(theme==='quiet'&&(caution>Math.max(curiosity,sociability)||bird.preference==='静かな枝'))return 2600;
+ return null;
+}
+export function homeArtGaze(world,bird,theme,birdBox,artBox,clip){
+ const duration=homeArtInterest(world,bird,theme);
+ const inside=r=>r&&clip&&[r.left,r.right,r.top,r.bottom,clip.left,clip.right,clip.top,clip.bottom].every(Number.isFinite)&&
+  r.right>r.left&&r.bottom>r.top&&r.left>=clip.left&&r.right<=clip.right&&r.top>=clip.top&&r.bottom<=clip.bottom;
+ if(!duration||!inside(birdBox)||!inside(artBox))return null;
+ const dx=(artBox.left+artBox.right-birdBox.left-birdBox.right)/2;
+ // A picture directly above the perch uses the genuine back-facing frame.
+ // The wall is behind the bird: its center must still be above the bird.
+ if(Math.abs(dx)<8)return artBox.top+artBox.bottom<birdBox.top+birdBox.bottom-16?{pose:'back',duration}:null;
+ return {pose:dx<0?'left':'right',duration};
+}

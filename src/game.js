@@ -12,7 +12,7 @@ import {renderHomeScene} from './home-scene.js';
 import {createHomeAutonomy} from './home-autonomy.js';
 import {homeAtmosphere,homeIdlePose} from './home-atmosphere.js';
 import {GAME_VIEW_EVENT} from './game-environment.js';
-import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt} from './home-care-response.js';
+import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt,homeArtGaze} from './home-care-response.js';
 import {renderNextEnjoyments} from './game-next-goals.js';
 import {renderFoodChoice} from './food-choice-ui.js';
 import {FOOD_CATALOG} from './food-growth.js';
@@ -395,6 +395,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function careArtLoaded(event){
     const image=event.target;
     if(image.naturalWidth&&image.parentElement?.classList.contains('game-care-illustration'))image.parentElement.dataset.artReady='true';
+    if(image.naturalWidth&&image.closest?.('[data-room-art]')&&!poseEnabled())updatePoses(true);
   }
   const careLife=()=>poseEnabled()&&world.field.place==='home'&&!error?'on':'off';
   function syncCareLife(){
@@ -422,18 +423,48 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   };
   // Even an idle gesture must not show the birds that yielded the single
   // feeder pecking bare wood. Their real completed meal remains unchanged.
+  const roomArtLook=(room,node,birdBox)=>{
+    if(!roomArt||!node||!room||room.dataset.field!=='home'||panel!=='garden'||sheetOpen||fieldPending||error||
+       document.hidden||document.body.dataset.gameViewBlocked||currentHomeResponse()||endingPlayer?.active()||
+       root.querySelector('dialog[open],.game-secondary-menu[open],.game-main>.game-welcome:not([data-welcome-no-space]),.game-main>.game-first-care:not([data-guide-no-space])'))return null;
+    const frame=room.querySelector('[data-room-art]'),image=frame?.querySelector('img'),view=root.querySelector('.game-main')?.getBoundingClientRect();
+    if(!image?.complete||!image.naturalWidth||!view)return null;
+    const w=root.ownerDocument.defaultView;
+    const clip={left:Math.max(0,view.left),right:Math.min(w.innerWidth,view.right),top:Math.max(0,view.top),bottom:Math.min(w.innerHeight,view.bottom)};
+    return homeArtGaze(world,findBird(world,node.dataset.birdId),roomArt.theme,birdBox,frame.getBoundingClientRect(),clip);
+  };
+  function syncArtCaption(){
+    const caption=root.querySelector('.game-main>.game-scene-caption>span'),bird=findBird(world,selected);
+    if(!caption||!bird||bird.action.kind!=='rest'||(!roomArt&&!caption.dataset.artLook))return;
+    const node=root.querySelector('.game-room-bird[data-bird-id="'+bird.id+'"]');
+    const looking=!!(node&&(node.dataset.homeArtLook||node.dataset.homeAutonomy==='gaze'));
+    if(!looking&&!caption.dataset.artLook)return;
+    const line=looking?'えを 見てるよ':ACTIONS.rest;
+    if(caption.textContent!==line)caption.textContent=line;
+    if(looking)caption.dataset.artLook='true';else delete caption.dataset.artLook;
+  }
   const presentedPose=(bird,positions,birds,node,animationPose)=>{
     const waiting=mealWaiting(node);
+    if(node){
+      delete node.dataset.homeArtLook;
+      // A single static gaze remains readable with motion turned off.
+      if(!animationPose&&!poseEnabled()&&!waiting){
+        const look=roomArtLook(node.closest('.game-room'),node,node.getBoundingClientRect());
+        if(look){node.dataset.homeArtLook=look.pose;return look.pose;}
+      }
+    }
     return animationPose?(waiting&&animationPose==='peck'?'rest':animationPose):poseFor(bird,positions,birds,mealAnchor(node),waiting);
   };
   const homeAutonomy=createHomeAutonomy(root,{
     allowed:()=>poseEnabled()&&world.field.place==='home'&&!sheetOpen&&!fieldPending&&!error&&!currentHomeResponse()&&!endingPlayer?.active()&&!root.querySelector('dialog[open],.game-secondary-menu[open]'),
     inputHeld:()=>!!homePointer||interactionActive(),
     cameraDragging:()=>!!homePointer?.drag,
+    artLook:roomArtLook,
     paintPose:(node,pose)=>{
       const b=findBird(world,node.dataset.birdId);if(!b)return;
       const birds=fieldBirds(world),positions=fieldPositions(birds,homeKind(),'home');
       refreshPoseSubtrees({ownerDocument:document,querySelectorAll:()=>[node]},[b],()=>presentedPose(b,positions,birds,node,pose),birdSvg);
+      syncArtCaption();
     },
     furnitureDirection:(room,node,bird)=>{
       const plan=homeToyChoice(world,findBird(world,node.dataset.birdId));
@@ -468,7 +499,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     syncAtmosphereMotion();poseClock.advance(poseEnabled());if((!force&&!poseEnabled())||!alive||!root.isConnected||panel!=='garden')return;
     const allBirds=fieldBirds(world),birds=compactLayout?.matches?[allBirds.find(b=>b.id===selected)||allBirds[0]].filter(Boolean):allBirds,kind=poseLayout?.matches?'tall':'wide',cage=world.field.place==='friend'?friendCage(world,world.field.hostId):null,positions=cage?friendCagePositions(birds,cage):fieldPositions(birds,kind,world.field.place);
     refreshPoseSubtrees(root,birds,bird=>{const node=root.querySelector('.game-room-bird[data-bird-id=\"'+bird.id+'\"]');return presentedPose(bird,positions,birds,node,homeAutonomy.pose(node));},birdSvg);
-    homeAutonomy.tick();
+    homeAutonomy.tick();syncArtCaption();
   }
   const reframePoses=()=>updatePoses(true);
   const reframeCompact=()=>{if(alive&&panel!=='outdoors')render();};
@@ -1980,6 +2011,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     homeNoticeSweeps=homeBirdBoxes?.map(({box})=>({left:box.left-4,right:box.right+4,top:box.top-14,bottom:box.bottom+24}))||[];
     homeNoticeSweepUntil=homeNoticeSweeps.length?root.ownerDocument.defaultView.performance.now()+450:0;
     placeSceneText();
+    if(homeScene&&roomArt&&!poseEnabled())updatePoses(true);
     if(focusGuide&&!opening&&!sheetOpen&&panel==='garden'){
       const guide=root.querySelector('.game-main > :is(.game-first-care,.game-first-care-resume)');
       if(guide){
