@@ -964,7 +964,171 @@ export function talkToBird(w, birdId, text, now=w.lifecycle?.seenAt??Date.now(),
 }
 export function eventText(w, e) {
   const n = e.ids.map(i => birdName(w, i));
-  cons…6318 tokens truncated…idateLeafEvent(w);
+  const discovery=homeDiscoveryMemory(e);if(discovery)return discovery.observation+'。'+n[0]+'は '+e.result+'よ。';
+  const family=familyDiscoveryMemory(e);if(family)return family.observation+'を 親子で。'+n[0]+'は '+family.reactions[0]+'。'+n[1]+'は '+family.reactions[1]+'。';
+  const reunion=['play','bath'].includes(e.kind)&&typeof e.condition==='string'&&e.condition.startsWith('再会：');
+  const condition=reunion?e.condition.slice('再会：'.length):e.condition;
+  if(e.kind==='play'&&typeof condition==='string'&&condition.startsWith('おもちゃ：')&&/^(おしゃべり|たんけん|そっと見ていた)／(おしゃべり|たんけん|そっと見ていた)$/.test(e.result)){
+    const [a,b]=e.result.split('／');return (reunion?'また会えたね。':'')+condition.slice('おもちゃ：'.length)+'で、'+n[0]+'は '+a+'、'+n[1]+'は '+b+'。';
+  }
+  if(reunion)return 'また会えたね。'+n.join('と')+(e.kind==='bath'?'がいっしょに水浴びした。':'がいっしょに遊んだ。');
+  const phrases = { 'pair-proposal':`${n[0]}と${n[1]}から、新しいつがいの相談。`, 'pair-declined':`${n[0]}と${n[1]}の関係を、もう少し見守ることにした。`, 'user-feed': `${n[0]}がゲームのごはんを食べた。`, 'user-pet': `${n[0]}「ぴっ♪」ふれあいに明るくこたえた。（ゲームの表現）`, welcome: `${n[0]}の文鳥ぐらしが始まった。`, visit: `${n[0]}が庭へ遊びに来た。`, revisit: `${n[0]}が久しぶりに遊びに来た。`, adopt: `${n[0]}を庭の仲間に迎えた。`, movein: `${n[0]}が、この庭で暮らすことにした。`, pair: `${n[0]}と${n[1]}がつがいになった。`, egg: `${n[1]}と${n[2]}の巣に、${n[0]}が生まれた。`, hatch: `${n[0]}が卵からかえった。`, grow: `${n[0]}が${STAGES[e.data.stage] || '次の段階'}になった。`, declined: `${n[0]}「遊ぼう」 ${n[1]}「今日は休むね。また今度！」`, play: `${n[0]}「いっしょに遊ぼう」 ${n[1]}「いいね！」`, bath: `${n[0]}「水場へいこう」 ${n[1]}「いっしょにいこう！」`, reconcile: `${n[0]}と${n[1]}は、今日は元気に遊べた。`, depart: `${n.join('と')}が別の庭へ巣立った。また会えるね。` };
+  return phrases[e.kind] || `${n.join('と')}：${e.result}`;
+}
+function validateVersion(input, version) {
+  const fail = msg => { throw new Error(`保存データを読み込めません：${msg}`); };
+  if (!input || typeof input !== 'object' || Array.isArray(input)) fail('形式が違います。');
+  const shape = (value, keys) => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  const worldKeys = ['version','revision','worldId','epoch','lastUpdated','seed','tick','nextId','nextEvent','paused','settings','birds','events','offlineSummary', ...(version >= 2 ? ['care'] : []), ...(version >= 3 ? ['field','decor'] : []), ...(version >= 4 ? ['gems'] : []), ...(version >= 5 ? ['careSchedule'] : []), ...(version >= 6 ? ['encounters'] : []), ...(version >= 7 ? ['economy','adoption'] : []), ...(version >= 8 ? ['lifecycle'] : []), ...(version >= 9 ? ['protagonist'] : []),...(version>=12?['clock','archive','journal']:[]),...(version>=15?['away']:[]),...(version>=16?['careRules']:[]),...(version>=17?['collectionEndings']:[]),...(version>=18?['leafEvent']:[]),...(version>=19?['expedition']:[]),...(version>=19&&Object.hasOwn(input,'showcase')?['showcase']:[])];
+  if (!shape(input, worldKeys)) fail('保存の項目が不正です。');
+  // Check bounded input before JSON cloning, including direct IndexedDB values.
+  // Descriptors avoid invoking getters/toJSON on malformed non-JSON objects.
+  const rootFields = Object.getOwnPropertyDescriptors(input);
+  if (!Array.isArray(rootFields.birds.value) || rootFields.birds.value.length > LIMITS.birds || !Array.isArray(rootFields.events.value) || rootFields.events.value.length > (version>=12?100000:LIMITS.events)) fail('鳥や日記が多すぎます。');
+  let nodes = 0;
+  const path = new Set();
+  function preflight(value, depth = 0) {
+    if (++nodes > (version>=12?4000000:250000) || depth > 8) fail('JSONの構造が大きすぎます。');
+    if (value === null || typeof value === 'boolean') return;
+    if (typeof value === 'string') { if (value.length > 120) fail('文字列が長すぎます。'); return; }
+    if (typeof value === 'number') { if (!Number.isFinite(value)) fail('数値が不正です。'); return; }
+    if (typeof value !== 'object' || path.has(value)) fail('JSONの構造が不正です。');
+    if (Array.isArray(value) && value.length > (version>=12?100000:LIMITS.events)) fail('JSONの配列が大きすぎます。');
+    if (!Array.isArray(value) && ![Object.prototype,null].includes(Object.getPrototypeOf(value))) fail('JSONの形式が不正です。');
+    path.add(value);
+    for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
+      if (Array.isArray(value) && key === 'length') continue;
+      if (['__proto__','constructor','prototype'].includes(key) || !Object.hasOwn(descriptor,'value')) fail('JSONの項目が不正です。');
+      preflight(descriptor.value, depth + 1);
+    }
+    path.delete(value);
+  }
+  preflight(input);
+  if(version>=12&&(!Array.isArray(input.archive)||input.archive.some(b=>b.home!=='departed')))fail('過去の文鳥の記録が不正です。');
+  if(version>=12&&new Set([...input.birds,...input.archive].map(b=>b.id)).size!==input.birds.length+input.archive.length)fail('文鳥のIDが重なっています。');
+  if (input.version !== version) fail('対応していない版です。元の保存はそのままです。');
+  let w; try { w = clone(input); } catch { fail('JSONの構造が不正です。'); }
+  const activeBirds=w.birds;
+  if(version>=12){if(!shape(w.clock,['version','originTick','originAt','legacyEventMax'])||w.clock.version!==2||!Number.isSafeInteger(w.clock.legacyEventMax)||w.clock.legacyEventMax<0||w.clock.legacyEventMax>=w.nextEvent||!Number.isSafeInteger(w.clock.originTick)||w.clock.originTick<0||w.clock.originTick>w.tick||!Number.isSafeInteger(w.clock.originAt)||w.clock.originAt<0||!Array.isArray(w.journal))fail('物語の時計が不正です。');w.birds=allBirds(w);}
+  if (!shape(w.settings, version >= 7 ? ['motion','careSound','adoptionMode'] : version >= 2 ? ['motion', 'careSound'] : ['motion'])) fail('保存の項目が不正です。');
+  const num = (n, lo = 0, hi = Number.MAX_SAFE_INTEGER) => typeof n === 'number' && Number.isFinite(n) && n >= lo && n <= hi;
+  const integer = (n, lo = 0, hi = Number.MAX_SAFE_INTEGER) => Number.isInteger(n) && num(n, lo, hi);
+  const str = (v, max = 100) => typeof v === 'string' && v.length > 0 && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v);
+  if (version >= 2 && (!shape(w.care, ['cleanliness', 'lastCleanTick']) || !integer(w.care.cleanliness, 0, 100) || !(w.care.lastCleanTick === null || integer(w.care.lastCleanTick, 0, w.tick)) || typeof w.settings.careSound !== 'boolean')) fail('お世話の情報が不正です。');
+  const validEvents = version >= 12 ? EVENT_KINDS : version >= 9 ? EVENT_KINDS.filter(k=>!['pair-proposal','pair-declined'].includes(k)) : version >= 8 ? EVENT_KINDS.filter(k=>k!=='succession') : version >= 2 ? [...LEGACY_EVENT_KINDS,'user-feed','user-pet'] : LEGACY_EVENT_KINDS, validMemories = version >= 12 ? MEMORY_KINDS : version >= 9 ? MEMORY_KINDS.filter(k=>!['pair-proposal','pair-declined'].includes(k)) : version >= 8 ? MEMORY_KINDS.filter(k=>k!=='succession') : version >= 2 ? [...LEGACY_MEMORY_KINDS,'user-feed','user-pet'] : LEGACY_MEMORY_KINDS;
+  if (!str(w.worldId) || !integer(w.revision) || !integer(w.seed, 0, 4294967295) || !integer(w.tick) || !integer(w.nextId, 1, version>=12?Number.MAX_SAFE_INTEGER:LIMITS.birds+1) || !integer(w.nextEvent, 2) || !integer(w.epoch, 0, MAX_DATE_MS) || !integer(w.lastUpdated, 0, MAX_DATE_MS) || !integer(version>=12?w.clock.originAt+(w.tick-w.clock.originTick)*TICK_MS:w.epoch+w.tick*15000, 0, MAX_DATE_MS) || typeof w.paused !== 'boolean' || !w.settings || typeof w.settings.motion !== 'boolean') fail('基本情報が不正です。');
+  if (!Array.isArray(w.birds) || !w.birds.length || (version<12&&w.birds.length > LIMITS.birds) || !Array.isArray(w.events) || !w.events.length || w.events.length > LIMITS.events) fail('鳥や日記が多すぎます。');
+  if (w.birds.some(b => !shape(b, ['id','name','sex','color','stage','bornTick','stageTick','arrivedTick','parents','generation','partner','pairTick','eggsLaid','lastEggTick','home','personality','preference','mood','needs','relations','memories','milestones','action','lastSocialTick', ...(version >= 2 ? ['care'] : []), ...(version >= 4 ? ['gemCare'] : []), ...(version >= 5 ? ['naming'] : []), ...(version >= 14 ? ['growthPace'] : []), ...(version>=22?['foodGrowth']:[])]))) fail('文鳥の項目が不正です。');
+  const ids = new Set(w.birds.map(b => b.id));
+  if (ids.size !== w.birds.length) fail('同じIDが重なっています。');
+  if (w.nextId !== w.birds.length + 1 || w.birds.some((_, i) => !ids.has(`b${i + 1}`))) fail('文鳥のIDの順序が不正です。');
+  const ref = (bid, optional = false) => optional && bid === null || typeof bid === 'string' && ids.has(bid);
+  for (const b of w.birds) {
+    if(version>=14&&!['legacy','relaxed'].includes(b.growthPace))fail('成長期間の種類が不正です。');
+    if(version>=22)validateFoodGrowth(b,GROWTH_RULES[b.growthPace].juvenile,Math.max(w.lifecycle.seenAt,w.careSchedule.seenAt));
+    if(version>=5&&(!isValidNaming(b.naming)||b.naming.assignedName!==b.name))fail('名前の情報が不正です。');
+    if (!/^b[1-9]\d{0,8}$/.test(b.id) || Number(b.id.slice(1)) >= w.nextId || !str(b.name, 16) || !b.name.trim() || !['female', 'male'].includes(b.sex) || !COLORS.includes(b.color) || !Object.hasOwn(STAGES, b.stage) || !['resident','visitor','departed'].includes(b.home) || !PREFERENCES.includes(b.preference)) fail('文鳥の情報が不正です。');
+    for (const k of ['bornTick', 'stageTick', 'arrivedTick']) if (!integer(b[k], 0, w.tick) || k !== 'bornTick' && b[k] < b.bornTick) fail('成長の時刻が不正です。');
+    if (!integer(b.generation, 0, version>=12?Number.MAX_SAFE_INTEGER:LIMITS.birds) || !integer(b.eggsLaid, 0, 2) || !integer(b.lastEggTick, -1000, w.tick) || !integer(b.lastSocialTick, -1, w.tick) || !(b.pairTick === null || integer(b.pairTick, 0, w.tick)) || !num(b.mood, 0, 100) || !b.personality || !b.needs) fail('状態が不正です。');
+    if (version >= 2 && (!shape(b.care, ['lastFedTick', 'lastPetTick']) || ['lastFedTick', 'lastPetTick'].some(key => !(b.care[key] === null || integer(b.care[key], b.bornTick, w.tick))) || ['egg', 'chick'].includes(b.stage) && Object.values(b.care).some(value => value !== null))) fail('文鳥のお世話時刻が不正です。');
+    if(version>=4&&(!shape(b.gemCare,['lastChatTick','fullSinceTick','lastDropTick'])||Object.values(b.gemCare).some(value=>value!==null&&!integer(value,b.bornTick,w.tick))||['egg','chick'].includes(b.stage)&&Object.values(b.gemCare).some(value=>value!==null)))fail('Gemのお世話時刻が不正です。');
+    if (!shape(b.personality, ['curiosity','sociability','caution']) || !shape(b.needs, ['energy','food','play']) || ['curiosity','sociability','caution'].some(k => !num(b.personality[k], 0, 100)) || ['energy','food','play'].some(k => !num(b.needs[k], 0, 100))) fail('気分や欲求が不正です。');
+    if (!Array.isArray(b.parents) || ![0,2].includes(b.parents.length) || b.parents.some(p => !ref(p) || p === b.id) || new Set(b.parents).size !== b.parents.length || !ref(b.partner, true) || b.partner === b.id) fail('家族の参照が不正です。');
+    if (!shape(b.action, ['kind','target','startedTick']) || !Object.hasOwn(ACTIONS, b.action.kind) || !ref(b.action.target, true) || !integer(b.action.startedTick, b.bornTick, w.tick)) fail('行動が不正です。');
+    if (!b.relations || typeof b.relations !== 'object' || Array.isArray(b.relations) || Object.keys(b.relations).length > (version>=12?w.birds.length:LIMITS.birds)) fail('関係が不正です。');
+    for (const [other, r] of Object.entries(b.relations)) if (!ref(other) || other === b.id || !shape(r, ['affection','trust','compatibility','meetings','lastTick']) || ['affection','trust','compatibility'].some(k => !num(r[k], 0, 100)) || !integer(r.meetings) || !integer(r.lastTick, 0, w.tick)) fail('関係の数値が不正です。');
+    for (const list of [b.memories, b.milestones]) if (!Array.isArray(list) || list.length > LIMITS.memories || list.some(m => !shape(m, ['kind','otherId','tick']) || !(list === b.milestones ? MILESTONE_KINDS : validMemories).includes(m.kind) || !ref(m.otherId, true) || !integer(m.tick, b.bornTick, w.tick))) fail('記憶が不正です。');
+  }
+  // Detect parent cycles before recursive ancestry checks.
+  const visiting = new Set(), done = new Set();
+  function visit(bid) { if (visiting.has(bid)) fail('家系が循環しています。'); if (done.has(bid)) return; visiting.add(bid); for (const p of findBird(w,bid).parents) visit(p); visiting.delete(bid); done.add(bid); }
+  for (const b of w.birds) visit(b.id);
+  if (w.birds.filter(b => b.home === 'resident').length > 10 || cageVisitorCount(w) > LIMITS.visitors) fail('庭の定員を超えています。');
+  for (const b of w.birds) {
+    if (b.parents.length && (b.generation !== Math.max(...b.parents.map(p => findBird(w,p).generation)) + 1 || b.parents.some(p => findBird(w,p).bornTick > b.bornTick))) fail('世代の順序が不正です。');
+    if (b.parents.length && (findBird(w, b.parents[0]).sex !== 'female' || findBird(w, b.parents[1]).sex !== 'male' || b.parents.some(id => { const p = findBird(w, id); return p.stage !== 'adult' || p.stageTick > b.bornTick; }) || isRelated(w, b.parents[0], b.parents[1]))) fail('親の血縁または性別が不正です。');
+    if (!b.partner && b.pairTick !== null) fail('つがいの時刻が不正です。');
+    if (b.partner) { const p = findBird(w, b.partner); if (b.pairTick === null || b.pairTick !== p.pairTick || b.pairTick < Math.max(b.stageTick, p.stageTick) || p.partner !== b.id || p.sex === b.sex || b.stage !== 'adult' || p.stage !== 'adult' || isRelated(w,b.id,p.id)) fail('つがいの情報が不正です。'); }
+  }
+  const eventIds = new Set();
+  let previousId = 0, previousTick = 0;
+  for (const e of w.events) {
+    if (!shape(e, ['id','kind','ids','condition','result','data','tick','at']) || !/^e[1-9]\d*$/.test(e.id) || !Number.isSafeInteger(Number(e.id.slice(1))) || Number(e.id.slice(1)) <= previousId || Number(e.id.slice(1)) >= w.nextEvent || eventIds.has(e.id) || !validEvents.includes(e.kind) || !Array.isArray(e.ids) || !e.ids.length || e.ids.length > 3 || new Set(e.ids).size !== e.ids.length || e.ids.some(x => !ref(x)) || !str(e.condition, 120) || !str(e.result, 120) || !integer(e.tick, previousTick, w.tick) || !integer(e.at, 0, MAX_DATE_MS) || ((version<12||Number(e.id.slice(1))<=w.clock.legacyEventMax)?e.at!==w.epoch+e.tick*15000:e.at>w.lifecycle.seenAt) || e.ids.some(id => findBird(w,id).bornTick > e.tick)) fail('日記が不正です。');
+    const expectedIds = ['pair','declined','play','bath','reconcile','succession','pair-proposal','pair-declined'].includes(e.kind) ? 2 : e.kind === 'egg' ? 3 : ['grow','hatch'].includes(e.kind) ? 1 + findBird(w,e.ids[0]).parents.length : e.kind === 'depart' ? e.ids.length : 1;
+    if (e.ids.length !== expectedIds || e.kind === 'depart' && e.ids.length > 2) fail('日記の文鳥の組み合わせが不正です。');
+    if(e.kind==='succession'&&!findBird(w,e.ids[1]).parents.includes(e.ids[0])&&!recordedFamilySuccession(w,e.ids[0],e.ids[1],e.tick))fail('代替わりの家族が不正です。');
+    if (['egg','hatch','grow'].includes(e.kind) && e.ids.slice(1).join() !== findBird(w,e.ids[0]).parents.join()) fail('日記の家族が不正です。');
+    if (['hatch','grow'].includes(e.kind)) {
+      if (!shape(e.data, ['stage']) || !(e.kind === 'hatch' ? ['chick'] : ['juvenile','adult']).includes(e.data.stage)) fail('日記の成長段階が不正です。');
+    } else if (!shape(e.data, [])) fail('日記の追加情報が不正です。');
+    eventIds.add(e.id); previousId = Number(e.id.slice(1)); previousTick = e.tick;
+  }
+  if (w.nextEvent !== (version>=12?w.journal.reduce((max,e)=>/^e[1-9]\d*$/.test(e?.id)?Math.max(max,Number(e.id.slice(1))):max,previousId):previousId) + 1) fail('日記IDの順序が不正です。');
+  if (w.offlineSummary !== null && (!shape(w.offlineSummary, ['ticks','skipped','newBirds','fromTick','toTick']) || !integer(w.offlineSummary.ticks,0,version>=12?Number.MAX_SAFE_INTEGER:LIMITS.offlineTicks) || !integer(w.offlineSummary.skipped) || !integer(w.offlineSummary.newBirds, 0, LIMITS.birds) || !integer(w.offlineSummary.fromTick,0,w.tick) || !integer(w.offlineSummary.toTick,w.offlineSummary.fromTick,w.tick) || w.offlineSummary.toTick - w.offlineSummary.fromTick !== w.offlineSummary.ticks)) fail('おかえり情報が不正です。');
+  if(version>=3){
+    if(!shape(w.field,['place','hostId','enteredTick'])||!['home','park','friend'].includes(w.field.place)||!integer(w.field.enteredTick,0,w.tick)||!(w.field.place==='friend'?ref(w.field.hostId)&&findBird(w,w.field.hostId).stage==='adult':w.field.hostId===null))fail('行き先の情報が不正です。');
+    const d=w.decor;
+    if(!shape(d,['points','lifetimePoints','inventory','equipped','draws','lastDrawTick',...(version>=11?['duplicateStreaks']:[])])||!integer(d.points,0,POINT_CAP)||!integer(d.lifetimePoints,d.points,POINT_CAP)||!integer(d.draws,0,POINT_CAP)||!(d.lastDrawTick===null||integer(d.lastDrawTick,0,w.tick))||!Array.isArray(d.inventory)||d.inventory.length<9||d.inventory.length>216||!shape(d.equipped,Object.keys(SLOT_LABELS)))fail('お飾りの情報が不正です。');
+    if(version>=11&&(!shape(d.duplicateStreaks,Object.keys(SLOT_LABELS))||Object.values(d.duplicateStreaks).some(value=>!integer(value,0,DECOR_DUPLICATE_LIMIT))))fail('お飾りの新作確定までの情報が不正です。');
+    const itemIds=new Set();
+    for(const item of d.inventory){
+      if(!shape(item,['id','slot','color','tier'])||!Object.hasOwn(SLOT_LABELS,item.slot)||!Object.hasOwn(COLOR_HEX,item.color)||!DECOR_TIERS.some(t=>t.id===item.tier&&t.level<=decorLevel(w))||item.id!==`${item.slot}-${item.color}-${item.tier}`||itemIds.has(item.id))fail('お飾りの種類が不正です。');
+      itemIds.add(item.id);
+    }
+    for(const [slot,itemId] of Object.entries(d.equipped))if(!d.inventory.some(item=>item.id===itemId&&item.slot===slot))fail('飾っている道具が不正です。');
+  }
+  if(version>=4){
+    if(!shape(w.gems,['droppings','nextDropId'])||!integer(w.gems.nextDropId,1)||!Array.isArray(w.gems.droppings)||w.gems.droppings.length>GEM_RULES.maxDroppings)fail('Gemのひろいものが不正です。');
+    const drops=new Set(),owners=new Set();let previous=0;
+    for(const d of w.gems.droppings){
+      const n=typeof d.id==='string'&&/^drop-[1-9]\d*$/.test(d.id)?Number(d.id.slice(5)):NaN;
+      if(!shape(d,['id','birdId','createdTick','location'])||!integer(n,previous+1,w.gems.nextDropId-1)||drops.has(d.id)||owners.has(d.birdId)||!ref(d.birdId)||d.location!=='home'||!integer(d.createdTick,0,w.tick))fail('Gemのひろいものが不正です。');
+      const b=findBird(w,d.birdId);if(!['juvenile','adult'].includes(b.stage)||d.createdTick<b.bornTick+GEM_RULES.droppingDelayTicks||b.gemCare.lastDropTick!==d.createdTick)fail('Gemのひろいものの時刻が不正です。');
+      drops.add(d.id);owners.add(d.birdId);previous=n;
+    }
+  }
+  if(version>=5)validateCareSchedule(w.careSchedule);
+  const legacyHomeLimits=version<6||w.encounters.version<6;
+  if(version>=6){if(version<12&&w.encounters.gardenFriends?.references?.length>128)fail('庭の友達の情報が多すぎます。');validateEncounterState(w.encounters,w.tick);upgradeEncounterState(w.encounters);if([...w.encounters.gardenFriends.attendees,...w.encounters.gardenFriends.companions,...w.encounters.gardenFriends.references.map(r=>r.birdId)].some(id=>!ref(id)))fail('庭の同行と友達の情報が不正です。');if(w.encounters.homeGoodbyes.some(g=>!ref(g.birdId)))fail('お友達のお見送り情報が不正です。');if(w.encounters.raptor?.active&&w.encounters.raptor.active.targetBirdId!==null&&!ref(w.encounters.raptor.active.targetBirdId))fail('猛禽と会った文鳥の情報が不正です。');if(w.encounters.crow?.arrivalBirdId&&!ref(w.encounters.crow.arrivalBirdId))fail('カラスと会った文鳥の情報が不正です。');}
+  if(version>=7){
+   validateEconomy(w.economy,version>=13?2:1);
+   if(w.economy.firstMeetingClaimed.some(id=>!w.encounters.discoveries.some(d=>d.id===id)))fail('初出会いの記録が不正です。');
+   if(!['ask','auto'].includes(w.settings.adoptionMode)||!shape(w.adoption,['pending','dismissed'])||!Array.isArray(w.adoption.dismissed)||w.adoption.dismissed.length>LIMITS.birds||new Set(w.adoption.dismissed).size!==w.adoption.dismissed.length||w.adoption.dismissed.some(id=>!ref(id)))fail('お迎え相談の情報が不正です。');
+   const p=w.adoption.pending;
+   if(p!==null){const b=findBird(w,p?.birdId);if(!shape(p,['birdId','arrivedTick'])||w.settings.adoptionMode!=='ask'||!b||b.home!=='visitor'||b.stage!=='adult'||p.arrivedTick!==b.arrivedTick||w.adoption.dismissed.includes(b.id)||w.birds.filter(b=>b.home==='resident').length>=(legacyHomeLimits?10:LIMITS.residents))fail('お迎え相談の相手が不正です。');}
+   if(legacyHomeLimits&&w.birds.filter(b=>b.home==='resident').length>=LIMITS.residents)w.adoption.pending=null;
+  }
+  if(version>=8)validateLifecycle(w);
+  if(version>=9)validateProtagonist(w);
+  if(version>=12){
+    const ids=new Set(w.birds.map(b=>b.id)),seen=new Set(),knownDiscoveries=new Map(),sharedDiscoveries=new Set();
+    for(const e of w.journal){
+      const legacy=typeof e?.id==='string'&&/^legacy-pair-b[1-9]\d*$/.test(e.id),number=Number(e?.id?.slice(1));
+      const family=version>=22?familyDiscoveryMemory(e):null,discovery=family||(version>=22?homeDiscoveryMemory(e):null);
+      if(discovery&&!(Array.isArray(w.expedition?.entries)&&w.expedition.entries.some(entry=>entry.path===discovery.path&&expeditionObservations(entry).some(o=>o.approach===discovery.approach)&&Number.isSafeInteger(entry.completedTick)&&entry.completedTick<=e.tick)))fail('庭の思い出の観察が不正です。');
+
+      if(!shape(e,['id','kind','ids','condition','result','data','tick','at'])||seen.has(e.id)||(!discovery&&!['welcome','adopt','movein','pair','egg','hatch','grow','depart','death','succession','pair-proposal','pair-declined'].includes(e.kind))||!Array.isArray(e.ids)||!e.ids.length||e.ids.length>3||new Set(e.ids).size!==e.ids.length||e.ids.some(id=>!ids.has(id))||!integer(e.tick,0,w.tick)||!integer(e.at,0,MAX_DATE_MS)||!str(e.condition,120)||!str(e.result,120)||(!legacy&&(!/^e[1-9]\d*$/.test(e.id)||!integer(number,1,w.nextEvent-1)))||(legacy&&e.kind!=='pair'))fail('大切な日記が不正です。');
+      const count=family||['pair','succession','pair-proposal','pair-declined'].includes(e.kind)?2:e.kind==='egg'?3:['grow','hatch'].includes(e.kind)?1+findBird(w,e.ids[0]).parents.length:e.kind==='depart'?e.ids.length:1;
+      if(e.ids.length!==count||e.kind==='depart'&&count>2||e.ids.some(id=>findBird(w,id).bornTick>e.tick)||(['grow','hatch','egg'].includes(e.kind)&&e.ids.slice(1).join()!==findBird(w,e.ids[0]).parents.join()))fail('大切な日記の家族が不正です。');
+      if(discovery){
+        const source=discoveryKey(e.ids[0],discovery),recipient=discoveryKey(e.ids[family?1:0],discovery);
+        if(family){
+          const proof=knownDiscoveries.get(source),pairKey=source+':'+e.ids[1];
+          if(!findBird(w,e.ids[1]).parents.includes(e.ids[0])||!proof||proof.number>=number||proof.tick>e.tick||sharedDiscoveries.has(pairKey))fail('親子の庭の思い出が不正です。');
+          sharedDiscoveries.add(pairKey);
+        }
+        if(!knownDiscoveries.has(recipient))knownDiscoveries.set(recipient,{number,tick:e.tick});
+      }
+      if(['grow','hatch'].includes(e.kind)?!shape(e.data,['stage'])||!(e.kind==='hatch'?['chick']:['juvenile','adult']).includes(e.data.stage):!shape(e.data,[]))fail('大切な日記の追加情報が不正です。');
+      if((legacy||number<=w.clock.legacyEventMax)?e.at!==w.epoch+e.tick*15000:e.at>w.lifecycle.seenAt)fail('大切な日記の日時が不正です。');
+      const daily=w.events.find(row=>row.id===e.id);if(daily&&JSON.stringify(daily)!==JSON.stringify(e))fail('日記の記録が一致しません。');seen.add(e.id);
+    }
+    w.birds=activeBirds;
+  }
+  if(version>=15)validateAway(w);
+  if(version>=16)validateRelaxedCare(w);
+  if(version>=17)validateCollectionEndings(w,version<20?1:2);
+  if(version>=18)validateLeafEvent(w);
   if(version>=19){validateExpedition(w);if(Object.hasOwn(w,'showcase'))validateShowcase(w);}
   return w;
 }
