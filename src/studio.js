@@ -102,7 +102,6 @@ export function makeStudioTemplate(index=0,seed={}){
   };
   const clue=Object.hasOwn(motifs,seed.observation)?motifs[seed.observation]:null;
   if(clue){
-   if((homeDiscovery||familyDiscovery)&&validRoomArtMemory(seed.memory))s.memory=clone(seed.memory);
    s.background=clue.bg;s.palette=clue.pal;
    const p=STUDIO_PALETTES[s.palette];
    s.items=clue.shapes.map(([kind,x,y,w,r=0])=>item(kind,x,y,w,{r,color:p[3]}));
@@ -143,6 +142,7 @@ export function makeStudioTemplate(index=0,seed={}){
    s.items.push(item('text',x,.68,330,{text:reaction,color:p[2]}));
   });
  }
+ if(index===2&&seed.source==='game'&&['garden-memory','family-garden-memory','pair','egg','hatch','grow'].includes(seed.event)&&validRoomArtMemory(seed.memory))s.memory=clone(seed.memory);
  if(seed.event||seed.date){
   const label=new Map([['egg','たまごの記念日'],['hatch','ひながかえった日'],['grow','成長した日'],['pair','つがいになった日'],['family','家族の記念日'],['play','いっしょに遊んだ日'],['bath','水浴びの思い出']]).get(seed.event);
   const date=seed.date && seed.source==='game'?'ゲームの'+seed.date:seed.date;

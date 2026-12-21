@@ -1,0 +1,76 @@
+{
+  "baseCommit": "70082b22c5b1ae5e2f38d52ff9a73614d8811bd6",
+  "reason": "Actual family milestone art and joint viewing with chosen participating family member, using existing actions and journal identity. No new world fields, reward, clock or RNG changes.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "c8a7a9a128ad8604c4d6deb7458770b9dc5817fda89fc917953953a23913fa09",
+      "after": "f979b8a5c8f2b386fffd4db7052114af12fc1759d2b920197b3334d364a6d20c"
+    },
+    "src/home-care-response.js": {
+      "before": "735cb50397ef67d185e2b09c96aa0493d1a99dca221379031cb31b3d21874a3e",
+      "after": "0a3134639e25e41a785bfb46dde1ee569785fa7029838870de4338376c5de6e6"
+    },
+    "src/studio.js": {
+      "before": "7ed11a077533c782567dd65c155b9d0511bb46292d8c76e06d303faf07e15fad",
+      "after": "bdad3281df92e6a7fe4ce6376d6f5d685dade299aa171c8d9e19967ada420868"
+    },
+    "src/room-art.js": {
+      "before": "13d5ad388b367d19d077ba177189928578a0ff686f7fc4c6da0d7d04e9dce5e8",
+      "after": "af2e1d64f88b226284ec5d1d372dcf36d1adfaeeae33159e89d37ebe2d09828d"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "import {GAME_VIEW_EVENT} from './game-environment.js';\nimport {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt,homeArtGaze,roomArtMemoryReference} from './home-care-response.js';\nimport {renderNextEnjoyments} from './game-next-goals.js';\n",
+        "after": "import {GAME_VIEW_EVENT} from './game-environment.js';\nimport {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt,homeArtGaze,roomArtMemoryReference,homeArtCompanions,inviteHomeArtTogether} from './home-care-response.js';\nimport {renderNextEnjoyments} from './game-next-goals.js';\n"
+      },
+      {
+        "before": "  }\n  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null,art=atHome?homeArtPlan(world,b,roomArt):null;return `<div class=\"game-talk\"><div class=\"game-talk-choices\">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id=\"game-talk-${i}\" data-game-talk=\"${t}\" ${atHome&&i!==2?`data-home-play=\"${['favorite','bath','','rest'][i]}\"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id=\"game-talk-recall\" data-game-talk=\"遊ぼう\" data-home-play=\"recall-explore\" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type=\"button\" data-game-talk=\"おもちゃ\" data-home-play=\"${escape(toy.choice)}\" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}${art?`<button type=\"button\" data-game-talk=\"えをみよう\" data-home-play=\"art:${escape(roomArt.id)}\">${art.memory?'おもいでの えを 見る':'えを いっしょに見る'}</button>`:''}</div>${atHome?homeDiscoveryControls(b)+homeCompanionChoices(b):''}<form data-game-form=\"talk\"><label class=\"game-sr-only\" for=\"game-words\">じゆうに話しかける</label><div class=\"game-input-row\"><input id=\"game-words\" data-game-draft-bird=\"${b.id}\" data-game-draft-world=\"${escape(world.worldId)}\" name=\"words\" maxlength=\"100\" required ${canTalk(b)?'':'disabled'} placeholder=\"ことばをかける…\"><button id=\"game-talk-send\" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}\n  function switchableBirds(){return panel==='garden'?fieldBirds(world):allBirds(world).filter(b=>b.home!=='departed'||b.id===selected);}\n",
+        "after": "  }\n  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null,art=atHome?homeArtPlan(world,b,roomArt):null,artPeers=art?.memory?homeArtCompanions(world,b,roomArt):[];return `<div class=\"game-talk\"><div class=\"game-talk-choices\">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id=\"game-talk-${i}\" data-game-talk=\"${t}\" ${atHome&&i!==2?`data-home-play=\"${['favorite','bath','','rest'][i]}\"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id=\"game-talk-recall\" data-game-talk=\"遊ぼう\" data-home-play=\"recall-explore\" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type=\"button\" data-game-talk=\"おもちゃ\" data-home-play=\"${escape(toy.choice)}\" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}${art?`<button type=\"button\" data-game-talk=\"えをみよう\" data-home-play=\"art:${escape(roomArt.id)}\">${art.memory?'おもいでの えを 見る':'えを いっしょに見る'}</button>`:''}${artPeers.map(peer=>`<button type=\"button\" data-game-talk=\"えを いっしょに見よう\" data-home-companion=\"${escape(peer.id)}\" data-home-play=\"art:${escape(roomArt.id)}\">${escape(peer.name)}${peer.name===b.name||artPeers.some(other=>other!==peer&&other.name===peer.name)?'（'+colorName[peer.color]+'・'+STAGES[peer.stage]+'）':''}と えを見る</button>`).join('')}</div>${atHome?homeDiscoveryControls(b)+homeCompanionChoices(b):''}<form data-game-form=\"talk\"><label class=\"game-sr-only\" for=\"game-words\">じゆうに話しかける</label><div class=\"game-input-row\"><input id=\"game-words\" data-game-draft-bird=\"${b.id}\" data-game-draft-world=\"${escape(world.worldId)}\" name=\"words\" maxlength=\"100\" required ${canTalk(b)?'':'disabled'} placeholder=\"ことばをかける…\"><button id=\"game-talk-send\" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}\n  function switchableBirds(){return panel==='garden'?fieldBirds(world):allBirds(world).filter(b=>b.home!=='departed'||b.id===selected);}\n"
+      },
+      {
+        "before": "      const token=intent.poll?await afterCarePoll(intent,current):intent.token;if(!token)return false;\n      const committed=await mutate(w=>{const currentArt=playChoice?.startsWith('art:')?readRoomArt(guideStorage):null;const reply=playChoice?.startsWith('art:')?inviteHomeArt(w,birdId,currentArt?.id===playChoice.slice(4)?currentArt:null,token):companionId?inviteHomeCompanion(w,birdId,companionId,token,playChoice??null):playChoice?.startsWith('discovery:')?inviteHomeDiscovery(w,birdId,playChoice,token):playChoice?inviteHomePlay(w,birdId,playChoice,gestureAt,token):talkToBird(w,birdId,text,gestureAt,token,{callName});responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false,careIntent:intent});\n      releaseCareIntent(intent);\n",
+        "after": "      const token=intent.poll?await afterCarePoll(intent,current):intent.token;if(!token)return false;\n      const committed=await mutate(w=>{const currentArt=playChoice?.startsWith('art:')?readRoomArt(guideStorage):null;const reply=playChoice?.startsWith('art:')?(companionId?inviteHomeArtTogether(w,birdId,companionId,currentArt?.id===playChoice.slice(4)?currentArt:null,token):inviteHomeArt(w,birdId,currentArt?.id===playChoice.slice(4)?currentArt:null,token)):companionId?inviteHomeCompanion(w,birdId,companionId,token,playChoice??null):playChoice?.startsWith('discovery:')?inviteHomeDiscovery(w,birdId,playChoice,token):playChoice?inviteHomePlay(w,birdId,playChoice,gestureAt,token):talkToBird(w,birdId,text,gestureAt,token,{callName});responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false,careIntent:intent});\n      releaseCareIntent(intent);\n"
+      }
+    ],
+    "src/home-care-response.js": [
+      {
+        "before": "import {lifeStatus} from './life-care.js';\nimport {talkToBird,economyToken,homeToyReaction,bumpRevision} from './engine.js';\n/** Ephemeral receipt of a completed action, never an instruction to the engine.\n",
+        "after": "import {lifeStatus} from './life-care.js';\nimport {talkToBird,economyToken,homeToyReaction,homeCompanionCandidates,bumpRevision} from './engine.js';\n/** Ephemeral receipt of a completed action, never an instruction to the engine.\n"
+      },
+      {
+        "before": "\nexport function roomArtMemoryReference(world,event){\n if(!event||!world?.journal?.includes(event)||!(homeDiscoveryMemory(event)||familyDiscoveryMemory(event)))return null;\n const ref={worldId:world.worldId,eventId:event.id,at:event.at,ids:[...event.ids]};\n",
+        "after": "\nconst milestone=e=>['pair','egg','hatch','grow'].includes(e?.kind)&&(e.kind!=='grow'||['juvenile','adult'].includes(e.data?.stage));\nexport function roomArtMemoryReference(world,event){\n if(!event||!world?.journal?.includes(event)||!(homeDiscoveryMemory(event)||familyDiscoveryMemory(event)||milestone(event)))return null;\n const ref={worldId:world.worldId,eventId:event.id,at:event.at,ids:[...event.ids]};\n"
+      },
+      {
+        "before": " const personal=homeDiscoveryMemory(e),family=familyDiscoveryMemory(e);\n return personal|| (family?{...family,action:family.actions[e.ids.indexOf(bird.id)]}:null);\n}\n",
+        "after": " const personal=homeDiscoveryMemory(e),family=familyDiscoveryMemory(e);\n if(personal||family)return personal||{...family,action:family.actions[e.ids.indexOf(bird.id)]};\n if(!milestone(e))return null;\n // A birth or growth card depicts a real event, not a claim that the\n // youngster remembers its life before hatching. Current individual choice\n // determines how each actual participant looks at the family picture.\n const child=e.kind!=='pair'&&e.ids[0]===bird.id;\n const observation=e.kind==='pair'?'ふたりの きねんび':e.kind==='egg'?(child?'たまごだった 日':'たまごが うまれた日'):e.kind==='hatch'?(child?'うまれた 日':'ひなが かえった日'):child?'大きくなった 日':'成長を 見まもった日';\n const {curiosity,sociability,caution}=bird.personality;\n const action=caution>Math.max(curiosity,sociability)||bird.preference==='静かな枝'?'rest':curiosity>sociability?'explore':'talk';\n return {observation,action,milestone:true};\n}\n"
+      },
+      {
+        "before": "  action=memory.action;\n  line=memory.observation+'、おぼえてるよ。'+(action==='talk'?'ぴぴっ！':action==='explore'?'もういちど たんけん！':'そっと ながめよう。');\n }\n",
+        "after": "  action=memory.action;\n  line=memory.observation+(memory.milestone?'の えだね。':'、おぼえてるよ。')+(action==='talk'?'ぴぴっ！':action==='explore'?(memory.milestone?'よく 見てみよう！':'もういちど たんけん！'):'そっと ながめよう。');\n }\n"
+      },
+      {
+        "before": " return {action,pose:bird.stage==='juvenile'&&pose==='tilt'?'right':pose,answer:bird.name+'「'+line+'」',...(memory?{memory:true}:{})};\n}\n",
+        "after": " return {action,pose:bird.stage==='juvenile'&&pose==='tilt'?'right':pose,answer:bird.name+'「'+line+'」',...(memory?{memory:true}:{})};\n}\n// This is intentionally the same genuine frame/participant check as the\n// individual invitation. Two named existing participants can choose to look\n// together, with actual paired native actions and no second memory or reward.\nexport function homeArtCompanions(world,bird,art){\n if(!roomArtMemory(world,bird,art?.memory)||!homeArtPlan(world,bird,art)||bird.needs.food<40||bird.needs.energy<40)return [];\n const wary=(x,y)=>x.personality.caution>62&&(x.relations[y.id]?.trust??0)<40&&(x.relations[y.id]?.meetings??0)<3;\n return homeCompanionCandidates(world,bird).filter(peer=>roomArtMemory(world,peer,art.memory)&&homeArtPlan(world,peer,art)&&peer.needs.food>=40&&peer.needs.energy>=40&&!wary(bird,peer)&&!wary(peer,bird));\n}\nexport function inviteHomeArtTogether(world,birdId,peerId,art,token){\n const expected=economyToken(world),empty={gemAward:0,goldAward:0,careChanged:false};\n if(token?.worldId!==expected.worldId||token?.revision!==expected.revision)return {...empty,reason:'stale',answer:'もう一度 えらんでね。'};\n const bird=world.birds.find(b=>b.id===birdId),peer=homeArtCompanions(world,bird,art).find(b=>b.id===peerId);\n if(!peer)return {...empty,reason:'unavailable',answer:'いまは そっと見守ろう。'};\n const a=homeArtPlan(world,bird,art),b=homeArtPlan(world,peer,art);\n bird.action={kind:a.action,target:peer.id,startedTick:world.tick};\n peer.action={kind:b.action,target:bird.id,startedTick:world.tick};\n bumpRevision(world);\n const labels={talk:'ぴぴっと おしゃべり',explore:'近くで 見ている',rest:'そっと ながめている'};\n return {...empty,topic:'play',answer:bird.name+'は '+labels[a.action]+'。'+peer.name+'は '+labels[b.action]+'。いっしょに 見ると いいね。',homePlayPose:a.pose};\n}\n"
+      }
+    ],
+    "src/studio.js": [
+      {
+        "before": "  if(clue){\n   if((homeDiscovery||familyDiscovery)&&validRoomArtMemory(seed.memory))s.memory=clone(seed.memory);\n   s.background=clue.bg;s.palette=clue.pal;\n",
+        "after": "  if(clue){\n   s.background=clue.bg;s.palette=clue.pal;\n"
+      },
+      {
+        "before": " }\n if(seed.event||seed.date){\n",
+        "after": " }\n if(index===2&&seed.source==='game'&&['garden-memory','family-garden-memory','pair','egg','hatch','grow'].includes(seed.event)&&validRoomArtMemory(seed.memory))s.memory=clone(seed.memory);\n if(seed.event||seed.date){\n"
+      }
+    ],
+    "src/room-art.js": [
+      {
+        "before": "  typeof ref.worldId==='string'&&ref.worldId.length>0&&ref.worldId.length<=120&&!/[\\u0000-\\u001f\\u007f]/.test(ref.worldId)&&\n  memoryId(ref.eventId)&&ref.eventId.startsWith('e')&&Number.isSafeInteger(ref.at)&&ref.at>=0&&\n  Array.isArray(ref.ids)&&ref.ids.length>=1&&ref.ids.length<=2&&ref.ids.every(id=>memoryId(id)&&id.startsWith('b'))&&new Set(ref.ids).size===ref.ids.length;\n}\n",
+        "after": "  typeof ref.worldId==='string'&&ref.worldId.length>0&&ref.worldId.length<=120&&!/[\\u0000-\\u001f\\u007f]/.test(ref.worldId)&&\n  (memoryId(ref.eventId)&&ref.eventId.startsWith('e')||typeof ref.eventId==='string'&&/^legacy-pair-b[1-9]\\d{0,15}$/.test(ref.eventId))&&Number.isSafeInteger(ref.at)&&ref.at>=0&&\n  Array.isArray(ref.ids)&&ref.ids.length>=1&&ref.ids.length<=3&&ref.ids.every(id=>memoryId(id)&&id.startsWith('b'))&&new Set(ref.ids).size===ref.ids.length;\n}\n"
+      }
+    ]
+  }
+}

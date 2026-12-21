@@ -129,3 +129,51 @@ test('art from real garden memories follows exact participants across studio sav
  a.needs.energy=20;assert.equal(homeArtPlan(w,a,frame).action,'rest');
  const p=roomArtMemoryReference(w,personal);assert.equal(roomArtMemory(w,a,p).action,'talk');assert.equal(roomArtMemory(w,c,p),null);
 });
+
+test('two actual family discovery participants can choose to look together; no third bird, repeated gain or busy interruption',async()=>{
+ const {homeArtCompanions,inviteHomeArtTogether,roomArtMemoryReference}=await import('../src/home-care-response.js');
+ const w=family(),[a,b,c]=w.birds;
+ invite(w,a,'brook');share(w,a,c,'brook');
+ const memory=roomArtMemoryReference(w,w.journal.at(-1));
+ const art={version:1,id:'synthetic-shared',theme:'quiet',image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Xl8AAAAASUVORK5CYII=',memory};
+ const idle=()=>{for(const x of [a,b,c])x.action={kind:'rest',target:null,startedTick:w.tick};};
+ idle();(await import('../src/engine.js')).renameBird(w,b.id,a.name);
+ assert.deepEqual(homeArtCompanions(w,a,art).map(x=>x.id),[c.id]);
+ assert.deepEqual(homeArtCompanions(w,c,art).map(x=>x.id),[a.id]);
+ assert.deepEqual(homeArtCompanions(w,b,art),[]);
+ const before=structuredClone(w);
+ assert.equal(inviteHomeArtTogether(w,a.id,b.id,art,economyToken(w)).reason,'unavailable');
+ assert.equal(inviteHomeArtTogether(w,a.id,c.id,art,{...economyToken(w),revision:w.revision-1}).reason,'stale');
+ assert.deepEqual(w,before);
+ const r=inviteHomeArtTogether(w,a.id,c.id,art,economyToken(w));
+ assert.equal(r.topic,'play');assert.equal(r.gemAward,0);assert.equal(r.goldAward,0);assert.equal(r.careChanged,false);
+ before.revision++;before.birds[0].action={kind:'talk',target:c.id,startedTick:w.tick};before.birds[2].action={kind:'rest',target:a.id,startedTick:w.tick};
+ assert.deepEqual(w,before);validateWorld(w);
+ assert.equal(inviteHomeArtTogether(w,a.id,c.id,art,economyToken(w)).reason,'unavailable');assert.deepEqual(w,before);
+ idle();c.needs.energy=39;assert.deepEqual(homeArtCompanions(w,a,art),[]);c.needs.energy=90;
+ c.personality.caution=99;c.relations[a.id].trust=0;c.relations[a.id].meetings=0;
+ assert.deepEqual(homeArtCompanions(w,a,art),[]);
+});
+
+test('real family growth milestones depict the actual parent and child, without inventing pre-hatch memories',async()=>{
+ const {advanceTicks,growthDuration}=await import('../src/engine.js');
+ const {roomArtMemoryReference,roomArtMemory,homeArtPlan,homeArtCompanions,inviteHomeArtTogether}=await import('../src/home-care-response.js');
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',sex:'male'}),c=createBird(w,{home:'resident',stage:'egg',parents:[a.id,b.id],generation:1}),outsider=createBird(w,{home:'resident'});
+ c.growthPace='legacy';w.paused=false;
+ for(let i=0;i<3;i++)advanceTicks(w,growthDuration(c));
+ w.paused=true;assert.equal(c.stage,'adult');
+ const event=w.journal.find(e=>e.kind==='hatch'&&e.ids[0]===c.id);assert.ok(event);
+ for(const bird of [a,b,c,outsider]){bird.action={kind:'rest',target:null,startedTick:w.tick};bird.needs.food=bird.needs.energy=90;bird.personality={curiosity:80,sociability:60,caution:20};bird.preference='探検';}
+ const memory=roomArtMemoryReference(w,event);
+ assert.deepEqual(memory.ids,[c.id,a.id,b.id]);assert.equal(roomArtMemory(w,outsider,memory),null);
+ const state=makeStudioTemplate(2,{...gameCardSeed(w,c,event),memory});assert.equal(validateStudioState(state),true);assert.deepEqual(state.memory,memory);
+ assert.equal(makeStudioTemplate(0,{...gameCardSeed(w,c,event),memory}).memory,undefined);
+ const art={version:1,id:'synthetic-hatch',theme:'friends',image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Xl8AAAAASUVORK5CYII=',memory};
+ assert.match(homeArtPlan(w,c,art).answer,/うまれた 日/);assert.doesNotMatch(homeArtPlan(w,c,art).answer,/おぼえてる/);
+ assert.match(homeArtPlan(w,a,art).answer,/ひなが かえった日/);assert.doesNotMatch(homeArtPlan(w,outsider,art).answer,/ひなが|うまれた/);
+ assert.deepEqual(homeArtCompanions(w,c,art).map(x=>x.id),[a.id,b.id]);
+ const before=structuredClone(w),r=inviteHomeArtTogether(w,c.id,a.id,art,economyToken(w));assert.equal(r.topic,'play');before.revision++;
+ before.birds.find(x=>x.id===c.id).action={kind:'explore',target:a.id,startedTick:w.tick};
+ before.birds.find(x=>x.id===a.id).action={kind:'explore',target:c.id,startedTick:w.tick};
+ assert.deepEqual(w,before);assert.deepEqual(parseSave(serializeWorld(w)),w);
+});
