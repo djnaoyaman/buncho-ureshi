@@ -71,27 +71,34 @@ const diaryButton=()=>'<button type="button" data-expedition-diary>にっきで 
 const revisitChoices=(w,s)=>{
  const choices=(w.expedition?.entries||[]).filter(e=>e.completedTick!==null&&e.gardenId===w.encounters.garden.id&&!e.revisitApproach&&['listen','look'].includes(e.approach));
  if(!s.safe||!choices.length)return '';
- return `<div class="expedition-revisit"><p>おなじ みちも、ちがう たしかめかたなら べつの はっけんが あるよ。</p><div class="leaf-gift-choices">${choices.map(e=>`<button type="button" data-expedition-revisit="${esc(e.id)}">${esc(EXPEDITION_PATH_LABELS[e.path])}で ${e.approach==='listen'?'こんどは よく みる':'こんどは みみを すます'}<small>おれいは ふえないよ</small></button>`).join('')}</div></div>`;
+ return `<div class="expedition-revisit"><p>もういちど たんけん</p><div class="leaf-gift-choices">${choices.map(e=>`<button type="button" data-expedition-revisit="${esc(e.id)}">${esc(EXPEDITION_PATH_LABELS[e.path])}で ${e.approach==='listen'?'こんどは よく みる':'こんどは みみを すます'}</button>`).join('')}</div></div>`;
 };
 function returnConversation(e){const a=bird(e.actorIds[0]),b=bird(e.actorIds[1]);return `<div class="expedition-conversation"><p><strong>${esc(a?.name||'ともだち')}</strong>「${e.approach==='listen'?'いっしょに きいた おと、わすれないよ':e.approach==='look'?'ふたりで みつけた もよう、すてきだったね':'いっしょに みつけられて、うれしいな'}」</p><p><strong>${esc(b?.name||'ともだち')}</strong>「にっきを ひらけば、また この おもいでに あえるね」</p></div>`;}
+function revisitResult(entry,base){
+ const view={...entry,approach:entry.revisitApproach};
+ return `<div class="expedition-celebration" data-expedition-revisit-result="${esc(entry.id)}"><h4 tabindex="-1">${esc(expeditionObservation(view))}を みつけた！</h4>${scene(view,base)}${approachNarrative(view)}<div class="expedition-keepsake">${expeditionKeepsakeArt(view,base)}</div>${returnConversation(view)}</div><div class="leaf-gift-choices">${diaryButton()}<button type="button" data-expedition-next>たんけんに もどる</button></div>`;
+}
 export function renderExpedition(w,{base='/buncho-ureshi/',celebrationId=null}={}){
  if(!w.encounters.garden.open)return '';
  const s=expeditionStatus(w),e=s.entry;
  const active=e&&e.completedTick===null;
+ const revisited=w.expedition?.entries.find(entry=>entry.revisitApproach&&entry.gardenId===w.encounters.garden.id&&celebrationId===`${entry.id}:revisit`);
  const blocked=w.paused?'いまは おやすみちゅう。さいかいしたら つづきを みよう。':!s.safe?'いまは ほかの とりとの やりとりちゅう。おちついたら ここへ もどってね。':'';
  let body='';
  if(w.paused)body='<div data-expedition-unavailable>'+pausedEventMessage()+'</div>';
  else if(blocked)body=`<p data-expedition-unavailable>${blocked}</p>`;
+ else if(revisited)body=revisitResult(revisited,base);
  else if(active&&e.gardenId!==w.encounters.garden.id)body=`<p>たんけんの つづきは「${esc(gardenById(e.gardenId)?.name||'もとの にわ')}」にあるよ。いつ もどっても だいじょうぶ。</p><button type="button" data-expedition-go-garden="${esc(e.gardenId)}">つづきの にわへ</button>`;
  else if(active&&e.approach===null)body=scene(e,base)+`<p class="expedition-step">たんけんちゅう · ${EXPEDITION_PATH_LABELS[e.path]}</p>`+trailConversation(e);
  else if(active)body=scene(e,base)+`<h4>${EXPEDITION_PATH_LABELS[e.path]}</h4>`+expeditionNarrative(e)+result(e,base)+`<p>この はっけんを にっきに のこそう。</p><div class="leaf-gift-choices"><button type="button" data-expedition-complete>おもいでを もちかえる</button>${expeditionObservation(e)?`<button type="button" data-expedition-choice="${e.approach==='listen'?'look':'listen'}">${e.approach==='listen'?'こんどは よく みる':'こんどは みみを すます'}</button>`:''}<button type="button" data-expedition-later>つづきは あとで</button></div>`;
- else if(e&&e.completedTick!==null&&e.id===celebrationId)body=`<div class="expedition-celebration" role="status"><p class="expedition-step">たんけんの おもいで</p><h4>いっしょに みつけたね！</h4>${scene(e,base)}${result(e,base)}${returnConversation(e)}<p class="leaf-gift-note">${e.goldAward} Gold を うけとりずみ。おもいでは にっきに のこったよ。</p></div><div class="leaf-gift-choices">${diaryButton()}<button type="button" data-expedition-next>${s.remaining.length?'べつの たんけんを みる':'にわへ もどる'}</button></div>${revisitChoices(w,s)}`;
- else if(s.phase==='complete')body=`<p>みっつの たんけんが、おもいでに なったよ。ふたりで みつけたものは、にっきで いつでも よみかえせるよ。</p>${e?scene(e,base)+result(e,base):''}${diaryButton()}${revisitChoices(w,s)}`;
+ else if(e&&e.completedTick!==null&&e.id===celebrationId)body=`<div class="expedition-celebration" role="status"><p class="expedition-step">たんけんの おもいで</p><h4>いっしょに みつけたね！</h4>${scene(e,base)}${result(e,base)}${returnConversation(e)}<p class="leaf-gift-note">${e.goldAward} Gold を うけとりずみ。おもいでは にっきに のこったよ。</p></div><div class="leaf-gift-choices">${diaryButton()}<button type="button" data-expedition-next>${s.remaining.length?'べつの たんけんを みる':'にわへ もどる'}</button></div>`;
+ else if(s.phase==='complete')body=`<p>みっつの たんけんが、おもいでに なったよ。ふたりで みつけたものは、にっきで いつでも よみかえせるよ。</p>${e?scene(e,base)+result(e,base):''}${diaryButton()}`;
  else if(s.known.length<2)body='<p>にわの ともだちと おはなししたり、あそんだりしてみよう。ふたりと こうりゅうしたら、たんけんに さそえるよ。</p><p class="leaf-gift-note">なかよしの てんすうは ひつようないよ。いそがなくて だいじょうぶ。</p>';
  else {
  const choose=i=>storyFriendPicker('expedition',i,s.known,{base});
- body=`${e?'<p>おもいでを にっきに のこしたよ。べつの みちも、すきなときに たのしもう。</p>'+diaryButton()+revisitChoices(w,s):''}<p>こうりゅうした ともだちを ふたり さそおう。すきなことが ちがうと、はっけんも かわるよ。</p><div class="expedition-invitations">${choose(0)}${choose(1)}</div><p>どこを たんけんする？</p><div class="leaf-gift-choices">${s.remaining.map(path=>`<button type="button" data-expedition-start="${path}">${EXPEDITION_PATH_LABELS[path]}<small>${hints[path]}</small></button>`).join('')}<button type="button" data-expedition-later>いまは みおくる</button></div>${storyRewardNote('どの みちも おれいは おなじ。ひとつの みちは いちどだけ、2 Gold と ふたりの なかよし +1。Gems は つかわないよ。まちじかんも ないよ。','expedition-reward')}`;
+ body=`${e?'<p>おもいでを にっきに のこしたよ。べつの みちも、すきなときに たのしもう。</p>'+diaryButton():''}<p>こうりゅうした ともだちを ふたり さそおう。すきなことが ちがうと、はっけんも かわるよ。</p><div class="expedition-invitations">${choose(0)}${choose(1)}</div><p>どこを たんけんする？</p><div class="leaf-gift-choices">${s.remaining.map(path=>`<button type="button" data-expedition-start="${path}">${EXPEDITION_PATH_LABELS[path]}<small>${hints[path]}</small></button>`).join('')}<button type="button" data-expedition-later>いまは みおくる</button></div>${storyRewardNote('どの みちも おれいは おなじ。ひとつの みちは いちどだけ、2 Gold と ふたりの なかよし +1。Gems は つかわないよ。まちじかんも ないよ。','expedition-reward')}`;
  }
+ if(!revisited)body+=revisitChoices(w,s);
  if(!body.includes('data-story-scene='))body=gardenStoryArt('expedition',{base,actors:e?e.actorIds.map(bird):[]})+body;
  return `<details name="garden-story" class="leaf-gift expedition-gift" data-garden-details="expedition" data-expedition-world="${esc(w.worldId)}" data-expedition-revision="${w.revision}"><summary aria-label="鳥たちの小さな探検をひらく" title="鳥たちの小さな探検">${eventIcon(base)}<span class="garden-story-label" aria-hidden="true">たんけん</span></summary><div class="leaf-gift-content"><header class="garden-story-header"><h3 class="garden-story-title">${title}</h3><button type="button" class="garden-story-close" data-garden-story-close aria-label="探検を閉じる"><span aria-hidden="true">×</span><span>とじる</span></button></header>${body}</div></details>`;
 }

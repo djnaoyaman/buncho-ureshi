@@ -307,10 +307,19 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       const expected={worldId:card.dataset.expeditionWorld,revision:Number(card.dataset.expeditionRevision)},actors=[...card.querySelectorAll('[data-expedition-actor]')].map(n=>n.value),path=button.dataset.expeditionStart,token=++generation;
       const entryId=getWorld().expedition.entries.find(e=>e.completedTick===null)?.id;
       const result=await mutate(w=>path?startExpedition(w,path,actors,expected):button.dataset.expeditionChoice?chooseExpedition(w,button.dataset.expeditionChoice,expected):button.dataset.expeditionRevisit?revisitExpedition(w,button.dataset.expeditionRevisit,expected):completeExpedition(w,expected),token);
-      if(result?.changed&&button.hasAttribute('data-expedition-complete'))expeditionCelebration=entryId;
       if(!alive||token!==generation)return;
+      if(result?.changed&&button.hasAttribute('data-expedition-complete'))expeditionCelebration=entryId;
+      if(result?.changed&&button.dataset.expeditionRevisit)expeditionCelebration=`${button.dataset.expeditionRevisit}:revisit`;
       if(result)notice=result.changed?'':result.reason==='stale'?'べつの がめんで ようすが かわったよ。もういちど みてみよう。':'ちがう ともだちを ふたり えらんでね。いまは ほかの おはなしの とちゅうかもしれないよ。';
-      render();const details=root.querySelector('[data-garden-details="expedition"]');if(details){details.open=true;details.querySelector(details.open?'[data-garden-story-close]':'summary')?.focus({preventScroll:true});}return;
+      render();
+      const details=root.querySelector('[data-garden-details="expedition"]');
+      if(details){
+        details.open=true;
+        const discovery=details.querySelector('[data-expedition-revisit-result] h4');
+        if(discovery)discovery.focus();
+        else details.querySelector('[data-garden-story-close]')?.focus({preventScroll:true});
+      }
+      return;
     }
     if(button.matches('[data-leaf-start],[data-leaf-choice],[data-leaf-complete],[data-leaf-display]')){
       const card=button.closest('[data-leaf-world]');if(!card||mode!=='garden')return;
