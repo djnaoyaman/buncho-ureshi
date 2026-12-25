@@ -76,6 +76,12 @@ test('a child can compare visible clues, bring one back and reread the same clue
  await expect(revisit).toContainText('こんどは よく みる');
  expect((await revisit.boundingBox()).height).toBeGreaterThanOrEqual(44);
  await revisit.click();
+ const discovery=card.locator('[data-expedition-revisit-result="expedition-brook"]');
+ await expect(discovery).toBeVisible();
+ await expect(discovery.getByRole('heading')).toContainText('そらの うつった なみ');
+ await expect(discovery.getByRole('heading')).toBeFocused();
+ await expect(discovery.locator('[data-expedition-observation]')).toHaveAttribute('data-expedition-observation','look');
+ await expect(card.locator('[data-expedition-revisit="expedition-brook"]')).toHaveCount(0);
  const returned=await page.evaluate(()=>structuredClone(eventWorld));
  expect(returned.expedition.entries[0].revisitApproach).toBe('look');
  const normalized=structuredClone(returned);delete normalized.expedition.entries[0].revisitApproach;normalized.revision=earned.revision;

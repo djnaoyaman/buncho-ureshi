@@ -39,3 +39,27 @@ test('the two observations have different illustrated clues; only the saved choi
   const legacy=structuredClone(e);delete legacy.approach;assert.doesNotMatch(expeditionKeepsakeArt(legacy),/data-expedition-observation/);
  }
 });
+
+test('a finished route can be revisited while another route is in progress',async()=>{
+ const world=ready(),cast=ids(world);
+ startExpedition(world,'brook',cast,expeditionToken(world));
+ chooseExpedition(world,'listen',expeditionToken(world));
+ completeExpedition(world,expeditionToken(world));
+ startExpedition(world,'grove',cast,expeditionToken(world));
+ const before=structuredClone(world),win=new Window();
+ const root=win.document.createElement('div');win.document.body.append(root);
+ const panel=mountEncounterPanel(root,{getWorld:()=>world,initialMode:'garden',transact:async fn=>{fn(world);validateWorld(world);}});
+ try{
+  root.querySelector('[data-expedition-revisit="expedition-brook"]').click();
+  await settle();
+  const result=root.querySelector('[data-expedition-revisit-result="expedition-brook"]');
+  assert.equal(result.querySelector('[data-expedition-observation]').dataset.expeditionObservation,'look');
+  assert.equal(world.expedition.entries[0].revisitApproach,'look');
+  const observed=structuredClone(world);
+  delete observed.expedition.entries[0].revisitApproach;
+  observed.revision=before.revision;
+  assert.deepEqual(observed,before);
+  root.querySelector('[data-expedition-next]').click();
+  assert.ok(root.querySelector('[data-expedition-choice="listen"]'));
+ }finally{panel.destroy();win.happyDOM.abort();}
+});
