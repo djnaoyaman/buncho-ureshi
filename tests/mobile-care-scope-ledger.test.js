@@ -18,6 +18,8 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['second observation reversible edge','docs/qa/garden-second-observation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+
  ['garden revisit reversible src/garden-expedition.js','docs/qa/garden-revisit-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['garden revisit runtime src/garden-expedition.js','src/garden-expedition.js',text=>text+'\n/* synthetic tamper */'],
  ['garden revisit reversible src/garden-expedition-ui.js','docs/qa/garden-revisit-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
