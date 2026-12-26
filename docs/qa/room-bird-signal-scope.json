@@ -8,7 +8,7 @@
     },
     "src/game.js": {
       "before": "fdf004bb7b25f469ea90e227943256d4f91e36cd977d1e55f1ad5689ba2549c4",
-      "after": "3c062aff136e0b52d911b152976ff72425a640a756c3153394a1bb593d73321d"
+      "after": "576173c77c60e03b6404182c4996e7c68c3244069a60322d75691e0b26e369ca"
     }
   },
   "sourceEdits": {
@@ -41,7 +41,7 @@
       },
       {
         "before": "        if(toy){node.dataset.homeToyLook=toy.interest;return toy.pose;}\n      }",
-        "after": "        if(toy){node.dataset.homeToyLook=toy.interest;return toy.pose;}\n      }\n      // Let the toy or picture finish first. A short look in the existing\n      // idle cycle is enough to invite a reply, with no deadline to answer.\n      if(bird.id===selected&&!animationPose&&!node.dataset.homeAutonomy&&!waiting&&\n         (!poseEnabled()||poseClock.elapsed%14000>=3800&&poseClock.elapsed%14000<7200)&&\n         canObserveRoom(node.closest('.game-room'),node)){\n        const lead=homeSignal(world,bird);\n        if(lead){\n          signalLead=lead;node.dataset.homeSignal=lead.line;\n          return lead.pose;\n        }\n      }"
+        "after": "        if(toy){node.dataset.homeToyLook=toy.interest;return toy.pose;}\n      }\n      // Let the toy or picture finish first. A short look in the existing\n      // idle cycle is enough to invite a reply, with no deadline to answer.\n      if(bird.id===selected&&!animationPose&&!node.dataset.homeAutonomy&&!waiting&&\n         (!poseEnabled()||poseClock.elapsed%14000>=3800&&poseClock.elapsed%14000<7200)&&\n         canObserveRoom(node.closest('.game-room'),node)){\n        const lead=homeSignal(world,bird);\n        const box=node.getBoundingClientRect(),view=root.querySelector('.game-main')?.getBoundingClientRect();\n        if(lead&&view&&box.width>0&&box.height>0&&box.left<view.right&&box.right>view.left&&box.top<view.bottom&&box.bottom>view.top){\n          signalLead=lead;node.dataset.homeSignal=lead.line;\n          return lead.pose;\n        }\n      }"
       },
       {
         "before": "    clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);",
@@ -49,7 +49,7 @@
       },
       {
         "before": "    const responsePose=homeResponsePose(currentHomeResponse(),b);",
-        "after": "    const signal=signalFor(b);\n    const responsePose=homeResponsePose(currentHomeResponse(),b)||(signal&&(signal.choice||signal===signalLead)?signal.pose:null);"
+        "after": "    const signal=signalFor(b);\n    const responsePose=homeResponsePose(currentHomeResponse(),b)||signal?.pose;"
       },
       {
         "before": "responsePose&&homeResponse?.perched?perchArt",
@@ -57,7 +57,7 @@
       },
       {
         "before": "  function birdSheet(){",
-        "after": "  function signalFor(b){\n    if(!sheetOpen||panel!=='garden'||b.id!==selected||error||fieldPending||document.hidden||\n       document.body.dataset.gameViewBlocked||endingPlayer?.active()||currentHomeResponse()||\n       firstCareText(true)||careFeedback||lastReply)return null;\n    const lead=homeSignal(world,b);\n    if(!lead)return null;\n    const same=x=>x?.worldId===lead.worldId&&x.revision===lead.revision&&x.birdId===lead.birdId;\n    if(same(signalReply))return signalReply;\n    // A real, still-visible look at a toy/picture keeps its original choice.\n    if((roomArtOffer(b)||roomToyOffer(b))&&(!same(signalLead)||!poseEnabled()))return null;\n    return same(signalLead)?signalLead:lead;\n  }\n  function signalOffer(signal){\n    if(!signal)return '';\n    return `<section data-home-signal-offer aria-label=\"ふたりの あいず\"><p class=\"game-small\" role=\"status\">${escape(signal.line)}</p><div class=\"game-talk-choices\"><button type=\"button\" id=\"game-signal-copy\" data-signal-answer=\"copy\">まねする</button><button type=\"button\" id=\"game-signal-stay\" data-signal-answer=\"stay\">そばにいる</button></div></section>`;\n  }\n  function birdSheet(){"
+        "after": "  function signalFor(b){\n    if(!sheetOpen||panel!=='garden'||b.id!==selected||error||fieldPending||document.hidden||\n       document.body.dataset.gameViewBlocked||endingPlayer?.active()||currentHomeResponse()||\n       firstCareText(true)||careFeedback||lastReply)return null;\n    const lead=homeSignal(world,b);\n    if(!lead)return null;\n    const same=x=>x?.worldId===lead.worldId&&x.revision===lead.revision&&x.birdId===lead.birdId;\n    if(same(signalReply))return signalReply;\n    // A real, still-visible look at a toy/picture keeps its original choice.\n    if((roomArtOffer(b)||roomToyOffer(b))&&(!same(signalLead)||!poseEnabled()))return null;\n    return same(signalLead)?signalLead:null;\n  }\n  function signalOffer(signal){\n    if(!signal)return '';\n    return `<section data-home-signal-offer aria-label=\"ふたりの あいず\"><p class=\"game-small\" role=\"status\">${escape(signal.line)}</p><div class=\"game-talk-choices\"><button type=\"button\" id=\"game-signal-copy\" data-signal-answer=\"copy\">まねする</button><button type=\"button\" id=\"game-signal-stay\" data-signal-answer=\"stay\">そばにいる</button></div></section>`;\n  }\n  function birdSheet(){"
       },
       {
         "before": "    return `<header class=\"game-sheet-heading\"><div><div><h2 id=\"game-sheet-title\">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${ACTIONS[b.action.kind]}",
@@ -86,6 +86,14 @@
       {
         "before": "    const art=node?.dataset.homeArtLook||node?.dataset.homeAutonomy==='gaze'&&!toy;",
         "after": "    const art=node?.dataset.homeArtLook||node?.dataset.homeAutonomy==='gaze'&&!toy;\n    if(!sheetOpen&&(art||toy))signalLead=null;"
+      },
+      {
+        "before": "if(button.dataset.gameToyInvitation==='watch'){\n        states.set(birdId,'done');render();",
+        "after": "if(button.dataset.gameToyInvitation==='watch'){\n        states.set(birdId,'done');signalLead=homeSignal(world,chosen());render();"
+      },
+      {
+        "before": "if(button.dataset.gameArtInvitation==='watch'){\n        states.set(birdId,'done');",
+        "after": "if(button.dataset.gameArtInvitation==='watch'){\n        states.set(birdId,'done');signalLead=homeSignal(world,chosen());"
       }
     ]
   }
