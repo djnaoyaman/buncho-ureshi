@@ -609,6 +609,7 @@ test('a visiting grown child can return either remembered discovery to the paren
  const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
  await page.locator('#game-open-bird').click();
  const sheet=page.locator('.game-bird-sheet'),memories=sheet.locator('[data-reunion-memories]');
+ await expect(sheet.locator('.game-sheet-talk > summary')).toHaveCount(1);
  const before=await record(page),writes=await page.evaluate(()=>window.reunionWrites);
  await memories.locator('summary').click();
  await expect(memories.locator('button')).toHaveCount(2);
@@ -624,7 +625,7 @@ test('a visiting grown child can return either remembered discovery to the paren
   await expect(scene).toHaveAttribute('data-reunion-approach',approach);
   await expect(scene).toBeInViewport({ratio:.95});
   await expect(scene).toContainText('あのとき');
-  await expect(scene).toContainText('また会えた 今');
+  await expect(scene).toContainText('また あえた いま');
   for(const reaction of entry.result.split('／'))await expect(scene).toContainText(reaction);
   await expect(scene.locator('[data-reunion-bird]').first()).toHaveAttribute('data-reunion-bird',child.id);
   await expect(scene.locator('[data-reunion-bird]').last()).toHaveAttribute('data-reunion-bird',parent.id);

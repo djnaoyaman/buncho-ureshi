@@ -1087,11 +1087,11 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const pose=still?'rest':listen?'talk':'look';
       const reply=still?`${name}が ${older}の そばに 並んだよ。`
         :listen?`${name}が リズムで 合図。 ${older}が 小さく こたえたよ。`
-        :`${name}が もようの 方を 見たよ。 ${older}も 同じ方を 向いたよ。`;
+        :`${name}が にわの ほうを 見たよ。 ${older}も そちらを 向いたよ。`;
       const pair=[child,parent].map((b,i)=>`<span data-reunion-bird="${escape(b.id)}" data-reunion-pose="${pose}" aria-hidden="true" style="display:inline-block;width:54px">${birdSvg(b.color,b.stage,still?'rest':listen?(i?'left':'right'):'right')}</span>`).join('');
-      scene=`<div class="game-reply" role="status" data-reunion-scene data-reunion-approach="${memory.approach}"><strong>あのとき</strong><br>${older} · ${escape(memory.reactions[0])}<br>${name} · ${escape(memory.reactions[1])}<br><strong>また会えた 今</strong><br>${pair}<br>${reply}</div>`;
+      scene=`<div class="game-reply" role="status" data-reunion-scene data-reunion-approach="${memory.approach}"><strong>あのとき</strong><br>${older} · ${escape(memory.reactions[0])}<br>${name} · ${escape(memory.reactions[1])}<br><strong>また あえた いま</strong><br>${pair}<br>${reply}</div>`;
     }
-    return `<details class="game-sheet-talk" data-game-details="reunion-memory-${escape(child.id)}" data-reunion-memories data-view="${fieldViewRequest}" data-revision="${world.revision}"><summary>おやと おもいでを ひらく</summary><div class="game-talk-choices">${buttons}</div>${scene}</details>`;
+    return `<details data-game-details="reunion-memory-${escape(child.id)}" data-reunion-memories data-view="${fieldViewRequest}" data-revision="${world.revision}"><summary style="min-height:44px;padding:.65rem .1rem;cursor:pointer">おやと おもいでを ひらく</summary><div class="game-talk-choices">${buttons}</div>${scene}</details>`;
   }
   function birdSheet(){
     const b=chosen(),trip=memoryGardenFor(b);
