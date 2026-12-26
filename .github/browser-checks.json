@@ -1,7 +1,7 @@
 {
-  "base": "75e89970296a9d719df16d391d710e7148f6a483",
+  "base": "d5c0226346c6f0560500670b6d008a96addaecbe",
   "tests": [
-    "tests/browser/garden-story-controls.spec.js"
+    "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "庭の二度目の観察で、選択直後に対応する絵と反応が出ること、日記に両方が残ること、操作とフォーカスがChromeとWebKitでつながることを合成セーブで確認する。"
+  "reason": "親子で実際に共有した庭の記録を額に入れ、音と模様の両方で名前付きの反応が変わり、旧作の額と既存セーブが保たれることを、無音・動き軽減の模擬スマホと合成データで確認する。"
 }

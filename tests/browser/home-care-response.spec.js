@@ -723,3 +723,42 @@ test('a genuine hatch picture becomes a family activity for the actual parent an
  for(const id of [a.id,c.id])await expect(page.locator('.game-room-bird[data-bird-id="'+id+'"]')).toHaveAttribute('data-action','explore');
  await page.reload();await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art',frame.id);expect(await record(page)).toEqual(expected);
 });
+
+test('two birds compare a genuine garden picture immediately in silent reduced motion',async({page})=>{
+ const {startExpedition,chooseExpedition,completeExpedition,revisitExpedition,expeditionToken}=await import('../../src/garden-expedition.js');
+ const {encounterSystem}=await import('../../src/encounters.js');
+ const {inviteHomeDiscovery}=await import('../../src/engine.js');
+ const {roomArtMemoryReference}=await import('../../src/home-care-response.js');
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',sex:'male',name:'ゆき'}),c=createBird(w,{home:'resident',stage:'juvenile',name:'そら',parents:[a.id,b.id],generation:1});
+ a.personality={curiosity:55,sociability:80,caution:10};a.preference='おしゃべり';
+ c.personality={curiosity:30,sociability:30,caution:60};c.preference='静かな枝';
+ w.paused=false;w.settings.motion=false;
+ const actors=w.encounters.gardenFriends.regulars.slice(0,2);
+ encounterSystem.selectGarden(w,'komorebi',expeditionToken(w));
+ for(const r of actors)r.lastInteractionTick=w.tick;
+ expect(startExpedition(w,'brook',actors.map(r=>r.id),expeditionToken(w)).changed).toBe(true);
+ expect(chooseExpedition(w,'listen',expeditionToken(w)).changed).toBe(true);
+ expect(completeExpedition(w,expeditionToken(w)).changed).toBe(true);
+ expect(revisitExpedition(w,'expedition-brook',expeditionToken(w)).changed).toBe(true);
+ encounterSystem.leaveGarden(w,expeditionToken(w));w.paused=true;
+ for(const x of [a,b,c]){x.needs.food=x.needs.energy=90;x.needs.play=30;x.action={kind:'rest',target:null,startedTick:w.tick};}
+ expect(inviteHomeDiscovery(w,a.id,'discovery:expedition-brook',economyToken(w)).topic).toBe('play');
+ expect(inviteHomeCompanion(w,a.id,c.id,economyToken(w),'family-discovery:expedition-brook').topic).toBe('play');
+ const memory=roomArtMemoryReference(w,w.journal.at(-1));
+ for(const x of [a,b,c])x.action={kind:'rest',target:null,startedTick:w.tick};
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(memory=>localStorage.setItem('buncho-ureshi-room-art-v1',JSON.stringify({version:1,id:'synthetic-compare',theme:'quiet',image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Xl8AAAAASUVORK5CYII=',memory})),memory);
+ await start(page,w,320);
+ const expected=structuredClone(await record(page));
+ await page.locator('#game-open-bird').click();const sheet=page.locator('.game-bird-sheet');
+ if(await sheet.locator('.game-sheet-talk').getAttribute('open')===null)await sheet.locator('.game-sheet-talk>summary').click();
+ await expect(sheet.locator('[data-home-art-approach]')).toHaveCount(2);
+ for(const [approach,action,line] of [['listen','talk','そっと 耳をすませた'],['look','explore','じっと もようを ながめた']]){
+  const option=sheet.locator('[data-home-art-approach="'+approach+'"]');
+  expect((await option.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await option.click();
+  await expect(sheet.locator('.game-reply')).toContainText(line);
+  expected.revision++;expected.birds[0].action={kind:action,target:null,startedTick:w.tick};
+  await expect.poll(()=>record(page)).toEqual(expected);
+ }
+});

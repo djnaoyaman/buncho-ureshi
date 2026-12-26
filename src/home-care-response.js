@@ -1,5 +1,5 @@
 import {validRoomArt,validRoomArtMemory} from './room-art.js';
-import {homeDiscoveryMemory,familyDiscoveryMemory} from './garden-expedition.js';
+import {expeditionObservations,homeDiscoveryMemory,familyDiscoveryMemory} from './garden-expedition.js';
 import {allBirds} from './world-birds.js';
 import {lifeStatus} from './life-care.js';
 import {talkToBird,economyToken,homeToyReaction,homeCompanionCandidates,bumpRevision} from './engine.js';
@@ -199,11 +199,39 @@ export function homeArtCompanions(world,bird,art){
  const wary=(x,y)=>x.personality.caution>62&&(x.relations[y.id]?.trust??0)<40&&(x.relations[y.id]?.meetings??0)<3;
  return homeCompanionCandidates(world,bird).filter(peer=>roomArtMemory(world,peer,art.memory)&&homeArtPlan(world,peer,art)&&peer.needs.food>=40&&peer.needs.energy>=40&&!wary(bird,peer)&&!wary(peer,bird));
 }
-export function inviteHomeArtTogether(world,birdId,peerId,art,token){
+export function homeArtComparison(world,bird,art){
+ const memory=roomArtMemory(world,bird,art?.memory);
+ if(!memory?.path||art.memory.ids.length!==2)return [];
+ const route=world.expedition?.entries.find(entry=>entry.path===memory.path&&Number.isSafeInteger(entry.completedTick));
+ const observations=expeditionObservations(route);
+ return observations.length===2?observations:[];
+}
+function compareArtReaction(bird,approach){
+ const {curiosity,sociability,caution}=bird.personality;
+ const quiet=bird.preference==='静かな枝'||caution>Math.max(curiosity,sociability);
+ if(approach==='listen'){
+  if(!quiet&&(bird.preference==='おしゃべり'||sociability>=60))return {action:'talk',line:'リズムに あわせて ぴぴっ'};
+  return {action:'rest',line:'そっと 耳をすませた'};
+ }
+ if(!quiet&&(bird.preference==='探検'||curiosity>=45))return {action:'explore',line:'近づいて もようを 見た'};
+ return {action:'rest',line:'じっと もようを ながめた'};
+}
+export function inviteHomeArtTogether(world,birdId,peerId,art,token,approach=null){
  const expected=economyToken(world),empty={gemAward:0,goldAward:0,careChanged:false};
  if(token?.worldId!==expected.worldId||token?.revision!==expected.revision)return {...empty,reason:'stale',answer:'もう一度 えらんでね。'};
  const bird=world.birds.find(b=>b.id===birdId),peer=homeArtCompanions(world,bird,art).find(b=>b.id===peerId);
  if(!peer)return {...empty,reason:'unavailable',answer:'いまは そっと見守ろう。'};
+ if(approach!==null){
+  const observation=homeArtComparison(world,bird,art).find(o=>o.approach===approach);
+  if(!observation)return {...empty,reason:'unavailable',answer:'いまは そっと見守ろう。'};
+  const a=compareArtReaction(bird,approach),b=compareArtReaction(peer,approach);
+  // Both birds react to the same artwork. They remain available for the other choice.
+  bird.action={kind:a.action,target:null,startedTick:world.tick};
+  peer.action={kind:b.action,target:null,startedTick:world.tick};
+  bumpRevision(world);
+  const pose=bird.stage==='juvenile'&&a.action!=='rest'?'right':PLAY[a.action].pose;
+  return {...empty,topic:'play',answer:observation.label+'。'+bird.name+'は '+a.line+'。'+peer.name+'は '+b.line+'。',homePlayPose:pose};
+ }
  const a=homeArtPlan(world,bird,art),b=homeArtPlan(world,peer,art);
  bird.action={kind:a.action,target:peer.id,startedTick:world.tick};
  peer.action={kind:b.action,target:bird.id,startedTick:world.tick};
