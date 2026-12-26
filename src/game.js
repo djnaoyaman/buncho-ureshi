@@ -1,6 +1,7 @@
 import {ROOM_ART_KEY,readRoomArt} from './room-art.js';
 import {renderShowcaseDiary} from './garden-showcase-ui.js';
 import {renderExpeditionDiary,expeditionStudioSeed,renderMemoryGarden,diaryDiscovery} from './garden-expedition-ui.js';
+import {expeditionObservations,familyDiscoveryMemory} from './garden-expedition.js';
 import {renderLeafDiary} from './garden-leaf-event-ui.js';
 import { trackEvent } from './analytics.js';
 import {createGardenAnalytics,predatorSnapshot} from './garden-analytics.js';
@@ -1051,6 +1052,47 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     memoryGarden=null;render();
     (root.querySelector('#game-memory-outing')||root.querySelector('#game-sheet-close'))?.focus({preventScroll:true});
   }
+  function reunionMemories(child){
+    if(!sheetOpen||panel!=='garden'||selected!==child.id||sheetReturn?.birdId!==child.id||
+       sheetReturn.worldId!==world.worldId||child.home!=='visitor'||!familyReunionOffer(world,child.id)?.ready)return [];
+    const parents=homeCompanionCandidates(world,child).filter(b=>b.home==='resident'&&child.parents.includes(b.id));
+    if(!parents.length)return [];
+    const departure=world.journal.findIndex(e=>e.kind==='depart'&&e.ids.includes(child.id)&&
+      e.condition==='成鳥の独立の相談を利用者が承諾した');
+    if(departure<0)return [];
+    const memories=new Map();
+    for(let i=departure-1;i>=0;i--){
+      const entry=world.journal[i];
+      if(entry.kind!=='family-garden-memory'||entry.ids[1]!==child.id)continue;
+      const parent=parents.find(b=>b.id===entry.ids[0]),memory=familyDiscoveryMemory(entry);
+      if(!parent||!memory||!world.expedition?.entries.some(e=>e.path===memory.path&&e.completedTick!==null&&
+        e.completedTick<=entry.tick&&expeditionObservations(e).some(o=>o.approach===memory.approach)))continue;
+      const key=parent.id+':'+memory.path+':'+memory.approach;
+      if(!memories.has(key))memories.set(key,{entry,parent,memory});
+    }
+    return [...memories.values()];
+  }
+  function reunionMemoryScene(child){
+    const choices=reunionMemories(child);
+    if(!choices.length){if(sheetReturn)delete sheetReturn.reunionMemory;return '';}
+    const selection=sheetReturn.reunionMemory;
+    const chosen=selection?.arrivedTick===child.arrivedTick?choices.find(c=>c.entry.id===selection.id):null;
+    const parentLabel=parent=>diaryDiscoveryBirdLabel(parent,world.birds);
+    const buttons=choices.map(({entry,parent,memory})=>`<button type="button" id="game-reunion-memory-${escape(entry.id)}" data-reunion-memory="${escape(entry.id)}" aria-pressed="${entry.id===chosen?.entry.id}" style="min-height:44px;overflow-wrap:anywhere">${escape(memory.observation)}<br>${parentLabel(parent)}と</button>`).join('');
+    let scene='';
+    if(chosen){
+      const {parent,memory}=chosen;
+      const name=diaryDiscoveryBirdLabel(child,world.birds),older=parentLabel(parent);
+      const still=memory.actions[1]==='rest',listen=memory.approach==='listen';
+      const pose=still?'rest':listen?'talk':'look';
+      const reply=still?`${name}が ${older}の そばに 並んだよ。`
+        :listen?`${name}が リズムで 合図。 ${older}が 小さく こたえたよ。`
+        :`${name}が にわの ほうを 見たよ。 ${older}も そちらを 向いたよ。`;
+      const pair=[child,parent].map((b,i)=>`<span data-reunion-bird="${escape(b.id)}" data-reunion-pose="${pose}" aria-hidden="true" style="display:inline-block;width:54px">${birdSvg(b.color,b.stage,still?'rest':listen?(i?'left':'right'):'right')}</span>`).join('');
+      scene=`<div class="game-reply" role="status" data-reunion-scene data-reunion-approach="${memory.approach}"><strong>あのとき</strong><br>${older} · ${escape(memory.reactions[0])}<br>${name} · ${escape(memory.reactions[1])}<br><strong>また あえた いま</strong><br>${pair}<br>${reply}</div>`;
+    }
+    return `<details data-game-details="reunion-memory-${escape(child.id)}" data-reunion-memories data-view="${fieldViewRequest}" data-revision="${world.revision}"><summary style="min-height:44px;padding:.65rem .1rem;cursor:pointer">おやと おもいでを ひらく</summary><div class="game-talk-choices">${buttons}</div>${scene}</details>`;
+  }
   function birdSheet(){
     const b=chosen(),trip=memoryGardenFor(b);
     if(trip)return renderMemoryGarden(trip,{base:new URL('../',GAME_ART).href,
@@ -1062,8 +1104,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const signal=signalFor(b),interest=roomArtOffer(b)||roomToyOffer(b);
     const share=currentDiaryDiscovery(b);
     const sharing=share?diaryDiscoveryScene(b,share):'';
-    const back=sheetReturn?.discovery?'日記へ もどる':'とじる';
-    return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${sheetReturn?.discovery?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${sharing}${signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
+    const reunion=reunionMemoryScene(b),back=sheetReturn?.discovery?'日記へ もどる':'とじる';
+    return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${sheetReturn?.discovery?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${sharing}${signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${reunion}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
   }
   function openBirdSheet(birdId,welcomeKey=null,discovery=null){
     if(!welcomeKey&&!discovery&&panel==='garden'&&world.field.place==='home'&&birdId===getProtagonistId(world))firstGuide.observe();
@@ -2478,6 +2520,17 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       rosterQuery='';const input=root.querySelector('#game-roster-search');if(input){input.value='';applyRosterFilter();input.focus();}return;
     }
     if(button.hasAttribute('data-game-raptor-home')){await returnRaptorHome();return;}
+    if(button.hasAttribute('data-reunion-memory')){
+      const picker=button.closest('.game-bird-sheet[open] [data-reunion-memories][open]');
+      if(!picker||document.hidden||document.body.dataset.gameViewBlocked||homeGoodbyePending||
+         Number(picker.dataset.view)!==fieldViewRequest||Number(picker.dataset.revision)!==world.revision)return;
+      const child=chosen(),id=button.dataset.reunionMemory;
+      if(!reunionMemories(child).some(c=>c.entry.id===id))return;
+      sheetReturn.reunionMemory={id,arrivedTick:child.arrivedTick};
+      render();
+      root.querySelector('[data-reunion-scene]')?.scrollIntoView({block:'nearest',behavior:'instant'});
+      return;
+    }
     if(button.matches('[data-diary-discovery-bird],[data-diary-discovery-home]')){await openDiaryDiscovery(button);return;}
     if(button.id==='game-diary-discovery-confirm'||button.hasAttribute('data-diary-family-child')){
       const b=chosen(),share=currentDiaryDiscovery(b);

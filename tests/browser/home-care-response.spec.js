@@ -581,6 +581,67 @@ test('an archived independent child returns from the family roster and makes a n
  expect(await record(page)).toEqual(expected);
 });
 
+test('a visiting grown child can return either remembered discovery to the parent who shared it',async({page})=>{
+ const {world:w,parent,child,sibling}=familyGuideWorld('listen',{both:true,childPreference:'おしゃべり',siblingPreference:'静かな枝'});
+ expect(encounterSystem.leaveGarden(w,expeditionToken(w)).changed).toBe(true);
+ child.stage='adult';
+ for(let i=0;i<2;i++)createBird(w,{home:'resident'});
+ expect(acceptIndependence(w,[child.id],economyToken(w),NOW).changed).toBe(true);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.reunionWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.reunionWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ await start(page,w,320);
+ await page.locator('#game-open-bird').click();
+ await expect(page.locator('[data-reunion-memories]')).toHaveCount(0);
+ await page.locator('#game-sheet-close').click();
+ await page.locator('.game-bottom-dock [data-game-panel="family"]').click();
+ const roster=page.locator('[data-game-details="family-text"]');
+ await roster.locator('summary').click();
+ await roster.locator(`[data-family-focus="${child.id}"]`).click();
+ await page.locator(`[data-family-reunion="${child.id}"]`).click();
+ await expect(page.locator('.game-bird-carousel-face')).toHaveAttribute('data-bird-id',child.id);
+ const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+ await page.locator('#game-open-bird').click();
+ const sheet=page.locator('.game-bird-sheet'),memories=sheet.locator('[data-reunion-memories]');
+ await expect(sheet.locator('.game-sheet-talk > summary')).toHaveCount(1);
+ const before=await record(page),writes=await page.evaluate(()=>window.reunionWrites);
+ await memories.locator('summary').click();
+ await expect(memories.locator('button')).toHaveCount(2);
+ const expected=before.journal.filter(e=>e.kind==='family-garden-memory'&&e.ids[1]===child.id);
+ const scene=memories.locator('[data-reunion-scene]');
+ for(const [approach,label] of [['listen','みずの リズム'],['look','そらの うつった なみ'],['listen','みずの リズム']]){
+  const entry=expected.find(e=>e.condition.endsWith(':'+approach));
+  const choice=memories.locator(`[data-reunion-memory="${entry.id}"]`);
+  await expect(choice).toContainText(label);
+  expect((await choice.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await choice.click();
+  await expect(choice).toHaveAttribute('aria-pressed','true');
+  await expect(scene).toHaveAttribute('data-reunion-approach',approach);
+  await expect(scene).toBeInViewport({ratio:.95});
+  await expect(scene).toContainText('あのとき');
+  await expect(scene).toContainText('また あえた いま');
+  for(const reaction of entry.result.split('／'))await expect(scene).toContainText(reaction);
+  await expect(scene.locator('[data-reunion-bird]').first()).toHaveAttribute('data-reunion-bird',child.id);
+  await expect(scene.locator('[data-reunion-bird]').last()).toHaveAttribute('data-reunion-bird',parent.id);
+  await expect(scene.locator(`[data-reunion-bird="${sibling.id}"]`)).toHaveCount(0);
+  expect(await scene.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+ }
+ await sheet.locator('#game-sheet-close').click();
+ await page.locator('#game-open-bird').click();
+ await expect(scene).toHaveCount(0);
+ expect(await record(page)).toEqual(before);
+ expect(await page.evaluate(()=>window.reunionWrites)).toBe(writes);
+ await sheet.locator('[data-home-goodbye]').click();
+ await expect(sheet).not.toBeVisible();
+ await expect(page.locator('.game-bird-carousel-face')).toHaveAttribute('data-bird-id',parent.id);
+});
+
 test('a garden discovery becomes a different home activity for each bird and an editable remembered card',async({page})=>{
  const {encounterSystem}=await import('../../src/encounters.js');
  const {startExpedition,chooseExpedition,completeExpedition,expeditionToken}=await import('../../src/garden-expedition.js');
