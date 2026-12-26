@@ -983,6 +983,8 @@ test('a quiet bird comes closer when given space and can then copy on the finger
  expect(await record(page)).toEqual(before);
  await sheet.locator('#game-sheet-close').click();
  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ const controls=page.locator('.game-scene-controls-toggle');
+ if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
  await page.locator('#game-open-bird').click();await expect(finger).toHaveCount(0);
  expect(await record(page)).toEqual(before);
 });
