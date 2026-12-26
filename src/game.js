@@ -12,7 +12,7 @@ import {renderHomeScene} from './home-scene.js';
 import {createHomeAutonomy} from './home-autonomy.js';
 import {homeAtmosphere,homeIdlePose} from './home-atmosphere.js';
 import {GAME_VIEW_EVENT} from './game-environment.js';
-import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt,homeArtGaze,roomArtMemoryReference,homeArtCompanions,homeArtComparison,inviteHomeArtTogether} from './home-care-response.js';
+import {homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeArtPlan,inviteHomeArt,homeArtGaze,roomArtMemoryReference,homeArtCompanions,homeArtComparison,inviteHomeArtTogether,canReplayArtGesture,replayArtGesture} from './home-care-response.js';
 import {renderNextEnjoyments} from './game-next-goals.js';
 import {renderFoodChoice} from './food-choice-ui.js';
 import {FOOD_CATALOG} from './food-growth.js';
@@ -162,7 +162,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const foodChoices=new Map();
   const foodChoiceKey=b=>`${world.worldId}:${b.id}`;
   const selectedFood=b=>foodChoices.get(foodChoiceKey(b))||b.foodGrowth?.lastFood||'seed';
-  let artGesture=null;
+  let artGesture=null,artReplay=null;
   let alive=true, store, world, panel='garden', selected='b1', message='', error='', busy=0, lastReply='', replyBird=null, replyInTalk=false, timer, channel, importRequest=0;
   root.innerHTML='<div class="game-loading" role="status">文鳥たちの庭をひらいているよ…</div>';
   // Older false values were the old default, not proof of an explicit mute.
@@ -542,7 +542,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let pollFlight=null, pendingCareIntent=null, homeGoodbyePending=false;
   const careSoundEnabled = () => soundChoice ?? explicitSound ?? true;
   function cancelCareEffects() {
-    clearCareRub();pendingCareIntent=null;careGeneration++;artGesture=null;clearCareFeedback();
+    clearCareRub();pendingCareIntent=null;careGeneration++;artGesture=null;artReplay=null;clearCareFeedback();
   }
   function clearCareFeedback(){
     clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);careGesture=null;careFeedback=null;
@@ -1826,11 +1826,16 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function diaryBirdId(){
     return diaryFocus?.worldId===world.worldId&&findBird(world,diaryFocus.birdId)?diaryFocus.birdId:null;
   }
+  function diaryArtReplay(entry){
+    if(!canReplayArtGesture(world,entry,roomArt))return null;
+    const reply=artReplay?.eventId===entry.id&&artReplay.worldId===world.worldId&&artReplay.frameId===roomArt.id?artReplay.answer:'';
+    return {frameId:roomArt.id,reply};
+  }
   function diary(fullLoaded) {
     const birdId=diaryBirdId();
-    if(birdId)return renderDiaryPaper(world,{birdId,deferFull:!fullLoaded,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
+    if(birdId)return renderDiaryPaper(world,{birdId,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
     const otherMemories=renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world)+renderShowcaseDiary(world);
-    return renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`})+(world.away.reports.length?`<details class="game-away-history" data-game-details="away-history"><summary>留守の小さな記録（直近7日）</summary><ul class="game-away-reports">${world.away.reports.map(r=>`<li><time datetime="${r.day}">${r.day}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul></details>`:'');
+    return renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`})+(world.away.reports.length?`<details class="game-away-history" data-game-details="away-history"><summary>留守の小さな記録（直近7日）</summary><ul class="game-away-reports">${world.away.reports.map(r=>`<li><time datetime="${r.day}">${r.day}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul></details>`:'');
   }
   function roster() {
     const current=chosen(),birds=allBirds(world),byId=new Map(birds.map(b=>[b.id,b])),counts=new Map();
@@ -2382,6 +2387,24 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(button.dataset.gameArticle){cancelCareEffects();goArticle(button.dataset.gameArticle);return;}
     if(button.dataset.gameArt){cancelCareEffects();const b=findBird(world,button.dataset.gameArt);if(b)goArt(artPayload(b));return;}
     if(button.dataset.gameExpeditionArt){const seed=expeditionStudioSeed(world,button.dataset.gameExpeditionArt);if(seed){cancelCareEffects();goArt(seed);}return;}
+    if(button.dataset.gameReplayArt){
+      if(busy||panel!=='diary'||world.field.place!=='home')return;
+      const eventId=button.dataset.gameReplayArt,frameId=button.dataset.gameReplayFrame;
+      const token=economyToken(world),generation=careGeneration;
+      const current=()=>alive&&panel==='diary'&&world.worldId===token.worldId&&careGeneration===generation;
+      let response;
+      const committed=await mutate(w=>{
+        const frame=readRoomArt(guideStorage);
+        if(frame?.id===frameId)response=replayArtGesture(w,eventId,frame,token);
+      },'',current,{bump:false,advanceCurrent:false,renderAfter:false});
+      if(!current())return;
+      const answer=committed&&!response?.reason&&response?.topic
+        ? response.answer : response?.answer||'いまは そっと見守ろう。';
+      artReplay={eventId,frameId,worldId:world.worldId,answer};
+      render();
+      root.querySelector('[data-diary-now="'+eventId+'"]')?.focus();
+      return;
+    }
     if(button.hasAttribute('data-game-art-gesture')){
       if(busy||!artGesture||!sheetOpen||replyBird!==selected||panel!=='garden'||world.field.place!=='home')return;
       const moment=artGesture,token=economyToken(world);
@@ -2595,7 +2618,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   });
   const openFullDiary=event=>{
     const details=event.target;
-    if(alive&&panel==='diary'&&root.contains(details)&&details.matches('.diary-paper details.game-full-diary[data-game-details]'))populateFullDiary(details,world);
+    if(alive&&panel==='diary'&&root.contains(details)&&details.matches('.diary-paper details.game-full-diary[data-game-details]'))populateFullDiary(details,world,diaryArtReplay);
     if(alive&&panel==='garden'&&root.contains(details)&&details.matches('details[data-game-details="navigation"]'))placeGemDrops();
   };
   root.addEventListener('toggle',openFullDiary,true);root.addEventListener('toggle',toggleWelcomeReports,true);

@@ -1,7 +1,7 @@
 {
-  "base": "50fdeac121e2592de9dba0a0f9b70268da1c3b5d",
+  "base": "39c6d8674dd6be6fb26ed66ecc9026ccea61e46f",
   "tests": [
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "幅320pxの無音・動き軽減で、絵を見た二つの反応から一つだけ日記に残す。再読み込み後の日記、元の工房カード、合成セーブの全体比較、旧版の遊びをChromeとWebKitで検証する。"
+  "reason": "日記の実際の記録から、飾ってある絵で今の反応を確認する。合成データと幅320px・無音・動き軽減で、前後の反応、押せる大きさ、個体・日記・資産・時計の保持をChromeとWebKitで検証する。"
 }
