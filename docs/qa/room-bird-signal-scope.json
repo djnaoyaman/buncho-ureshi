@@ -8,7 +8,7 @@
     },
     "src/game.js": {
       "before": "fdf004bb7b25f469ea90e227943256d4f91e36cd977d1e55f1ad5689ba2549c4",
-      "after": "9e8f80f4aff5c514b3a2734979ad6621785c14cf65a533e81f273cc94d7221dc"
+      "after": "3c062aff136e0b52d911b152976ff72425a640a756c3153394a1bb593d73321d"
     }
   },
   "sourceEdits": {
@@ -44,12 +44,12 @@
         "after": "        if(toy){node.dataset.homeToyLook=toy.interest;return toy.pose;}\n      }\n      // Let the toy or picture finish first. A short look in the existing\n      // idle cycle is enough to invite a reply, with no deadline to answer.\n      if(bird.id===selected&&!animationPose&&!node.dataset.homeAutonomy&&!waiting&&\n         (!poseEnabled()||poseClock.elapsed%14000>=3800&&poseClock.elapsed%14000<7200)&&\n         canObserveRoom(node.closest('.game-room'),node)){\n        const lead=homeSignal(world,bird);\n        if(lead){\n          signalLead=lead;node.dataset.homeSignal=lead.line;\n          return lead.pose;\n        }\n      }"
       },
       {
-        "before": "    clearCareRub();pendingCareIntent=null;careGeneration++;",
-        "after": "    signalReply=null;clearCareRub();pendingCareIntent=null;careGeneration++;"
+        "before": "    clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);",
+        "after": "    signalReply=null;clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);"
       },
       {
         "before": "    const responsePose=homeResponsePose(currentHomeResponse(),b);",
-        "after": "    const signal=signalFor(b);\n    const responsePose=homeResponsePose(currentHomeResponse(),b)||(signal?.choice||signal===signalLead?signal.pose:null);"
+        "after": "    const signal=signalFor(b);\n    const responsePose=homeResponsePose(currentHomeResponse(),b)||(signal&&(signal.choice||signal===signalLead)?signal.pose:null);"
       },
       {
         "before": "responsePose&&homeResponse?.perched?perchArt",
@@ -85,7 +85,7 @@
       },
       {
         "before": "    const art=node?.dataset.homeArtLook||node?.dataset.homeAutonomy==='gaze'&&!toy;",
-        "after": "    const art=node?.dataset.homeArtLook||node?.dataset.homeAutonomy==='gaze'&&!toy;\n    if(art||toy)signalLead=null;"
+        "after": "    const art=node?.dataset.homeArtLook||node?.dataset.homeAutonomy==='gaze'&&!toy;\n    if(!sheetOpen&&(art||toy))signalLead=null;"
       }
     ]
   }

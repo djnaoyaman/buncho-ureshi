@@ -482,7 +482,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const node=root.querySelector('.game-room-bird[data-bird-id="'+bird.id+'"]');
     const toy=node?.dataset.homeToyLook||node?.dataset.homeToyInterest;
     const art=node?.dataset.homeArtLook||node?.dataset.homeAutonomy==='gaze'&&!toy;
-    if(art||toy)signalLead=null;
+    if(!sheetOpen&&(art||toy))signalLead=null;
     const line=node?.dataset.homeSignal|| (art?'えを 見てるよ':toy==='approach'?'おもちゃが きになるみたい':toy==='watch'?'おもちゃを そっと見てるよ':null);
     if(!line&&!caption.dataset.roomInterest)return;
     if(caption.textContent!==(line||ACTIONS.rest))caption.textContent=line||ACTIONS.rest;
@@ -606,10 +606,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let pollFlight=null, pendingCareIntent=null, homeGoodbyePending=false;
   const careSoundEnabled = () => soundChoice ?? explicitSound ?? true;
   function cancelCareEffects() {
-    signalReply=null;clearCareRub();pendingCareIntent=null;careGeneration++;artGesture=null;artReplay=null;clearCareFeedback();
+    clearCareRub();pendingCareIntent=null;careGeneration++;artGesture=null;artReplay=null;clearCareFeedback();
   }
   function clearCareFeedback(){
-    clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);careGesture=null;careFeedback=null;
+    signalReply=null;clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);careGesture=null;careFeedback=null;
     root.querySelectorAll('.game-care-cheer,.game-gem-reward,.game-sheet-cheer').forEach(node=>node.remove());
     root.querySelectorAll('.game-care-rub-note').forEach(node=>{node.textContent='';});
   }
@@ -886,7 +886,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   </svg>`;
   function carePortrait(b) {
     const signal=signalFor(b);
-    const responsePose=homeResponsePose(currentHomeResponse(),b)||(signal?.choice||signal===signalLead?signal.pose:null);
+    const responsePose=homeResponsePose(currentHomeResponse(),b)||(signal&&(signal.choice||signal===signalLead)?signal.pose:null);
     const eligible=b.home!=='departed'&&['juvenile','adult'].includes(b.stage);
     const petReply=careFeedback?.birdId===b.id?careFeedback.petReply:null;
     return `<div class="game-care-petting"><p id="game-care-pet-help" class="game-care-pet-help${petReply?' game-care-feedback':''}" ${petReply?'role="status"':''}>${petReply?escape(petReply):isAlive(world,b)&&eligible?(b.needs.energy>=100?'元気いっぱい。なでてふれ合えるよ。':'<span class="game-pet-wide">文鳥を指やマウスでやさしくこすって、なでよう</span><span class="game-pet-touch">そっと ゆびで なでてね</span>'):'文鳥をそっと見守ろう'}</p><button id="game-care-pet" class="game-care-pet-bird" data-care-life="${careLife()}" data-home-response="${signal?'':responsePose||''}" data-signal-pose="${signal&&responsePose||''}" type="button" data-care-rub data-game-care="pet" data-care-bird-id="${b.id}" aria-label="${escape(b.name)}をなでる" aria-describedby="game-care-pet-help game-care-pet-keyboard" ${isAlive(world,b)&&canTalk(b)?'':'disabled'}>${responsePose&&(homeResponse?.perched||signal?.perched)?perchArt:''}${responsePose?birdSvg(b.color,b.stage,responsePose):gameCareBirdSvg(b.color,b.stage)}<span class="game-care-rub-note" aria-hidden="true">${careGesture?.birdId===b.id&&careGesture.kind==='pet'?'♪':''}</span></button><small id="game-care-pet-keyboard">キーボードでは文鳥を選び、Enter または Space</small></div>`;
