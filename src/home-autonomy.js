@@ -112,8 +112,9 @@ export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintP
   const inside=bird=>usable(bird)&&bird.left>=clip.left&&bird.right<=clip.right&&bird.top>=clip.top&&bird.bottom<=clip.bottom;
   const originFor=node=>positions.get(node.dataset.birdId)||{x:0,y:0,anchor:node.dataset.anchor+'|'+node.dataset.tallAnchor};
   const neighborsFor=node=>obstacles.filter(o=>o!==node).map(o=>o.getBoundingClientRect()).filter(usable);
-  // Give every interested bird a turn before ordinary hops use this slot.
-  if(startingAt%3===1)for(let i=0;i<nodes.length;i++){
+  // A newly noticed toy takes priority over an ordinary hop. The room
+  // only offers it once per bird until the equipped object changes.
+  for(let i=0;i<nodes.length;i++){
    const node=nodes[(startingAt+i)%nodes.length],bird=node.getBoundingClientRect();
    if(!inside(bird))continue;
    const toy=toyLook(room,node,bird);
