@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {colorPlayWorld} from './fixtures/color-play.js';
-import {createBird,economyToken,validateWorld} from '../src/engine.js';
+import {createBird,economyToken,validateWorld,equipDecoration} from '../src/engine.js';
 import {makeStudioTemplate} from '../src/studio.js';
 import {ROOM_ART_KEY,studioRoomTheme,validRoomArt,readRoomArt,writeRoomArt,clearRoomArt} from '../src/room-art.js';
-import {homeArtPlan,inviteHomeArt,inviteHomeArtFromGaze} from '../src/home-care-response.js';
+import {homeArtPlan,inviteHomeArt,inviteHomeArtFromGaze,homeToyInterest,inviteHomeToyFromInterest} from '../src/home-care-response.js';
 const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Xl8AAAAASUVORK5CYII=';
 const art=theme=>({version:1,id:'synthetic-art-'+theme,theme,image});
 test('the editable composition chooses a theme; the frame stays separate from the draft',()=>{
@@ -95,4 +95,32 @@ test('joining a self-initiated look rechecks the current bird and frame, and use
  assert.deepEqual(inviteHomeArtFromGaze(w,a.id,art('nature'),token),ordinary);
  assert.deepEqual(w,expected);
  assert.equal(w.birds[0].action.kind,'explore');
+});
+
+test('an equipped toy attracts individual birds and joining only records their current action',()=>{
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',name:'ゆき'});
+ for(const bird of [a,b]){
+  bird.action={kind:'rest',target:null,startedTick:w.tick};
+  bird.needs.energy=bird.needs.food=90;
+ }
+ a.personality={curiosity:85,sociability:20,caution:10};a.preference='探検';
+ b.personality={curiosity:20,sociability:30,caution:90};b.preference='静かな枝';
+ w.decor.inventory.push({id:'toy-sky-cozy',slot:'toy',color:'sky',tier:'cozy'});
+ equipDecoration(w,'toy-sky-cozy');
+ const before=structuredClone(w),toy='toy:toy-sky-cozy';
+ assert.equal(homeToyInterest(w,a).interest,'approach');
+ assert.equal(homeToyInterest(w,b).interest,'watch');
+ assert.deepEqual(w,before);
+ assert.equal(inviteHomeToyFromInterest(w,a.id,'toy:old',economyToken(w)).reason,'unavailable');
+ assert.equal(inviteHomeToyFromInterest(w,a.id,toy,{...economyToken(w),revision:w.revision-1}).reason,'stale');
+ assert.deepEqual(w,before);
+ b.needs.energy=59;
+ assert.equal(homeToyInterest(w,b),null);
+ const tired=structuredClone(w);
+ assert.equal(inviteHomeToyFromInterest(w,b.id,toy,economyToken(w)).reason,'unavailable');
+ assert.deepEqual(w,tired);
+ const result=inviteHomeToyFromInterest(w,a.id,toy,economyToken(w));
+ assert.equal(result.topic,'play');
+ tired.revision++;tired.birds[0].action={kind:'explore',target:null,startedTick:w.tick};
+ assert.deepEqual(w,tired);validateWorld(w);
 });

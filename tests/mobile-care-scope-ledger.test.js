@@ -18,6 +18,7 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['toy interest history','docs/qa/room-toy-interest-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-care-response.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['art gaze invitation history','docs/qa/room-art-gaze-invitation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-care-response.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['art gesture replay history','docs/qa/room-art-gesture-replay-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-care-response.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['art gesture diary history','docs/qa/room-art-gesture-diary-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

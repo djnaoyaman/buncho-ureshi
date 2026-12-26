@@ -15,7 +15,7 @@ const translate=(node,x,y)=>{node.style.translate=x||y?x+'px '+y+'px':'';};
 const usable=rect=>rect&&rect.width>0&&rect.height>0;
 // Eligible home resting poses are purely visual. Render replaces the room
 // wholesale, so the controller never retains detached elements for a new scene.
-export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintPose,contacts,furnitureDirection=()=>null,artLook=()=>null,now=()=>root.ownerDocument.defaultView.performance.now()}){
+export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintPose,contacts,furnitureDirection=()=>null,artLook=()=>null,toyLook=()=>null,now=()=>root.ownerDocument.defaultView.performance.now()}){
  const view=root.ownerDocument.defaultView,positions=new Map(),flightCache=new WeakMap();
  let run=null,frameId=0,nextAt=null,turn=0,room=null,key=null;
  function resetActive(){
@@ -24,7 +24,9 @@ export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintP
    const {node,origin,flight}=run;run=null;
    if(flight){flight.paint({state:'rest',height:0},now());flight.node.remove();}
    nextAt=now()+1050;
-   if(node.isConnected){translate(node,origin.x,origin.y);delete node.dataset.homeAutonomy;paintPose(node,null);}
+   if(node.isConnected){
+    translate(node,origin.x,origin.y);delete node.dataset.homeAutonomy;delete node.dataset.homeToyInterest;paintPose(node,null);
+   }
   }
  }
  function sync(nextRoom,nextKey){
@@ -81,7 +83,7 @@ export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintP
   const p={x:r.origin.x+r.dx,y:r.origin.y+r.dy,anchor:r.origin.anchor};
   if(r.dx||r.dy)positions.set(r.node.dataset.birdId,p);
   r.flight?.node.remove();
-  translate(r.node,p.x,p.y);delete r.node.dataset.homeAutonomy;paintPose(r.node,null);run=null;
+  translate(r.node,p.x,p.y);delete r.node.dataset.homeAutonomy;delete r.node.dataset.homeToyInterest;paintPose(r.node,null);run=null;
   nextAt=time+1600+(turn%5)*310;
  }
  function tick(){
@@ -107,12 +109,30 @@ export function createHomeAutonomy(root,{allowed,inputHeld,cameraDragging,paintP
    run={kind:'gaze',node,origin,dx:0,dy:0,lift:0,started:think,duration:look.duration,gaze:look.pose,pose:null,flight:null};
    node.dataset.homeAutonomy='gaze';frameId=view.requestAnimationFrame(paint);return;
   }
+  const inside=bird=>usable(bird)&&bird.left>=clip.left&&bird.right<=clip.right&&bird.top>=clip.top&&bird.bottom<=clip.bottom;
+  const originFor=node=>positions.get(node.dataset.birdId)||{x:0,y:0,anchor:node.dataset.anchor+'|'+node.dataset.tallAnchor};
+  const neighborsFor=node=>obstacles.filter(o=>o!==node).map(o=>o.getBoundingClientRect()).filter(usable);
+  // A newly noticed toy takes priority over an ordinary hop. The room
+  // only offers it once per bird until the equipped object changes.
   for(let i=0;i<nodes.length;i++){
    const node=nodes[(startingAt+i)%nodes.length],bird=node.getBoundingClientRect();
-   if(!usable(bird)||bird.left<clip.left||bird.right>clip.right||bird.top<clip.top||bird.bottom>clip.bottom)continue;
-   const origin=positions.get(node.dataset.birdId)||{x:0,y:0,anchor:node.dataset.anchor+'|'+node.dataset.tallAnchor};
+   if(!inside(bird))continue;
+   const toy=toyLook(room,node,bird);
+   if(!toy)continue;
+   const toward=toy.interest==='approach'?contacts(room,node,bird).filter(
+    s=>Math.abs(s.dy)<3&&Math.abs(s.dx)<=30&&Math.abs(toy.offset-s.dx)<Math.abs(toy.offset)):[];
+   const move=toward.length?chooseHomeMovement({bird,clip,neighbors:neighborsFor(node),seats:toward,preferLeft:toy.offset<0}):null;
+   const action=move||{kind:'gaze',dx:0,dy:0,lift:0};
+   run={...action,node,origin:originFor(node),started:think,duration:move?445:2000,gaze:toy.pose,pose:null,flight:null};
+   node.dataset.homeToyInterest=toy.interest;
+   node.dataset.homeAutonomy=action.kind;frameId=view.requestAnimationFrame(paint);return;
+  }
+  for(let i=0;i<nodes.length;i++){
+   const node=nodes[(startingAt+i)%nodes.length],bird=node.getBoundingClientRect();
+   if(!inside(bird))continue;
+   const origin=originFor(node);
    const flight=wings(node);
-   const neighbors=obstacles.filter(o=>o!==node).map(o=>o.getBoundingClientRect()).filter(usable);
+   const neighbors=neighborsFor(node);
    const seats=contacts(room,node,bird).map(s=>({...s,wing:Math.ceil(bird.width*.27)}));
    const local=seats.filter(s=>Math.abs(s.dy)<3&&Math.abs(s.dx)<=30);
    const options={bird,neighbors,clip,preferLeft:furnitureDirection(room,node,bird)??((startingAt%2)===1)};
