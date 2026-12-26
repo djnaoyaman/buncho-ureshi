@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createBird,economyToken,inviteHomeCompanion,inviteHomeDiscovery,validateWorld} from '../src/engine.js';
 import {colorPlayWorld} from './fixtures/color-play.js';
-import {homeSignal,homeFamilySignal,homeMemorySignal} from '../src/home-care-response.js';
+import {homeSignal,homeFamilySignal,homeMemorySignal,homeMemoryGarden} from '../src/home-care-response.js';
 import {encounterSystem} from '../src/encounters.js';
 import {startExpedition,chooseExpedition,completeExpedition,revisitExpedition,expeditionToken} from '../src/garden-expedition.js';
 
@@ -77,6 +77,37 @@ test('a younger bird recalls the shape it played with using its own sprite',()=>
  assert.match(lead.line,/そらの うつった なみ/);
  assert.equal(homeMemorySignal(world,b,'copy',lead).pose,'right');
  assert.equal(homeMemorySignal(world,b,'stay',lead).pose,'rest');
+});
+
+test('a memory outing keeps its original place and lets each bird look or listen without writing',()=>{
+ const {world,a,b}=discovered();
+ delete world.expedition.entries[0].revisitApproach;
+ b.preference='静かな枝';
+ for(const bird of [a,b]){
+  assert.equal(inviteHomeDiscovery(world,bird.id,'discovery:expedition-brook',economyToken(world)).topic,'play');
+  bird.action={kind:'rest',target:null,startedTick:world.tick};
+ }
+ world.paused=true;
+ validateWorld(world);
+ const before=JSON.stringify(world),lead=homeMemorySignal(world,a),quiet=homeMemorySignal(world,b);
+ const look=homeMemoryGarden(world,a,lead,'look'),listen=homeMemoryGarden(world,a,lead,'listen');
+ assert.equal(look.bird,a);
+ assert.equal(look.gardenId,'komorebi');
+ assert.equal(look.path,'brook');
+ assert.equal(look.known,'');
+ assert.equal(listen.known,'みずの リズム');
+ assert.equal(listen.pose,'preen');
+ assert.equal(look.pose,'tilt');
+ assert.equal(homeMemoryGarden(world,b,quiet,'listen').pose,'left');
+ assert.equal(homeMemoryGarden(world,b,quiet,'look').pose,'rest');
+ assert.equal(homeMemoryGarden(world,b,lead,'listen'),null);
+ assert.equal(homeMemoryGarden(world,a,{...lead,revision:world.revision+1},'listen'),null);
+ assert.equal(homeMemoryGarden(world,a,{...lead,worldId:'other'},'listen'),null);
+ assert.equal(homeMemoryGarden(world,a,{...lead,memoryId:'e0'},'listen'),null);
+ assert.equal(homeMemoryGarden(world,a,lead,'invalid'),null);
+ assert.equal(JSON.stringify(world),before);
+ a.needs.energy=40;
+ assert.equal(homeMemoryGarden(world,a,lead,'look'),null);
 });
 
 test('a taught child leads, only the recorded parent answers, and both kinds of memory can be played',()=>{

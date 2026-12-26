@@ -1249,3 +1249,79 @@ for(const parentJoins of [true,false])test(`a taught bird leads the garden memor
  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  expect(JSON.stringify(await record(page))).toBe(before);
 });
+
+test('the bird who remembered the spot can look or listen there without adding a save entry',async({page})=>{
+ const {encounterSystem}=await import('../../src/encounters.js');
+ const {startExpedition,chooseExpedition,completeExpedition,expeditionToken}=await import('../../src/garden-expedition.js');
+ const {inviteHomeDiscovery}=await import('../../src/engine.js');
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',name:'ゆき'});
+ a.preference='おしゃべり';a.personality={curiosity:70,sociability:85,caution:10};
+ b.preference='静かな枝';b.personality={curiosity:20,sociability:35,caution:85};
+ w.paused=false;
+ encounterSystem.selectGarden(w,'komorebi',expeditionToken(w));
+ const actors=w.encounters.gardenFriends.regulars.slice(0,2);
+ for(const actor of actors)actor.lastInteractionTick=w.tick;
+ expect(startExpedition(w,'brook',actors.map(friend=>friend.id),expeditionToken(w)).changed).toBe(true);
+ expect(chooseExpedition(w,'listen',expeditionToken(w)).changed).toBe(true);
+ expect(completeExpedition(w,expeditionToken(w)).changed).toBe(true);
+ encounterSystem.leaveGarden(w,expeditionToken(w));
+ for(const bird of [a,b]){
+  bird.needs.food=bird.needs.energy=90;
+  bird.action={kind:'rest',target:null,startedTick:w.tick};
+  expect(inviteHomeDiscovery(w,bird.id,'discovery:expedition-brook',economyToken(w)).topic).toBe('play');
+  bird.action={kind:'rest',target:null,startedTick:w.tick};
+ }
+ w.paused=true;
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await start(page,w,320);
+ const before=JSON.stringify(await record(page)),sheet=page.locator('.game-bird-sheet');
+ const trip=sheet.locator('[data-home-memory-garden="komorebi"]');
+ const portrait=trip.locator('.game-sprite');
+ const entry=sheet.getByRole('button',{name:'この子と にわへ',exact:true});
+ const look=trip.getByRole('button',{name:'じっくり みる',exact:true});
+ const listen=trip.getByRole('button',{name:'耳を すます',exact:true});
+ const toy=sheet.locator('[data-game-toy-invitation="watch"]');
+ const open=page.locator('#game-open-bird');
+ const begin=async bird=>{
+  if(await toy.isVisible())await toy.click();
+  await expect(entry).toBeInViewport({ratio:.95});
+  await entry.click();
+  await expect(sheet).toHaveAttribute('data-bird-id',bird.id);
+  await expect(sheet.locator('#game-sheet-title')).toHaveText('みずべの ほとり');
+  await expect(trip).toHaveAttribute('data-memory-path','brook');
+  await expect(portrait).toBeVisible();
+  await expect(trip.locator('.keepsake-paper')).toHaveAttribute('src',/keepsakes\/brook\.webp$/);
+ };
+ await open.click();await begin(a);
+ for(const button of [look,listen]){
+  await expect(button).toBeInViewport({ratio:.95});
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ await look.click();
+ await expect(portrait).toHaveAttribute('data-pose','tilt');
+ await expect(trip).toContainText('きしべで みずが ゆれている');
+ await expect(trip.locator('[data-expedition-observation]')).toHaveCount(0);
+ await expect(look).toBeFocused();
+ await listen.click();
+ await expect(portrait).toHaveAttribute('data-pose','preen');
+ await expect(trip.locator('[data-expedition-observation="listen"]')).toContainText('ぽちゃん');
+ await expect(trip.getByRole('status')).toContainText('みずの リズム');
+ await page.screenshot({path:test.info().outputPath('memory-garden.png')});
+ await sheet.getByRole('button',{name:'おへやに もどる'}).click();
+ await expect(entry).toBeFocused();
+ await expect(sheet.locator('#game-sheet-title')).toHaveText(a.name);
+ await sheet.locator('[data-bird-step="1"]').click();
+ await sheet.locator('#game-sheet-close').click();
+ await open.click();await begin(b);
+ await listen.click();
+ await expect(portrait).toHaveAttribute('data-pose','left');
+ await expect(trip.getByRole('status')).toContainText('ゆきは、くちばしを とじて');
+ await look.click();await expect(portrait).toHaveAttribute('data-pose','rest');
+ await page.keyboard.press('Escape');
+ await expect(entry).toBeFocused();
+ await expect(sheet.locator('#game-sheet-title')).toHaveText(b.name);
+ expect(JSON.stringify(await record(page))).toBe(before);
+ await sheet.locator('#game-sheet-close').click();await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ expect(JSON.stringify(await record(page))).toBe(before);
+});
