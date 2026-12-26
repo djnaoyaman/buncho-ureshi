@@ -3,13 +3,39 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const reunionFamilyMemory=JSON.parse(readCurrent('docs/qa/reunion-family-memory-scope.json'));
+assert.equal(reunionFamilyMemory.baseCommit,'edb738e5d912242d1f2e063ccfe27e946549ff8d');
+assert.deepEqual(Object.keys(reunionFamilyMemory.changedSource),['src/game.js']);
+assert.deepEqual(Object.keys(reunionFamilyMemory.sourceEdits),Object.keys(reunionFamilyMemory.changedSource));
+const beforeReunionFamilyMemory=new Map();
+for(const [file,edge] of Object.entries(reunionFamilyMemory.changedSource)){
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=reunionFamilyMemory.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeReunionFamilyMemory.set(file,Buffer.from(source));
+}
+const readBeforeReunionFamilyMemory=file=>beforeReunionFamilyMemory.get(file)??readCurrent(file);
+function afterReunionFamilyMemory(file,prior){
+ const edge=reunionFamilyMemory.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readCurrent(file)),edge.after,file);
+ return edge.after;
+}
 const familyGuideSiblings=JSON.parse(readCurrent('docs/qa/family-guide-siblings-scope.json'));
 assert.equal(familyGuideSiblings.baseCommit,'74df909aaf4c46d25d3f948a4606bdd79c881f3e');
 assert.deepEqual(Object.keys(familyGuideSiblings.changedSource),['src/encounter-controller.js', 'src/garden-expedition-ui.js']);
 assert.deepEqual(Object.keys(familyGuideSiblings.sourceEdits),Object.keys(familyGuideSiblings.changedSource));
 const beforeFamilyGuideSiblings=new Map();
 for(const [file,edge] of Object.entries(familyGuideSiblings.changedSource)){
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeReunionFamilyMemory(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  const edits=familyGuideSiblings.sourceEdits[file];
  assert.ok(edits.length);
@@ -21,12 +47,12 @@ for(const [file,edge] of Object.entries(familyGuideSiblings.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeFamilyGuideSiblings.set(file,Buffer.from(source));
 }
-const readBeforeFamilyGuideSiblings=file=>beforeFamilyGuideSiblings.get(file)??readCurrent(file);
+const readBeforeFamilyGuideSiblings=file=>beforeFamilyGuideSiblings.get(file)??readBeforeReunionFamilyMemory(file);
 function afterFamilyGuideSiblings(file,prior){
  const edge=familyGuideSiblings.changedSource[file];
  if(!edge)return prior;
  assert.equal(edge.before,prior,file);
- assert.equal(sha(readCurrent(file)),edge.after,file);
+ assert.equal(sha(readBeforeReunionFamilyMemory(file)),edge.after,file);
  return edge.after;
 }
 const familyGuideGesture=JSON.parse(readCurrent('docs/qa/family-guide-gesture-scope.json'));
@@ -50,10 +76,10 @@ for(const [file,edge] of Object.entries(familyGuideGesture.changedSource)){
 const readBeforeFamilyGuideGesture=file=>beforeFamilyGuideGesture.get(file)??readBeforeFamilyGuideSiblings(file);
 function afterFamilyGuideGesture(file,prior){
  const edge=familyGuideGesture.changedSource[file];
- if(!edge)return afterFamilyGuideSiblings(file,prior);
+ if(!edge)return afterReunionFamilyMemory(file,afterFamilyGuideSiblings(file,prior));
  assert.equal(edge.before,prior,file);
  assert.equal(sha(readBeforeFamilyGuideSiblings(file)),edge.after,file);
- return afterFamilyGuideSiblings(file,edge.after);
+ return afterReunionFamilyMemory(file,afterFamilyGuideSiblings(file,edge.after));
 }
 const diaryFamilyHandoff=JSON.parse(readCurrent('docs/qa/diary-family-handoff-scope.json'));
 assert.equal(diaryFamilyHandoff.baseCommit,'6f0604514ecf208988a77032daa3812075a55936');
