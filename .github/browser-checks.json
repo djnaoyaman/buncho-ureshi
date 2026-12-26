@@ -1,7 +1,8 @@
 {
-  "base": "cab23207738fb27b6bd0e20f9dd06e3a8e274b08",
+  "base": "6a40d7f8b27c973c13cf301e580d1a127d507da2",
   "tests": [
-    "tests/browser/garden-story-controls.spec.js"
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "幅320pxで探検の達成済み観察だけを遊び直し、同じ二羽の姿が選択で変わることをChromeとWebKitで確認。日記と報酬が合成セーブで維持され、通常の探検・外出取り消しを検証する。"
+  "reason": "幅320pxで初回のお世話から同じ画面の合図へ進み、選択による姿勢の変化、再読込、合成セーブ全体の一致をChrome・WebKitで確認。既存の案内とふれあいも検査。"
 }

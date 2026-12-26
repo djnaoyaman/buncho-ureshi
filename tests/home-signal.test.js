@@ -91,3 +91,20 @@ test('a parent and child answer in either order, with a different response to qu
  child.needs.food=85;child.action.kind='eat';
  assert.equal(say(a,'copy'),null);
 });
+
+test('recent first care alone allows a signal during the matching saved action',()=>{
+ const {world,a,b}=pair();
+ for(const [kind,action] of [['feed','eat'],['pet','talk']]){
+  a.action.kind=action;
+  const first={worldId:world.worldId,revision:world.revision,birdId:a.id,kind};
+  const before=structuredClone(world);
+  assert.equal(homeSignal(world,a),null);
+  assert.ok(homeSignal(world,a,'copy',null,first)?.perched);
+  assert.equal(homeSignal(world,a,'copy',null,{...first,kind:'name'}),null);
+  assert.equal(homeSignal(world,a,'copy',null,{...first,revision:world.revision+1}),null);
+  assert.equal(homeSignal(world,a,'copy',null,{...first,birdId:b.id}),null);
+  assert.deepEqual(world,before);
+ }
+ a.action.target=b.id;
+ assert.equal(homeSignal(world,a,'copy',null,{worldId:world.worldId,revision:world.revision,birdId:a.id,kind:'pet'}),null);
+});

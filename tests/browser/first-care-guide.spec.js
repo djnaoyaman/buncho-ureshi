@@ -366,3 +366,37 @@ test('guide respects additional landscape screen safe-area reservations',async({
  if(await compact.isVisible())await compact.click({trial:true});
  else await guide.locator('[data-first-care=begin]').click({trial:true});
 });
+
+for(const kind of ['feed','pet','name'])test(`first ${kind} can lead straight to the same bird’s signal with no new save`,async({page},info)=>{
+ await setup(page,320,568);await page.emulateMedia({reducedMotion:'reduce'});await page.goto('game/');await ready(page);
+ const sheet=page.locator('.game-bird-sheet'),offer=sheet.locator('[data-home-signal-offer]');
+ await page.locator('[data-first-care=begin]').click();
+ await page.locator('button[data-game-scene-select][data-bird-id=b1]').click();
+ await expect(sheet.locator('[data-first-care-step=care]')).toBeVisible();
+ await expect(sheet.locator('[data-first-care=signal]')).toHaveCount(0);
+ const action=sheet.locator({feed:'#game-care-feed',pet:'#game-care-pet',name:'#game-talk-call'}[kind]);
+ if(kind==='pet')await action.press('Enter');else await action.click();
+ const enter=sheet.locator('[data-first-care=signal]');
+ await expect(enter).toBeVisible();
+ await expect(sheet.locator('#game-care-pet[data-home-response]:not([data-home-response=""])')).toHaveCount(1);
+ expect((await state(page)).step).toBe('done');
+ const cared=await saveWorld(page);
+ await enter.click();
+ const copy=offer.getByRole('button',{name:'まねする',exact:true}),stay=offer.getByRole('button',{name:'そばにいる',exact:true});
+ const sprite=sheet.locator('#game-care-pet .game-sprite');
+ await expect(copy).toBeFocused();
+ for(const button of [copy,stay]){
+  await expect(button).toBeInViewport({ratio:.95});
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ await copy.click();const pose=await sprite.getAttribute('data-pose');
+ await stay.click();await expect(sprite).not.toHaveAttribute('data-pose',pose);
+ await expect(sprite).toHaveCSS('animation-name','none');
+ if(kind==='feed')await page.screenshot({path:info.outputPath('first-care-signal.png')});
+ expect(await saveWorld(page)).toEqual(cared);
+ await sheet.locator('#game-sheet-close').click();
+ await page.reload();await ready(page);
+ await expect(page.locator('[data-first-care-step], [data-first-care=signal]')).toHaveCount(0);
+ expect((await state(page)).step).toBe('done');
+ expect(await saveWorld(page)).toEqual(cared);
+});

@@ -1,0 +1,70 @@
+{
+  "baseCommit": "6a40d7f8b27c973c13cf301e580d1a127d507da2",
+  "reason": "An optional, committed first-care handoff opens the existing signal exchange without a new save action.",
+  "changedSource": {
+    "src/home-care-response.js": {
+      "before": "4f2c8fbe58539337361d5c0b948b8f9c753c1f97020a8740c2f07eab5fc88754",
+      "after": "0099e61ad890a2af676fe7d3d14e8e31c3e19d79dee771630e3fcdb9b56409aa"
+    },
+    "src/first-care-guide.js": {
+      "before": "158c7ea178a1ec673719f102a499557c6c4d1c4d919c6f6e00367e6b2afa8bb3",
+      "after": "0c301b6c5ffeb0075819ff44dd0dae1d47644a466163ed1a261838986879a138"
+    },
+    "src/game.js": {
+      "before": "ec64d5da0d1ec463a8bae2a7fc4686249cdd94f05a53ea76a8066b3df72b1e19",
+      "after": "e05ebc9d67e2c3a2701086241fee2debf0347a965f80c404a9959a7a938e63b4"
+    }
+  },
+  "sourceEdits": {
+    "src/home-care-response.js": [
+      {
+        "before": "export function homeSignal(world,bird,choice=null,previous=null){\n if(!eligible(world,bird)||bird.home!=='resident'||bird.action.kind!=='rest'||",
+        "after": "export function homeSignal(world,bird,choice=null,previous=null,firstCare=null){\n // Only the completed first-care gesture may hand over the eat/talk pose.\n // The action in the saved world remains as it was.\n const completed=bird&&firstCare?.worldId===world.worldId&&firstCare.revision===world.revision&&\n  firstCare.birdId===bird?.id&&(\n   firstCare.kind==='feed'&&bird.action.kind==='eat'||firstCare.kind==='pet'&&bird.action.kind==='talk');\n if(!eligible(world,bird)||bird.home!=='resident'||(bird.action.kind!=='rest'&&!completed)||"
+      }
+    ],
+    "src/first-care-guide.js": [
+      {
+        "before": "sheetOpen=false,food=false,portrait=()=>''",
+        "after": "sheetOpen=false,food=false,signal=false,portrait=()=>''"
+      },
+      {
+        "before": "step==='done'?'<button type=\"button\" data-first-care=\"finish\">あそびを えらぶ</button>':",
+        "after": "step==='done'?((signal&&sheetOpen?'<button type=\"button\" data-first-care=\"signal\">あいずで あそぶ</button>':'')+'<button type=\"button\" data-first-care=\"finish\">あそびを えらぶ</button>'):"
+      }
+    ],
+    "src/game.js": [
+      {
+        "before": "  let signalReply=null,signalLead=null;",
+        "after": "  let signalReply=null,signalLead=null,firstCareExchange=null;"
+      },
+      {
+        "before": "      food:getFullness(world,bird.id)<100});\n  }\n  function firstCareEarned(birdId){\n    if(sheetOpen&&panel==='garden'&&world.field.place==='home'&&birdId===getProtagonistId(world))firstGuide.complete();\n  }",
+        "after": "      food:getFullness(world,bird.id)<100,signal:inSheet&&!!firstCareLead(bird)});\n  }\n  function firstCareLead(bird){\n    const exchange=firstCareExchange;\n    if(!exchange||!bird||exchange.worldId!==world.worldId||exchange.revision!==world.revision||exchange.birdId!==bird.id)return null;\n    return homeSignal(world,bird,null,null,exchange);\n  }\n  function firstCareEarned(birdId,kind){\n    if(!sheetOpen||panel!=='garden'||world.field.place!=='home'||birdId!==getProtagonistId(world))return;\n    const wasCare=firstGuide.step==='care';\n    firstGuide.complete();\n    if(wasCare&&firstGuide.step==='done'&&store.mode!=='memory'){\n      firstCareExchange={worldId:world.worldId,revision:world.revision,birdId,kind,playing:false};\n    }\n  }"
+      },
+      {
+        "before": "    signalReply=null;clearHomeResponse();audio.cancel();",
+        "after": "    signalReply=null;firstCareExchange=null;clearHomeResponse();audio.cancel();"
+      },
+      {
+        "before": "    const lead=homeSignal(world,b);\n    if(!lead)return null;\n    const same=x=>x?.worldId===lead.worldId&&x.revision===lead.revision&&x.birdId===lead.birdId;\n    if(same(signalReply))return signalReply;",
+        "after": "    const initial=firstCareExchange?.playing?firstCareLead(b):null;\n    const lead=initial||homeSignal(world,b);\n    if(!lead)return null;\n    const same=x=>x?.worldId===lead.worldId&&x.revision===lead.revision&&x.birdId===lead.birdId;\n    if(same(signalReply))return signalReply;\n    if(initial)return initial;"
+      },
+      {
+        "before": "feedback.reason==='full')))firstCareEarned(birdId);",
+        "after": "feedback.reason==='full')))firstCareEarned(birdId,kind);"
+      },
+      {
+        "before": "if(callName&&responseResult?.topic&&!responseResult.reason)firstCareEarned(birdId);",
+        "after": "if(callName&&responseResult?.topic&&!responseResult.reason)firstCareEarned(birdId,'name');"
+      },
+      {
+        "before": "      else if(action==='finish'){\n",
+        "after": "      else if(action==='signal'){\n        if(busy||fieldPending||error||document.hidden||document.body.dataset.gameViewBlocked||endingPlayer?.active()||\n           !sheetOpen||firstGuide.step!=='done'||!button.closest('.game-bird-sheet[open]'))return;\n        if(!firstCareLead(chosen()))return;\n        const exchange=firstCareExchange;\n        firstGuide.dismiss();cancelCareEffects();lastReply='';replyBird=null;setMessage('');\n        firstCareExchange={...exchange,playing:true};\n        render();root.querySelector('#game-signal-copy')?.focus();\n        return;\n      }\n      else if(action==='finish'){\n"
+      },
+      {
+        "before": "const next=homeSignal(world,bird,button.dataset.signalAnswer,current);",
+        "after": "const next=homeSignal(world,bird,button.dataset.signalAnswer,current,firstCareExchange?.playing?firstCareExchange:null);"
+      }
+    ]
+  }
+}
