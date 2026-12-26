@@ -591,6 +591,35 @@ export function inviteFamilyDiscovery(w,parentId,childId,choice,token){
   bumpRevision(w);
   return {topic:'play',answer:eventText(w,memory),homePlayPose:discoveryPose(parent,actions[0]),gemAward:0,goldAward:0,careChanged:false};
 }
+const artGestureKinds={listen:new Set(['talk','rest','tired']),look:new Set(['explore','rest','tired'])};
+function validArtGesture(w,source,entry){
+  const memory=homeDiscoveryMemory(source)||familyDiscoveryMemory(source);
+  const {approach,actions}=entry.data||{};
+  if(!memory||!['listen','look'].includes(approach)||!Array.isArray(actions)||actions.length!==source.ids.length||
+    !actions.every(action=>artGestureKinds[approach].has(action))||entry.ids.length!==source.ids.length||
+    !entry.ids.every((id,i)=>id===source.ids[i])||source.tick>entry.tick||source.at>entry.at)return false;
+  const route=w.expedition?.entries?.find(x=>x.path===memory.path&&Number.isSafeInteger(x.completedTick)&&x.completedTick<=entry.tick);
+  const observations=expeditionObservations(route);
+  return observations.length===2&&entry.condition===observations.find(o=>o.approach===approach)?.label&&entry.result==='絵を見たしぐさ';
+}
+export function hasArtGesture(w,moment){
+  return w.journal.some(e=>e.kind==='room-art-gesture'&&e.data.sourceId===moment.sourceId&&e.data.approach===moment.approach);
+}
+export function rememberArtGesture(w,moment,token){
+  if(!currentToken(w,token)||moment?.worldId!==w.worldId||!Array.isArray(moment.ids)||!Array.isArray(moment.actions))return false;
+  const source=w.journal.find(e=>e.id===moment.sourceId);
+  if(!source||hasArtGesture(w,moment)||w.nextEvent>=Number.MAX_SAFE_INTEGER)return false;
+  if(!Number.isSafeInteger(moment.tick)||moment.tick<0||moment.tick>w.tick||
+     !Number.isSafeInteger(moment.at)||moment.at<0||moment.at>w.lifecycle.seenAt)return false;
+  const entry={
+    id:'e'+w.nextEvent,kind:'room-art-gesture',ids:[...moment.ids],
+    condition:moment.label,result:'絵を見たしぐさ',
+    data:{sourceId:moment.sourceId,approach:moment.approach,actions:[...moment.actions]},tick:moment.tick,at:moment.at
+  };
+  if(!validArtGesture(w,source,entry))return false;
+  w.journal.push(entry);w.nextEvent++;bumpRevision(w);
+  return true;
+}
 function grow(w) {
   for (const b of allBirds(w).filter(b=>isAlive(w,b))) {
     const age = w.tick - b.stageTick;
@@ -964,6 +993,12 @@ export function talkToBird(w, birdId, text, now=w.lifecycle?.seenAt??Date.now(),
 }
 export function eventText(w, e) {
   const n = e.ids.map(i => birdName(w, i));
+  if(e.kind==='room-art-gesture'){
+    const words=e.data?.approach==='listen'
+      ?{talk:'リズムに あわせて 鳴いた',rest:'耳を すませた'}
+      :{explore:'もように 近づいた',rest:'じっと もようを 見た'};
+    return '絵を見て、'+e.condition+'を思い出した。'+n.map((name,i)=>name+'は '+(e.data?.actions?.[i]==='tired'?'そばで ひとやすみした':(words[e.data?.actions?.[i]]||'そばで 休んだ'))+'。').join('');
+  }
   const discovery=homeDiscoveryMemory(e);if(discovery)return discovery.observation+'。'+n[0]+'は '+e.result+'よ。';
   const family=familyDiscoveryMemory(e);if(family)return family.observation+'を 親子で。'+n[0]+'は '+family.reactions[0]+'。'+n[1]+'は '+family.reactions[1]+'。';
   const reunion=['play','bath'].includes(e.kind)&&typeof e.condition==='string'&&e.condition.startsWith('再会：');
@@ -1101,14 +1136,15 @@ function validateVersion(input, version) {
   if(version>=8)validateLifecycle(w);
   if(version>=9)validateProtagonist(w);
   if(version>=12){
-    const ids=new Set(w.birds.map(b=>b.id)),seen=new Set(),knownDiscoveries=new Map(),sharedDiscoveries=new Set();
+    const ids=new Set(w.birds.map(b=>b.id)),seen=new Set(),knownDiscoveries=new Map(),sharedDiscoveries=new Set(),artSources=new Map(),artGestures=new Map();
     for(const e of w.journal){
       const legacy=typeof e?.id==='string'&&/^legacy-pair-b[1-9]\d*$/.test(e.id),number=Number(e?.id?.slice(1));
+      const gesture=version>=22&&e?.kind==='room-art-gesture';
       const family=version>=22?familyDiscoveryMemory(e):null,discovery=family||(version>=22?homeDiscoveryMemory(e):null);
       if(discovery&&!(Array.isArray(w.expedition?.entries)&&w.expedition.entries.some(entry=>entry.path===discovery.path&&expeditionObservations(entry).some(o=>o.approach===discovery.approach)&&Number.isSafeInteger(entry.completedTick)&&entry.completedTick<=e.tick)))fail('庭の思い出の観察が不正です。');
 
-      if(!shape(e,['id','kind','ids','condition','result','data','tick','at'])||seen.has(e.id)||(!discovery&&!['welcome','adopt','movein','pair','egg','hatch','grow','depart','death','succession','pair-proposal','pair-declined'].includes(e.kind))||!Array.isArray(e.ids)||!e.ids.length||e.ids.length>3||new Set(e.ids).size!==e.ids.length||e.ids.some(id=>!ids.has(id))||!integer(e.tick,0,w.tick)||!integer(e.at,0,MAX_DATE_MS)||!str(e.condition,120)||!str(e.result,120)||(!legacy&&(!/^e[1-9]\d*$/.test(e.id)||!integer(number,1,w.nextEvent-1)))||(legacy&&e.kind!=='pair'))fail('大切な日記が不正です。');
-      const count=family||['pair','succession','pair-proposal','pair-declined'].includes(e.kind)?2:e.kind==='egg'?3:['grow','hatch'].includes(e.kind)?1+findBird(w,e.ids[0]).parents.length:e.kind==='depart'?e.ids.length:1;
+      if(!shape(e,['id','kind','ids','condition','result','data','tick','at'])||seen.has(e.id)||(!discovery&&!gesture&&!['welcome','adopt','movein','pair','egg','hatch','grow','depart','death','succession','pair-proposal','pair-declined'].includes(e.kind))||!Array.isArray(e.ids)||!e.ids.length||e.ids.length>3||new Set(e.ids).size!==e.ids.length||e.ids.some(id=>!ids.has(id))||!integer(e.tick,0,w.tick)||!integer(e.at,0,MAX_DATE_MS)||!str(e.condition,120)||!str(e.result,120)||(!legacy&&(!/^e[1-9]\d*$/.test(e.id)||!integer(number,1,w.nextEvent-1)))||(legacy&&e.kind!=='pair'))fail('大切な日記が不正です。');
+      const count=gesture?artSources.get(e.data?.sourceId)?.ids.length:family||['pair','succession','pair-proposal','pair-declined'].includes(e.kind)?2:e.kind==='egg'?3:['grow','hatch'].includes(e.kind)?1+findBird(w,e.ids[0]).parents.length:e.kind==='depart'?e.ids.length:1;
       if(e.ids.length!==count||e.kind==='depart'&&count>2||e.ids.some(id=>findBird(w,id).bornTick>e.tick)||(['grow','hatch','egg'].includes(e.kind)&&e.ids.slice(1).join()!==findBird(w,e.ids[0]).parents.join()))fail('大切な日記の家族が不正です。');
       if(discovery){
         const source=discoveryKey(e.ids[0],discovery),recipient=discoveryKey(e.ids[family?1:0],discovery);
@@ -1119,7 +1155,15 @@ function validateVersion(input, version) {
         }
         if(!knownDiscoveries.has(recipient))knownDiscoveries.set(recipient,{number,tick:e.tick});
       }
-      if(['grow','hatch'].includes(e.kind)?!shape(e.data,['stage'])||!(e.kind==='hatch'?['chick']:['juvenile','adult']).includes(e.data.stage):!shape(e.data,[]))fail('大切な日記の追加情報が不正です。');
+      if(discovery)artSources.set(e.id,e);
+      if(gesture){
+        const source=artSources.get(e.data?.sourceId);
+        const used=artGestures.get(e.data?.sourceId)||new Set();
+        if(!shape(e.data,['sourceId','approach','actions'])||!source||Number(source.id.slice(1))>=number||
+          used.has(e.data.approach)||!validArtGesture(w,source,e))fail('絵を見たしぐさの記録が不正です。');
+        used.add(e.data.approach);artGestures.set(e.data.sourceId,used);
+      }
+      if(!gesture&&(['grow','hatch'].includes(e.kind)?!shape(e.data,['stage'])||!(e.kind==='hatch'?['chick']:['juvenile','adult']).includes(e.data.stage):!shape(e.data,[])))fail('大切な日記の追加情報が不正です。');
       if((legacy||number<=w.clock.legacyEventMax)?e.at!==w.epoch+e.tick*15000:e.at>w.lifecycle.seenAt)fail('大切な日記の日時が不正です。');
       const daily=w.events.find(row=>row.id===e.id);if(daily&&JSON.stringify(daily)!==JSON.stringify(e))fail('日記の記録が一致しません。');seen.add(e.id);
     }

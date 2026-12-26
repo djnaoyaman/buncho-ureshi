@@ -214,6 +214,7 @@ test('real shared artwork compares both observations with distinct reactions and
 test('a single bird can compare its old framed memory of two actual discoveries, including a tired reply',async()=>{
  const {revisitExpedition}=await import('../src/garden-expedition.js');
  const {homeArtComparison,inviteHomeArt,roomArtMemoryReference}=await import('../src/home-care-response.js');
+ const {rememberArtGesture,hasArtGesture}=await import('../src/engine.js');
  const w=discovered(colorPlayWorld(),'brook','listen'),a=w.birds[0];
  a.personality={curiosity:55,sociability:80,caution:10};a.preference='おしゃべり';
  a.needs.food=a.needs.energy=90;
@@ -238,7 +239,32 @@ test('a single bird can compare its old framed memory of two actual discoveries,
  assert.equal(inviteHomeArt(w,a.id,{...art,memory:{...memory,at:memory.at+1}},economyToken(w),'look').reason,'unavailable');
  assert.deepEqual(w,expected);
  a.needs.energy=25;expected.birds[0].needs.energy=25;
- assert.match(inviteHomeArt(w,a.id,art,economyToken(w),'look').answer,/そばで ひとやすみした/);
+ const resting=inviteHomeArt(w,a.id,art,economyToken(w),'look');
+ assert.match(resting.answer,/そばで ひとやすみした/);
  expected.revision++;expected.birds[0].action={kind:'rest',target:null,startedTick:w.tick};
  assert.deepEqual(w,expected);assert.deepEqual(parseSave(serializeWorld(w)),w);
+
+ const moment=resting.artGesture,saveToken=economyToken(w);
+ assert.deepEqual(moment.actions,['tired']);
+ assert.equal(rememberArtGesture(w,{...moment,worldId:'elsewhere'},saveToken),false);
+ assert.equal(rememberArtGesture(w,{...moment,sourceId:'e999999'},saveToken),false);
+ assert.equal(rememberArtGesture(w,{...moment,actions:['talk']},saveToken),false);
+ assert.equal(rememberArtGesture(w,{...moment,at:moment.at+1},saveToken),false);
+ assert.deepEqual(w,expected);
+ assert.equal(rememberArtGesture(w,moment,saveToken),true);
+ const entry=w.journal.at(-1);
+ assert.deepEqual(entry.data,{sourceId:memory.eventId,approach:'look',actions:['tired']});
+ assert.match(eventText(w,entry),/そばで ひとやすみした/);
+ assert.deepEqual(w.journal.slice(0,-1),expected.journal);
+ expected.journal.push(entry);expected.nextEvent++;expected.revision++;
+ assert.deepEqual(w,expected);
+ assert.equal(hasArtGesture(w,moment),true);
+ assert.equal(rememberArtGesture(w,moment,economyToken(w)),false);
+ assert.equal(rememberArtGesture(w,moment,saveToken),false);
+ assert.deepEqual(parseSave(serializeWorld(w)),expected);
+ const edited=structuredClone(w);edited.journal.at(-1).data.sourceId='e999999';
+ assert.throws(()=>validateWorld(edited),/絵を見たしぐさ|大切な日記の家族/);
+ const duplicate=structuredClone(w);
+ duplicate.journal.push({...structuredClone(entry),id:'e'+duplicate.nextEvent++});
+ assert.throws(()=>validateWorld(duplicate),/絵を見たしぐさ/);
 });

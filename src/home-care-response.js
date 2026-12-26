@@ -206,6 +206,12 @@ export function homeArtComparison(world,bird,art){
  const observations=expeditionObservations(route);
  return observations.length===2?observations:[];
 }
+function artGestureReceipt(world,art,observation,participants,tired=false){
+ const ids=[...art.memory.ids];
+ return {worldId:world.worldId,sourceId:art.memory.eventId,ids,approach:observation.approach,
+  label:observation.label,actions:ids.map(id=>tired?'tired':participants.find(bird=>bird.id===id).action.kind),
+  tick:world.tick,at:world.lifecycle.seenAt};
+}
 function compareArtReaction(bird,approach){
  const {curiosity,sociability,caution}=bird.personality;
  const quiet=bird.preference==='静かな枝'||caution>Math.max(curiosity,sociability);
@@ -230,7 +236,7 @@ export function inviteHomeArtTogether(world,birdId,peerId,art,token,approach=nul
   peer.action={kind:b.action,target:null,startedTick:world.tick};
   bumpRevision(world);
   const pose=bird.stage==='juvenile'&&a.action!=='rest'?'right':PLAY[a.action].pose;
-  return {...empty,topic:'play',answer:observation.label+'。'+bird.name+'は '+a.line+'。'+peer.name+'は '+b.line+'。',homePlayPose:pose};
+  return {...empty,topic:'play',answer:observation.label+'。'+bird.name+'は '+a.line+'。'+peer.name+'は '+b.line+'。',homePlayPose:pose,artGesture:artGestureReceipt(world,art,observation,[bird,peer])};
  }
  const a=homeArtPlan(world,bird,art),b=homeArtPlan(world,peer,art);
  bird.action={kind:a.action,target:peer.id,startedTick:world.tick};
@@ -244,11 +250,12 @@ export function inviteHomeArt(world,birdId,art,token,approach=null){
  if(token?.worldId!==expected.worldId||token?.revision!==expected.revision)return {...empty,reason:'stale',answer:'もう一度 えらんでね。'};
  const bird=world.birds.find(b=>b.id===birdId),plan=homeArtPlan(world,bird,art);
  if(!plan)return {...empty,reason:'unavailable',answer:'いまは そっと見守ろう。'};
- let response=plan;
+ let response=plan,observation;
+ const tired=bird.needs.energy<40||bird.needs.food<40;
  if(approach!==null){
-  const observation=art.memory?.ids?.length===1&&homeArtComparison(world,bird,art).find(o=>o.approach===approach);
+  observation=art.memory?.ids?.length===1&&homeArtComparison(world,bird,art).find(o=>o.approach===approach);
   if(!observation)return {...empty,reason:'unavailable',answer:'いまは そっと見守ろう。'};
-  const reaction=bird.needs.energy<40||bird.needs.food<40
+  const reaction=tired
    ? {action:'rest',line:'そばで ひとやすみした'}
    : compareArtReaction(bird,approach);
   const pose=bird.stage==='juvenile'&&reaction.action!=='rest'?'right':PLAY[reaction.action].pose;
@@ -256,7 +263,7 @@ export function inviteHomeArt(world,birdId,art,token,approach=null){
  }
  bird.action={kind:response.action,target:null,startedTick:world.tick};
  bumpRevision(world);
- return {...empty,topic:'play',answer:response.answer,homePlayPose:response.pose};
+ return {...empty,topic:'play',answer:response.answer,homePlayPose:response.pose,...(observation?{artGesture:artGestureReceipt(world,art,observation,[bird],tired)}:{})};
 }
 
 // Match the actual displayed subject to a healthy resting resident's interests.

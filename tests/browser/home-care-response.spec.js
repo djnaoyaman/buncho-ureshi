@@ -799,8 +799,30 @@ test('the first bird and an old personal picture can try both observations quiet
   await expect(sheet.locator('.game-reply')).toContainText(line);
   expected.revision++;expected.birds[0].action={kind:action,target:null,startedTick:w.tick};
   await expect.poll(()=>record(page)).toEqual(expected);
+  const save=sheet.getByRole('button',{name:'この しぐさを 日記に のこす'});
+  await expect(save).toBeVisible();
+  expect((await save.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  if(approach==='listen'){
+   await save.click();
+   await expect(sheet.getByText('日記に のこしたよ。')).toBeVisible();
+   expected.journal.push({id:'e'+expected.nextEvent++,kind:'room-art-gesture',ids:[a.id],
+    condition:'みずの リズム',result:'絵を見たしぐさ',data:{sourceId:memory.eventId,approach:'listen',actions:['talk']},
+    tick:expected.tick,at:expected.lifecycle.seenAt});
+   expected.revision++;
+   await expect.poll(()=>record(page)).toEqual(expected);
+  }
  }
  await page.reload();
  await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art','solo-old-frame');
+ expect(await record(page)).toEqual(expected);
+ const toggle=page.locator('.game-scene-controls-toggle');
+ if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+ await page.locator('[data-game-open-menu]').click();
+ await page.locator('.game-secondary-menu [data-game-panel="diary"]').click();
+ const saved=page.locator('[data-diary-art-gestures]');
+ await expect(saved.locator('.diary-paper-entry')).toHaveCount(1);
+ await expect(saved).toContainText('リズムに あわせて 鳴いた');
+ await saved.getByRole('button',{name:'もとの思い出を 工房でひらく'}).click();
+ await expect(page.locator('[data-studio="title"]')).toHaveValue('みずの リズムを見せた日');
  expect(await record(page)).toEqual(expected);
 });
