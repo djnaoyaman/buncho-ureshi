@@ -1444,6 +1444,7 @@ test('a diary discovery goes from the parent to the chosen child and back to tha
  parent.action={kind:'rest',target:null,startedTick:world.tick};
  child.needs.energy=25;
  world.encounters.gardenFriends.companions=[parent.id,sibling.id];
+ world.encounters.crow.lastArrivalAt=NOW-60_000;
  await page.emulateMedia({reducedMotion:'reduce'});
  await start(page,world,320);
  await page.locator('[data-game-open-menu]').click();
