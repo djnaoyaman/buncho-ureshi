@@ -24,6 +24,22 @@ test('redirect is not followed even to another local endpoint',async t=>{
 test('stalled body times out and cannot pass a partial response',async t=>{
  const f=await fixture(t,(_,s)=>{s.writeHead(200);s.write('a');});const r=await verifyPages({...f,timeoutMs:60});assert.equal(r.passed,false);assert.equal(r.networkFailed,1);
 });
+test('a transient transport failure is retried on the exact URL and still requires the full matching body',async t=>{
+ const f=await fixture(t,(_,s)=>s.end('abc'));const urls=[];
+ const fetchImpl=(url,options)=>{
+  urls.push(url.href);
+  if(urls.length===1)throw new TypeError('transport', {cause:{code:'ECONNRESET'}});
+  return f.fetchImpl(url,options);
+ };
+ const r=await verifyPages({...f,fetchImpl,retryTransport:true});
+ assert.equal(r.passed,true);assert.equal(r.networkFailed,0);assert.equal(urls.length,2);assert.equal(urls[0],urls[1]);
+});
+test('transport retries are bounded and error logs contain only a public path and safe error details',async t=>{
+ const f=await fixture(t,(_,s)=>s.end('abc'));const failures=[];let attempts=0;
+ const r=await verifyPages({...f,retryTransport:true,fetchImpl:()=>{attempts++;throw new TypeError('transport',{cause:{code:'ECONNRESET'}});},onNetworkFailure:value=>failures.push(value)});
+ assert.equal(r.passed,false);assert.equal(r.networkFailed,1);assert.equal(attempts,3);
+ assert.deepEqual(failures,[{pathname:'/buncho-ureshi/index.html',attempts:3,reason:'ECONNRESET'}]);
+});
 test('mixed success still fails the whole comparison',async t=>{
  const f=await fixture(t,(q,s)=>s.end(q.url.endsWith('a')?'ok':'no'),{a:'ok',b:'ok'});const r=await verifyPages(f);assert.equal(r.expected,2);assert.equal(r.matched,1);assert.equal(r.hashMismatch,1);assert.equal(r.passed,false);
 });

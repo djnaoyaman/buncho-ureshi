@@ -1,10 +1,10 @@
 {
-  "base": "7bd4d341355aa25d3b10573368df45a4d43160c3",
+  "base": "7fe298739e47c7da190a80a58f66332d80aaf3cd",
   "tests": [
     "tests/browser/home-care-response.spec.js",
     "tests/browser/welcome-away-presentation.spec.js",
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/garden-story-controls.spec.js"
   ],
-  "reason": "幅320px・無音・動き軽減で子の固有の庭の合図と二択の発見、セーブ完全一致、退避、日記からの親子への伝承をChromeとWebKitで確認。"
+  "reason": "Pages照合で通信切断したファイルを厳密に再取得する公開検査の修正。ゲームのビルドと保存保護、親子案内のChrome・WebKit検査を再実行。"
 }
