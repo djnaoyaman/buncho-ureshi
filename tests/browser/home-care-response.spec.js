@@ -1125,3 +1125,77 @@ for(const mode of ['listen','look'])test(`a bird brings back its own ${mode} dis
  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  expect(JSON.stringify(await record(page))).toBe(before);
 });
+
+for(const parentJoins of [true,false])test(`a taught bird leads the garden memory with its parent ${parentJoins?'ready':'resting'}`,async({page})=>{
+ const {encounterSystem}=await import('../../src/encounters.js');
+ const {startExpedition,chooseExpedition,completeExpedition,revisitExpedition,expeditionToken}=await import('../../src/garden-expedition.js');
+ const {inviteHomeDiscovery}=await import('../../src/engine.js');
+ const w=colorPlayWorld(),other=w.birds[0];
+ const parent=createBird(w,{home:'resident',name:'ゆき',sex:other.sex==='male'?'female':'male'});
+ const bird=createBird(w,{home:'resident',name:'そら',stage:'juvenile',parents:[other.id,parent.id],generation:1});
+ parent.preference='おしゃべり';parent.personality={curiosity:35,sociability:80,caution:20};
+ bird.preference='静かな枝';
+ w.paused=false;
+ encounterSystem.selectGarden(w,'komorebi',expeditionToken(w));
+ const actors=w.encounters.gardenFriends.regulars.slice(0,2);
+ for(const actor of actors)actor.lastInteractionTick=w.tick;
+ expect(startExpedition(w,'brook',actors.map(a=>a.id),expeditionToken(w)).changed).toBe(true);
+ expect(chooseExpedition(w,'listen',expeditionToken(w)).changed).toBe(true);
+ expect(completeExpedition(w,expeditionToken(w)).changed).toBe(true);
+ expect(revisitExpedition(w,'expedition-brook',expeditionToken(w)).changed).toBe(true);
+ encounterSystem.leaveGarden(w,expeditionToken(w));
+ const settle=()=>{
+  for(const b of [other,parent,bird]){
+   b.needs.food=b.needs.energy=90;
+   b.action={kind:'rest',target:null,startedTick:w.tick};
+  }
+ };
+ settle();
+ expect(inviteHomeDiscovery(w,bird.id,'discovery:expedition-brook:look',economyToken(w)).topic).toBe('play');
+ expect(inviteHomeDiscovery(w,parent.id,'discovery:expedition-brook',economyToken(w)).topic).toBe('play');
+ expect(inviteHomeCompanion(w,parent.id,bird.id,economyToken(w),'family-discovery:expedition-brook').topic).toBe('play');
+ settle();
+ if(!parentJoins)parent.needs.energy=50;
+ w.paused=true;
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await start(page,w,320);
+ const before=JSON.stringify(await record(page));
+ const sheet=page.locator('.game-bird-sheet'),memory=sheet.getByRole('region',{name:'庭の おもいで'});
+ const reply=sheet.locator('[data-home-family-signal]'),sprite=sheet.locator('#game-care-pet .game-sprite');
+ const copy=memory.getByRole('button',{name:'まねする',exact:true});
+ const stay=memory.getByRole('button',{name:'そばにいる',exact:true});
+ const toy=sheet.locator('[data-game-toy-invitation="watch"]');
+ const close=sheet.locator('#game-sheet-close'),open=page.locator('#game-open-bird');
+ await open.click();
+ await sheet.locator('[data-bird-step="1"]').click();
+ await sheet.locator('[data-bird-step="1"]').click();
+ await expect(sheet).toHaveAttribute('data-bird-id',bird.id);
+ await close.click();await open.click();
+ if(await toy.isVisible())await toy.click();
+ await expect(memory).toContainText('ゆきが おしえてくれた「みずの リズム」');
+ for(const button of [copy,stay]){
+  await expect(button).toBeInViewport({ratio:.95});
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ await copy.click();
+ await expect(sprite).toHaveAttribute('data-pose','right');
+ await expect(sprite).toHaveCSS('animation-name','none');
+ if(parentJoins){
+  await expect(reply).toHaveAttribute('data-home-family-signal',parent.id);
+  await expect(reply.locator('.game-sprite')).toHaveAttribute('data-pose','preen');
+  await expect(reply).toBeInViewport({ratio:.95});
+ }else await expect(reply).toHaveCount(0);
+ await page.screenshot({path:test.info().outputPath(parentJoins?'family-memory-pair.png':'family-memory-solo.png')});
+ await stay.click();
+ await expect(sprite).toHaveAttribute('data-pose','rest');
+ if(parentJoins)await expect(reply.locator('.game-sprite')).toHaveAttribute('data-pose','rest');
+ await copy.click();
+ await expect(sprite).toHaveAttribute('data-pose','right');
+ await close.click();await open.click();
+ await expect(memory).toContainText('まえに あそんだ「そらの うつった なみ」');
+ await copy.click();await expect(reply).toHaveCount(0);
+ expect(JSON.stringify(await record(page))).toBe(before);
+ await close.click();await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ expect(JSON.stringify(await record(page))).toBe(before);
+});
