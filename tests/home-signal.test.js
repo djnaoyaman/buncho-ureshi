@@ -116,6 +116,39 @@ test('a memory outing keeps its original place and lets each bird look or listen
  assert.equal(homeMemoryGarden(world,a,ongoing,'look',{alreadyOpen:true}),null);
 });
 
+test('a known garden clue becomes a two-bird exchange with the chosen leader',()=>{
+ const {world,a}=discovered();
+ const entry=world.expedition.entries[0],regulars=world.encounters.gardenFriends.regulars;
+ const [first,second]=regulars.filter(r=>!entry.actorIds.includes(r.id));
+ first.memories.push({kind:'watch',tick:world.tick,gardenId:'mizukagami',text:'合成の記録'});
+ second.memories.push({kind:'play',tick:world.tick,gardenId:entry.gardenId,text:'合成の記録'});
+ for(const friend of [first,second])friend.lastInteractionTick=world.tick;
+ assert.equal(inviteHomeDiscovery(world,a.id,'discovery:expedition-brook',economyToken(world)).topic,'play');
+ a.action={kind:'rest',target:null,startedTick:world.tick};
+ const lead=homeMemorySignal(world,a);
+ const play=(first,friendId,choice='listen')=>homeMemoryGarden(world,a,lead,choice,{exchange:{first,friendId}});
+ validateWorld(world);
+ let before=JSON.stringify(world);
+ const home=play('home',second.id),guest=play('friend',second.id);
+ assert.deepEqual(home.exchange.map(m=>m.id),[a.id,second.id]);
+ assert.deepEqual(guest.exchange.map(m=>m.id),[second.id,a.id]);
+ assert.notEqual(home.exchange[1].pose,guest.exchange[0].pose);
+ assert.notEqual(home.exchange[0].pose,guest.exchange[1].pose);
+ assert.notEqual(home.exchange[1].line,play('home',second.id,'look').exchange[1].line);
+ assert.equal(play('home',first.id),null);
+ assert.equal(play('other',second.id),null);
+ assert.equal(JSON.stringify(world),before);
+ delete entry.revisitApproach;
+ assert.equal(play('home',second.id,'look'),null);
+ second.memories=[];
+ before=JSON.stringify(world);
+ assert.equal(play('home',second.id),null);
+ const fallback=homeMemoryGarden(world,a,lead,'listen').friend;
+ assert.ok(entry.actorIds.includes(fallback.id));
+ assert.notEqual(play('home',fallback.id).exchange[1].pose,home.exchange[1].pose);
+ assert.equal(JSON.stringify(world),before);
+});
+
 test('a taught child leads, only the recorded parent answers, and both kinds of memory can be played',()=>{
  const {world,a,b}=discovered();
  b.name='ゆき';
