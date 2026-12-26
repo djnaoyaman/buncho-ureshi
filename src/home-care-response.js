@@ -201,7 +201,7 @@ export function homeArtCompanions(world,bird,art){
 }
 export function homeArtComparison(world,bird,art){
  const memory=roomArtMemory(world,bird,art?.memory);
- if(!memory?.path||art.memory.ids.length!==2)return [];
+ if(!memory?.path)return [];
  const route=world.expedition?.entries.find(entry=>entry.path===memory.path&&Number.isSafeInteger(entry.completedTick));
  const observations=expeditionObservations(route);
  return observations.length===2?observations:[];
@@ -239,14 +239,24 @@ export function inviteHomeArtTogether(world,birdId,peerId,art,token,approach=nul
  const labels={talk:'ぴぴっと おしゃべり',explore:'近くで 見ている',rest:'そっと ながめている'};
  return {...empty,topic:'play',answer:bird.name+'は '+labels[a.action]+'。'+peer.name+'は '+labels[b.action]+'。いっしょに 見ると いいね。',homePlayPose:a.pose};
 }
-export function inviteHomeArt(world,birdId,art,token){
+export function inviteHomeArt(world,birdId,art,token,approach=null){
  const expected=economyToken(world),empty={gemAward:0,goldAward:0,careChanged:false};
  if(token?.worldId!==expected.worldId||token?.revision!==expected.revision)return {...empty,reason:'stale',answer:'もう一度 えらんでね。'};
  const bird=world.birds.find(b=>b.id===birdId),plan=homeArtPlan(world,bird,art);
  if(!plan)return {...empty,reason:'unavailable',answer:'いまは そっと見守ろう。'};
- bird.action={kind:plan.action,target:null,startedTick:world.tick};
+ let response=plan;
+ if(approach!==null){
+  const observation=art.memory?.ids?.length===1&&homeArtComparison(world,bird,art).find(o=>o.approach===approach);
+  if(!observation)return {...empty,reason:'unavailable',answer:'いまは そっと見守ろう。'};
+  const reaction=bird.needs.energy<40||bird.needs.food<40
+   ? {action:'rest',line:'そばで ひとやすみした'}
+   : compareArtReaction(bird,approach);
+  const pose=bird.stage==='juvenile'&&reaction.action!=='rest'?'right':PLAY[reaction.action].pose;
+  response={action:reaction.action,pose,answer:observation.label+'。'+bird.name+'は '+reaction.line+'。'};
+ }
+ bird.action={kind:response.action,target:null,startedTick:world.tick};
  bumpRevision(world);
- return {...empty,topic:'play',answer:plan.answer,homePlayPose:plan.pose};
+ return {...empty,topic:'play',answer:response.answer,homePlayPose:response.pose};
 }
 
 // Match the actual displayed subject to a healthy resting resident's interests.

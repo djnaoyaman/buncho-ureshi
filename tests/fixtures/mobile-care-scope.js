@@ -3,13 +3,37 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const soloArtComparison=JSON.parse(readCurrent('docs/qa/room-art-solo-compare-scope.json'));
+assert.equal(soloArtComparison.baseCommit,'b62e7ffc70b2048f91e7b3f3d1a5025def4b9bed');
+assert.deepEqual(Object.keys(soloArtComparison.changedSource),["src/home-care-response.js","src/game.js"]);
+assert.deepEqual(Object.keys(soloArtComparison.sourceEdits),Object.keys(soloArtComparison.changedSource));
+const beforeSoloArtComparison=new Map();
+for(const [file,edge] of Object.entries(soloArtComparison.changedSource)){
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ assert.ok(soloArtComparison.sourceEdits[file].length);
+ for(const edit of [...soloArtComparison.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeSoloArtComparison.set(file,source);
+}
+const readBeforeSoloArtComparison=file=>beforeSoloArtComparison.has(file)?Buffer.from(beforeSoloArtComparison.get(file)):readCurrent(file);
+function afterSoloArtComparison(file,prior){
+ const edge=soloArtComparison.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);
+ return edge.after;
+}
 const artComparison=JSON.parse(readCurrent('docs/qa/room-art-compare-scope.json'));
 assert.equal(artComparison.baseCommit,'d5c0226346c6f0560500670b6d008a96addaecbe');
 assert.deepEqual(Object.keys(artComparison.changedSource),["src/home-care-response.js","src/game.js"]);
 assert.deepEqual(Object.keys(artComparison.sourceEdits),Object.keys(artComparison.changedSource));
 const beforeArtComparison=new Map();
 for(const [file,edge] of Object.entries(artComparison.changedSource)){
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeSoloArtComparison(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  assert.ok(artComparison.sourceEdits[file].length);
  for(const edit of [...artComparison.sourceEdits[file]].reverse()){
@@ -20,12 +44,12 @@ for(const [file,edge] of Object.entries(artComparison.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeArtComparison.set(file,source);
 }
-const readBeforeArtComparison=file=>beforeArtComparison.has(file)?Buffer.from(beforeArtComparison.get(file)):readCurrent(file);
+const readBeforeArtComparison=file=>beforeArtComparison.has(file)?Buffer.from(beforeArtComparison.get(file)):readBeforeSoloArtComparison(file);
 function afterArtComparison(file,prior){
  const edge=artComparison.changedSource[file];
- if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);
- return edge.after;
+ if(!edge)return afterSoloArtComparison(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeSoloArtComparison(file)),edge.after,file);
+ return afterSoloArtComparison(file,edge.after);
 }
 const secondObservation=JSON.parse(readCurrent('docs/qa/garden-second-observation-scope.json'));
 assert.equal(secondObservation.baseCommit,'75e89970296a9d719df16d391d710e7148f6a483');

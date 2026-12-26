@@ -1,0 +1,48 @@
+{
+  "baseCommit": "b62e7ffc70b2048f91e7b3f3d1a5025def4b9bed",
+  "reason": "Offer both saved observations to the sole participant of an existing personal framed memory, using the same individual reaction rules and unchanged game save shape.",
+  "changedSource": {
+    "src/home-care-response.js": {
+      "before": "72baecf94ae1d98a9d1c246f08b5a221c4142cdc96fabf0a7735d16d59c3c1cc",
+      "after": "47e8d91664337972a2a64a5bccf608004d58bdd701e28bedd1d6aab174f68be5"
+    },
+    "src/game.js": {
+      "before": "9436d92e0d5241e35879ef9aac35ea2a98ae2def4c9c6b5d66d4b8bb34e3faec",
+      "after": "1cd3fa6d25271214711ff465d05429e2568b76b61f598acdbd87c92ffe07874b"
+    }
+  },
+  "sourceEdits": {
+    "src/home-care-response.js": [
+      {
+        "before": " if(!memory?.path||art.memory.ids.length!==2)return [];",
+        "after": " if(!memory?.path)return [];"
+      },
+      {
+        "before": "export function inviteHomeArt(world,birdId,art,token){",
+        "after": "export function inviteHomeArt(world,birdId,art,token,approach=null){"
+      },
+      {
+        "before": " bird.action={kind:plan.action,target:null,startedTick:world.tick};\n bumpRevision(world);\n return {...empty,topic:'play',answer:plan.answer,homePlayPose:plan.pose};",
+        "after": " let response=plan;\n if(approach!==null){\n  const observation=art.memory?.ids?.length===1&&homeArtComparison(world,bird,art).find(o=>o.approach===approach);\n  if(!observation)return {...empty,reason:'unavailable',answer:'いまは そっと見守ろう。'};\n  const reaction=bird.needs.energy<40||bird.needs.food<40\n   ? {action:'rest',line:'そばで ひとやすみした'}\n   : compareArtReaction(bird,approach);\n  const pose=bird.stage==='juvenile'&&reaction.action!=='rest'?'right':PLAY[reaction.action].pose;\n  response={action:reaction.action,pose,answer:observation.label+'。'+bird.name+'は '+reaction.line+'。'};\n }\n bird.action={kind:response.action,target:null,startedTick:world.tick};\n bumpRevision(world);\n return {...empty,topic:'play',answer:response.answer,homePlayPose:response.pose};"
+      }
+    ],
+    "src/game.js": [
+      {
+        "before": "  function sharedArtChoices(b,peers){",
+        "after": "  const artApproachLabel=approach=>approach==='listen'?'おとを おもいだす':'もようを みる';\n  function individualArtChoices(b,plan){\n    if(!plan)return '';\n    const attrs=`data-home-play=\"art:${escape(roomArt.id)}\"`;\n    const observations=roomArt.memory?.ids?.length===1?homeArtComparison(world,b,roomArt):[];\n    if(observations.length)return observations.map(({approach})=>\n      `<button type=\"button\" data-game-talk=\"えをみよう\" ${attrs} data-home-art-approach=\"${approach}\">${artApproachLabel(approach)}</button>`).join('');\n    return `<button type=\"button\" data-game-talk=\"えをみよう\" ${attrs}>${plan.memory?'おもいでの えを 見る':'えを いっしょに見る'}</button>`;\n  }\n  function sharedArtChoices(b,peers){"
+      },
+      {
+        "before": "${name}と ${approach==='listen'?'おとを おもいだす':'もようを みる'}",
+        "after": "${name}と ${artApproachLabel(approach)}"
+      },
+      {
+        "before": "${art?`<button type=\"button\" data-game-talk=\"えをみよう\" data-home-play=\"art:${escape(roomArt.id)}\">${art.memory?'おもいでの えを 見る':'えを いっしょに見る'}</button>`:''}",
+        "after": "${individualArtChoices(b,art)}"
+      },
+      {
+        "before": "currentArt?.id===playChoice.slice(4)?currentArt:null,token)):companionId",
+        "after": "currentArt?.id===playChoice.slice(4)?currentArt:null,token,artApproach)):companionId"
+      }
+    ]
+  }
+}

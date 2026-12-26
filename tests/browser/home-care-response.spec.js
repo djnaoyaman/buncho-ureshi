@@ -762,3 +762,45 @@ test('two birds compare a genuine garden picture immediately in silent reduced m
   await expect.poll(()=>record(page)).toEqual(expected);
  }
 });
+
+test('the first bird and an old personal picture can try both observations quietly at 320px',async({page})=>{
+ const {startExpedition,chooseExpedition,completeExpedition,revisitExpedition,expeditionToken}=await import('../../src/garden-expedition.js');
+ const {encounterSystem}=await import('../../src/encounters.js');
+ const {inviteHomeDiscovery}=await import('../../src/engine.js');
+ const {roomArtMemoryReference}=await import('../../src/home-care-response.js');
+ const w=colorPlayWorld(),a=w.birds[0];
+ a.personality={curiosity:55,sociability:80,caution:10};a.preference='おしゃべり';
+ w.paused=false;w.settings.motion=false;
+ encounterSystem.selectGarden(w,'komorebi',expeditionToken(w));
+ const actors=w.encounters.gardenFriends.regulars.slice(0,2);
+ for(const r of actors)r.lastInteractionTick=w.tick;
+ expect(startExpedition(w,'brook',actors.map(r=>r.id),expeditionToken(w)).changed).toBe(true);
+ expect(chooseExpedition(w,'listen',expeditionToken(w)).changed).toBe(true);
+ expect(completeExpedition(w,expeditionToken(w)).changed).toBe(true);
+ encounterSystem.leaveGarden(w,expeditionToken(w));w.paused=true;
+ a.needs.food=a.needs.energy=90;
+ expect(inviteHomeDiscovery(w,a.id,'discovery:expedition-brook',economyToken(w)).topic).toBe('play');
+ const memory=roomArtMemoryReference(w,w.journal.at(-1));
+ w.paused=false;encounterSystem.selectGarden(w,'komorebi',expeditionToken(w));
+ expect(revisitExpedition(w,'expedition-brook',expeditionToken(w)).changed).toBe(true);
+ encounterSystem.leaveGarden(w,expeditionToken(w));w.paused=true;
+ a.action={kind:'rest',target:null,startedTick:w.tick};
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(memory=>localStorage.setItem('buncho-ureshi-room-art-v1',JSON.stringify({version:1,id:'solo-old-frame',theme:'quiet',image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Xl8AAAAASUVORK5CYII=',memory})),memory);
+ await start(page,w,320);
+ const expected=structuredClone(await record(page));
+ await page.locator('#game-open-bird').click();const sheet=page.locator('.game-bird-sheet');
+ if(await sheet.locator('.game-sheet-talk').getAttribute('open')===null)await sheet.locator('.game-sheet-talk>summary').click();
+ await expect(sheet.locator('[data-home-art-approach]')).toHaveCount(2);
+ for(const [approach,action,line] of [['listen','talk','リズムに あわせて ぴぴっ'],['look','explore','近づいて もようを 見た']]){
+  const option=sheet.locator('[data-home-art-approach="'+approach+'"]');
+  expect((await option.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await option.click();
+  await expect(sheet.locator('.game-reply')).toContainText(line);
+  expected.revision++;expected.birds[0].action={kind:action,target:null,startedTick:w.tick};
+  await expect.poll(()=>record(page)).toEqual(expected);
+ }
+ await page.reload();
+ await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art','solo-old-frame');
+ expect(await record(page)).toEqual(expected);
+});
