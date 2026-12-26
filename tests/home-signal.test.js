@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createBird,economyToken,inviteHomeDiscovery,validateWorld} from '../src/engine.js';
+import {createBird,economyToken,inviteHomeCompanion,inviteHomeDiscovery,validateWorld} from '../src/engine.js';
 import {colorPlayWorld} from './fixtures/color-play.js';
 import {homeSignal,homeFamilySignal,homeMemorySignal} from '../src/home-care-response.js';
 import {encounterSystem} from '../src/encounters.js';
@@ -77,6 +77,70 @@ test('a younger bird recalls the shape it played with using its own sprite',()=>
  assert.match(lead.line,/そらの うつった なみ/);
  assert.equal(homeMemorySignal(world,b,'copy',lead).pose,'right');
  assert.equal(homeMemorySignal(world,b,'stay',lead).pose,'rest');
+});
+
+test('a taught child leads, only the recorded parent answers, and both kinds of memory can be played',()=>{
+ const {world,a,b}=discovered();
+ b.name='ゆき';
+ b.sex=a.sex==='male'?'female':'male';
+ b.personality={curiosity:40,sociability:85,caution:10};b.preference='おしゃべり';
+ const child=createBird(world,{home:'resident',stage:'juvenile',name:'そら',parents:[a.id,b.id],generation:1});
+ const sibling=createBird(world,{home:'resident',stage:'juvenile',name:'そら',parents:[a.id,b.id],generation:1});
+ child.preference='静かな枝';
+ const settle=(...birds)=>birds.forEach(bird=>{
+  bird.needs.energy=bird.needs.food=90;
+  bird.action={kind:'rest',target:null,startedTick:world.tick};
+ });
+ settle(b,child,sibling);
+ assert.equal(inviteHomeDiscovery(world,child.id,'discovery:expedition-brook:look',economyToken(world)).topic,'play');
+ assert.equal(inviteHomeDiscovery(world,b.id,'discovery:expedition-brook',economyToken(world)).topic,'play');
+ assert.equal(inviteHomeCompanion(world,b.id,child.id,economyToken(world),'family-discovery:expedition-brook').topic,'play');
+ settle(a,b,child,sibling);
+ validateWorld(world);
+ const saved=JSON.stringify(world);
+ const intro=homeMemorySignal(world,child);
+ assert.match(intro.line,/ゆきが おしえてくれた「みずの リズム」/);
+ assert.equal(homeMemorySignal(world,sibling),null);
+ assert.equal(homeMemorySignal(world,a),null);
+ assert.match(homeMemorySignal(world,b).line,/まえに あそんだ/);
+ const played=new Set([intro.memoryId]);
+ const personal=homeMemorySignal(world,child,null,null,played);
+ assert.match(personal.line,/そらの うつった なみ/);
+ assert.equal(homeMemorySignal(world,child,null,null,new Set([intro.memoryId,personal.memoryId])),null);
+ for(let i=0;i<3;i++){
+  const copy=homeMemorySignal(world,child,'copy',intro,played),stay=homeMemorySignal(world,child,'stay',copy,played);
+  assert.equal(copy.pose,'right');
+  assert.equal(stay.pose,'rest');
+  assert.equal(homeFamilySignal(world,child,copy).peer,b);
+  assert.equal(homeFamilySignal(world,child,copy).pose,'preen');
+  assert.equal(homeFamilySignal(world,child,stay).pose,'rest');
+  assert.equal(homeFamilySignal(world,child,{...copy,revision:world.revision+1}),null);
+ }
+ assert.equal(JSON.stringify(world),saved);
+ const copy=homeMemorySignal(world,child,'copy',intro);
+ for(const change of [
+  parent=>{parent.needs.energy=59;},
+  parent=>{parent.action.kind='nest';},
+  parent=>{parent.home='departed';},
+ ]){
+  const variant=JSON.parse(saved),c=variant.birds.find(x=>x.id===child.id);
+  change(variant.birds.find(x=>x.id===b.id));
+  assert.equal(homeMemorySignal(variant,c,'copy',intro).pose,'right');
+  assert.equal(homeFamilySignal(variant,c,copy),null);
+ }
+ const grown=JSON.parse(saved),adult=grown.birds.find(x=>x.id===child.id);
+ adult.stage='adult';
+ assert.equal(homeMemorySignal(grown,adult,'copy',homeMemorySignal(grown,adult)).pose,'tilt');
+ const partner=createBird(grown,{home:'resident',sex:adult.sex==='male'?'female':'male'});
+ const parents=adult.sex==='female'?[adult.id,partner.id]:[partner.id,adult.id];
+ const grandchild=createBird(grown,{home:'resident',stage:'juvenile',name:'あさ',parents,generation:2});
+ settle(adult,partner,grandchild);
+ assert.equal(inviteHomeCompanion(grown,adult.id,grandchild.id,economyToken(grown),'family-discovery:expedition-brook').topic,'play');
+ settle(adult,partner,grandchild);
+ validateWorld(grown);
+ const third=homeMemorySignal(grown,grandchild);
+ assert.match(third.line,/そらが おしえてくれた「みずの リズム」/);
+ assert.equal(homeFamilySignal(grown,grandchild,homeMemorySignal(grown,grandchild,'copy',third)).peer,adult);
 });
 test('same greeting, different distance, and a new game once on the finger',()=>{
  const {world,a,b}=pair(),before=structuredClone(world);

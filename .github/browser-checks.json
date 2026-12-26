@@ -1,9 +1,9 @@
 {
-  "base": "7fb90498711419c30bc258eecce162e35c9b1a11",
+  "base": "014d041632caaaa92e077a6238da888e3cf86093",
   "tests": [
     "tests/browser/home-care-response.spec.js",
     "tests/browser/welcome-away-presentation.spec.js",
     "tests/browser/first-care-guide.spec.js"
   ],
-  "reason": "文鳥本人の庭の思い出、音と形で異なるしぐさ、静かな見守りをChromeとWebKitで検査。狭い画面、標準のおもちゃ、無音・動き軽減、合成セーブ全文の一致と初回・おかえりを確認。"
+  "reason": "親から教わった思い出と本人の思い出、正しい親の反応、狭い画面・無音・動き軽減と合成セーブ全文の一致をChromeとWebKitで検査。既存の初回案内・手紙への影響も確認。"
 }

@@ -3,13 +3,39 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const familyMemorySignal=JSON.parse(readCurrent('docs/qa/family-memory-signal-scope.json'));
+assert.equal(familyMemorySignal.baseCommit,'014d041632caaaa92e077a6238da888e3cf86093');
+assert.deepEqual(Object.keys(familyMemorySignal.changedSource),['src/game.js','src/home-care-response.js']);
+assert.deepEqual(Object.keys(familyMemorySignal.sourceEdits),Object.keys(familyMemorySignal.changedSource));
+const beforeFamilyMemorySignal=new Map();
+for(const [file,edge] of Object.entries(familyMemorySignal.changedSource)){
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=familyMemorySignal.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeFamilyMemorySignal.set(file,Buffer.from(source));
+}
+const readBeforeFamilyMemorySignal=file=>beforeFamilyMemorySignal.get(file)??readCurrent(file);
+function afterFamilyMemorySignal(file,prior){
+ const edge=familyMemorySignal.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readCurrent(file)),edge.after,file);
+ return edge.after;
+}
 const homeMemorySignal=JSON.parse(readCurrent('docs/qa/home-memory-signal-scope.json'));
 assert.equal(homeMemorySignal.baseCommit,'7fb90498711419c30bc258eecce162e35c9b1a11');
 assert.deepEqual(Object.keys(homeMemorySignal.changedSource),['src/game.js','src/home-care-response.js']);
 assert.deepEqual(Object.keys(homeMemorySignal.sourceEdits),Object.keys(homeMemorySignal.changedSource));
 const beforeHomeMemorySignal=new Map();
 for(const [file,edge] of Object.entries(homeMemorySignal.changedSource)){
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeFamilyMemorySignal(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  const edits=homeMemorySignal.sourceEdits[file];
  assert.ok(edits.length);
@@ -21,13 +47,13 @@ for(const [file,edge] of Object.entries(homeMemorySignal.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeHomeMemorySignal.set(file,Buffer.from(source));
 }
-const readBeforeHomeMemorySignal=file=>beforeHomeMemorySignal.get(file)??readCurrent(file);
+const readBeforeHomeMemorySignal=file=>beforeHomeMemorySignal.get(file)??readBeforeFamilyMemorySignal(file);
 function afterHomeMemorySignal(file,prior){
  const edge=homeMemorySignal.changedSource[file];
  if(!edge)return prior;
  assert.equal(edge.before,prior,file);
- assert.equal(sha(readCurrent(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(readBeforeFamilyMemorySignal(file)),edge.after,file);
+ return afterFamilyMemorySignal(file,edge.after);
 }
 const welcomeVisit=JSON.parse(readCurrent('docs/qa/welcome-bird-visit-scope.json'));
 assert.equal(welcomeVisit.baseCommit,'6f9318676bb27da9faa84e24614995db47c725b3');
