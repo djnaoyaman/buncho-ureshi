@@ -622,6 +622,7 @@ test('a visiting grown child can return either remembered discovery to the paren
   await choice.click();
   await expect(choice).toHaveAttribute('aria-pressed','true');
   await expect(scene).toHaveAttribute('data-reunion-approach',approach);
+  await expect(scene).toBeInViewport({ratio:.95});
   await expect(scene).toContainText('あのとき');
   await expect(scene).toContainText('また会えた 今');
   for(const reaction of entry.result.split('／'))await expect(scene).toContainText(reaction);

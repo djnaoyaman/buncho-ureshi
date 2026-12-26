@@ -2527,7 +2527,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const child=chosen(),id=button.dataset.reunionMemory;
       if(!reunionMemories(child).some(c=>c.entry.id===id))return;
       sheetReturn.reunionMemory={id,arrivedTick:child.arrivedTick};
-      render();return;
+      render();
+      root.querySelector('[data-reunion-scene]')?.scrollIntoView({block:'nearest',behavior:'instant'});
+      return;
     }
     if(button.matches('[data-diary-discovery-bird],[data-diary-discovery-home]')){await openDiaryDiscovery(button);return;}
     if(button.id==='game-diary-discovery-confirm'||button.hasAttribute('data-diary-family-child')){

@@ -4,7 +4,7 @@
   "changedSource": {
     "src/game.js": {
       "before": "a5e47682dbab72f921105eaea050a7e6a72954d7c8d3f839b35aeec41a6f704f",
-      "after": "67ea47e5957280f53a66c21098f088f164747ff68a16d2bbd7c8822b79d3b7d4"
+      "after": "d7092067cfe2f42ba71f9ecbe38392f7b6f0a1f27b1e0f65b3dccdf95de84890"
     }
   },
   "sourceEdits": {
@@ -23,7 +23,7 @@
       },
       {
         "before": "    }\n    if(button.hasAttribute('data-game-raptor-home')){await returnRaptorHome();return;}\n    if(button.matches('[data-diary-discovery-bird],[data-diary-discovery-home]')){await openDiaryDiscovery(button);return;}\n    if(button.id==='game-diary-discovery-confirm'||button.hasAttribute('data-diary-family-child')){\n",
-        "after": "    }\n    if(button.hasAttribute('data-game-raptor-home')){await returnRaptorHome();return;}\n    if(button.hasAttribute('data-reunion-memory')){\n      const picker=button.closest('.game-bird-sheet[open] [data-reunion-memories][open]');\n      if(!picker||document.hidden||document.body.dataset.gameViewBlocked||homeGoodbyePending||\n         Number(picker.dataset.view)!==fieldViewRequest||Number(picker.dataset.revision)!==world.revision)return;\n      const child=chosen(),id=button.dataset.reunionMemory;\n      if(!reunionMemories(child).some(c=>c.entry.id===id))return;\n      sheetReturn.reunionMemory={id,arrivedTick:child.arrivedTick};\n      render();return;\n    }\n    if(button.matches('[data-diary-discovery-bird],[data-diary-discovery-home]')){await openDiaryDiscovery(button);return;}\n    if(button.id==='game-diary-discovery-confirm'||button.hasAttribute('data-diary-family-child')){\n"
+        "after": "    }\n    if(button.hasAttribute('data-game-raptor-home')){await returnRaptorHome();return;}\n    if(button.hasAttribute('data-reunion-memory')){\n      const picker=button.closest('.game-bird-sheet[open] [data-reunion-memories][open]');\n      if(!picker||document.hidden||document.body.dataset.gameViewBlocked||homeGoodbyePending||\n         Number(picker.dataset.view)!==fieldViewRequest||Number(picker.dataset.revision)!==world.revision)return;\n      const child=chosen(),id=button.dataset.reunionMemory;\n      if(!reunionMemories(child).some(c=>c.entry.id===id))return;\n      sheetReturn.reunionMemory={id,arrivedTick:child.arrivedTick};\n      render();\n      root.querySelector('[data-reunion-scene]')?.scrollIntoView({block:'nearest',behavior:'instant'});\n      return;\n    }\n    if(button.matches('[data-diary-discovery-bird],[data-diary-discovery-home]')){await openDiaryDiscovery(button);return;}\n    if(button.id==='game-diary-discovery-confirm'||button.hasAttribute('data-diary-family-child')){\n"
       }
     ]
   }
