@@ -3,13 +3,39 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const roomMotionSettle=JSON.parse(readCurrent('docs/qa/room-motion-settle-scope.json'));
+assert.equal(roomMotionSettle.baseCommit,'172fe5a2e73ccb23df962037d667879c72114b5f');
+assert.deepEqual(Object.keys(roomMotionSettle.changedSource),['src/game.js']);
+assert.deepEqual(Object.keys(roomMotionSettle.sourceEdits),Object.keys(roomMotionSettle.changedSource));
+const beforeRoomMotionSettle=new Map();
+for(const [file,edge] of Object.entries(roomMotionSettle.changedSource)){
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=roomMotionSettle.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeRoomMotionSettle.set(file,Buffer.from(source));
+}
+const readBeforeRoomMotionSettle=file=>beforeRoomMotionSettle.get(file)??readCurrent(file);
+function afterRoomMotionSettle(file,prior){
+ const edge=roomMotionSettle.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readCurrent(file)),edge.after,file);
+ return edge.after;
+}
 const familyMemorySignal=JSON.parse(readCurrent('docs/qa/family-memory-signal-scope.json'));
 assert.equal(familyMemorySignal.baseCommit,'014d041632caaaa92e077a6238da888e3cf86093');
 assert.deepEqual(Object.keys(familyMemorySignal.changedSource),['src/game.js','src/home-care-response.js']);
 assert.deepEqual(Object.keys(familyMemorySignal.sourceEdits),Object.keys(familyMemorySignal.changedSource));
 const beforeFamilyMemorySignal=new Map();
 for(const [file,edge] of Object.entries(familyMemorySignal.changedSource)){
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeRoomMotionSettle(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  const edits=familyMemorySignal.sourceEdits[file];
  assert.ok(edits.length);
@@ -21,13 +47,13 @@ for(const [file,edge] of Object.entries(familyMemorySignal.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeFamilyMemorySignal.set(file,Buffer.from(source));
 }
-const readBeforeFamilyMemorySignal=file=>beforeFamilyMemorySignal.get(file)??readCurrent(file);
+const readBeforeFamilyMemorySignal=file=>beforeFamilyMemorySignal.get(file)??readBeforeRoomMotionSettle(file);
 function afterFamilyMemorySignal(file,prior){
  const edge=familyMemorySignal.changedSource[file];
  if(!edge)return prior;
  assert.equal(edge.before,prior,file);
- assert.equal(sha(readCurrent(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(readBeforeRoomMotionSettle(file)),edge.after,file);
+ return afterRoomMotionSettle(file,edge.after);
 }
 const homeMemorySignal=JSON.parse(readCurrent('docs/qa/home-memory-signal-scope.json'));
 assert.equal(homeMemorySignal.baseCommit,'7fb90498711419c30bc258eecce162e35c9b1a11');

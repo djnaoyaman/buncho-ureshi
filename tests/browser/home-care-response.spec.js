@@ -457,6 +457,56 @@ test('two birds notice the equipped toy in their own way, and may play or quietl
  expect(await record(page)).toEqual(replaced);
 });
 
+test('both visible birds settle when the reduced-motion event is delayed',async({page})=>{
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',name:'ゆき'});
+ for(const bird of [a,b]){
+  bird.action={kind:'rest',target:null,startedTick:w.tick};
+  bird.needs.energy=bird.needs.food=90;
+ }
+ a.personality={curiosity:85,sociability:20,caution:10};a.preference='探検';
+ b.personality={curiosity:20,sociability:30,caution:90};b.preference='静かな枝';
+ w.decor.inventory.push({id:'toy-sky-cozy',slot:'toy',color:'sky',tier:'cozy'});
+ equipDecoration(w,'toy-sky-cozy');
+ w.paused=false;w.settings.motion=true;
+ // Hold the change notification. The media match and CSS stay native.
+ await page.addInitScript(()=>{
+  const match=window.matchMedia.bind(window);
+  window.motionNotificationsHeld=0;
+  window.matchMedia=value=>{
+   const media=match(value);
+   if(value==='(prefers-reduced-motion: reduce)'){
+    const add=media.addEventListener.bind(media);
+    media.addEventListener=(type,listener,options)=>{
+     if(type==='change')add(type,()=>{window.motionNotificationsHeld++;},options);
+     else add(type,listener,options);
+    };
+   }
+   return media;
+  };
+ });
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await start(page,w,402);
+ const before=await record(page);
+ const node=id=>page.locator('.game-room-bird[data-bird-id="'+id+'"]');
+ for(const bird of [a,b])await expect(node(bird.id)).toBeInViewport();
+ await expect(node(a.id)).toHaveAttribute('data-home-toy-interest','approach');
+ await expect(node(a.id)).toHaveAttribute('data-home-autonomy',/gaze|hop/);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect.poll(()=>page.evaluate(()=>window.motionNotificationsHeld)).toBeGreaterThan(0);
+ await expect(node(a.id)).toHaveAttribute('data-home-toy-look','approach');
+ await expect(node(b.id)).toHaveAttribute('data-home-toy-look','watch');
+ await expect(page.locator('[data-home-autonomy]')).toHaveCount(0);
+ const offer=page.locator('[data-home-toy-invitation]');
+ const close=page.locator('#game-sheet-close');
+ await node(b.id).click();
+ await expect(offer.getByRole('button',{name:'そばに いる'})).toBeVisible();
+ await offer.getByRole('button',{name:'そっと見守る'}).click();
+ await expect(offer).toHaveCount(0);
+ await close.click();await node(a.id).click();
+ await expect(offer.getByRole('button',{name:'いっしょに あそぶ'})).toBeVisible();
+ expect(await record(page)).toEqual(before);
+});
+
 test('two family birds respond differently to a real equipped toy and the shared diary records that choice',async({page})=>{
  const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',name:'ゆき',sex:a.sex==='male'?'female':'male'}),c=createBird(w,{home:'resident',name:'そら',stage:'juvenile',parents:[a.id,b.id],generation:1});
  a.partner=b.id;b.partner=a.id;a.pairTick=b.pairTick=w.tick;
