@@ -154,6 +154,57 @@ test('a quiet child invites the same water discovery with another pose and two d
  await page.evaluate(()=>window.eventPanel.destroy());
 });
 
+test('same-named siblings can guide the same discovery in their own way without changing the save',async({page,baseURL})=>{
+ const fixture=familyGuideWorld('listen',{both:true,siblingPreference:'静かな枝'}),{child,sibling}=fixture;
+ const {before}=await openFamilyGuide(page,baseURL,fixture);
+ const card=page.locator('[data-garden-details=expedition]'),summary=card.locator(':scope > summary');
+ await summary.click();
+ const guide=card.locator('[data-family-guide-key]'),pick=bird=>guide.locator(`[data-family-guide-child="${bird.id}"]`);
+ const sound=guide.getByRole('button',{name:'みずの リズム'}),pattern=guide.getByRole('button',{name:'そらの うつった なみ'});
+ const stay=guide.getByRole('button',{name:'ここで いっしょに きく'}),result=guide.locator('[data-family-guide-result]');
+ await expect(guide.locator('[data-family-guide-child]')).toHaveCount(0);
+ await sound.click();
+ for(const [bird,hint,pose] of [[child,'おやに ピッ','left'],[sibling,'そっと たちどまる','rest']]){
+  const button=pick(bird);
+  await expect(button).toContainText(`そら（番号 ${bird.id.slice(1)}）`);
+  await expect(button).toContainText(hint);
+  await expect(button.locator('[data-family-guide-candidate-bird]')).toHaveAttribute('data-pose',pose);
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ await expect(pick(child)).toHaveAttribute('aria-pressed','true');
+ await stay.click();await expect(result).toContainText('ピッと こたえた');
+ await pick(sibling).click();
+ await expect(pick(sibling)).toBeFocused();
+ await expect(pick(sibling)).toHaveAttribute('aria-pressed','true');
+ await expect(sound).toHaveAttribute('aria-pressed','true');
+ await expect(result).toHaveCount(0);
+ await page.evaluate(()=>window.eventPanel.refresh());
+ await expect(pick(sibling)).toBeFocused();
+ await stay.click();
+ await expect(result).toContainText('となりで おちついた');
+ await expect(result.locator('[data-family-guide-role=child] [data-family-guide-bird]')).toHaveAttribute('data-family-guide-bird',sibling.id);
+ await pattern.click();
+ await expect(guide).toHaveAttribute('data-family-guide-selected-child',child.id);
+ await expect(guide.locator('[data-family-guide-child]')).toHaveCount(0);
+ await expect(result).toHaveCount(0);
+ expect(await page.evaluate(()=>[JSON.stringify(window.eventWorld),window.guideTransactions])).toEqual([before,0]);
+
+ await sound.click();await pick(sibling).click();await stay.focus();
+ const staleRejected=await page.evaluate(id=>{
+  const w=window.eventWorld,friends=w.encounters.gardenFriends;
+  friends.attendees=friends.attendees.filter(birdId=>birdId!==id);
+  document.querySelector('[data-family-guide-choice=stay]').click();
+  const clean=!document.querySelector('[data-family-guide-result]')&&window.guideTransactions===0;
+  window.eventPanel.refresh();
+  return clean;
+ },sibling.id);
+ expect(staleRejected).toBe(true);
+ await expect(guide.getByRole('heading')).toBeFocused();
+ await expect(guide).toHaveAttribute('data-family-guide-selected-child',child.id);
+ await page.keyboard.press('Escape');await expect(summary).toBeFocused();
+ await page.evaluate(()=>window.eventPanel.destroy());
+});
+
 for(const size of [{width:320,height:568},{width:375,height:667}])test(`event icons and close on small screens ${size.width}`,async({page,baseURL},info)=>{
  await page.setViewportSize(size);
  const base=new URL('./',baseURL).href,fixtureURL=new URL('game/?qa-story-standalone',base).href;
