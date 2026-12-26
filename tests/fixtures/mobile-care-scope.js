@@ -3,13 +3,31 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const familySignal=JSON.parse(readCurrent('docs/qa/room-family-signal-scope.json'));
+assert.equal(familySignal.baseCommit,'3ff64dddab4191f41e77cd00dc1623cf6f38a335');
+assert.deepEqual(Object.keys(familySignal.changedSource),['src/home-care-response.js','src/game.js']);
+assert.deepEqual(Object.keys(familySignal.sourceEdits),Object.keys(familySignal.changedSource));
+const beforeFamilySignal=new Map();
+for(const [file,edge] of Object.entries(familySignal.changedSource)){
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ assert.ok(familySignal.sourceEdits[file].length);
+ for(const edit of [...familySignal.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeFamilySignal.set(file,source);
+}
+const readBeforeFamilySignal=file=>beforeFamilySignal.has(file)?Buffer.from(beforeFamilySignal.get(file)):readCurrent(file);
 const birdSignal=JSON.parse(readCurrent('docs/qa/room-bird-signal-scope.json'));
 assert.equal(birdSignal.baseCommit,'8a652a132163aaf9718ef323ec6b0f7c7ef4241e');
 assert.deepEqual(Object.keys(birdSignal.changedSource),["src/home-care-response.js","src/game.js"]);
 assert.deepEqual(Object.keys(birdSignal.sourceEdits),Object.keys(birdSignal.changedSource));
 const beforeBirdSignal=new Map();
 for(const [file,edge] of Object.entries(birdSignal.changedSource)){
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeFamilySignal(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  assert.ok(birdSignal.sourceEdits[file].length);
  for(const edit of [...birdSignal.sourceEdits[file]].reverse()){
@@ -24,7 +42,7 @@ const readBeforeBirdSignal=file=>beforeBirdSignal.has(file)?Buffer.from(beforeBi
 function afterBirdSignal(file,prior){
  const edge=birdSignal.changedSource[file];
  if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeFamilySignal(file)),edge.after,file);
  return edge.after;
 }
 const toyInterest=JSON.parse(readBeforeBirdSignal('docs/qa/room-toy-interest-scope.json'));

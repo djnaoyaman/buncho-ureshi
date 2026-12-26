@@ -107,6 +107,23 @@ export function homeSignal(world,bird,choice=null,previous=null){
  if(!copy)return show('preen','となりで 羽を すいっ。');
  return show(look,young?'ぴょん。ゆびで くるっ。':'ゆびに ぴょん。もう一度 こてん。',true);
 }
+// The other bird replies from its own spot. An old response or a bird
+// that has since left the room cannot carry the exchange forward.
+export function homeFamilySignal(world,lead,response){
+ if(!response?.choice||response.worldId!==world.worldId||response.revision!==world.revision||
+    response.birdId!==lead?.id||!homeSignal(world,lead)||lead.needs.energy<60)return null;
+ const peer=world.birds.find(b=>b.id!==lead.id&&
+  (b.parents.includes(lead.id)||lead.parents.includes(b.id))&&
+  b.needs.energy>=60&&homeSignal(world,b));
+ if(!peer)return null;
+ if(response.choice==='stay')return {peer,pose:'rest',line:'そばで まるくなった。'};
+ if(response.choice!=='copy')return null;
+ const {curiosity,sociability,caution}=peer.personality;
+ if(caution>Math.max(curiosity,sociability))return {peer,pose:'left',line:lead.name+'を そっと見てる。'};
+ return peer.stage==='juvenile'
+  ?{peer,pose:'right',line:lead.name+'を見て、くるっと ふりむいた。'}
+  :{peer,pose:'tilt',line:lead.name+'の まねをして、こてん。'};
+}
 const PLAY=Object.freeze({
  bath:{words:'水浴びしよう',pose:'preen',line:'水浴びをして、羽をととのえたよ。'},
  explore:{words:'遊ぼう',pose:'tilt',line:'きょろきょろ。おうちの中をたんけんするよ。'},

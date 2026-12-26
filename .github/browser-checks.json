@@ -1,7 +1,7 @@
 {
-  "base": "8a652a132163aaf9718ef323ec6b0f7c7ef4241e",
+  "base": "3ff64dddab4191f41e77cd00dc1623cf6f38a335",
   "tests": [
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "合成データの部屋で文鳥が先に合図し、まねする・そばにいるで距離と次のしぐさが変わることをChromeとWebKitで検証。無音・動き軽減、個体切替、おもちゃとの共存、再読込とセーブ全文の一致も確認する。"
+  "reason": "親子の双方から合図し、選び方と性格で返事・姿勢が変わることを幅320pxのChromeとWebKitで確認。休む個体、無関係な個体の除外、セーブ全体の一致と既存のふれあいも検査。"
 }

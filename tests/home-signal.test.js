@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createBird,validateWorld} from '../src/engine.js';
 import {colorPlayWorld} from './fixtures/color-play.js';
-import {homeSignal} from '../src/home-care-response.js';
+import {homeSignal,homeFamilySignal} from '../src/home-care-response.js';
 
 function pair(){
  const world=colorPlayWorld(),a=world.birds[0],b=createBird(world,{home:'resident',name:'ゆき'});
@@ -54,4 +54,35 @@ test('the signal yields to care, other actions, illness, visitors and changes of
  const {world,a}=pair();
  assert.equal(homeSignal(world,a,'invalid'),null);
  assert.equal(homeSignal(world,structuredClone(a),'stay'),null);
+});
+
+test('a parent and child answer in either order, with a different response to quiet company',()=>{
+ const {world,a,b}=pair();
+ b.sex=a.sex==='male'?'female':'male';
+ const child=createBird(world,{home:'resident',stage:'juvenile',name:'そら',parents:[a.id,b.id],generation:1});
+ child.personality={curiosity:20,sociability:30,caution:85};
+ b.needs.energy=30;
+ validateWorld(world);
+ const before=structuredClone(world);
+ const say=(bird,choice)=>homeFamilySignal(world,bird,homeSignal(world,bird,choice));
+ assert.equal(say(a,'copy').peer,child);
+ assert.equal(say(a,'copy').pose,'left');
+ assert.equal(say(child,'copy').peer,a);
+ assert.equal(say(child,'copy').pose,'tilt');
+ assert.equal(say(child,'stay').pose,'rest');
+ assert.equal(say(child,null),null);
+ assert.deepEqual(world,before);
+ const old=homeSignal(world,a,'copy');
+ world.revision++;
+ assert.equal(homeFamilySignal(world,a,old),null);
+ for(const home of ['departed','visitor']){
+  child.home=home;assert.equal(say(a,'copy'),null);
+ }
+ child.home='resident';child.needs.energy=59;
+ assert.equal(say(a,'stay'),null);
+ assert.equal(say(child,'stay'),null);
+ child.needs.energy=85;child.needs.food=59;
+ assert.equal(say(a,'copy'),null);
+ child.needs.food=85;child.action.kind='eat';
+ assert.equal(say(a,'copy'),null);
 });
