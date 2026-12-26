@@ -3877,17 +3877,3 @@ body[data-world="buncho"] .game-welcome #game-away-summary{padding-inline:6px}
  .game-app .game-room[data-field="home"] .game-room-art{left:42%;top:29%;width:17%;max-width:92px;padding:2px;border-width:2px}
  .game-room-art>img{max-height:90px}
 }
-
-/* Diary discoveries and their confirmation stay comfortably tappable. */
-.expedition-diary [data-diary-discovery]>summary{
-  min-height:44px;
-  padding:.55rem .3rem;
-  color:#314d3e;
-  cursor:pointer;
-}
-.expedition-diary [data-diary-discovery]>summary:focus-visible{
-  outline:2px solid #52744f;
-  outline-offset:2px;
-}
-.game-bird-sheet [data-diary-discovery-scene]{padding:14px 0}
-.game-bird-sheet #game-diary-discovery-confirm{min-height:44px}

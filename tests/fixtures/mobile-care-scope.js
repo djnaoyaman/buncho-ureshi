@@ -5,7 +5,7 @@ const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
 const diaryDiscoveryShare=JSON.parse(readCurrent('docs/qa/diary-discovery-share-scope.json'));
 assert.equal(diaryDiscoveryShare.baseCommit,'9223aacde017eb8dba7c84d71b0db5d1e5b40d20');
-assert.deepEqual(Object.keys(diaryDiscoveryShare.changedSource),['src/game.js', 'src/garden-expedition-ui.js', 'src/game.css']);
+assert.deepEqual(Object.keys(diaryDiscoveryShare.changedSource),['src/game.js', 'src/garden-expedition-ui.js']);
 assert.deepEqual(Object.keys(diaryDiscoveryShare.sourceEdits),Object.keys(diaryDiscoveryShare.changedSource));
 const beforeDiaryDiscoveryShare=new Map();
 for(const [file,edge] of Object.entries(diaryDiscoveryShare.changedSource)){
