@@ -1,10 +1,10 @@
 {
-  "base": "5b0682b841f05d61cac33cdeae562b5918467982",
+  "base": "2ec02548301643af957c2426e0774fb616a514d2",
   "tests": [
     "tests/browser/home-care-response.spec.js",
     "tests/browser/welcome-away-presentation.spec.js",
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/garden-story-controls.spec.js"
   ],
-  "reason": "同じ個体と元の庭へ戻る観察の二択、幅320px・無音・動き軽減、合成セーブ全文一致をChromeとWebKitで検査。既存の庭の探検・親子の思い出・初回案内・手紙も確認。"
+  "reason": "合図の先手・個体による反応、未記録の観察、幅320px・無音・動き軽減、合成セーブの全文一致をChromeとWebKitで検査。既存の探検・親子の思い出・初回案内・手紙も確認。"
 }

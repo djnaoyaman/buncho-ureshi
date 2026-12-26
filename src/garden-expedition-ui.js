@@ -54,7 +54,7 @@ function observationStamp(e,wide=false){
 }
 // A short observation in the remembered landscape with the household bird.
 export function renderMemoryGarden(view,{base,portrait}){
- const {path,choice,bird,known}=view;
+ const {path,choice,bird,known,friend,exchange}=view;
  const nearby={
   brook:{listen:'きしべに みずが あたっている。',look:'きしべで みずが ゆれている。'},
   grove:{listen:'かぜが はっぱを ゆらしている。',look:'はっぱの あいだから ひかりが さす。'},
@@ -62,8 +62,12 @@ export function renderMemoryGarden(view,{base,portrait}){
  };
  const pick=(value,label)=>`<button id="game-memory-${value}" type="button" data-game-memory-observe="${value}" aria-pressed="${choice===value}">${label}</button>`;
  const picture=known?observationStamp({path,approach:choice},true):'';
- const observation=choice?`<p role="status" class="game-small"><strong>${esc(known||nearby[path][choice])}</strong><br>${esc(bird.name)}は、${esc(view.line)}</p>`:'';
- return `<header class="game-sheet-heading"><div><h2 id="game-sheet-title" tabindex="-1">${esc(EXPEDITION_PATH_LABELS[path])}</h2><p>${esc(gardenById(view.gardenId)?.name)} · ${esc(bird.name)}と</p></div><button id="game-memory-back" type="button" data-game-memory-back>おへやに もどる</button></header><section aria-label="おもいでの にわ" data-home-memory-garden="${esc(view.gardenId)}" data-memory-path="${path}"><div class="game-talk-choices">${pick('look','じっくり みる')}${pick('listen','耳を すます')}</div>${observation}<div class="expedition-keepsake"><div class="expedition-keepsake-art" data-keepsake-place="${path}"><img class="keepsake-paper" src="${esc(base)}game-art/keepsakes/${path}.webp" width="960" height="960" alt="" draggable="false"><span class="keepsake-bird" aria-hidden="true">${portrait(bird,view.pose)}</span>${picture}<span class="keepsake-lettering"><span class="keepsake-title">${esc(known||view.remembered)}</span></span></div></div></section>`;
+ const firstButton=(side,name)=>`<button id="game-memory-first-${side}" type="button" data-game-memory-first="${side}" data-memory-friend="${esc(friend.id)}" aria-pressed="${exchange?.[0].id===(side==='home'?bird.id:friend.id)}">${bird.name===friend.name?(side==='home'?'うちの ':'にわの '):''}${esc(name)}から</button>`;
+ const options=friend?`<div class="game-small"><strong id="game-memory-first-label">あいずは どちらから？</strong><div class="game-talk-choices" role="group" aria-labelledby="game-memory-first-label">${firstButton('home',bird.name)}${firstButton('friend',friend.name)}</div></div>`:'';
+ const observation=choice?`<div role="status" class="game-small"><strong>${esc(known||nearby[path][choice])}</strong>${exchange?exchange.map((move,i)=>`<p data-memory-move="${esc(move.id)}"><strong>${i?'おへんじ':'さいしょ'}　${esc(move.name)}</strong><br>${esc(move.line)}</p>`).join(''):`<br>${esc(bird.name)}は、${esc(view.line)}`}</div>`:'';
+ const homePose=exchange?.find(move=>move.id===bird.id)?.pose||view.pose;
+ const guest=exchange?`<span class="keepsake-bird keepsake-bird-1" data-memory-portrait="${esc(friend.id)}" aria-hidden="true">${portrait({color:friend.appearance.color,stage:'adult'},exchange.find(move=>move.id===friend.id).pose)}</span>`:'';
+ return `<header class="game-sheet-heading"><div><h2 id="game-sheet-title" tabindex="-1">${esc(EXPEDITION_PATH_LABELS[path])}</h2><p>${esc(gardenById(view.gardenId)?.name)} · ${esc(bird.name)}と</p></div><button id="game-memory-back" type="button" data-game-memory-back>おへやに もどる</button></header><section aria-label="おもいでの にわ" data-home-memory-garden="${esc(view.gardenId)}" data-memory-path="${path}"><div class="game-talk-choices">${pick('look','じっくり みる')}${pick('listen','耳を すます')}</div>${options}${observation}<div class="expedition-keepsake"><div class="expedition-keepsake-art" data-keepsake-place="${path}"><img class="keepsake-paper" src="${esc(base)}game-art/keepsakes/${path}.webp" width="960" height="960" alt="" draggable="false"><span class="keepsake-bird" data-memory-portrait="${esc(bird.id)}" aria-hidden="true">${portrait(bird,homePose)}</span>${guest}${picture}<span class="keepsake-lettering"><span class="keepsake-title">${esc(known||view.remembered)}</span></span></div></div></section>`;
 }
 
 /** Art is a pure projection of the original participants; no save/reward changes. */
