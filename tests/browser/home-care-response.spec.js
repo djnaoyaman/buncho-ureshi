@@ -1058,3 +1058,70 @@ test('parent and child return each other’s signal at phone width without writi
  await open();
  expect(await record(page)).toEqual(before);
 });
+
+for(const mode of ['listen','look'])test(`a bird brings back its own ${mode} discovery and offers two silent replies`,async({page})=>{
+ const {encounterSystem}=await import('../../src/encounters.js');
+ const {startExpedition,chooseExpedition,completeExpedition,expeditionToken}=await import('../../src/garden-expedition.js');
+ const {inviteHomeDiscovery}=await import('../../src/engine.js');
+ const w=colorPlayWorld(),bird=w.birds[0],other=createBird(w,{home:'resident',name:'ゆき'});
+ bird.personality={curiosity:35,sociability:80,caution:20};
+ w.paused=false;
+ encounterSystem.selectGarden(w,'komorebi',expeditionToken(w));
+ const actors=w.encounters.gardenFriends.regulars.slice(0,2);
+ for(const actor of actors)actor.lastInteractionTick=w.tick;
+ expect(startExpedition(w,'brook',actors.map(a=>a.id),expeditionToken(w)).changed).toBe(true);
+ expect(chooseExpedition(w,mode,expeditionToken(w)).changed).toBe(true);
+ expect(completeExpedition(w,expeditionToken(w)).changed).toBe(true);
+ encounterSystem.leaveGarden(w,expeditionToken(w));
+ for(const b of [bird,other]){
+  b.needs.food=b.needs.energy=90;
+  b.action={kind:'rest',target:null,startedTick:w.tick};
+ }
+ expect(inviteHomeDiscovery(w,bird.id,'discovery:expedition-brook',economyToken(w)).topic).toBe('play');
+ bird.action={kind:'rest',target:null,startedTick:w.tick};
+ w.paused=mode==='listen';
+ w.settings.motion=mode==='look';
+ await page.emulateMedia({reducedMotion:mode==='listen'?'reduce':'no-preference'});
+ await start(page,w,mode==='listen'?320:402);
+ const name=mode==='listen'?'みずの リズム':'そらの うつった なみ';
+ const before=JSON.stringify(await record(page));
+ const sheet=page.locator('.game-bird-sheet'),memory=sheet.getByRole('region',{name:'庭の おもいで'});
+ const portrait=sheet.locator('#game-care-pet .game-sprite');
+ const node=page.locator('.game-room-bird[data-bird-id="'+bird.id+'"]');
+ const toy=sheet.locator('[data-game-toy-invitation="watch"]');
+ if(mode==='look'){
+  await expect(node).toHaveAttribute('data-home-signal',new RegExp(name),{timeout:12000});
+  const caption=page.locator('.game-main>.game-scene-caption');
+  await expect(caption).toContainText(name);
+  await expect(caption).toBeInViewport();
+  await node.click();
+ }else{
+  await page.locator('#game-open-bird').click();
+  if(await toy.isVisible())await toy.click();
+ }
+ await expect(memory).toContainText(name);
+ await expect(portrait).toHaveAttribute('data-pose','left');
+ const copy=memory.getByRole('button',{name:'まねする',exact:true});
+ const stay=memory.getByRole('button',{name:'そばにいる',exact:true});
+ for(const button of [copy,stay]){
+  await expect(button).toBeInViewport({ratio:.95});
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ for(let i=0;i<2;i++){
+  await copy.click();
+  await expect(portrait).toHaveAttribute('data-pose',mode==='listen'?'preen':'tilt');
+  await stay.click();
+  await expect(portrait).toHaveAttribute('data-pose','rest');
+  await expect(memory).toContainText('ふたりで ひとやすみ');
+ }
+ if(mode==='listen')await expect(portrait).toHaveCSS('animation-name','none');
+ await page.screenshot({path:test.info().outputPath('garden-memory-'+mode+'.png')});
+ await sheet.locator('[data-bird-step="1"]').click();
+ await expect(sheet).toHaveAttribute('data-bird-id',other.id);
+ await expect(memory).toHaveCount(0);
+ await sheet.locator('#game-sheet-close').click();
+ expect(JSON.stringify(await record(page))).toBe(before);
+ await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ expect(JSON.stringify(await record(page))).toBe(before);
+});

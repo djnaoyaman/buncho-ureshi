@@ -1,8 +1,9 @@
 {
-  "base": "6f9318676bb27da9faa84e24614995db47c725b3",
+  "base": "7fb90498711419c30bc258eecce162e35c9b1a11",
   "tests": [
+    "tests/browser/home-care-response.spec.js",
     "tests/browser/welcome-away-presentation.spec.js",
     "tests/browser/first-care-guide.spec.js"
   ],
-  "reason": "おかえりの手紙の個体IDと今の姿、合図、戻る操作をChromeとWebKitで検査。幅320px、無音・動き軽減、既読と合成セーブ全文の一致、既存の初回案内と合図表示を確認。"
+  "reason": "文鳥本人の庭の思い出、音と形で異なるしぐさ、静かな見守りをChromeとWebKitで検査。狭い画面、標準のおもちゃ、無音・動き軽減、合成セーブ全文の一致と初回・おかえりを確認。"
 }
