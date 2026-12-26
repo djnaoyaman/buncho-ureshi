@@ -3,13 +3,39 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const memoryGardenVisit=JSON.parse(readCurrent('docs/qa/memory-garden-visit-scope.json'));
+assert.equal(memoryGardenVisit.baseCommit,'5b0682b841f05d61cac33cdeae562b5918467982');
+assert.deepEqual(Object.keys(memoryGardenVisit.changedSource),['src/game.js', 'src/home-care-response.js', 'src/garden-expedition-ui.js']);
+assert.deepEqual(Object.keys(memoryGardenVisit.sourceEdits),Object.keys(memoryGardenVisit.changedSource));
+const beforeMemoryGardenVisit=new Map();
+for(const [file,edge] of Object.entries(memoryGardenVisit.changedSource)){
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=memoryGardenVisit.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeMemoryGardenVisit.set(file,Buffer.from(source));
+}
+const readBeforeMemoryGardenVisit=file=>beforeMemoryGardenVisit.get(file)??readCurrent(file);
+function afterMemoryGardenVisit(file,prior){
+ const edge=memoryGardenVisit.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readCurrent(file)),edge.after,file);
+ return edge.after;
+}
 const roomMotionSettle=JSON.parse(readCurrent('docs/qa/room-motion-settle-scope.json'));
 assert.equal(roomMotionSettle.baseCommit,'172fe5a2e73ccb23df962037d667879c72114b5f');
 assert.deepEqual(Object.keys(roomMotionSettle.changedSource),['src/game.js']);
 assert.deepEqual(Object.keys(roomMotionSettle.sourceEdits),Object.keys(roomMotionSettle.changedSource));
 const beforeRoomMotionSettle=new Map();
 for(const [file,edge] of Object.entries(roomMotionSettle.changedSource)){
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeMemoryGardenVisit(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  const edits=roomMotionSettle.sourceEdits[file];
  assert.ok(edits.length);
@@ -21,13 +47,13 @@ for(const [file,edge] of Object.entries(roomMotionSettle.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeRoomMotionSettle.set(file,Buffer.from(source));
 }
-const readBeforeRoomMotionSettle=file=>beforeRoomMotionSettle.get(file)??readCurrent(file);
+const readBeforeRoomMotionSettle=file=>beforeRoomMotionSettle.get(file)??readBeforeMemoryGardenVisit(file);
 function afterRoomMotionSettle(file,prior){
  const edge=roomMotionSettle.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterMemoryGardenVisit(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(readCurrent(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(readBeforeMemoryGardenVisit(file)),edge.after,file);
+ return afterMemoryGardenVisit(file,edge.after);
 }
 const familyMemorySignal=JSON.parse(readCurrent('docs/qa/family-memory-signal-scope.json'));
 assert.equal(familyMemorySignal.baseCommit,'014d041632caaaa92e077a6238da888e3cf86093');
@@ -50,7 +76,7 @@ for(const [file,edge] of Object.entries(familyMemorySignal.changedSource)){
 const readBeforeFamilyMemorySignal=file=>beforeFamilyMemorySignal.get(file)??readBeforeRoomMotionSettle(file);
 function afterFamilyMemorySignal(file,prior){
  const edge=familyMemorySignal.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterRoomMotionSettle(file,prior);
  assert.equal(edge.before,prior,file);
  assert.equal(sha(readBeforeRoomMotionSettle(file)),edge.after,file);
  return afterRoomMotionSettle(file,edge.after);
@@ -76,7 +102,7 @@ for(const [file,edge] of Object.entries(homeMemorySignal.changedSource)){
 const readBeforeHomeMemorySignal=file=>beforeHomeMemorySignal.get(file)??readBeforeFamilyMemorySignal(file);
 function afterHomeMemorySignal(file,prior){
  const edge=homeMemorySignal.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterFamilyMemorySignal(file,prior);
  assert.equal(edge.before,prior,file);
  assert.equal(sha(readBeforeFamilyMemorySignal(file)),edge.after,file);
  return afterFamilyMemorySignal(file,edge.after);
@@ -122,7 +148,7 @@ for(const [file,edge] of Object.entries(firstCareSignal.changedSource)){
 const readBeforeFirstCareSignal=file=>beforeFirstCareSignal.get(file)??readBeforeWelcomeVisit(file);
 function afterFirstCareSignal(file,prior){
  const edge=firstCareSignal.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterHomeMemorySignal(file,prior);
  assert.equal(edge.before,prior,file);
  assert.equal(sha(readBeforeWelcomeVisit(file)),edge.after,file);
  if(file!==welcomeVisitFile)return afterHomeMemorySignal(file,edge.after);
@@ -136,9 +162,9 @@ const discoveryPlayFile='src/garden-expedition-ui.js';
 assert.deepEqual(Object.keys(discoveryPlay.changedSource),[discoveryPlayFile]);
 assert.deepEqual(Object.keys(discoveryPlay.sourceEdits),[discoveryPlayFile]);
 const discoveryPlayEdge=discoveryPlay.changedSource[discoveryPlayFile];
-assert.equal(sha(readCurrent(discoveryPlayFile)),discoveryPlayEdge.after);
+assert.equal(sha(readBeforeMemoryGardenVisit(discoveryPlayFile)),discoveryPlayEdge.after);
 const beforeDiscoveryPlay=(()=>{
- let source=readCurrent(discoveryPlayFile).toString('utf8');
+ let source=readBeforeMemoryGardenVisit(discoveryPlayFile).toString('utf8');
  const edits=discoveryPlay.sourceEdits[discoveryPlayFile];
  assert.ok(edits.length);
  for(const edit of [...edits].reverse()){
@@ -201,7 +227,7 @@ function afterBirdSignal(file,prior){
  const previous=reviewed?.after??latest;
  if(file!==discoveryPlayFile)return afterFirstCareSignal(file,previous);
  assert.equal(discoveryPlayEdge.before,previous,file);
- assert.equal(sha(readCurrent(file)),discoveryPlayEdge.after,file);
+ assert.equal(sha(readBeforeMemoryGardenVisit(file)),discoveryPlayEdge.after,file);
  return afterFirstCareSignal(file,discoveryPlayEdge.after);
 }
 const toyInterest=JSON.parse(readBeforeBirdSignal('docs/qa/room-toy-interest-scope.json'));

@@ -52,6 +52,20 @@ function observationStamp(e){
  if(!picture||!label)return '';
  return `<span class="expedition-observation" data-expedition-observation="${e.approach}"><svg viewBox="0 0 130 50" aria-hidden="true" focusable="false" fill="none" stroke="#567d71" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${picture[1]}</svg><span>${picture[0]}</span></span>`;
 }
+// A short observation in the remembered landscape with the household bird.
+export function renderMemoryGarden(view,{base,portrait}){
+ const {path,choice,bird,known}=view;
+ const nearby={
+  brook:{listen:'きしべに みずが あたっている。',look:'きしべで みずが ゆれている。'},
+  grove:{listen:'かぜが はっぱを ゆらしている。',look:'はっぱの あいだから ひかりが さす。'},
+  flower:{listen:'はなの あいだを かぜが とおる。',look:'はなが ゆれるたびに いろが かわる。'}
+ };
+ const pick=(value,label)=>`<button id="game-memory-${value}" type="button" data-game-memory-observe="${value}" aria-pressed="${choice===value}">${label}</button>`;
+ const picture=known?observationStamp({path,approach:choice}):'';
+ const observation=choice?`<p role="status" class="game-small"><strong>${esc(known||nearby[path][choice])}</strong><br>${esc(bird.name)}は、${esc(view.line)}</p>`:'';
+ return `<header class="game-sheet-heading"><div><h2 id="game-sheet-title" tabindex="-1">${esc(EXPEDITION_PATH_LABELS[path])}</h2><p>${esc(gardenById(view.gardenId)?.name)} · ${esc(bird.name)}と</p></div><button id="game-sheet-close" type="button" data-game-memory-back>おへやに もどる</button></header><section aria-label="おもいでの にわ" data-home-memory-garden="${esc(view.gardenId)}" data-memory-path="${path}"><div class="game-talk-choices">${pick('look','じっくり みる')}${pick('listen','耳を すます')}</div>${observation}<div class="expedition-keepsake"><div class="expedition-keepsake-art" data-keepsake-place="${path}"><img class="keepsake-paper" src="${esc(base)}game-art/keepsakes/${path}.webp" width="960" height="960" alt="" draggable="false"><span class="keepsake-bird" aria-hidden="true">${portrait(bird,view.pose)}</span>${picture}<span class="keepsake-lettering"><span class="keepsake-title">${esc(known||view.remembered)}</span></span></div></div></section>`;
+}
+
 /** Art is a pure projection of the original participants; no save/reward changes. */
 export function expeditionKeepsakeArt(e,base='/buncho-ureshi/'){
  const path=['brook','grove','flower'].includes(e.path)?e.path:'grove';
