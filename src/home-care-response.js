@@ -112,10 +112,51 @@ export function homeSignal(world,bird,choice=null,previous=null,firstCare=null){
  if(!copy)return show('preen','となりで 羽を すいっ。');
  return show(look,young?'ぴょん。ゆびで くるっ。':'ゆびに ぴょん。もう一度 こてん。',true);
 }
+// A room pose can refresh several times before the player answers.
+const discoverySignals=new WeakMap();
+function latestDiscoverySignal(world,birdId){
+ let cached=discoverySignals.get(world);
+ if(cached?.revision!==world.revision||cached?.journal!==world.journal){
+  const memories=new Map();
+  for(const event of world.journal){
+   const memory=homeDiscoveryMemory(event);
+   if(!memory)continue;
+   const entry=world.expedition.entries.find(e=>e.path===memory.path);
+   if(entry?.completedTick!=null&&entry.completedTick<=event.tick&&
+      expeditionObservations(entry).some(o=>o.approach===memory.approach)){
+    memories.set(event.ids[0],{...memory,eventId:event.id});
+   }
+  }
+  cached={revision:world.revision,journal:world.journal,memories};
+  discoverySignals.set(world,cached);
+ }
+ return cached.memories.get(birdId);
+}
+
+// The bird starts a replay of a moment already shared in the room.
+export function homeMemorySignal(world,bird,choice=null,previous=null){
+ const lead=homeSignal(world,bird);
+ if(!lead||bird.needs.energy<60)return null;
+ const memory=latestDiscoverySignal(world,bird.id);
+ if(!memory)return null;
+ const recall={...lead,memoryId:memory.eventId};
+ if(choice===null)return {...recall,pose:'left',line:'まえに あそんだ「'+memory.observation+'」。'};
+ if(previous?.worldId!==world.worldId||previous.revision!==world.revision||
+    previous.birdId!==bird.id||previous.memoryId!==memory.eventId)return null;
+ if(choice==='stay')return {...recall,choice,pose:'rest',line:'ふわっ。ふたりで ひとやすみ。'};
+ if(choice!=='copy')return null;
+ if(memory.approach==='listen'){
+  const line=memory.action==='rest'?'ぴっ、ぴぴっ。小さく 羽を すいっ。':'ぴっ、ぴぴっ。いっしょに 羽を すいっ。';
+  return {...recall,choice,pose:'preen',line};
+ }
+ const young=bird.stage==='juvenile';
+ return {...recall,choice,pose:young?'right':'tilt',line:young?'くるっ。ふたりで ふりむいたよ。':'こてん。ふたりで 首を かしげたよ。'};
+}
+
 // The other bird replies from its own spot. An old response or a bird
 // that has since left the room cannot carry the exchange forward.
 export function homeFamilySignal(world,lead,response){
- if(!response?.choice||response.worldId!==world.worldId||response.revision!==world.revision||
+ if(!response?.choice||response.memoryId||response.worldId!==world.worldId||response.revision!==world.revision||
     response.birdId!==lead?.id||!homeSignal(world,lead)||lead.needs.energy<60)return null;
  const peer=world.birds.find(b=>b.id!==lead.id&&
   (b.parents.includes(lead.id)||lead.parents.includes(b.id))&&
