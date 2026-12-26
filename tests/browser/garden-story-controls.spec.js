@@ -26,6 +26,8 @@ test('the taught child guides its actual parent through two views without a save
  await summary.click();
  const guide=card.locator('[data-family-guide-key]'),follow=guide.getByRole('button',{name:'あとを ついていく'}),stay=guide.getByRole('button',{name:'ここで いっしょに きく'});
  await expect(guide.getByRole('heading')).toHaveText('そらが あんないするよ');
+ await expect(guide.locator('[data-family-guide-cue=talk]')).toContainText('みずの リズム');
+ await expect(guide.locator('[data-family-guide-cue-bird]')).toHaveAttribute('data-pose','left');
  for(const button of [follow,stay]){
   await expect(button).toBeInViewport();
   expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -80,6 +82,7 @@ test('the family can choose two inherited clues, keeping focus and the exact sav
  const guide=expedition.locator('[data-family-guide-key]');
  const sound=guide.getByRole('button',{name:'みずの リズム'}),pattern=guide.getByRole('button',{name:'そらの うつった なみ'});
  await expect(pattern).toHaveAttribute('aria-pressed','true');
+ await expect(guide.locator('[data-family-guide-cue-bird]')).toHaveAttribute('data-pose','right');
  expect((await sound.boundingBox()).height).toBeGreaterThanOrEqual(44);
  const scene=guide.locator('[data-family-guide-result]'),young=scene.locator('[data-family-guide-role=child] [data-family-guide-bird]'),adult=scene.locator('[data-family-guide-role=parent] [data-family-guide-bird]');
  await guide.getByRole('button',{name:'ここで いっしょに みる'}).click();
@@ -90,6 +93,7 @@ test('the family can choose two inherited clues, keeping focus and the exact sav
  await sound.click();
  await expect(sound).toBeFocused();
  await expect(sound).toHaveAttribute('aria-pressed','true');
+ await expect(guide.locator('[data-family-guide-cue-bird]')).toHaveAttribute('data-pose','left');
  await expect(scene).toHaveCount(0);
  await page.evaluate(()=>window.eventPanel.refresh());
  await expect(sound).toBeFocused();
@@ -123,6 +127,30 @@ test('the family can choose two inherited clues, keeping focus and the exact sav
   return button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
  })).toBe(true);
  expect(await page.evaluate(()=>window.guideTransactions)).toBe(0);
+ await page.evaluate(()=>window.eventPanel.destroy());
+});
+
+test('a quiet child invites the same water discovery with another pose and two distinct views',async({page,baseURL})=>{
+ const {before,child}=await openFamilyGuide(page,baseURL,familyGuideWorld('listen',{childPreference:'静かな枝'}));
+ const card=page.locator('[data-garden-details=expedition]'),summary=card.locator(':scope > summary');
+ await summary.click();
+ const guide=card.locator('[data-family-guide-key]'),cue=guide.locator('[data-family-guide-cue=rest]');
+ const childCue=cue.locator('[data-family-guide-cue-bird]'),detail=guide.locator('[data-family-guide-detail]');
+ await expect(cue).toContainText('そっと たちどまった');
+ await expect(childCue).toHaveAttribute('data-family-guide-cue-bird',child.id);
+ await expect(childCue).toHaveAttribute('data-pose','rest');
+ await expect(cue).toBeInViewport();
+ for(const [name,pose,text] of [['あとを ついていく','right','いしに ぽちゃん'],['ここで いっしょに きく','rest','おとが かさなる']]){
+  const button=guide.getByRole('button',{name});
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await button.click();
+  await expect(button).toBeFocused();
+  await expect(detail).toContainText(text);
+  await expect(guide.locator('[data-family-guide-role=child] [data-family-guide-bird]')).toHaveAttribute('data-pose',pose);
+ }
+ await page.keyboard.press('Escape');
+ await expect(summary).toBeFocused();
+ expect(await page.evaluate(()=>[JSON.stringify(window.eventWorld),window.guideTransactions])).toEqual([before,0]);
  await page.evaluate(()=>window.eventPanel.destroy());
 });
 
