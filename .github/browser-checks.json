@@ -1,10 +1,10 @@
 {
-  "base": "37a893f29e808181b3332404b76bac0e2be1597e",
+  "base": "6f0604514ecf208988a77032daa3812075a55936",
   "tests": [
     "tests/browser/home-care-response.spec.js",
     "tests/browser/welcome-away-presentation.spec.js",
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/garden-story-controls.spec.js"
   ],
-  "reason": "幅320pxの無音・動き軽減で親子の音と模様を選び分け、保存とフォーカス、退避中の操作、日記と初回案内・手紙をChromeとWebKitで確認。"
+  "reason": "幅320px・無音・動き軽減で日記から選んだ実子への伝承と庭での案内、休息・取消時の保存、既存のお世話と手紙をChromeとWebKitで確認。"
 }
