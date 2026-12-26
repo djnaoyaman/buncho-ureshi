@@ -401,10 +401,21 @@ test('two birds notice the equipped toy in their own way, and may play or quietl
  const replacement=w.decor.equipped.toy;
  equipDecoration(w,'toy-sky-cozy');
  w.paused=false;w.settings.motion=true;
+ // A hop takes less than one locator polling interval. Record the actual
+ // DOM transition so the assertion checks the gesture even after it ends.
+ await page.addInitScript(()=>{
+  const observed=window.toyInterestsForTest={};
+  new MutationObserver(records=>{
+   for(const {target} of records){
+    const {birdId,homeToyInterest}=target.dataset;
+    if(birdId&&homeToyInterest)observed[birdId]=homeToyInterest;
+   }
+  }).observe(document,{subtree:true,attributes:true,attributeFilter:['data-home-toy-interest']});
+ });
  await page.emulateMedia({reducedMotion:'no-preference'});await start(page,w,402);
  const node=bird=>page.locator('.game-room-bird[data-bird-id="'+bird.id+'"]');
  const initial=await record(page);
- await expect(node(a)).toHaveAttribute('data-home-toy-interest','approach',{timeout:15000});
+ await expect.poll(()=>page.evaluate(id=>window.toyInterestsForTest[id],a.id),{timeout:15000}).toBe('approach');
  expect(await record(page)).toEqual(initial);
  await page.emulateMedia({reducedMotion:'reduce'});
  const offer=page.locator('[data-home-toy-invitation]');
