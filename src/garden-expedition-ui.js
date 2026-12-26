@@ -2,8 +2,9 @@ import {gardenStoryArt,storyRewardNote,storyFriendPicker} from './garden-story-a
 import {pausedEventMessage} from './garden-event-status-ui.js';
 import {gardenById} from './data/gardens.js';
 import {GARDEN_REGULARS} from './garden-friends.js';
-import {expeditionStatus,expeditionObservation,expeditionObservations} from './garden-expedition.js';
+import {expeditionStatus,expeditionObservation,expeditionObservations,familyDiscoveryMemory} from './garden-expedition.js';
 import {renderGardenBirdSprite} from './garden-bird-motion.js';
+import {lifeStatus} from './life-care.js';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const title='<ruby>鳥<rt>とり</rt></ruby>たちの<ruby>小<rt>ちい</rt></ruby>さな<ruby>探検<rt>たんけん</rt></ruby>';
 export const EXPEDITION_PATH_LABELS=Object.freeze({brook:'みずべの ほとり',grove:'こかげの こみち',flower:'はなの まわり'});
@@ -122,7 +123,42 @@ function revisitResult(entry,base){
  const view={...entry,approach:entry.revisitApproach};
  return `<div class="expedition-celebration" data-expedition-revisit-result="${esc(entry.id)}"><h4 tabindex="-1">${esc(expeditionObservation(view))}を みつけた！</h4>${scene(view,base)}${approachNarrative(view)}<div class="expedition-keepsake">${expeditionKeepsakeArt(view,base)}</div>${returnConversation(view)}</div><div class="leaf-gift-choices">${diaryButton()}<button type="button" data-expedition-next>たんけんに もどる</button></div>`;
 }
-export function renderExpedition(w,{base='/buncho-ureshi/',celebrationId=null}={}){
+// Actual attendees are fixed at entry, unlike preferences for a later visit.
+export function gardenFamilyGuide(w,{blocked=false}={}){
+ const {garden,gardenFriends,active,raptor}=w.encounters;
+ const attendees=gardenFriends?.attendees;
+ if(blocked||!garden.open||!attendees||attendees.length<2||active||raptor?.active)return null;
+ const entries=w.expedition?.entries||[];
+ if(entries.some(entry=>entry.completedTick===null))return null;
+ const local=entries.filter(entry=>entry.gardenId===garden.id&&expeditionObservations(entry).length);
+ if(!local.length)return null;
+ const resident=id=>{
+  if(!attendees.includes(id))return null;
+  const bird=w.birds.find(b=>b.id===id),health=lifeStatus(w,bird);
+  return bird?.home==='resident'&&['adult','juvenile'].includes(bird.stage)&&!health?.death&&!health?.condition?bird:null;
+ };
+ for(let i=w.journal.length-1;i>=0;i--){
+  const event=w.journal[i],memory=familyDiscoveryMemory(event);
+  if(!memory)continue;
+  const parent=resident(event.ids[0]),child=resident(event.ids[1]);
+  if(!parent||!child||!child.parents.includes(parent.id))continue;
+  if(!local.some(entry=>entry.path===memory.path&&entry.completedTick<=event.tick&&expeditionObservations(entry).some(o=>o.approach===memory.approach)))continue;
+  return {parent,child,memory,key:JSON.stringify([w.worldId,garden.id,garden.visits[garden.id],event.id,parent.id,child.id])};
+ }
+ return null;
+}
+function familyGardenGuideMarkup(guide,choice,base){
+ const {parent,child,memory,key}=guide,listen=memory.approach==='listen';
+ const button=(id,label)=>`<button type="button" data-family-guide-choice="${id}" aria-pressed="${id===choice}">${label}</button>`;
+ const follow=choice==='follow';
+ const sprite=(bird,role,pose,left,top)=>`<span class="keepsake-bird" data-family-guide-role="${role}" style="left:${left}%;top:${top}%" aria-hidden="true">${renderGardenBirdSprite(bird.color,bird.id,{base,pose,stage:bird.stage}).replace('data-garden-bird-id=','data-family-guide-bird=')}</span>`;
+ const childPose=follow?(listen?'right':'peck'):'left';
+ const parentPose=follow?'right':parent.personality.caution>parent.personality.curiosity?'rest':'tilt';
+ const line=follow?(listen?'あんないする 子が 先へ。おやも ついてきて、すぐそばの おとを きいた。':'あんないする 子が 先へ。おやも ついてきて、もようを のぞいた。'):(listen?'子が ふりむくと、おやも となりで みみを すました。':'子が ふりむいて、おやに ここから 見える もようを おしえた。');
+ const scene=choice?`<div role="status" data-family-guide-result="${choice}"><p>${line}</p><div class="expedition-keepsake"><div class="expedition-keepsake-art" data-keepsake-place="${memory.path}"><img class="keepsake-paper" src="${esc(base)}game-art/keepsakes/${memory.path}.webp" width="960" height="960" alt="" loading="lazy" draggable="false">${sprite(parent,'parent',parentPose,follow?12:19,follow?17:9)}${sprite(child,'child',childPose,follow?57:46,9)}${observationStamp(memory,follow)}<span class="keepsake-lettering"><span class="keepsake-title">${esc(memory.observation)}</span></span></div></div></div>`:'';
+ return `<section data-family-guide-key="${esc(key)}"><h4>${esc(child.name)}が あんないするよ</h4><p>おやと ${esc(memory.observation)}を たしかめよう。</p><div class="leaf-gift-choices">${button('follow','あとを ついていく')}${button('stay',listen?'ここで いっしょに きく':'ここで いっしょに みる')}</div>${scene}</section>`;
+}
+export function renderExpedition(w,{base='/buncho-ureshi/',celebrationId=null,familyGuide=null,guideChoice=null}={}){
  if(!w.encounters.garden.open)return '';
  const s=expeditionStatus(w),e=s.entry;
  const active=e&&e.completedTick===null;
@@ -145,6 +181,7 @@ export function renderExpedition(w,{base='/buncho-ureshi/',celebrationId=null}={
  if(s.safe&&!active)body=discoveryPlay(w,base)+body;
  if(!revisited)body+=revisitChoices(w,s);
  if(!body.includes('data-story-scene='))body=gardenStoryArt('expedition',{base,actors:e?e.actorIds.map(bird):[]})+body;
+ if(familyGuide)body=familyGardenGuideMarkup(familyGuide,guideChoice,base)+body;
  return `<details name="garden-story" class="leaf-gift expedition-gift" data-garden-details="expedition" data-expedition-world="${esc(w.worldId)}" data-expedition-revision="${w.revision}"><summary aria-label="鳥たちの小さな探検をひらく" title="鳥たちの小さな探検">${eventIcon(base)}<span class="garden-story-label" aria-hidden="true">たんけん</span></summary><div class="leaf-gift-content"><header class="garden-story-header"><h3 class="garden-story-title">${title}</h3><button type="button" class="garden-story-close" data-garden-story-close aria-label="探検を閉じる"><span aria-hidden="true">×</span><span>とじる</span></button></header>${body}</div></details>`;
 }
 // Read only the completed, actually observed memory. No new reward or save fields.
