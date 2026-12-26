@@ -25,7 +25,7 @@ for(const [path,expected] of Object.entries(baseline.files)){
 }
 for(const name of await readdir('dist/game-fast/src')){
  const path='game-fast/src/'+name;
- if(/^chunk-.*\\.js$/.test(name)&&!Object.hasOwn(baseline.files,path))measurement.added[path]=hash(await readFile('dist/'+path));
+ if(/^chunk-.*\.js$/.test(name)&&!Object.hasOwn(baseline.files,path))measurement.added[path]=hash(await readFile('dist/'+path));
 }
 console.log('MEMORY_EXCHANGE_BUILD_BYTES '+JSON.stringify(measurement));
 throw Error('Measurement only. This draft cannot publish.');
