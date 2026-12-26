@@ -1,0 +1,50 @@
+{
+  "baseCommit": "6f9318676bb27da9faa84e24614995db47c725b3",
+  "reason": "Let a player visit the exact co-resident bird described in a return letter, without acknowledging or changing that letter. Keep the first-care signal heading aligned with the visible pose.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "e05ebc9d67e2c3a2701086241fee2debf0347a965f80c404a9959a7a938e63b4",
+      "after": "7a96fc702664881aa9d71698a84d0927436fe820a716b17f93baf6f7cbab832d"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "    if(initial)return initial;\n    // A real, still-visible",
+        "after": "    if(initial)return initial;\n    // The letter opens the same encounter even when idle room motion is off.\n    if(sheetReturn?.welcome&&sheetReturn.birdId===b.id&&sheetReturn.worldId===world.worldId&&\n       sheetReturn.welcome.revision===world.revision&&sheetReturn.welcome.generation===careGeneration)return lead;\n    // A real, still-visible"
+      },
+      {
+        "before": "${STAGES[b.stage]} · ${ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}",
+        "after": "${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}"
+      },
+      {
+        "before": "  function openBirdSheet(birdId){if(panel==='garden'&&world.field.place==='home'&&birdId===getProtagonistId(world))firstGuide.observe();fieldViewRequest++;cancelCareEffects();selected=birdId;sheetOpen=true;sheetReturn={birdId,worldId:world.worldId};lastReply='';setMessage('');render();}",
+        "after": "  function openBirdSheet(birdId,welcomeKey=null){\n    if(!welcomeKey&&panel==='garden'&&world.field.place==='home'&&birdId===getProtagonistId(world))firstGuide.observe();\n    fieldViewRequest++;cancelCareEffects();selected=birdId;sheetOpen=true;\n    sheetReturn={birdId,worldId:world.worldId};\n    if(welcomeKey)sheetReturn.welcome={key:welcomeKey,revision:world.revision,generation:careGeneration};\n    lastReply='';setMessage('');render();\n  }"
+      },
+      {
+        "before": "const target=root.querySelector(`[data-garden-household=\"${back.birdId}\"]`)",
+        "after": "const visit=back.welcome?.key===welcomeViewKey()?root.querySelector('#game-welcome-visit'):null;const target=(visit?.getClientRects().length&&visit.dataset.welcomeBird===back.birdId?visit:null)||root.querySelector(`[data-garden-household=\"${back.birdId}\"]`)"
+      },
+      {
+        "before": "  function welcomeCard(){",
+        "after": "  function welcomeResident(memory){\n    if(!memory||panel!=='garden'||world.field.place!=='home'||world.encounters.garden.open||\n       world.encounters.raptor?.active||familyTimeHeld(world))return null;\n    const bird=findBird(world,memory.birdId);\n    return bird?.home==='resident'&&isAlive(world,bird)?bird:null;\n  }\n  function welcomeCard(){"
+      },
+      {
+        "before": "    const reportList=renderWelcomeAwayReports(reports);",
+        "after": "    const resident=welcomeResident(memory);\n    const visit=resident?`<button type=\"button\" id=\"game-welcome-visit\" data-game-action=\"visit-welcome-bird\" data-welcome-bird=\"${escape(resident.id)}\" style=\"margin:8px 0;max-width:100%;overflow-wrap:anywhere\">${escape(resident.name)}に あいにいく</button>`:'';\n    const reportList=renderWelcomeAwayReports(reports);"
+      },
+      {
+        "before": "}</div></div>${history}</div><div class=\"game-return-actions\">",
+        "after": "}</div></div>${visit}${history}</div><div class=\"game-return-actions\">"
+      },
+      {
+        "before": "  function toggleWelcomeReports(ev){",
+        "after": "  function visitWelcomeBird(button){\n    if(busy||fieldPending||error||sheetOpen||document.hidden||document.body.dataset.gameViewBlocked||endingPlayer?.active())return;\n    const note=button.closest('.game-main>.game-welcome'),key=welcomeViewKey();\n    if(!key||note?.dataset.welcomeView!==key)return;\n    const bird=welcomeResident(returnMemory(world,Date.now()));\n    if(!bird||bird.id!==button.dataset.welcomeBird)return;\n    welcomeReadingKey=key;\n    openBirdSheet(bird.id,key);\n  }\n  function toggleWelcomeReports(ev){"
+      },
+      {
+        "before": "    if(action==='read-welcome'){readWelcome();return;}",
+        "after": "    if(action==='read-welcome'){readWelcome();return;}\n    if(action==='visit-welcome-bird'){visitWelcomeBird(button);return;}"
+      }
+    ]
+  }
+}

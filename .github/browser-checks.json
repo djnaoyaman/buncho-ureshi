@@ -1,8 +1,8 @@
 {
-  "base": "6a40d7f8b27c973c13cf301e580d1a127d507da2",
+  "base": "6f9318676bb27da9faa84e24614995db47c725b3",
   "tests": [
-    "tests/browser/first-care-guide.spec.js",
-    "tests/browser/home-care-response.spec.js"
+    "tests/browser/welcome-away-presentation.spec.js",
+    "tests/browser/first-care-guide.spec.js"
   ],
-  "reason": "幅320pxで初回のお世話から同じ画面の合図へ進み、選択による姿勢の変化、再読込、合成セーブ全体の一致をChrome・WebKitで確認。既存の案内とふれあいも検査。"
+  "reason": "おかえりの手紙の個体IDと今の姿、合図、戻る操作をChromeとWebKitで検査。幅320px、無音・動き軽減、既読と合成セーブ全文の一致、既存の初回案内と合図表示を確認。"
 }

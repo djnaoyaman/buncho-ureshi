@@ -3,13 +3,33 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const welcomeVisit=JSON.parse(readCurrent('docs/qa/welcome-bird-visit-scope.json'));
+assert.equal(welcomeVisit.baseCommit,'6f9318676bb27da9faa84e24614995db47c725b3');
+const welcomeVisitFile='src/game.js';
+assert.deepEqual(Object.keys(welcomeVisit.changedSource),[welcomeVisitFile]);
+assert.deepEqual(Object.keys(welcomeVisit.sourceEdits),[welcomeVisitFile]);
+const welcomeVisitEdge=welcomeVisit.changedSource[welcomeVisitFile];
+assert.equal(sha(readCurrent(welcomeVisitFile)),welcomeVisitEdge.after);
+const beforeWelcomeVisit=(()=>{
+ let source=readCurrent(welcomeVisitFile).toString('utf8');
+ const edits=welcomeVisit.sourceEdits[welcomeVisitFile];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),welcomeVisitEdge.before);
+ return Buffer.from(source);
+})();
+const readBeforeWelcomeVisit=file=>file===welcomeVisitFile?beforeWelcomeVisit:readCurrent(file);
 const firstCareSignal=JSON.parse(readCurrent('docs/qa/first-care-signal-scope.json'));
 assert.equal(firstCareSignal.baseCommit,'6a40d7f8b27c973c13cf301e580d1a127d507da2');
 assert.deepEqual(Object.keys(firstCareSignal.changedSource),['src/home-care-response.js','src/first-care-guide.js','src/game.js']);
 assert.deepEqual(Object.keys(firstCareSignal.sourceEdits),Object.keys(firstCareSignal.changedSource));
 const beforeFirstCareSignal=new Map();
 for(const [file,edge] of Object.entries(firstCareSignal.changedSource)){
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeWelcomeVisit(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  const edits=firstCareSignal.sourceEdits[file];
  assert.ok(edits.length);
@@ -21,13 +41,16 @@ for(const [file,edge] of Object.entries(firstCareSignal.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeFirstCareSignal.set(file,source);
 }
-const readBeforeFirstCareSignal=file=>beforeFirstCareSignal.get(file)??readCurrent(file);
+const readBeforeFirstCareSignal=file=>beforeFirstCareSignal.get(file)??readBeforeWelcomeVisit(file);
 function afterFirstCareSignal(file,prior){
  const edge=firstCareSignal.changedSource[file];
  if(!edge)return prior;
  assert.equal(edge.before,prior,file);
- assert.equal(sha(readCurrent(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(readBeforeWelcomeVisit(file)),edge.after,file);
+ if(file!==welcomeVisitFile)return edge.after;
+ assert.equal(welcomeVisitEdge.before,edge.after,file);
+ assert.equal(sha(readCurrent(file)),welcomeVisitEdge.after,file);
+ return welcomeVisitEdge.after;
 }
 const discoveryPlay=JSON.parse(readCurrent('docs/qa/garden-discovery-play-scope.json'));
 assert.equal(discoveryPlay.baseCommit,'cab23207738fb27b6bd0e20f9dd06e3a8e274b08');

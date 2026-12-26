@@ -1,7 +1,8 @@
 import {test,expect} from '@playwright/test';
-import {createBird,renameBird,validateWorld} from '../../src/engine.js';
-import {awayText} from '../../src/away-reports.js';
+import {createWorld,createBird,renameBird,validateWorld} from '../../src/engine.js';
+import {awayText,returnMemory} from '../../src/away-reports.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
+import {advanceObservedWorld} from '../../src/away-session.js';
 test.use({hasTouch:true,reducedMotion:'reduce'});
 const record=(page,w)=>page.evaluate(w=>new Promise((resolve,reject)=>{
  const r=indexedDB.open('buncho-ureshi-garden-v1',1);
@@ -148,4 +149,67 @@ test('seven days away leave both allowances available without care; reload does 
  await menu(page);if(!await gems.isVisible())await summary.tap();
  await expect(gems).toBeDisabled();await expect(gold).toBeDisabled();
  expect(await record(page)).toEqual(after);
+});
+
+for(const [label,stage,days,departed] of [
+ ['adult','juvenile',7,false],['chick','egg',.5,false],['absent','juvenile',7,true]
+])test(`a return letter visits the exact ${label} without marking the save read`,async({page},info)=>{
+ const w=createWorld(NOW,42),b=createBird(w,{home:'resident',stage,name:'もち'}),now=NOW+days*86400000;
+ renameBird(w,w.birds[0].id,'もち');
+ b.personality={curiosity:25,sociability:20,caution:85};
+ advanceObservedWorld(w,now,{returning:true});
+ expect(returnMemory(w,now)?.birdId).toBe(b.id);
+ expect(b.stage).toBe(label==='chick'?'chick':'adult');
+ if(departed)w.birds.find(x=>x.id===b.id).home='departed';
+ validateWorld(w);
+ await page.setViewportSize({width:320,height:568});
+ await page.addInitScript(now=>{
+  Date.now=()=>now;Math.random=()=>.99;
+  localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));
+  localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));
+ },now);
+ await page.goto('');await record(page,w);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ const note=page.locator('.game-main>.game-welcome'),read=note.locator('#game-welcome-read'),visit=note.locator('#game-welcome-visit');
+ const sheet=page.locator('.game-bird-sheet');
+ await expect(note).toHaveCount(1);
+ if(await read.isVisible())await read.tap();
+ else if(!await note.locator('.game-letter-body').isVisible()){await menu(page);await page.locator('.game-menu-letter').tap();}
+ const before=await record(page);
+ if(departed){
+  await expect(visit).toHaveCount(0);
+  await expect(sheet).not.toBeVisible();
+  expect(await record(page)).toEqual(before);
+  return;
+ }
+ await expect(note.locator('.game-return-memory')).toContainText(label==='chick'?'うまれたよ':'おとなの 文鳥');
+ await expect(visit).toHaveAccessibleName('もちに あいにいく');
+ expect((await visit.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ if(label==='adult'){
+  await visit.evaluate(e=>{e.dataset.welcomeBird='b1';});
+  await visit.tap();
+  await expect(sheet).not.toBeVisible();
+  await visit.evaluate((e,id)=>{e.dataset.welcomeBird=id;},b.id);
+ }
+ await visit.tap();
+ await expect(sheet).toHaveAttribute('data-bird-id',b.id);
+ await expect(sheet.locator('#game-sheet-title')).toHaveText('もち');
+ if(label==='chick'){
+  await expect(sheet.locator('.game-nest-watch')).toBeVisible();
+  await expect(sheet.locator('[data-home-signal-offer]')).toHaveCount(0);
+ }else{
+  await expect(sheet.locator('#game-sheet-title + p')).toContainText('成鳥');
+  const sprite=sheet.locator('#game-care-pet .game-sprite');
+  await sheet.locator('#game-signal-copy').tap();
+  await expect(sprite).toHaveAttribute('data-pose','tilt');
+  await sheet.locator('#game-signal-stay').tap();
+  await expect(sprite).toHaveAttribute('data-pose','preen');
+  await page.screenshot({path:info.outputPath('welcome-visit.png')});
+ }
+ await sheet.locator('#game-sheet-close').tap();
+ await expect(visit).toBeVisible();await expect(visit).toBeFocused();
+ expect(await record(page)).toEqual(before);
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await expect(note).toHaveCount(1);
+ expect(await record(page)).toEqual(before);
 });
