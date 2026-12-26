@@ -168,7 +168,7 @@ export function homeMemorySignal(world,bird,choice=null,previous=null,played=nul
 }
 
 // Spend a moment with the bird who brought up this particular place.
-export function homeMemoryGarden(world,bird,signal,choice=null,{alreadyOpen=false}={}){
+export function homeMemoryGarden(world,bird,signal,choice=null,{alreadyOpen=false,exchange=null}={}){
  if(!signal?.memoryId||signal.worldId!==world.worldId||signal.revision!==world.revision||
     signal.birdId!==bird?.id||world.encounters.raptor?.active||
     ![null,'look','listen'].includes(choice))return null;
@@ -191,8 +191,39 @@ export function homeMemoryGarden(world,bird,signal,choice=null,{alreadyOpen=fals
   pose=quiet?'rest':bird.stage==='juvenile'?'right':'tilt';
   line=quiet?'となりで、じっと ながめた。':'きらっとした ところを のぞいた。';
  }
- return {bird,gardenId:memory.entry.gardenId,path:memory.path,remembered:memory.observation,
-  choice,known:known?.label||'',pose,line};
+ const {gardenId,actorIds}=memory.entry;
+ const regulars=world.encounters.gardenFriends?.regulars||[];
+ const friend=known?(regulars.find(r=>!actorIds.includes(r.id)&&r.memories.some(m=>m.gardenId===gardenId))||
+  regulars.find(r=>actorIds.includes(r.id))):null;
+ if(exchange&&(!friend||friend.id!==exchange.friendId||!['home','friend'].includes(exchange.first)))return null;
+ return {bird,gardenId,path:memory.path,remembered:memory.observation,
+  choice,known:known?.label||'',pose,line,friend,
+  exchange:exchange?memoryGardenMoves(bird,quiet,friend,choice,exchange.first):null};
+}
+
+function memoryGardenMoves(bird,quiet,friend,choice,first){
+ const listen=choice==='listen',turn=bird.stage==='juvenile'?'right':'tilt';
+ const own=[
+  {pose:quiet?turn:listen?'preen':'right',line:quiet?(listen?'こくん。おとの はじまりを しらせた。':'こてん。もようを みつけた。'):(listen?'ぴっ、ぴぴっ。みずや かぜの おとを まねた。':'くるっ。みつけた かたちを まねた。')},
+  {pose:quiet?'rest':turn,line:quiet?'となりに ならんで、そっと うなずいた。':listen?'ぴぴっ、ぴっ。ちがう リズムで こたえた。':'こてん。むきを かえて まねした。'}
+ ];
+ const other={
+  watch:[
+   {pose:'left',line:listen?'しずかに きいてから、こくんと あいず。':'もようの はしに きづいて、そちらを むいた。'},
+   {pose:'tilt',line:listen?'おとが やむところで、首を かしげた。':'こてん。ちがう かくどから のぞいた。'}
+  ],
+  chat:[
+   {pose:'preen',line:listen?'ぴぴっ。みつけた おとを よびかけた。':'ぴっ。みつけた かたちを しらせた。'},
+   {pose:'left',line:listen?'ぴっ、ぴっ。くちばしで へんじした。':'ぴぴっ。もようを みつめて へんじした。'}
+  ],
+  play:[
+   {pose:'right',line:listen?'とん、ととん。あしで おとを まねた。':'くるっ。かたちに そって むきを かえた。'},
+   {pose:'preen',line:listen?'ととん、とん。ちがう ところで はずんだ。':'すいっ。はねで かたちを なぞった。'}
+  ]
+ }[friend.favorite];
+ const homeMove=i=>({id:bird.id,name:bird.name,...own[i]});
+ const friendMove=i=>({id:friend.id,name:friend.name,...other[i]});
+ return first==='home'?[homeMove(0),friendMove(1)]:[friendMove(0),homeMove(1)];
 }
 
 function inheritedSignalReply(world,lead,response){

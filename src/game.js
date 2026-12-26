@@ -1042,10 +1042,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const reply=family?`<p class="game-small" role="status" data-home-family-signal="${escape(family.peer.id)}"><span class="game-mini-bird" aria-hidden="true">${birdSvg(family.peer.color,family.peer.stage,family.pose)}</span> <strong>${escape(family.peer.name)}</strong>も、${escape(family.line)}</p>`:'';
     return `<section data-home-signal-offer${signal.memoryId?' data-home-memory-signal':''} aria-label="${signal.memoryId?'庭の おもいで':'ふたりの あいず'}"><p class="game-small" role="status">${escape(signal.line)}</p>${signal.inherited?'':reply}<div class="game-talk-choices"><button type="button" id="game-signal-copy" data-signal-answer="copy">まねする</button><button type="button" id="game-signal-stay" data-signal-answer="stay">そばにいる</button></div>${signal.inherited?reply:''}${trip}</section>`;
   }
-  function memoryGardenFor(bird,choice=memoryGarden?.choice){
+  function memoryGardenFor(bird,choice=memoryGarden?.choice,exchange=memoryGarden?.exchange){
     if(!memoryGarden||!sheetOpen||panel!=='garden'||error||fieldPending||document.hidden||
        document.body.dataset.gameViewBlocked||endingPlayer?.active())return null;
-    return homeMemoryGarden(world,bird,{...memoryGarden,revision:world.revision},choice,{alreadyOpen:true});
+    return homeMemoryGarden(world,bird,{...memoryGarden,revision:world.revision},choice,{alreadyOpen:true,exchange});
   }
   function backFromMemoryGarden(){
     memoryGarden=null;render();
@@ -2569,7 +2569,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       if(busy||careRub||!button.closest('.game-bird-sheet[open] [data-home-signal-offer]'))return;
       const bird=chosen(),signal=signalFor(bird);
       if(!homeMemoryGarden(world,bird,signal))return;
-      memoryGarden={...signal,choice:null};render();
+      memoryGarden={...signal,choice:null,exchange:null};render();
       const sheet=root.querySelector('.game-bird-sheet');
       if(sheet)sheet.scrollTop=0;
       sheet?.querySelector('#game-sheet-title')?.focus({preventScroll:true});
@@ -2577,8 +2577,16 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
     if(button.dataset.gameMemoryObserve){
       const choice=button.dataset.gameMemoryObserve;
-      if(!button.closest('.game-bird-sheet[open] [data-home-memory-garden]')||!memoryGardenFor(chosen(),choice))return;
-      memoryGarden.choice=choice;render();
+      if(!button.closest('.game-bird-sheet[open] [data-home-memory-garden]')||!memoryGardenFor(chosen(),choice,null))return;
+      memoryGarden.choice=choice;memoryGarden.exchange=null;render();
+      root.querySelector('#'+button.id)?.focus({preventScroll:true});
+      return;
+    }
+    if(button.dataset.gameMemoryFirst){
+      if(!memoryGarden||!button.closest('.game-bird-sheet[open] [data-home-memory-garden]'))return;
+      const exchange={first:button.dataset.gameMemoryFirst,friendId:button.dataset.memoryFriend};
+      if(!memoryGardenFor(chosen(),memoryGarden.choice,exchange))return;
+      memoryGarden.exchange=exchange;render();
       root.querySelector('#'+button.id)?.focus({preventScroll:true});
       return;
     }

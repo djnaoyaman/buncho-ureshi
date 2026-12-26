@@ -1265,6 +1265,9 @@ test('the bird who remembered the spot can look or listen there without adding a
  expect(chooseExpedition(w,'listen',expeditionToken(w)).changed).toBe(true);
  expect(completeExpedition(w,expeditionToken(w)).changed).toBe(true);
  encounterSystem.leaveGarden(w,expeditionToken(w));
+ const alternate=w.encounters.gardenFriends.regulars.find(r=>!actors.includes(r)&&r.favorite==='play');
+ alternate.memories.push({kind:'play',tick:w.tick,gardenId:'komorebi',text:'合成の記録'});
+ alternate.lastInteractionTick=w.tick;
  for(const bird of [a,b]){
   bird.needs.food=bird.needs.energy=90;
   bird.action={kind:'rest',target:null,startedTick:w.tick};
@@ -1304,12 +1307,37 @@ test('the bird who remembered the spot can look or listen there without adding a
  await expect(portrait).toHaveAttribute('data-pose','tilt');
  await expect(trip).toContainText('きしべで みずが ゆれている');
  await expect(trip.locator('[data-expedition-observation]')).toHaveCount(0);
+ await expect(trip.locator('[data-game-memory-first]')).toHaveCount(0);
  await expect(look).toBeFocused();
  await listen.click();
  await expect(portrait).toHaveAttribute('data-pose','preen');
  await expect(trip.locator('[data-expedition-observation="listen"]')).toContainText('ぽちゃん');
  await expect(trip.getByRole('status')).toContainText('みずの リズム');
  await page.screenshot({path:test.info().outputPath('memory-garden.png')});
+ const homeFirst=trip.locator('[data-game-memory-first="home"]');
+ const friendFirst=trip.locator('[data-game-memory-first="friend"]');
+ const moves=trip.locator('[data-memory-move]');
+ const friendSprite=trip.locator('[data-memory-portrait="'+alternate.id+'"] .game-sprite');
+ await expect(friendFirst).toContainText(alternate.name);
+ for(const button of [homeFirst,friendFirst]){
+  await expect(button).toBeInViewport({ratio:.95});
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ await homeFirst.click();
+ await expect(homeFirst).toBeFocused();
+ await expect(homeFirst).toHaveAttribute('aria-pressed','true');
+ await expect(moves.first()).toHaveAttribute('data-memory-move',a.id);
+ await expect(moves.last()).toContainText('ととん、とん');
+ await expect(friendSprite).toHaveAttribute('data-pose','preen');
+ await friendFirst.click();
+ await expect(moves.first()).toHaveAttribute('data-memory-move',alternate.id);
+ await expect(moves.last()).toContainText('ちがう リズム');
+ await expect(friendSprite).toHaveAttribute('data-pose','right');
+ await expect(friendSprite).toBeInViewport();
+ await page.screenshot({path:test.info().outputPath('memory-garden-exchange.png')});
+ await look.click();
+ await expect(moves).toHaveCount(0);
+ await expect(friendSprite).toHaveCount(0);
  await sheet.getByRole('button',{name:'おへやに もどる'}).click();
  await expect(entry).toBeFocused();
  await expect(sheet.locator('#game-sheet-title')).toHaveText(a.name);
