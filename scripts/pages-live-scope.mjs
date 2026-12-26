@@ -1,7 +1,7 @@
 import {readFileSync,appendFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-export const RELEASE='family-guide-memory-choice-20261227';
+export const RELEASE='diary-family-handoff-20261227';
 export function shouldVerifyLive({eventName,ref,current,previous}){
  return eventName==='push'&&ref==='refs/heads/main'&&current===RELEASE&&previous!==RELEASE;
 }
