@@ -129,7 +129,7 @@ function discoverySignalMemories(world,birdId){
       expeditionObservations(entry).some(o=>o.approach===memory.approach)){
     // Keep the latest moment of each kind so both can come up in one visit.
     const other=(memories.get(recipient)||[]).find(item=>!!item.parent!==!!parent);
-    const recall={...memory,eventId:event.id,parent};
+    const recall={...memory,eventId:event.id,parent,entry};
     memories.set(recipient,other?[recall,other]:[recall]);
    }
   }
@@ -165,6 +165,34 @@ export function homeMemorySignal(world,bird,choice=null,previous=null,played=nul
   return {...recall,choice,pose:'preen',line};
  }
  return {...recall,choice,pose:young?'right':'tilt',line:young?'くるっ。ふたりで ふりむいたよ。':'こてん。ふたりで 首を かしげたよ。'};
+}
+
+// Spend a moment with the bird who brought up this particular place.
+export function homeMemoryGarden(world,bird,signal,choice=null,{alreadyOpen=false}={}){
+ if(!signal?.memoryId||signal.worldId!==world.worldId||signal.revision!==world.revision||
+    signal.birdId!==bird?.id||world.encounters.raptor?.active||
+    ![null,'look','listen'].includes(choice))return null;
+ // A normal tick can change a bird's idle activity during observation.
+ // Revalidate the same resident and its health without timing the choice.
+ if(alreadyOpen){
+  if(!eligible(world,bird)||bird.home!=='resident'||!world.birds.includes(bird))return null;
+ }else if(!homeSignal(world,bird)||bird.needs.energy<60)return null;
+ const memory=discoverySignalMemories(world,bird.id).find(m=>m.eventId===signal.memoryId);
+ if(!memory)return null;
+ const {curiosity,sociability,caution}=bird.personality;
+ const quiet=bird.preference==='静かな枝'||caution>Math.max(curiosity,sociability);
+ const known=expeditionObservations(memory.entry).find(o=>o.approach===choice);
+ let pose='left',line='';
+ if(choice==='listen'){
+  if(quiet)line='くちばしを とじて、そっと みみを すました。';
+  else {pose='preen';line='ぴっ、ぴぴっ。おとの まねを した。';}
+ }
+ if(choice==='look'){
+  pose=quiet?'rest':bird.stage==='juvenile'?'right':'tilt';
+  line=quiet?'となりで、じっと ながめた。':'きらっとした ところを のぞいた。';
+ }
+ return {bird,gardenId:memory.entry.gardenId,path:memory.path,remembered:memory.observation,
+  choice,known:known?.label||'',pose,line};
 }
 
 function inheritedSignalReply(world,lead,response){
