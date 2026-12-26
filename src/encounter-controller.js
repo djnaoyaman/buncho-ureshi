@@ -55,7 +55,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   const petClock=createPettingClock(petNow);
   let expeditionCelebration=null,showcaseCelebration=null,guideSelection=null;
   const currentFamilyGuide=w=>mode==='garden'&&!busy&&!doc.hidden&&
-    !doc.body.hasAttribute('data-game-view-blocked')&&!root.closest('[inert]')&&
+    !doc.body.hasAttribute('data-game-view-blocked')&&!root.closest?.('[inert]')&&
     !doc.querySelector('dialog:modal,.game-bird-sheet[open]')?
       gardenFamilyGuide(w,{blocked:!!crowClock.warning||crowFlight}):null;
   const focusedGuide=()=> {

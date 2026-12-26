@@ -4,7 +4,7 @@
   "changedSource": {
     "src/encounter-controller.js": {
       "before": "238d31f6155f7e915ea978b6d38bc2f03d832f733149dd48930eaa6cb3399b5b",
-      "after": "db95276afd503c9a14e6314ac56017bafda4d9ac2cdb429e739f5036083c6d9b"
+      "after": "8c3d01f6f7802816a063546f25181d607415168f89fb239a6483d04edbad532a"
     },
     "src/encounter-ui.js": {
       "before": "5d6f81b98f511fb499dbb570dc72a0efb9949f70487dabba535b47f023ec26e4",
@@ -27,7 +27,7 @@
       },
       {
         "before": "  // Earn at most one point per second of active input, never idle time.\n  const petClock=createPettingClock(petNow);\n  let expeditionCelebration=null,showcaseCelebration=null;\n  let companionDraft=null,companionMessage='';\n  const discardCompanions=()=>{companionDraft=null;companionMessage='';};\n",
-        "after": "  // Earn at most one point per second of active input, never idle time.\n  const petClock=createPettingClock(petNow);\n  let expeditionCelebration=null,showcaseCelebration=null,guideSelection=null;\n  const currentFamilyGuide=w=>mode==='garden'&&!busy&&!doc.hidden&&\n    !doc.body.hasAttribute('data-game-view-blocked')&&!root.closest('[inert]')&&\n    !doc.querySelector('dialog:modal,.game-bird-sheet[open]')?\n      gardenFamilyGuide(w,{blocked:!!crowClock.warning||crowFlight}):null;\n  const focusedGuide=()=> {\n    const button=doc.activeElement,card=button?.closest?.('[data-family-guide-key]');\n    return card&&root.contains(card)?{key:card.dataset.familyGuideKey,choice:button.dataset.familyGuideChoice}:null;\n  };\n  let companionDraft=null,companionMessage='';\n  const discardCompanions=()=>{companionDraft=null;companionMessage='';};\n"
+        "after": "  // Earn at most one point per second of active input, never idle time.\n  const petClock=createPettingClock(petNow);\n  let expeditionCelebration=null,showcaseCelebration=null,guideSelection=null;\n  const currentFamilyGuide=w=>mode==='garden'&&!busy&&!doc.hidden&&\n    !doc.body.hasAttribute('data-game-view-blocked')&&!root.closest?.('[inert]')&&\n    !doc.querySelector('dialog:modal,.game-bird-sheet[open]')?\n      gardenFamilyGuide(w,{blocked:!!crowClock.warning||crowFlight}):null;\n  const focusedGuide=()=> {\n    const button=doc.activeElement,card=button?.closest?.('[data-family-guide-key]');\n    return card&&root.contains(card)?{key:card.dataset.familyGuideKey,choice:button.dataset.familyGuideChoice}:null;\n  };\n  let companionDraft=null,companionMessage='';\n  const discardCompanions=()=>{companionDraft=null;companionMessage='';};\n"
       },
       {
         "before": "      view:renderedView,world:garden.dataset.gardenWorld,\n      gardenId:garden.querySelector('[aria-current=page]')?.dataset.gardenSelect,\n      bookletFocus:bookletSummaryFocus(),\n      expeditionActors:[...garden.querySelectorAll(\"[data-expedition-actor]\")].map(n=>n.value),\n      showcaseSelection:[...garden.querySelectorAll('[data-showcase-actor],[data-showcase-item]')].map(n=>n.value),\n",
