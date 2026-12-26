@@ -78,8 +78,13 @@ const eligible=(world,bird)=>world.field.place==='home'&&!world.encounters?.rapt
  !world.birds.some(b=>b.home==='resident'&&lifeStatus(world,b)?.condition);
 // A conversation in gestures. The bird chooses the distance. Nothing
 // here is a care receipt or a command to change a bird's saved activity.
-export function homeSignal(world,bird,choice=null,previous=null){
- if(!eligible(world,bird)||bird.home!=='resident'||bird.action.kind!=='rest'||
+export function homeSignal(world,bird,choice=null,previous=null,firstCare=null){
+ // Only the completed first-care gesture may hand over the eat/talk pose.
+ // The action in the saved world remains as it was.
+ const completed=bird&&firstCare?.worldId===world.worldId&&firstCare.revision===world.revision&&
+  firstCare.birdId===bird?.id&&(
+   firstCare.kind==='feed'&&bird.action.kind==='eat'||firstCare.kind==='pet'&&bird.action.kind==='talk');
+ if(!eligible(world,bird)||bird.home!=='resident'||(bird.action.kind!=='rest'&&!completed)||
     bird.action.target!==null||bird.needs.food<60||!world.birds.includes(bird))return null;
  const {curiosity,sociability,caution}=bird.personality;
  const quiet=caution>Math.max(curiosity,sociability);

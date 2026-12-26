@@ -68,7 +68,7 @@ export function firstCarePlacement(frame,preferred,obstacles,{margin=8,clearance
  return best&&{left:best.left,top:best.top};
 }
 
-export function firstCareGuideMarkup({step,name,sheetOpen=false,food=false,portrait=()=>''}){
+export function firstCareGuideMarkup({step,name,sheetOpen=false,food=false,signal=false,portrait=()=>''}){
  if(!step||step==='skip'||(sheetOpen&&(step==='offer'||step==='look')))return '';
  const heading={offer:'はじめまして。',look:'この子を タップしてね',care:sheetOpen?'ひとつ おせわ':'おせわの つづき',done:'これから、いっしょに。'}[step];
  const n=clean(name);
@@ -80,7 +80,7 @@ export function firstCareGuideMarkup({step,name,sheetOpen=false,food=false,portr
    ?`<button class="game-meet-bird" type="button" data-first-care="meet">${portrait()}<span>${n}と ふれあう</span><svg width="16" height="20" aria-hidden="true" viewBox="0 0 16 20"><path d="M5 4l6 6-6 6" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg></button>`
    :`<p aria-live="polite">${copy}</p>`;
  const buttons=step==='offer'?'<button type="button" data-first-care="begin">はじめる</button><button type="button" data-first-care="skip">いまは しない</button>':
-  step==='done'?'<button type="button" data-first-care="finish">あそびを えらぶ</button>':
+  step==='done'?((signal&&sheetOpen?'<button type="button" data-first-care="signal">あいずで あそぶ</button>':'')+'<button type="button" data-first-care="finish">あそびを えらぶ</button>'):
   '<button type="button" data-first-care="hide">あとで つづける</button><button type="button" data-first-care="skip">おわる</button>';
  return `<section class="game-first-care${sheetOpen?' game-first-care--sheet':''}" data-first-care-step="${step}" aria-label="さいしょの おせわ"><strong>${heading}</strong>${prompt}<div>${buttons}</div>${sheetOpen?'':'<button class="game-first-care-focus" type="button" data-first-care="focus">おせわの あんない</button>'}</section>`;
 }
