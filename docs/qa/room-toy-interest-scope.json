@@ -1,0 +1,130 @@
+{
+  "baseCommit": "8aa5b7bcdaf481f598aeddde12986a160a479b10",
+  "reason": "Let an interested bird approach its real equipped toy or observe from its perch. Share the activity only on request, keeping every other save field exact.",
+  "changedSource": {
+    "src/home-care-response.js": {
+      "before": "4a3beb306ed50c2ad42b56218bd2b3dae758f41d287e834fad0ca0e0b890829a",
+      "after": "ff35a3d2cf85f69e984f70ccad2d26c34a0ac2c751d9c97e5de466e08b47408c"
+    },
+    "src/home-autonomy.js": {
+      "before": "03aaa0ac55ed5944ac05f19dfaf22edb5c2e6671f89a735a9c907bb4c059d073",
+      "after": "31a23d5c4a6c2dc9d5b1240bda22e38b05ef90837862aa511470f2284819980b"
+    },
+    "src/game.js": {
+      "before": "49496fe340b666cdfb597835ac257a8126833580dab6c29d788e7aacc619408f",
+      "after": "557032b9199cb2774e44675504f080d53ada4861a09e24ddc7614552500cabc5"
+    }
+  },
+  "sourceEdits": {
+    "src/home-care-response.js": [
+      {
+        "before": "// Aim toward the real mounted toy only from a safe, existing contact.",
+        "after": "export function homeToyInterest(world,bird){\n if(!bird||bird.home!=='resident'||bird.action.kind!=='rest'||bird.action.target!==null||\n    bird.needs.energy<60||bird.needs.food<60)return null;\n const plan=homeToyChoice(world,bird);\n return plan?{...plan,interest:plan.action==='rest'?'watch':'approach'}:null;\n}\n// The equipped object and the bird's readiness may change before the child joins.\nexport function inviteHomeToyFromInterest(world,birdId,choice,token){\n const empty={gemAward:0,goldAward:0,careChanged:false},expected=economyToken(world);\n if(token?.worldId!==expected.worldId||token?.revision!==expected.revision)return {...empty,reason:'stale',answer:'もう一度 えらんでね。'};\n const bird=world.birds.find(b=>b.id===birdId),plan=homeToyInterest(world,bird);\n if(!plan||plan.choice!==choice)return {...empty,reason:'unavailable',answer:'いまは そっと見守ろう。'};\n bird.action={kind:plan.action,target:null,startedTick:world.tick};\n bumpRevision(world);\n return {...empty,topic:'play',answer:plan.answer,homePlayPose:plan.pose};\n}\n// Aim toward the real mounted toy only from a safe, existing contact."
+      }
+    ],
+    "src/home-autonomy.js": [
+      {
+        "before": "artLook=()=>null,now=",
+        "after": "artLook=()=>null,toyLook=()=>null,now="
+      },
+      {
+        "before": "if(node.isConnected){translate(node,origin.x,origin.y);delete node.dataset.homeAutonomy;paintPose(node,null);}",
+        "after": "if(node.isConnected){\n    translate(node,origin.x,origin.y);delete node.dataset.homeAutonomy;delete node.dataset.homeToyInterest;paintPose(node,null);\n   }"
+      },
+      {
+        "before": "translate(r.node,p.x,p.y);delete r.node.dataset.homeAutonomy;paintPose(r.node,null);run=null;",
+        "after": "translate(r.node,p.x,p.y);delete r.node.dataset.homeAutonomy;delete r.node.dataset.homeToyInterest;paintPose(r.node,null);run=null;"
+      },
+      {
+        "before": "   const options={bird,neighbors,clip,preferLeft:furnitureDirection(room,node,bird)??((startingAt%2)===1)};",
+        "after": "   const options={bird,neighbors,clip,preferLeft:furnitureDirection(room,node,bird)??((startingAt%2)===1)};\n   const toy=startingAt%3===1?toyLook(room,node,bird):null;\n   if(toy){\n    const toward=local.filter(s=>Math.abs(toy.offset-s.dx)<Math.abs(toy.offset));\n    const move=toy.interest==='approach'?chooseHomeMovement({...options,seats:toward,preferLeft:toy.offset<0}):null;\n    const action=move||{kind:'gaze',dx:0,dy:0,lift:0};\n    run={...action,node,origin,started:think,duration:move?445:2000,\n     gaze:toy.pose,pose:null,flight:null};\n    node.dataset.homeToyInterest=toy.interest;\n    node.dataset.homeAutonomy=action.kind;frameId=view.requestAnimationFrame(paint);return;\n   }"
+      },
+      {
+        "before": "  for(let i=0;i<nodes.length;i++){\n   const node=nodes[(startingAt+i)%nodes.length],bird=node.getBoundingClientRect();\n   if(!usable(bird)||bird.left<clip.left||bird.right>clip.right||bird.top<clip.top||bird.bottom>clip.bottom)continue;\n   const origin=positions.get(node.dataset.birdId)||{x:0,y:0,anchor:node.dataset.anchor+'|'+node.dataset.tallAnchor};\n   const flight=wings(node);\n   const neighbors=obstacles.filter(o=>o!==node).map(o=>o.getBoundingClientRect()).filter(usable);\n   const seats=contacts(room,node,bird).map(s=>({...s,wing:Math.ceil(bird.width*.27)}));\n   const local=seats.filter(s=>Math.abs(s.dy)<3&&Math.abs(s.dx)<=30);\n   const options={bird,neighbors,clip,preferLeft:furnitureDirection(room,node,bird)??((startingAt%2)===1)};\n   const toy=startingAt%3===1?toyLook(room,node,bird):null;\n   if(toy){\n    const toward=local.filter(s=>Math.abs(toy.offset-s.dx)<Math.abs(toy.offset));\n    const move=toy.interest==='approach'?chooseHomeMovement({...options,seats:toward,preferLeft:toy.offset<0}):null;\n    const action=move||{kind:'gaze',dx:0,dy:0,lift:0};\n    run={...action,node,origin,started:think,duration:move?445:2000,\n     gaze:toy.pose,pose:null,flight:null};\n    node.dataset.homeToyInterest=toy.interest;\n    node.dataset.homeAutonomy=action.kind;frameId=view.requestAnimationFrame(paint);return;\n   }",
+        "after": "  const inside=bird=>usable(bird)&&bird.left>=clip.left&&bird.right<=clip.right&&bird.top>=clip.top&&bird.bottom<=clip.bottom;\n  const originFor=node=>positions.get(node.dataset.birdId)||{x:0,y:0,anchor:node.dataset.anchor+'|'+node.dataset.tallAnchor};\n  const neighborsFor=node=>obstacles.filter(o=>o!==node).map(o=>o.getBoundingClientRect()).filter(usable);\n  // Give every interested bird a turn before ordinary hops use this slot.\n  if(startingAt%3===1)for(let i=0;i<nodes.length;i++){\n   const node=nodes[(startingAt+i)%nodes.length],bird=node.getBoundingClientRect();\n   if(!inside(bird))continue;\n   const toy=toyLook(room,node,bird);\n   if(!toy)continue;\n   const toward=toy.interest==='approach'?contacts(room,node,bird).filter(\n    s=>Math.abs(s.dy)<3&&Math.abs(s.dx)<=30&&Math.abs(toy.offset-s.dx)<Math.abs(toy.offset)):[];\n   const move=toward.length?chooseHomeMovement({bird,clip,neighbors:neighborsFor(node),seats:toward,preferLeft:toy.offset<0}):null;\n   const action=move||{kind:'gaze',dx:0,dy:0,lift:0};\n   run={...action,node,origin:originFor(node),started:think,duration:move?445:2000,gaze:toy.pose,pose:null,flight:null};\n   node.dataset.homeToyInterest=toy.interest;\n   node.dataset.homeAutonomy=action.kind;frameId=view.requestAnimationFrame(paint);return;\n  }\n  for(let i=0;i<nodes.length;i++){\n   const node=nodes[(startingAt+i)%nodes.length],bird=node.getBoundingClientRect();\n   if(!inside(bird))continue;\n   const origin=originFor(node);\n   const flight=wings(node);\n   const neighbors=neighborsFor(node);\n   const seats=contacts(room,node,bird).map(s=>({...s,wing:Math.ceil(bird.width*.27)}));\n   const local=seats.filter(s=>Math.abs(s.dy)<3&&Math.abs(s.dx)<=30);\n   const options={bird,neighbors,clip,preferLeft:furnitureDirection(room,node,bird)??((startingAt%2)===1)};"
+      }
+    ],
+    "src/game.js": [
+      {
+        "before": "homeToyChoice,homeToyDirection,homeArtPlan",
+        "after": "homeToyChoice,homeToyDirection,homeToyInterest,inviteHomeToyFromInterest,homeArtPlan"
+      },
+      {
+        "before": "  let artLooks={worldId:null,frameId:null,birds:new Map()};",
+        "after": "  let artLooks={worldId:null,frameId:null,birds:new Map()};\n  let toyLooks={worldId:null,itemId:null,birds:new Map()};"
+      },
+      {
+        "before": "  const roomArtLook=(room,node,birdBox)=>{\n    if(!roomArt||!node||!room||room.dataset.field!=='home'||panel!=='garden'||sheetOpen||fieldPending||error||\n       document.hidden||document.body.dataset.gameViewBlocked||currentHomeResponse()||endingPlayer?.active()||\n       root.querySelector('dialog[open],.game-secondary-menu[open],.game-main>.game-welcome:not([data-welcome-no-space]),.game-main>.game-first-care:not([data-guide-no-space])'))return null;",
+        "after": "  const canObserveRoom=(room,node)=>node&&room?.dataset.field==='home'&&panel==='garden'&&!sheetOpen&&!fieldPending&&!error&&\n    !document.hidden&&!document.body.dataset.gameViewBlocked&&!currentHomeResponse()&&!endingPlayer?.active()&&\n    !root.querySelector('dialog[open],.game-secondary-menu[open],.game-main>.game-welcome:not([data-welcome-no-space]),.game-main>.game-first-care:not([data-guide-no-space])');\n  const roomArtLook=(room,node,birdBox)=>{\n    if(!roomArt||!canObserveRoom(room,node))return null;"
+      },
+      {
+        "before": "  function syncArtCaption(){\n    if(roomArt&&panel==='garden'&&world.field.place==='home'&&!sheetOpen){",
+        "after": "  function toyLookStates(){\n    const itemId=world.decor?.equipped?.toy??null;\n    if(toyLooks.worldId!==world.worldId||toyLooks.itemId!==itemId)toyLooks={worldId:world.worldId,itemId,birds:new Map()};\n    return toyLooks.birds;\n  }\n  const roomToyLook=(room,node,birdBox)=>{\n    if(!canObserveRoom(room,node)||toyLookStates().get(node.dataset.birdId)==='done')return null;\n    const plan=homeToyInterest(world,findBird(world,node.dataset.birdId));\n    const toy=room.querySelector('[data-equipped-slot=\"toy\"]'),view=root.querySelector('.game-main')?.getBoundingClientRect();\n    if(!plan||!toy||plan.choice!=='toy:'+toy.dataset.equippedItem||!view)return null;\n    const rect=toy.getBoundingClientRect(),w=root.ownerDocument.defaultView;\n    const visible=r=>r.right>Math.max(0,view.left)&&r.left<Math.min(w.innerWidth,view.right)&&\n      r.bottom>Math.max(0,view.top)&&r.top<Math.min(w.innerHeight,view.bottom);\n    if(!visible(rect)||!visible(birdBox))return null;\n    const offset=(rect.left+rect.right-birdBox.left-birdBox.right)/2;\n    return {interest:plan.interest,offset,pose:offset<0?'left':'right'};\n  };\n  function syncRoomInterest(){\n    if(panel==='garden'&&world.field.place==='home'&&!sheetOpen){\n      const states=toyLookStates();\n      for(const node of root.querySelectorAll('.game-room-bird:is([data-home-toy-look],[data-home-toy-interest])')){\n        const id=node.dataset.birdId;\n        if(!states.has(id))states.set(id,'noticed');\n      }\n    }\n    if(roomArt&&panel==='garden'&&world.field.place==='home'&&!sheetOpen){"
+      },
+      {
+        "before": "'.game-room-bird:is([data-home-art-look],[data-home-autonomy=\"gaze\"])'",
+        "after": "'.game-room-bird:is([data-home-art-look],[data-home-autonomy=\"gaze\"]:not([data-home-toy-interest]))'"
+      },
+      {
+        "before": "    if(!caption||!bird||bird.action.kind!=='rest'||(!roomArt&&!caption.dataset.artLook))return;\n    const node=root.querySelector('.game-room-bird[data-bird-id=\"'+bird.id+'\"]');\n    const looking=!!(node&&(node.dataset.homeArtLook||node.dataset.homeAutonomy==='gaze'));\n    if(!looking&&!caption.dataset.artLook)return;\n    const line=looking?'えを 見てるよ':ACTIONS.rest;\n    if(caption.textContent!==line)caption.textContent=line;\n    if(looking)caption.dataset.artLook='true';else delete caption.dataset.artLook;",
+        "after": "    if(!caption||!bird||bird.action.kind!=='rest')return;\n    const node=root.querySelector('.game-room-bird[data-bird-id=\"'+bird.id+'\"]');\n    const toy=node?.dataset.homeToyLook||node?.dataset.homeToyInterest;\n    const art=node?.dataset.homeArtLook||node?.dataset.homeAutonomy==='gaze'&&!toy;\n    const line=art?'えを 見てるよ':toy==='approach'?'おもちゃが きになるみたい':toy==='watch'?'おもちゃを そっと見てるよ':null;\n    if(!line&&!caption.dataset.roomInterest)return;\n    if(caption.textContent!==(line||ACTIONS.rest))caption.textContent=line||ACTIONS.rest;\n    if(line)caption.dataset.roomInterest='true';else delete caption.dataset.roomInterest;"
+      },
+      {
+        "before": "      delete node.dataset.homeArtLook;\n      // A single static gaze remains readable with motion turned off.\n      if(!animationPose&&!poseEnabled()&&!waiting){\n        const look=roomArtLook(node.closest('.game-room'),node,node.getBoundingClientRect());\n        if(look){node.dataset.homeArtLook=look.pose;return look.pose;}\n      }",
+        "after": "      delete node.dataset.homeArtLook;delete node.dataset.homeToyLook;\n      // Keep the direction and the choice readable when movement is off.\n      if(!animationPose&&!poseEnabled()&&!waiting){\n        const room=node.closest('.game-room'),box=node.getBoundingClientRect();\n        const look=roomArtLook(room,node,box);\n        if(look){node.dataset.homeArtLook=look.pose;return look.pose;}\n        const toy=roomToyLook(room,node,box);\n        if(toy){node.dataset.homeToyLook=toy.interest;return toy.pose;}\n      }"
+      },
+      {
+        "before": "    artLook:roomArtLook,\n    paintPose:",
+        "after": "    artLook:roomArtLook,\n    toyLook:(room,node,box)=>toyLookStates().has(node.dataset.birdId)?null:roomToyLook(room,node,box),\n    paintPose:"
+      },
+      {
+        "before": "      syncArtCaption();",
+        "after": "      syncRoomInterest();"
+      },
+      {
+        "before": "    homeAutonomy.tick();syncArtCaption();",
+        "after": "    homeAutonomy.tick();syncRoomInterest();"
+      },
+      {
+        "before": "  function birdSheet(){\n    const b=chosen();",
+        "after": "  function roomToyOffer(bird){\n    if(panel!=='garden'||world.field.place!=='home'||toyLookStates().get(bird.id)!=='noticed')return '';\n    const plan=homeToyInterest(world,bird);\n    if(!plan)return '';\n    const ready=plan.interest==='approach';\n    return `<section data-home-toy-invitation aria-label=\"おもちゃに きづいたよ\"><p class=\"game-small\">${escape(plan.name)}を ${ready?'近くで 見てみたいみたい。':'そっと 見てるよ。'}</p><div class=\"game-talk-choices\"><button type=\"button\" data-game-toy-invitation=\"join\">${ready?'いっしょに あそぶ':'そばに いる'}</button><button type=\"button\" data-game-toy-invitation=\"watch\">そっと見守る</button></div></section>`;\n  }\n  function birdSheet(){\n    const b=chosen();"
+      },
+      {
+        "before": "${roomArtOffer(b)}${careControls(b)}",
+        "after": "${roomArtOffer(b)||roomToyOffer(b)}${careControls(b)}"
+      },
+      {
+        "before": "    if(button.dataset.gameArtInvitation){",
+        "after": "    if(button.dataset.gameToyInvitation){\n      if(busy||!sheetOpen||panel!=='garden'||world.field.place!=='home')return;\n      const birdId=selected,states=toyLookStates(),plan=homeToyInterest(world,chosen());\n      if(!plan||states.get(birdId)!=='noticed')return;\n      if(button.dataset.gameToyInvitation==='watch'){\n        states.set(birdId,'done');render();\n        root.querySelector('#game-sheet-close')?.focus({preventScroll:true});\n        return;\n      }\n      if(button.dataset.gameToyInvitation!=='join')return;\n      const talk=root.querySelector('.game-bird-sheet .game-sheet-talk');\n      if(talk)talk.open=true;\n      const joined=await talkAction('おもちゃを いっしょに見よう',false,plan.choice,null,null,false,true);\n      if(joined&&selected===birdId&&toyLookStates()===states){\n        states.set(birdId,'done');render();revealTalkResult();\n      }\n      return;\n    }\n    if(button.dataset.gameArtInvitation){"
+      },
+      {
+        "before": "artApproach=null,fromArtLook=false){",
+        "after": "artApproach=null,fromArtLook=false,fromToyLook=false){"
+      },
+      {
+        "before": "const reply=playChoice?.startsWith('art:')?",
+        "after": "const reply=fromToyLook?inviteHomeToyFromInterest(w,birdId,playChoice,token):playChoice?.startsWith('art:')?"
+      },
+      {
+        "before": "近くで 見てみたいみたい。",
+        "after": "近くで 見たいみたい。"
+      },
+      {
+        "before": "plan.choice,null,null,false,true);",
+        "after": "plan.choice,null,null,'toy-interest');"
+      },
+      {
+        "before": "'art:'+frameId,null,null,true);",
+        "after": "'art:'+frameId,null,null,'art-gaze');"
+      },
+      {
+        "before": "artApproach=null,fromArtLook=false,fromToyLook=false){",
+        "after": "artApproach=null,invitation=null){"
+      },
+      {
+        "before": "      const committed=await mutate(w=>{const currentArt=playChoice?.startsWith('art:')?readRoomArt(guideStorage):null;const matchedArt=currentArt?.id===playChoice?.slice(4)?currentArt:null;const reply=fromToyLook?inviteHomeToyFromInterest(w,birdId,playChoice,token):playChoice?.startsWith('art:')?(fromArtLook?inviteHomeArtFromGaze(w,birdId,matchedArt,token):companionId?inviteHomeArtTogether(w,birdId,companionId,matchedArt,token,artApproach):inviteHomeArt(w,birdId,matchedArt,token,artApproach)):companionId?inviteHomeCompanion(w,birdId,companionId,token,playChoice??null):playChoice?.startsWith('discovery:')?inviteHomeDiscovery(w,birdId,playChoice,token):playChoice?inviteHomePlay(w,birdId,playChoice,gestureAt,token):talkToBird(w,birdId,text,gestureAt,token,{callName});responseResult=reply;answer=reply.answer;gemAward=reply.gemAward;goldAward=reply.goldAward;careChanged=reply.careChanged;},'',()=>alive,{bump:false,advanceCurrent:false,careIntent:intent});",
+        "after": "      const committed=await mutate(w=>{\n        let reply;\n        if(invitation==='toy-interest')reply=inviteHomeToyFromInterest(w,birdId,playChoice,token);\n        else if(playChoice?.startsWith('art:')){\n          const currentArt=readRoomArt(guideStorage);\n          const art=currentArt?.id===playChoice.slice(4)?currentArt:null;\n          reply=invitation==='art-gaze'?inviteHomeArtFromGaze(w,birdId,art,token):\n            companionId?inviteHomeArtTogether(w,birdId,companionId,art,token,artApproach):\n            inviteHomeArt(w,birdId,art,token,artApproach);\n        }else if(companionId)reply=inviteHomeCompanion(w,birdId,companionId,token,playChoice??null);\n        else if(playChoice?.startsWith('discovery:'))reply=inviteHomeDiscovery(w,birdId,playChoice,token);\n        else reply=playChoice?inviteHomePlay(w,birdId,playChoice,gestureAt,token):talkToBird(w,birdId,text,gestureAt,token,{callName});\n        responseResult=reply;({answer,gemAward,goldAward,careChanged}=reply);\n      },'',()=>alive,{bump:false,advanceCurrent:false,careIntent:intent});"
+      }
+    ]
+  }
+}

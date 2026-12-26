@@ -86,6 +86,22 @@ const PLAY=Object.freeze({
 export function homeToyChoice(world,bird){
  return eligible(world,bird)?homeToyReaction(world,bird):null;
 }
+export function homeToyInterest(world,bird){
+ if(!bird||bird.home!=='resident'||bird.action.kind!=='rest'||bird.action.target!==null||
+    bird.needs.energy<60||bird.needs.food<60)return null;
+ const plan=homeToyChoice(world,bird);
+ return plan?{...plan,interest:plan.action==='rest'?'watch':'approach'}:null;
+}
+// The equipped object and the bird's readiness may change before the child joins.
+export function inviteHomeToyFromInterest(world,birdId,choice,token){
+ const empty={gemAward:0,goldAward:0,careChanged:false},expected=economyToken(world);
+ if(token?.worldId!==expected.worldId||token?.revision!==expected.revision)return {...empty,reason:'stale',answer:'もう一度 えらんでね。'};
+ const bird=world.birds.find(b=>b.id===birdId),plan=homeToyInterest(world,bird);
+ if(!plan||plan.choice!==choice)return {...empty,reason:'unavailable',answer:'いまは そっと見守ろう。'};
+ bird.action={kind:plan.action,target:null,startedTick:world.tick};
+ bumpRevision(world);
+ return {...empty,topic:'play',answer:plan.answer,homePlayPose:plan.pose};
+}
 // Aim toward the real mounted toy only from a safe, existing contact.
 // A quiet bird (or an unavailable/hidden furnishing) uses ordinary movement.
 export function homeToyDirection(plan,birdBox,toyBox,action){

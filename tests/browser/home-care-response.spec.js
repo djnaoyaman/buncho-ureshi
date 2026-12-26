@@ -389,6 +389,63 @@ test('the child can reuse an owned toy for a different activity; the real choice
  expect(await record(page)).toEqual(saved);
 });
 
+test('two birds notice the equipped toy in their own way, and may play or quietly watch',async({page})=>{
+ const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',name:'ゆき'});
+ for(const bird of [a,b]){
+  bird.action={kind:'rest',target:null,startedTick:w.tick};
+  bird.needs.energy=bird.needs.food=90;
+ }
+ a.personality={curiosity:85,sociability:20,caution:10};a.preference='探検';
+ b.personality={curiosity:20,sociability:30,caution:90};b.preference='静かな枝';
+ w.decor.inventory.push({id:'toy-sky-cozy',slot:'toy',color:'sky',tier:'cozy'});
+ const replacement=w.decor.equipped.toy;
+ equipDecoration(w,'toy-sky-cozy');
+ w.paused=false;w.settings.motion=true;
+ await page.emulateMedia({reducedMotion:'no-preference'});await start(page,w,402);
+ const node=bird=>page.locator('.game-room-bird[data-bird-id="'+bird.id+'"]');
+ const initial=await record(page);
+ await expect(node(a)).toHaveAttribute('data-home-toy-interest','approach',{timeout:15000});
+ expect(await record(page)).toEqual(initial);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const offer=page.locator('[data-home-toy-invitation]');
+ const close=page.locator('#game-sheet-close');
+ await expect(node(a)).toHaveAttribute('data-home-toy-look','approach');
+ await expect(node(b)).toHaveAttribute('data-home-toy-look','watch');
+ await expect(page.locator('[data-home-autonomy]')).toHaveCount(0);
+ const before=await record(page);
+ await node(b).click();
+ await expect(offer.getByRole('button',{name:'そばに いる'})).toBeVisible();
+ const watch=offer.getByRole('button',{name:'そっと見守る'});
+ expect((await watch.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await watch.click();await expect(offer).toHaveCount(0);
+ expect(await record(page)).toEqual(before);
+ await close.click();await node(b).click();await expect(offer).toHaveCount(0);
+ await close.click();await node(a).click();
+ const join=offer.getByRole('button',{name:'いっしょに あそぶ'});
+ await expect(join).toBeVisible();expect((await join.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await close.click();expect(await record(page)).toEqual(before);
+ const saved=structuredClone(before);
+ saved.revision++;saved.birds[0].action={kind:'explore',target:null,startedTick:w.tick};
+ await node(a).click();await join.click();
+ await expect(page.locator('.game-sheet-talk .game-reply')).toContainText('ちかくから たんけん');
+ await expect.poll(()=>record(page)).toEqual(saved);await expect(offer).toHaveCount(0);
+ await close.click();
+ await page.locator('.game-bottom-dock [data-game-panel="decorate"]').click();
+ await page.locator('[data-decor-slot="toy"]').click();
+ await page.locator('[data-decor-preview="'+replacement+'"]').click();
+ const replaced=structuredClone(saved);equipDecoration(replaced,replacement);
+ await page.locator('[data-decor-equip="'+replacement+'"]').click();
+ await expect.poll(()=>record(page)).toEqual(replaced);
+ await page.locator('.game-panel-overlay[open] [data-game-close-panel]').click();
+ await expect(page.locator('.game-room [data-equipped-slot="toy"]')).toHaveAttribute('data-equipped-item',replacement);
+ await expect(node(b)).toHaveAttribute('data-home-toy-look','watch');
+ await node(b).click();
+ const newPlan=homeToyChoice(replaced,replaced.birds[1]);
+ await expect(offer).toContainText(newPlan.name);
+ await expect(offer).not.toContainText('木のはしご');
+ expect(await record(page)).toEqual(replaced);
+});
+
 test('two family birds respond differently to a real equipped toy and the shared diary records that choice',async({page})=>{
  const w=colorPlayWorld(),a=w.birds[0],b=createBird(w,{home:'resident',name:'ゆき',sex:a.sex==='male'?'female':'male'}),c=createBird(w,{home:'resident',name:'そら',stage:'juvenile',parents:[a.id,b.id],generation:1});
  a.partner=b.id;b.partner=a.id;a.pairTick=b.pairTick=w.tick;
