@@ -93,3 +93,31 @@ test('the same water rhythm uses the child’s recorded gesture and offers two d
   assert.equal(serializeWorld(loaded),saved);
  }
 });
+
+test('siblings share the same discovery only through their own record with the attending parent',()=>{
+ const {world,parent,other,child,sibling}=familyGuideWorld('listen',{both:true,siblingPreference:'静かな枝'});
+ const saved=serializeWorld(world),loaded=parseSave(saved),guide=gardenFamilyGuide(loaded);
+ const selection={key:guide.key,memoryKey:'brook:listen',childId:sibling.id};
+ assert.equal(guide.child.id,child.id);
+ assert.deepEqual(guide.candidates.map(item=>item.child.id),[child.id]);
+ let selected=gardenFamilyGuide(loaded,{selection});
+ assert.equal(selected.parent.id,parent.id);
+ assert.equal(selected.child.id,sibling.id);
+ assert.deepEqual(selected.memory.actions,['talk','rest']);
+ assert.deepEqual(selected.candidates.map(item=>item.child.id),[child.id,sibling.id]);
+ let html=renderExpedition(loaded,{familyGuide:selected,guideChoice:'stay'});
+ assert.match(html,new RegExp(`data-family-guide-child="${sibling.id}" aria-pressed="true"`));
+ assert.match(html,new RegExp(`data-family-guide-bird="${sibling.id}"[^>]*data-pose="rest"`));
+ selected=gardenFamilyGuide(loaded,{selection:{...selection,memoryKey:'brook:look'}});
+ assert.equal(selected.child.id,child.id);
+ assert.doesNotMatch(renderExpedition(loaded,{familyGuide:selected}),/data-family-guide-child=/);
+ assert.equal(serializeWorld(loaded),saved);
+
+ const ancestor=loaded.journal.find(event=>event.kind==='family-garden-memory'&&event.ids[1]===sibling.id);
+ ancestor.ids[0]=other.id;
+ loaded.encounters.gardenFriends.attendees.push(other.id);
+ assert.deepEqual(gardenFamilyGuide(loaded,{selection}).candidates.map(item=>item.child.id),[child.id]);
+ ancestor.ids[0]=parent.id;
+ loaded.encounters.gardenFriends.attendees=loaded.encounters.gardenFriends.attendees.filter(id=>id!==sibling.id);
+ assert.equal(gardenFamilyGuide(loaded,{selection}).child.id,child.id);
+});

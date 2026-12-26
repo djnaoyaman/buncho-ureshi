@@ -58,16 +58,17 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(mode!=='garden'||busy||doc.hidden||doc.body.hasAttribute('data-game-view-blocked')||
       root.closest?.('[inert]')||doc.querySelector('dialog:modal,.game-bird-sheet[open]'))return null;
     const crow=crowScene(w);
-    const guide=gardenFamilyGuide(w,{blocked:!!crowClock.warning||crowFlight||crow?.retreat||crow?.phase==='visiting'});
-    const selected=guide&&guideSelection?.key===guide.key&&guide.memories.find(item=>item.memoryKey===guideSelection.memoryKey);
-    return selected?{...guide,...selected}:guide;
+    return gardenFamilyGuide(w,{blocked:!!crowClock.warning||crowFlight||crow?.retreat||crow?.phase==='visiting',selection:guideSelection});
   };
-  const guideButton=(memory,choice)=>memory
-    ?[...root.querySelectorAll('[data-family-guide-memory]')].find(button=>button.dataset.familyGuideMemory===memory)
-    :['follow','stay'].includes(choice)?root.querySelector(`[data-family-guide-choice="${choice}"]`):null;
+  const guideButton=({memory,child,choice})=>{
+    if(memory)return [...root.querySelectorAll('[data-family-guide-memory]')].find(button=>button.dataset.familyGuideMemory===memory);
+    if(child)return [...root.querySelectorAll('[data-family-guide-child]')].find(button=>button.dataset.familyGuideChild===child);
+    return ['follow','stay'].includes(choice)?root.querySelector(`[data-family-guide-choice="${choice}"]`):null;
+  };
   const focusedGuide=()=> {
     const button=doc.activeElement,card=button?.closest?.('[data-family-guide-key]');
-    return card&&root.contains(card)?{key:card.dataset.familyGuideKey,memory:button.dataset.familyGuideMemory,choice:button.dataset.familyGuideChoice}:null;
+    return card&&root.contains(card)?{key:card.dataset.familyGuideKey,actor:card.dataset.familyGuideSelectedChild,
+      memory:button.dataset.familyGuideMemory,child:button.dataset.familyGuideChild,choice:button.dataset.familyGuideChoice}:null;
   };
   let companionDraft=null,companionMessage='';
   const discardCompanions=()=>{companionDraft=null;companionMessage='';};
@@ -151,6 +152,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const expeditionFocus=focused?.dataset?.expeditionActor;
     const familyGuide=currentFamilyGuide(w);
     if(!familyGuide||guideSelection?.key!==familyGuide.key||guideSelection.memoryKey!==familyGuide.memoryKey)guideSelection=null;
+    else if(guideSelection.childId!==familyGuide.child.id)guideSelection={...guideSelection,childId:familyGuide.child.id,choice:null};
     const guideFocus=focusedGuide()||savedGarden?.guideFocus;
     const guideWasOpen=savedGarden?.familyGuideOpen||oldGarden?.querySelector('details[data-garden-details=expedition][open] [data-family-guide-key]');
     const guideInterrupted=guideWasOpen&&!familyGuide&&
@@ -248,8 +250,10 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     doc.dispatchEvent(new win.CustomEvent('buncho-game-encounter-view',{detail:{mode}}));
     if(focus)root.querySelector('h3')?.focus({preventScroll:true});
     else if(guideInterrupted&&guideFocus)root.querySelector('.finch-crow-notice [data-finch-go-home]')?.focus({preventScroll:true});
-    else if(familyGuide&&guideFocus?.key===familyGuide.key&&
-      (doc.activeElement===doc.body||doc.activeElement===doc.documentElement))guideButton(guideFocus.memory,guideFocus.choice)?.focus({preventScroll:true});
+    else if(familyGuide&&guideFocus&&(doc.activeElement===doc.body||doc.activeElement===doc.documentElement)){
+      const target=guideFocus.key===familyGuide.key&&(!guideFocus.choice||guideFocus.actor===familyGuide.child.id)?guideButton(guideFocus):null;
+      (target||root.querySelector('[data-family-guide-key] h4'))?.focus({preventScroll:true});
+    }
     else if(jogFocus)root.querySelector('[data-jog-center]')?.focus({preventScroll:true});
     else if(bookletFocus&&mode==='garden'){const d=root.querySelector('[data-garden-details='+bookletFocus+']');d?.querySelector(d.open&&d.matches('[name=garden-story]')?'[data-garden-story-close]':':scope > summary')?.focus({preventScroll:true});}
     else if(companionFocus){const [attribute,value]=companionFocus;const target=[...root.querySelectorAll(`[${attribute}]`)].find(el=>value===null||el.getAttribute(attribute)===value);if(!target?.disabled)target?.focus({preventScroll:true});}
@@ -311,20 +315,23 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(summary?.parentElement?.matches('.finch-companion-settings')&&busy){event.preventDefault();return;}
     const button=event.target.closest('button');if(!button||!root.contains(button)||busy)return;
     if(button.hasAttribute('data-garden-story-close')){const card=button.closest('details[name=garden-story]');if(card){card.open=false;card.querySelector('summary')?.focus({preventScroll:true});}return;}
-    if(button.matches('[data-family-guide-choice],[data-family-guide-memory]')){
+    if(button.matches('[data-family-guide-choice],[data-family-guide-memory],[data-family-guide-child]')){
       const card=button.closest('[data-family-guide-key]'),guide=currentFamilyGuide(getWorld());
-      const {familyGuideChoice:choice,familyGuideMemory:memory}=button.dataset;
+      const {familyGuideChoice:choice,familyGuideMemory:memory,familyGuideChild:child}=button.dataset;
       if(!card?.closest('details[data-garden-details=expedition][open]')||!guide||
-        card.dataset.familyGuideKey!==guide.key||card.dataset.familyGuideSelected!==guide.memoryKey)return;
+        card.dataset.familyGuideKey!==guide.key||card.dataset.familyGuideSelected!==guide.memoryKey||card.dataset.familyGuideSelectedChild!==guide.child.id)return;
       if(memory){
         if(memory===guide.memoryKey||!guide.memories.some(item=>item.memoryKey===memory))return;
-        guideSelection={key:guide.key,memoryKey:memory,choice:null};
+        guideSelection={key:guide.key,memoryKey:memory,childId:guide.child.id,choice:null};
+      }else if(child){
+        if(child===guide.child.id||!guide.candidates.some(candidate=>candidate.child.id===child))return;
+        guideSelection={key:guide.key,memoryKey:guide.memoryKey,childId:child,choice:null};
       }else{
         if(!['follow','stay'].includes(choice))return;
-        guideSelection={key:guide.key,memoryKey:guide.memoryKey,choice};
+        guideSelection={key:guide.key,memoryKey:guide.memoryKey,childId:guide.child.id,choice};
       }
       render();
-      guideButton(memory,choice)?.focus({preventScroll:true});
+      guideButton({memory,child,choice})?.focus({preventScroll:true});
       return;
     }
     if(rub){rub=null;clearTimeout(petTimer);generation++;}

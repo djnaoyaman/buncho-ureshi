@@ -4,7 +4,7 @@ import {createBird,economyToken,inviteHomeDiscovery,inviteHomeCompanion,validate
 import {encounterSystem} from '../../src/encounters.js';
 import {startExpedition,chooseExpedition,completeExpedition,revisitExpedition,expeditionToken} from '../../src/garden-expedition.js';
 
-export function familyGuideWorld(approach='listen',{both=false,childPreference=null}={}){
+export function familyGuideWorld(approach='listen',{both=false,childPreference=null,siblingPreference=null}={}){
  const world=colorPlayWorld(),parent=world.birds[0];
  const other=createBird(world,{home:'resident',sex:parent.sex==='female'?'male':'female'});
  const parents=parent.sex==='female'?[parent.id,other.id]:[other.id,parent.id];
@@ -29,6 +29,13 @@ export function familyGuideWorld(approach='listen',{both=false,childPreference=n
   child.personality={curiosity:80,sociability:45,caution:30};
  }
  assert.equal(inviteHomeDiscovery(world,parent.id,'discovery:expedition-brook',economyToken(world)).topic,'play');
+ if(siblingPreference){
+  sibling.preference=siblingPreference;
+  sibling.needs.food=sibling.needs.energy=90;
+  sibling.action={kind:'rest',target:null,startedTick:world.tick};
+  assert.equal(inviteHomeCompanion(world,parent.id,sibling.id,economyToken(world),'family-discovery:expedition-brook').topic,'play');
+  parent.action={kind:'rest',target:null,startedTick:world.tick};
+ }
  assert.equal(inviteHomeCompanion(world,parent.id,child.id,economyToken(world),'family-discovery:expedition-brook').topic,'play');
  if(both){
   const alternate=approach==='listen'?'look':'listen';
@@ -41,5 +48,5 @@ export function familyGuideWorld(approach='listen',{both=false,childPreference=n
  assert.ok(encounterSystem.selectGarden(world,'komorebi',expeditionToken(world)).changed);
  world.paused=true;
  validateWorld(world);
- return {world,parent,child,sibling};
+ return {world,parent,other,child,sibling};
 }
