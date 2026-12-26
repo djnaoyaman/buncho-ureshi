@@ -4,7 +4,7 @@ import {createBird,economyToken,inviteHomeDiscovery,inviteHomeCompanion,validate
 import {encounterSystem} from '../../src/encounters.js';
 import {startExpedition,chooseExpedition,completeExpedition,revisitExpedition,expeditionToken} from '../../src/garden-expedition.js';
 
-export function familyGuideWorld(approach='listen',{both=false}={}){
+export function familyGuideWorld(approach='listen',{both=false,childPreference=null}={}){
  const world=colorPlayWorld(),parent=world.birds[0];
  const other=createBird(world,{home:'resident',sex:parent.sex==='female'?'male':'female'});
  const parents=parent.sex==='female'?[parent.id,other.id]:[other.id,parent.id];
@@ -23,6 +23,10 @@ export function familyGuideWorld(approach='listen',{both=false}={}){
  for(const bird of [parent,child]){
   bird.needs.food=bird.needs.energy=90;
   bird.action={kind:'rest',target:null,startedTick:world.tick};
+ }
+ if(childPreference){
+  child.preference=childPreference;
+  child.personality={curiosity:80,sociability:45,caution:30};
  }
  assert.equal(inviteHomeDiscovery(world,parent.id,'discovery:expedition-brook',economyToken(world)).topic,'play');
  assert.equal(inviteHomeCompanion(world,parent.id,child.id,economyToken(world),'family-discovery:expedition-brook').topic,'play');

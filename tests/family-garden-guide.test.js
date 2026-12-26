@@ -74,3 +74,22 @@ test('the guide yields to other activities, absent family and different memories
  }
  assert.equal(gardenFamilyGuide(world,{blocked:true}),null);
 });
+
+test('the same water rhythm uses the child’s recorded gesture and offers two different details without a save change',()=>{
+ for(const [preference,action,pose] of [[null,'talk','left'],['探検','explore','right'],['静かな枝','rest','rest']]){
+  const {world,child}=familyGuideWorld('listen',{childPreference:preference});
+  const saved=serializeWorld(world),loaded=parseSave(saved),guide=gardenFamilyGuide(loaded);
+  assert.deepEqual(guide.memory.actions,['talk',action]);
+  const cue=renderExpedition(loaded,{familyGuide:guide});
+  assert.match(cue,new RegExp(`data-family-guide-cue="${action}"`));
+  assert.match(cue,new RegExp(`data-family-guide-cue-bird="${child.id}"[^>]*data-pose="${pose}"`));
+  assert.match(cue,/みずの リズム/);
+  assert.doesNotMatch(cue,/data-family-guide-result=/);
+  for(const [choice,detail] of [['follow','いしに ぽちゃん'],['stay','おとが かさなる']]){
+   const result=renderExpedition(loaded,{familyGuide:guide,guideChoice:choice});
+   assert.ok(result.includes(detail));
+   assert.match(result,/data-expedition-observation="listen"/);
+  }
+  assert.equal(serializeWorld(loaded),saved);
+ }
+});
