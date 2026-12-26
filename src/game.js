@@ -2100,7 +2100,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     homeNoticeSweeps=homeBirdBoxes?.map(({box})=>({left:box.left-4,right:box.right+4,top:box.top-14,bottom:box.bottom+24}))||[];
     homeNoticeSweepUntil=homeNoticeSweeps.length?root.ownerDocument.defaultView.performance.now()+450:0;
     placeSceneText();
-    if(homeScene&&roomArt&&!poseEnabled())updatePoses(true);
+    if(homeScene&&(roomArt||world.decor?.equipped?.toy)&&!poseEnabled())updatePoses(true);
     if(focusGuide&&!opening&&!sheetOpen&&panel==='garden'){
       const guide=root.querySelector('.game-main > :is(.game-first-care,.game-first-care-resume)');
       if(guide){

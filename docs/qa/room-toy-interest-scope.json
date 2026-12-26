@@ -12,7 +12,7 @@
     },
     "src/game.js": {
       "before": "49496fe340b666cdfb597835ac257a8126833580dab6c29d788e7aacc619408f",
-      "after": "f4cec5ca3626902dc9e9f03913494c9642449e2c0e2fb8fc4a5d8c0a87727eee"
+      "after": "fdf004bb7b25f469ea90e227943256d4f91e36cd977d1e55f1ad5689ba2549c4"
     }
   },
   "sourceEdits": {
@@ -136,6 +136,10 @@
       {
         "before": "reducedMotion?.addEventListener?.('change',holdPoses)",
         "after": "reducedMotion?.addEventListener?.('change',changeReducedMotion)"
+      },
+      {
+        "before": "    if(homeScene&&roomArt&&!poseEnabled())updatePoses(true);",
+        "after": "    if(homeScene&&(roomArt||world.decor?.equipped?.toy)&&!poseEnabled())updatePoses(true);"
       }
     ]
   }
