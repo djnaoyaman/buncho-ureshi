@@ -1,0 +1,22 @@
+{
+  "baseCommit": "172fe5a2e73ccb23df962037d667879c72114b5f",
+  "reason": "動き軽減への切替を既存の描画更新でも捉え、自律動作を止めて画面内の個体の反応を再評価する。合成セーブの全文一致で検証。",
+  "changedSource": {
+    "src/game.js": {
+      "before": "e9c025a6d7c0c8f502008179034814e76f301e9e62bd7a57dba7460e2fd51679",
+      "after": "d2361118faa6da6da2335d5cf9ba84b1b0fa30ec3198f88daa983dc3d637b7c7"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "    }\n  });\n  function updatePoses(force=false){\n    syncAtmosphereMotion();poseClock.advance(poseEnabled());if((!force&&!poseEnabled())||!alive||!root.isConnected||panel!=='garden')return;\n    const allBirds=fieldBirds(world),birds=compactLayout?.matches?[allBirds.find(b=>b.id===selected)||allBirds[0]].filter(Boolean):allBirds,kind=poseLayout?.matches?'tall':'wide',cage=world.field.place==='friend'?friendCage(world,world.field.hostId):null,positions=cage?friendCagePositions(birds,cage):fieldPositions(birds,kind,world.field.place);\n    refreshPoseSubtrees(root,birds,bird=>{const node=root.querySelector('.game-room-bird[data-bird-id=\\\"'+bird.id+'\\\"]');return presentedPose(bird,positions,birds,node,homeAutonomy.pose(node));},birdSvg);\n",
+        "after": "    }\n  });\n  let previousPoseMotion=false;\n  function updatePoses(force=false){\n    const motion=poseEnabled(),stopped=previousPoseMotion&&!motion;\n    // A forced pass can run during the media transition. Let the normal\n    // pass also see that stop, when layout has settled.\n    if(!force||motion)previousPoseMotion=motion;\n    syncAtmosphereMotion();poseClock.advance(motion);\n    if(stopped){homeAutonomy.resetActive();syncCareLife();}\n    // A moving bird can stop itself before the media change is delivered.\n    // The existing pose pass must still settle the other birds once.\n    if((!force&&!motion&&!stopped)||!alive||!root.isConnected||panel!=='garden')return;\n    const allBirds=fieldBirds(world),birds=compactLayout?.matches?[allBirds.find(b=>b.id===selected)||allBirds[0]].filter(Boolean):allBirds,kind=poseLayout?.matches?'tall':'wide',cage=world.field.place==='friend'?friendCage(world,world.field.hostId):null,positions=cage?friendCagePositions(birds,cage):fieldPositions(birds,kind,world.field.place);\n    refreshPoseSubtrees(root,birds,bird=>{const node=root.querySelector('.game-room-bird[data-bird-id=\\\"'+bird.id+'\\\"]');return presentedPose(bird,positions,birds,node,homeAutonomy.pose(node));},birdSvg);\n"
+      },
+      {
+        "before": "  const changeReducedMotion=()=>{\n    holdPoses();\n    if(reducedMotion?.matches)homeAutonomy.resetActive();\n    updatePoses(true);\n  };\n",
+        "after": "  const changeReducedMotion=()=>{\n    holdPoses();\n    updatePoses(true);\n  };\n"
+      }
+    ]
+  }
+}

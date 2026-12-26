@@ -575,8 +575,17 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       });
     }
   });
+  let previousPoseMotion=false;
   function updatePoses(force=false){
-    syncAtmosphereMotion();poseClock.advance(poseEnabled());if((!force&&!poseEnabled())||!alive||!root.isConnected||panel!=='garden')return;
+    const motion=poseEnabled(),stopped=previousPoseMotion&&!motion;
+    // A forced pass can run during the media transition. Let the normal
+    // pass also see that stop, when layout has settled.
+    if(!force||motion)previousPoseMotion=motion;
+    syncAtmosphereMotion();poseClock.advance(motion);
+    if(stopped){homeAutonomy.resetActive();syncCareLife();}
+    // A moving bird can stop itself before the media change is delivered.
+    // The existing pose pass must still settle the other birds once.
+    if((!force&&!motion&&!stopped)||!alive||!root.isConnected||panel!=='garden')return;
     const allBirds=fieldBirds(world),birds=compactLayout?.matches?[allBirds.find(b=>b.id===selected)||allBirds[0]].filter(Boolean):allBirds,kind=poseLayout?.matches?'tall':'wide',cage=world.field.place==='friend'?friendCage(world,world.field.hostId):null,positions=cage?friendCagePositions(birds,cage):fieldPositions(birds,kind,world.field.place);
     refreshPoseSubtrees(root,birds,bird=>{const node=root.querySelector('.game-room-bird[data-bird-id=\"'+bird.id+'\"]');return presentedPose(bird,positions,birds,node,homeAutonomy.pose(node));},birdSvg);
     homeAutonomy.tick();syncRoomInterest();
@@ -584,7 +593,6 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const reframePoses=()=>updatePoses(true);
   const changeReducedMotion=()=>{
     holdPoses();
-    if(reducedMotion?.matches)homeAutonomy.resetActive();
     updatePoses(true);
   };
   const reframeCompact=()=>{if(alive&&panel!=='outdoors')render();};
