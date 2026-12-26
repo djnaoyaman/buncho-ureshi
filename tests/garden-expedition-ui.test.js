@@ -63,3 +63,21 @@ test('a finished route can be revisited while another route is in progress',asyn
   assert.ok(root.querySelector('[data-expedition-choice="listen"]'));
  }finally{panel.destroy();win.happyDOM.abort();}
 });
+
+test('discovery play only projects recorded observations in their original garden',()=>{
+ const w=ready(),html=()=>renderExpedition(w);
+ startExpedition(w,'brook',ids(w),expeditionToken(w));
+ chooseExpedition(w,'listen',expeditionToken(w));
+ assert.doesNotMatch(html(),/data-expedition-play-area/);
+ completeExpedition(w,expeditionToken(w));
+ const before=structuredClone(w);
+ assert.match(html(),/data-expedition-play="listen"/);
+ assert.doesNotMatch(html(),/data-expedition-play="look"/);
+ assert.equal((html().match(/data-expedition-play-bird=/g)||[]).length,2);
+ assert.deepEqual(w,before);
+ encounterSystem.selectGarden(w,'mizukagami',expeditionToken(w));
+ assert.doesNotMatch(html(),/data-expedition-play-area/);
+ encounterSystem.selectGarden(w,'komorebi',expeditionToken(w));
+ w.paused=true;
+ assert.doesNotMatch(html(),/data-expedition-play-area/);
+});
