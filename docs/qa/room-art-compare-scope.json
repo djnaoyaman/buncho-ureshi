@@ -1,0 +1,52 @@
+{
+  "baseCommit": "d5c0226346c6f0560500670b6d008a96addaecbe",
+  "reason": "Compare two genuinely recorded observations in an existing shared family frame without altering save format or awarding anything.",
+  "changedSource": {
+    "src/home-care-response.js": {
+      "before": "0a3134639e25e41a785bfb46dde1ee569785fa7029838870de4338376c5de6e6",
+      "after": "72baecf94ae1d98a9d1c246f08b5a221c4142cdc96fabf0a7735d16d59c3c1cc"
+    },
+    "src/game.js": {
+      "before": "f979b8a5c8f2b386fffd4db7052114af12fc1759d2b920197b3334d364a6d20c",
+      "after": "9436d92e0d5241e35879ef9aac35ea2a98ae2def4c9c6b5d66d4b8bb34e3faec"
+    }
+  },
+  "sourceEdits": {
+    "src/home-care-response.js": [
+      {
+        "before": "import {homeDiscoveryMemory,familyDiscoveryMemory}",
+        "after": "import {expeditionObservations,homeDiscoveryMemory,familyDiscoveryMemory}"
+      },
+      {
+        "before": "export function inviteHomeArtTogether(world,birdId,peerId,art,token){",
+        "after": "export function homeArtComparison(world,bird,art){\n const memory=roomArtMemory(world,bird,art?.memory);\n if(!memory?.path||art.memory.ids.length!==2)return [];\n const route=world.expedition?.entries.find(entry=>entry.path===memory.path&&Number.isSafeInteger(entry.completedTick));\n const observations=expeditionObservations(route);\n return observations.length===2?observations:[];\n}\nfunction compareArtReaction(bird,approach){\n const {curiosity,sociability,caution}=bird.personality;\n const quiet=bird.preference==='静かな枝'||caution>Math.max(curiosity,sociability);\n if(approach==='listen'){\n  if(!quiet&&(bird.preference==='おしゃべり'||sociability>=60))return {action:'talk',line:'リズムに あわせて ぴぴっ'};\n  return {action:'rest',line:'そっと 耳をすませた'};\n }\n if(!quiet&&(bird.preference==='探検'||curiosity>=45))return {action:'explore',line:'近づいて もようを 見た'};\n return {action:'rest',line:'じっと もようを ながめた'};\n}\nexport function inviteHomeArtTogether(world,birdId,peerId,art,token,approach=null){"
+      },
+      {
+        "before": " const a=homeArtPlan(world,bird,art),b=homeArtPlan(world,peer,art);",
+        "after": " if(approach!==null){\n  const observation=homeArtComparison(world,bird,art).find(o=>o.approach===approach);\n  if(!observation)return {...empty,reason:'unavailable',answer:'いまは そっと見守ろう。'};\n  const a=compareArtReaction(bird,approach),b=compareArtReaction(peer,approach);\n  // Both birds react to the same artwork. They remain available for the other choice.\n  bird.action={kind:a.action,target:null,startedTick:world.tick};\n  peer.action={kind:b.action,target:null,startedTick:world.tick};\n  bumpRevision(world);\n  const pose=bird.stage==='juvenile'&&a.action!=='rest'?'right':PLAY[a.action].pose;\n  return {...empty,topic:'play',answer:observation.label+'。'+bird.name+'は '+a.line+'。'+peer.name+'は '+b.line+'。',homePlayPose:pose};\n }\n const a=homeArtPlan(world,bird,art),b=homeArtPlan(world,peer,art);"
+      }
+    ],
+    "src/game.js": [
+      {
+        "before": "roomArtMemoryReference,homeArtCompanions,inviteHomeArtTogether}",
+        "after": "roomArtMemoryReference,homeArtCompanions,homeArtComparison,inviteHomeArtTogether}"
+      },
+      {
+        "before": "  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null,art=atHome?homeArtPlan(world,b,roomArt):null,artPeers=art?.memory?homeArtCompanions(world,b,roomArt):[];return `<div class=\"game-talk\"><div class=\"game-talk-choices\">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id=\"game-talk-${i}\" data-game-talk=\"${t}\" ${atHome&&i!==2?`data-home-play=\"${['favorite','bath','','rest'][i]}\"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id=\"game-talk-recall\" data-game-talk=\"遊ぼう\" data-home-play=\"recall-explore\" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type=\"button\" data-game-talk=\"おもちゃ\" data-home-play=\"${escape(toy.choice)}\" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}${art?`<button type=\"button\" data-game-talk=\"えをみよう\" data-home-play=\"art:${escape(roomArt.id)}\">${art.memory?'おもいでの えを 見る':'えを いっしょに見る'}</button>`:''}${artPeers.map(peer=>`<button type=\"button\" data-game-talk=\"えを いっしょに見よう\" data-home-companion=\"${escape(peer.id)}\" data-home-play=\"art:${escape(roomArt.id)}\">${escape(peer.name)}${peer.name===b.name||artPeers.some(other=>other!==peer&&other.name===peer.name)?'（'+colorName[peer.color]+'・'+STAGES[peer.stage]+'）':''}と えを見る</button>`).join('')}</div>${atHome?homeDiscoveryControls(b)+homeCompanionChoices(b):''}<form data-game-form=\"talk\"><label class=\"game-sr-only\" for=\"game-words\">じゆうに話しかける</label><div class=\"game-input-row\"><input id=\"game-words\" data-game-draft-bird=\"${b.id}\" data-game-draft-world=\"${escape(world.worldId)}\" name=\"words\" maxlength=\"100\" required ${canTalk(b)?'':'disabled'} placeholder=\"ことばをかける…\"><button id=\"game-talk-send\" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}",
+        "after": "  function sharedArtChoices(b,peers){\n    const observations=peers.length?homeArtComparison(world,b,roomArt):[];\n    return peers.map(peer=>{\n      const duplicate=peer.name===b.name||peers.some(other=>other!==peer&&other.name===peer.name);\n      const name=escape(peer.name)+(duplicate?'（'+colorName[peer.color]+'・'+STAGES[peer.stage]+'）':'');\n      const attrs=`data-home-companion=\"${escape(peer.id)}\" data-home-play=\"art:${escape(roomArt.id)}\"`;\n      if(!observations.length)return `<button type=\"button\" data-game-talk=\"えを いっしょに見よう\" ${attrs}>${name}と えを見る</button>`;\n      return observations.map(({approach})=>`<button type=\"button\" data-game-talk=\"えを いっしょに見よう\" ${attrs} data-home-art-approach=\"${approach}\">${name}と ${approach==='listen'?'おとを おもいだす':'もようを みる'}</button>`).join('');\n    }).join('');\n  }\n  function talkControls(b){const atHome=sheetOpen&&panel==='garden'&&world.field.place==='home',recall=atHome?homePlayRecall(world,b):null,toy=atHome?homeToyChoice(world,b):null,art=atHome?homeArtPlan(world,b,roomArt):null,artPeers=art?.memory?homeArtCompanions(world,b,roomArt):[];return `<div class=\"game-talk\"><div class=\"game-talk-choices\">${['あそぼう','水浴びしよう','ともだちは？','おやすみ'].map((t,i)=>`<button id=\"game-talk-${i}\" data-game-talk=\"${t}\" ${atHome&&i!==2?`data-home-play=\"${['favorite','bath','','rest'][i]}\"`:''} ${canTalk(b)?'':'disabled'}>${recall?.choice===['favorite','bath','','rest'][i]?recall.label:atHome&&i===0?'なにして あそぶ？':atHome&&i===3?'ゆっくり しよう':t}</button>`).join('')}${recall?.choice==='recall-explore'?`<button id=\"game-talk-recall\" data-game-talk=\"遊ぼう\" data-home-play=\"recall-explore\" ${canTalk(b)?'':'disabled'}>${recall.label}</button>`:''}${toy?`<button type=\"button\" data-game-talk=\"おもちゃ\" data-home-play=\"${escape(toy.choice)}\" ${canTalk(b)?'':'disabled'}>${escape(toy.name)}で あそぶ</button>`:''}${art?`<button type=\"button\" data-game-talk=\"えをみよう\" data-home-play=\"art:${escape(roomArt.id)}\">${art.memory?'おもいでの えを 見る':'えを いっしょに見る'}</button>`:''}${sharedArtChoices(b,artPeers)}</div>${atHome?homeDiscoveryControls(b)+homeCompanionChoices(b):''}<form data-game-form=\"talk\"><label class=\"game-sr-only\" for=\"game-words\">じゆうに話しかける</label><div class=\"game-input-row\"><input id=\"game-words\" data-game-draft-bird=\"${b.id}\" data-game-draft-world=\"${escape(world.worldId)}\" name=\"words\" maxlength=\"100\" required ${canTalk(b)?'':'disabled'} placeholder=\"ことばをかける…\"><button id=\"game-talk-send\" ${canTalk(b)?'':'disabled'}>話す</button></div></form>${replyMarkup(b,true)}</div>`;}"
+      },
+      {
+        "before": "button.dataset.homeCompanion||button.dataset.homeToyCompanion);",
+        "after": "button.dataset.homeCompanion||button.dataset.homeToyCompanion,button.dataset.homeArtApproach??null);"
+      },
+      {
+        "before": "playChoice=null,companionId=null){",
+        "after": "playChoice=null,companionId=null,artApproach=null){"
+      },
+      {
+        "before": "currentArt?.id===playChoice.slice(4)?currentArt:null,token):inviteHomeArt",
+        "after": "currentArt?.id===playChoice.slice(4)?currentArt:null,token,artApproach):inviteHomeArt"
+      }
+    ]
+  }
+}

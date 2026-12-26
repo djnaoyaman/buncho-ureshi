@@ -3,13 +3,37 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const artComparison=JSON.parse(readCurrent('docs/qa/room-art-compare-scope.json'));
+assert.equal(artComparison.baseCommit,'d5c0226346c6f0560500670b6d008a96addaecbe');
+assert.deepEqual(Object.keys(artComparison.changedSource),["src/home-care-response.js","src/game.js"]);
+assert.deepEqual(Object.keys(artComparison.sourceEdits),Object.keys(artComparison.changedSource));
+const beforeArtComparison=new Map();
+for(const [file,edge] of Object.entries(artComparison.changedSource)){
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ assert.ok(artComparison.sourceEdits[file].length);
+ for(const edit of [...artComparison.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeArtComparison.set(file,source);
+}
+const readBeforeArtComparison=file=>beforeArtComparison.has(file)?Buffer.from(beforeArtComparison.get(file)):readCurrent(file);
+function afterArtComparison(file,prior){
+ const edge=artComparison.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);
+ return edge.after;
+}
 const secondObservation=JSON.parse(readCurrent('docs/qa/garden-second-observation-scope.json'));
 assert.equal(secondObservation.baseCommit,'75e89970296a9d719df16d391d710e7148f6a483');
 assert.deepEqual(Object.keys(secondObservation.changedSource),["src/garden-expedition-ui.js","src/encounter-controller.js"]);
 assert.deepEqual(Object.keys(secondObservation.sourceEdits),Object.keys(secondObservation.changedSource));
 const beforeSecondObservation=new Map();
 for(const [file,edge] of Object.entries(secondObservation.changedSource)){
- const current=readCurrent(file).toString('utf8');
+ const current=readBeforeArtComparison(file).toString('utf8');
  assert.equal(sha(current),edge.after,file);
  const [edit,...extra]=secondObservation.sourceEdits[file];
  assert.ok(edit.before&&edit.after&&edit.before!==edit.after&&!extra.length);
@@ -18,12 +42,12 @@ for(const [file,edge] of Object.entries(secondObservation.changedSource)){
  assert.equal(sha(previous),edge.before,file);
  beforeSecondObservation.set(file,previous);
 }
-const readBeforeSecondObservation=file=>beforeSecondObservation.has(file)?Buffer.from(beforeSecondObservation.get(file)):readCurrent(file);
+const readBeforeSecondObservation=file=>beforeSecondObservation.has(file)?Buffer.from(beforeSecondObservation.get(file)):readBeforeArtComparison(file);
 function afterSecondObservation(file,prior){
  const edge=secondObservation.changedSource[file];
- if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);
- return edge.after;
+ if(!edge)return afterArtComparison(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeArtComparison(file)),edge.after,file);
+ return afterArtComparison(file,edge.after);
 }
 // The garden revisit edge keeps the first discovery intact while adding the
 // other actual observation. Verify current and reversible previous bytes.

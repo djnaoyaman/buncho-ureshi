@@ -177,3 +177,36 @@ test('real family growth milestones depict the actual parent and child, without 
  before.birds.find(x=>x.id===a.id).action={kind:'explore',target:c.id,startedTick:w.tick};
  assert.deepEqual(w,before);assert.deepEqual(parseSave(serializeWorld(w)),w);
 });
+
+test('real shared artwork compares both observations with distinct reactions and preserves the full save',async()=>{
+ const {revisitExpedition}=await import('../src/garden-expedition.js');
+ const {homeArtComparison,inviteHomeArtTogether,roomArtMemoryReference}=await import('../src/home-care-response.js');
+ const w=family(),[a,b,c]=w.birds;
+ invite(w,a,'brook');share(w,a,c,'brook');
+ const ref=roomArtMemoryReference(w,w.journal.at(-1));
+ const art={version:1,id:'synthetic-compare',theme:'quiet',image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Xl8AAAAASUVORK5CYII=',memory:ref};
+ for(const x of [a,b,c])x.action={kind:'rest',target:null,startedTick:w.tick};
+ assert.deepEqual(homeArtComparison(w,a,art),[]);
+ let before=structuredClone(w);
+ assert.equal(inviteHomeArtTogether(w,a.id,c.id,art,economyToken(w),'look').reason,'unavailable');
+ assert.deepEqual(w,before);
+ w.paused=false;
+ encounterSystem.selectGarden(w,'komorebi',expeditionToken(w));
+ assert.equal(revisitExpedition(w,'expedition-brook',expeditionToken(w)).changed,true);
+ encounterSystem.leaveGarden(w,expeditionToken(w));w.paused=true;
+ assert.deepEqual(homeArtComparison(w,a,art).map(o=>o.approach),['listen','look']);
+ assert.deepEqual(homeArtComparison(w,b,art),[]);
+ const stale=economyToken(w);
+ before=structuredClone(w);
+ let result=inviteHomeArtTogether(w,a.id,c.id,art,stale,'listen');
+ assert.equal(result.topic,'play');assert.match(result.answer,/リズムに あわせて ぴぴっ.*耳をすませた/);
+ before.revision++;before.birds[0].action={kind:'talk',target:null,startedTick:w.tick};
+ assert.deepEqual(w,before);
+ assert.equal(inviteHomeArtTogether(w,a.id,c.id,art,stale,'look').reason,'stale');
+ assert.equal(inviteHomeArtTogether(w,a.id,b.id,art,economyToken(w),'look').reason,'unavailable');
+ assert.deepEqual(w,before);
+ result=inviteHomeArtTogether(w,a.id,c.id,art,economyToken(w),'look');
+ assert.equal(result.topic,'play');assert.match(result.answer,/近づいて もようを 見た.*じっと もようを ながめた/);
+ before.revision++;before.birds[0].action.kind='explore';
+ assert.deepEqual(w,before);assert.deepEqual(parseSave(serializeWorld(w)),w);
+});
