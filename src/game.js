@@ -1045,7 +1045,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function memoryGardenFor(bird,choice=memoryGarden?.choice){
     if(!memoryGarden||!sheetOpen||panel!=='garden'||error||fieldPending||document.hidden||
        document.body.dataset.gameViewBlocked||endingPlayer?.active())return null;
-    return homeMemoryGarden(world,bird,{...memoryGarden,revision:world.revision},choice);
+    return homeMemoryGarden(world,bird,{...memoryGarden,revision:world.revision},choice,{alreadyOpen:true});
   }
   function backFromMemoryGarden(){
     memoryGarden=null;render();

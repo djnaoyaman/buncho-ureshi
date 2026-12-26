@@ -168,10 +168,15 @@ export function homeMemorySignal(world,bird,choice=null,previous=null,played=nul
 }
 
 // Spend a moment with the bird who brought up this particular place.
-export function homeMemoryGarden(world,bird,signal,choice=null){
+export function homeMemoryGarden(world,bird,signal,choice=null,{alreadyOpen=false}={}){
  if(!signal?.memoryId||signal.worldId!==world.worldId||signal.revision!==world.revision||
-    signal.birdId!==bird?.id||world.encounters.raptor?.active||!homeSignal(world,bird)||
-    bird.needs.energy<60||![null,'look','listen'].includes(choice))return null;
+    signal.birdId!==bird?.id||world.encounters.raptor?.active||
+    ![null,'look','listen'].includes(choice))return null;
+ // A normal tick can change a bird's idle activity during observation.
+ // Revalidate the same resident and its health without timing the choice.
+ if(alreadyOpen){
+  if(!eligible(world,bird)||bird.home!=='resident'||!world.birds.includes(bird))return null;
+ }else if(!homeSignal(world,bird)||bird.needs.energy<60)return null;
  const memory=discoverySignalMemories(world,bird.id).find(m=>m.eventId===signal.memoryId);
  if(!memory)return null;
  const {curiosity,sociability,caution}=bird.personality;

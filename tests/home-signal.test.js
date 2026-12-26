@@ -108,6 +108,12 @@ test('a memory outing keeps its original place and lets each bird look or listen
  assert.equal(JSON.stringify(world),before);
  a.needs.energy=40;
  assert.equal(homeMemoryGarden(world,a,lead,'look'),null);
+ a.action.kind='explore';
+ world.revision++;
+ const ongoing={...lead,revision:world.revision};
+ assert.equal(homeMemoryGarden(world,a,ongoing,'look',{alreadyOpen:true}).bird,a);
+ a.home='departed';
+ assert.equal(homeMemoryGarden(world,a,ongoing,'look',{alreadyOpen:true}),null);
 });
 
 test('a taught child leads, only the recorded parent answers, and both kinds of memory can be played',()=>{
