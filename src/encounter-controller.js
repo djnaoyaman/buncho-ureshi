@@ -2,6 +2,7 @@ import {createEncounterPetResponse} from './encounter-pet-response.js';
 import {syncStoryFriendPortraits} from './garden-story-art-ui.js';
 import {startShowcase,completeShowcase,buyShowcaseItem} from './garden-showcase.js';
 import {syncGardenKeepsakeLayout} from './garden-keepsake-layout.js';
+import {gardenFamilyGuide} from './garden-expedition-ui.js';
 import {startExpedition,chooseExpedition,completeExpedition,revisitExpedition} from './garden-expedition.js';
 import {startLeafEvent,chooseLeafEvent,completeLeafEvent,setLeafKeepsakeDisplay} from './garden-leaf-event.js';
 import {createGardenJogFeedback} from './garden-jog-feedback.js';
@@ -52,7 +53,15 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   let rawSharedStage=null;
   // Earn at most one point per second of active input, never idle time.
   const petClock=createPettingClock(petNow);
-  let expeditionCelebration=null,showcaseCelebration=null;
+  let expeditionCelebration=null,showcaseCelebration=null,guideSelection=null;
+  const currentFamilyGuide=w=>mode==='garden'&&!busy&&!doc.hidden&&
+    !doc.body.hasAttribute('data-game-view-blocked')&&!root.closest('[inert]')&&
+    !doc.querySelector('dialog:modal,.game-bird-sheet[open]')?
+      gardenFamilyGuide(w,{blocked:!!crowClock.warning||crowFlight}):null;
+  const focusedGuide=()=> {
+    const button=doc.activeElement,card=button?.closest?.('[data-family-guide-key]');
+    return card&&root.contains(card)?{key:card.dataset.familyGuideKey,choice:button.dataset.familyGuideChoice}:null;
+  };
   let companionDraft=null,companionMessage='';
   const discardCompanions=()=>{companionDraft=null;companionMessage='';};
  const crowClock=createGardenCrowClock({random:crowRandom});
@@ -95,7 +104,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     hostGardenScroll=garden?{
       view:renderedView,world:garden.dataset.gardenWorld,
       gardenId:garden.querySelector('[aria-current=page]')?.dataset.gardenSelect,
-      bookletFocus:bookletSummaryFocus(),
+      bookletFocus:bookletSummaryFocus(),guideFocus:focusedGuide(),
       expeditionActors:[...garden.querySelectorAll("[data-expedition-actor]")].map(n=>n.value),
       showcaseSelection:[...garden.querySelectorAll('[data-showcase-actor],[data-showcase-item]')].map(n=>n.value),
       details:new Map([...garden.querySelectorAll('details[data-garden-details][open]')].map(d=>[d.dataset.gardenDetails,d.scrollTop])),
@@ -132,11 +141,14 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const savedReading=priorReading?.key===nextReadingKey?priorReading:null;hostEntryReading=null;renderedReadingKey=nextReadingKey;
     const expeditionActors=sameBooklet?(savedGarden?.expeditionActors||[...root.querySelectorAll('[data-expedition-actor]')].map(n=>n.value)):[];
     const expeditionFocus=focused?.dataset?.expeditionActor;
+    const familyGuide=currentFamilyGuide(w);
+    if(!familyGuide||guideSelection?.key!==familyGuide.key)guideSelection=null;
+    const guideFocus=focusedGuide()||savedGarden?.guideFocus;
     const showcaseSelection=sameBooklet?(savedGarden?.showcaseSelection||[...root.querySelectorAll('[data-showcase-actor],[data-showcase-item]')].map(n=>n.value)):[];
     const showcaseFocus=focused?.hasAttribute?.('data-showcase-item')?'item':focused?.dataset?.showcaseActor;
     onCrowWarning(!!crowClock.warning);
     media.preserve();
-    const html=(mode==='raptors'?renderRaptorNotebook(w,{base,id:pageId}):mode==='crows'?renderCrowNotebook(w,{base,id:pageId}):mode==='event'?renderEncounterScene(w,{system,base}):mode==='garden'?renderFinchGarden(w,{system,base,selectedBirdId:getSelectedBirdId(),crowWarning:crowClock.warning,companionDraft,companionMessage,expeditionCelebration,showcaseCelebration}):mode==='entry'?renderEncounterPage(w,pageId,{system,base,showPhoto}):renderEncounterNotebook(w,{system,base}))+`<p class="finch-notice" role="status">${escape(notice)}</p><button type="button" class="finch-media-retry" data-media-retry hidden>絵をもう一度読み込む</button>`;
+    const html=(mode==='raptors'?renderRaptorNotebook(w,{base,id:pageId}):mode==='crows'?renderCrowNotebook(w,{base,id:pageId}):mode==='event'?renderEncounterScene(w,{system,base}):mode==='garden'?renderFinchGarden(w,{system,base,selectedBirdId:getSelectedBirdId(),crowWarning:crowClock.warning,companionDraft,companionMessage,expeditionCelebration,showcaseCelebration,familyGuide,guideChoice:guideSelection?.choice}):mode==='entry'?renderEncounterPage(w,pageId,{system,base,showPhoto}):renderEncounterNotebook(w,{system,base}))+`<p class="finch-notice" role="status">${escape(notice)}</p><button type="button" class="finch-media-retry" data-media-retry hidden>絵をもう一度読み込む</button>`;
     const sharedGarden=mode==='garden'?w.encounters.garden.id:null;
     if(sharedGarden==='bird-zebra-finch'||sharedGarden==='bird-masked-finch'){
       const tpl=doc.createElement('template');tpl.innerHTML=html;
@@ -223,6 +235,8 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(busy)for(const button of root.querySelectorAll('button'))button.disabled=true;
     doc.dispatchEvent(new win.CustomEvent('buncho-game-encounter-view',{detail:{mode}}));
     if(focus)root.querySelector('h3')?.focus({preventScroll:true});
+    else if(familyGuide&&guideFocus?.key===familyGuide.key&&['follow','stay'].includes(guideFocus.choice)&&
+      (doc.activeElement===doc.body||doc.activeElement===doc.documentElement))root.querySelector(`[data-family-guide-choice="${guideFocus.choice}"]`)?.focus({preventScroll:true});
     else if(jogFocus)root.querySelector('[data-jog-center]')?.focus({preventScroll:true});
     else if(bookletFocus&&mode==='garden'){const d=root.querySelector('[data-garden-details='+bookletFocus+']');d?.querySelector(d.open&&d.matches('[name=garden-story]')?'[data-garden-story-close]':':scope > summary')?.focus({preventScroll:true});}
     else if(companionFocus){const [attribute,value]=companionFocus;const target=[...root.querySelectorAll(`[${attribute}]`)].find(el=>value===null||el.getAttribute(attribute)===value);if(!target?.disabled)target?.focus({preventScroll:true});}
@@ -284,6 +298,14 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(summary?.parentElement?.matches('.finch-companion-settings')&&busy){event.preventDefault();return;}
     const button=event.target.closest('button');if(!button||!root.contains(button)||busy)return;
     if(button.hasAttribute('data-garden-story-close')){const card=button.closest('details[name=garden-story]');if(card){card.open=false;card.querySelector('summary')?.focus({preventScroll:true});}return;}
+    if(button.hasAttribute('data-family-guide-choice')){
+      const card=button.closest('[data-family-guide-key]'),guide=currentFamilyGuide(getWorld()),choice=button.dataset.familyGuideChoice;
+      if(!card?.closest('details[data-garden-details=expedition][open]')||!guide||card.dataset.familyGuideKey!==guide.key||!['follow','stay'].includes(choice))return;
+      guideSelection={key:guide.key,choice};
+      render();
+      root.querySelector(`[data-family-guide-choice="${choice}"]`)?.focus({preventScroll:true});
+      return;
+    }
     if(rub){rub=null;clearTimeout(petTimer);generation++;}
     if(button.matches('[data-showcase-start],[data-showcase-complete],[data-showcase-buy],[data-showcase-diary],[data-showcase-next],[data-showcase-go-garden]')){
       const card=button.closest('[data-showcase-world]');if(!card||mode!=='garden')return;
@@ -405,6 +427,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     }
   }
   async function garden(gardenId=getWorld().encounters.garden.id){
+    guideSelection=null;
     if(!alive||busy)return false;discardCompanions();const token=++generation,originalWorld=getWorld().worldId;notice='';
     try{await onGarden(gardenId);}catch{if(alive&&token===generation){notice='庭をひらけなかったよ。もう一度試してね。';render();}return false;}
     if(!alive||token!==generation||getWorld().worldId!==originalWorld)return false;

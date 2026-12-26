@@ -1,4 +1,67 @@
 import {test,expect} from '@playwright/test';
+import {familyGuideWorld} from '../fixtures/family-garden-guide.js';
+import {COLOR_PLAY_NOW} from '../fixtures/color-play.js';
+
+test('the taught child guides its actual parent through two views without a save transaction',async({page,baseURL},info)=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const base=new URL('./',baseURL).href,fixtureURL=new URL('game/?qa-family-guide',base).href;
+ await page.route(fixtureURL,route=>route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${base}src/style.css"><link rel="stylesheet" href="${base}src/encounter-ui.css"><link rel="stylesheet" href="${base}src/game.css"><body data-world="buncho" data-scene-controls="open"><main class="game-world"><div id="event-test" class="game-encounter-host" style="position:fixed;inset:0"></div></main></body>`}));
+ const {world,parent,child}=familyGuideWorld();
+ await page.addInitScript(now=>{Date.now=()=>now;},COLOR_PLAY_NOW+1000000);
+ await page.goto(fixtureURL);
+ const before=JSON.stringify(world);
+ await page.evaluate(async({base,world})=>{
+  const {mountEncounterPanel}=await import(base+'src/encounter-controller.js');
+  window.eventWorld=world;window.guideTransactions=0;
+  window.eventPanel=mountEncounterPanel(document.querySelector('#event-test'),{base,getWorld:()=>world,
+   initialMode:'garden',getSound:()=>false,transact:async fn=>{window.guideTransactions++;return fn(world);}});
+ },{base,world});
+ const card=page.locator('[data-garden-details=expedition]'),summary=card.locator(':scope > summary');
+ await summary.click();
+ const guide=card.locator('[data-family-guide-key]'),follow=guide.getByRole('button',{name:'あとを ついていく'}),stay=guide.getByRole('button',{name:'ここで いっしょに きく'});
+ await expect(guide.getByRole('heading')).toHaveText('そらが あんないするよ');
+ for(const button of [follow,stay]){
+  await expect(button).toBeInViewport();
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ await follow.click();
+ await expect(follow).toBeFocused();
+ await expect(follow).toHaveAttribute('aria-pressed','true');
+ const childSprite=guide.locator('[data-family-guide-role=child]'),parentSprite=guide.locator('[data-family-guide-role=parent]');
+ await expect(childSprite.locator('[data-family-guide-bird]')).toHaveAttribute('data-family-guide-bird',child.id);
+ await expect(parentSprite.locator('[data-family-guide-bird]')).toHaveAttribute('data-family-guide-bird',parent.id);
+ await expect(childSprite.locator('img')).toHaveAttribute('src',/juvenile/);
+ const nearChild=await childSprite.boundingBox(),nearParent=await parentSprite.boundingBox();
+ expect(nearChild.y).toBeLessThan(nearParent.y);
+ await stay.click();
+ await expect(stay).toBeFocused();
+ await expect(guide.locator('[data-family-guide-result]')).toHaveAttribute('data-family-guide-result','stay');
+ await expect(childSprite.locator('[data-family-guide-bird]')).toHaveAttribute('data-pose','left');
+ const sideChild=await childSprite.boundingBox(),sideParent=await parentSprite.boundingBox();
+ expect(Math.abs(sideChild.y-sideParent.y)).toBeLessThan(1);
+ expect(sideChild.x-sideParent.x).toBeLessThan(nearChild.x-nearParent.x);
+ await page.screenshot({path:info.outputPath('family-guide-together.png')});
+ await page.keyboard.press('Escape');
+ await expect(summary).toBeFocused();
+ expect(await page.evaluate(()=>[JSON.stringify(window.eventWorld),window.guideTransactions])).toEqual([before,0]);
+ await summary.click();
+ const retreat=await page.evaluate(async base=>{
+  const {arriveGardenCrow}=await import(base+'src/garden-crows.js'),w=window.eventWorld;
+  w.paused=false;
+  const result=arriveGardenCrow(w,'large-billed-crow',Date.now(),{worldId:w.worldId,revision:w.revision,gardenId:w.encounters.garden.id});
+  document.querySelector('[data-family-guide-choice=follow]').click();
+  const staleRejected=document.querySelector('[data-family-guide-result]')?.getAttribute('data-family-guide-result')!=='follow';
+  window.eventPanel.refresh();
+  return result.changed&&result.hostile&&staleRejected;
+ },base);
+ expect(retreat).toBe(true);
+ await expect(guide).toHaveCount(0);
+ await expect(page.locator('[data-crow-phase=visiting]').first()).toBeVisible();
+ expect(await page.evaluate(()=>window.guideTransactions)).toBe(0);
+ await page.evaluate(()=>window.eventPanel.destroy());
+});
+
 for(const size of [{width:320,height:568},{width:375,height:667}])test(`event icons and close on small screens ${size.width}`,async({page,baseURL},info)=>{
  await page.setViewportSize(size);
  const base=new URL('./',baseURL).href,fixtureURL=new URL('game/?qa-story-standalone',base).href;

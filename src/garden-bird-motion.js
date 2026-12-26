@@ -25,8 +25,8 @@ function styles(geometry) {
 
 /** Native atlas crops share a fixed foot at (54%, 97.5%) in an 850:1000 box.
  * The host sizes/positions that box and owns the button and its visible label. */
-export function renderGardenBirdSprite(color, id, { base = '/buncho-ureshi/', pose = gardenBirdPose(id) } = {}) {
-  const geometry = poseGeometry(color, 'adult', pose), style = styles(geometry);
+export function renderGardenBirdSprite(color, id, { base = '/buncho-ureshi/', pose = gardenBirdPose(id), stage = 'adult' } = {}) {
+  const geometry = poseGeometry(color, stage, pose), style = styles(geometry);
   return `<span class="garden-bird-sprite" data-garden-bird-id="${escape(id)}" data-color="${geometry.color}" data-pose="${geometry.pose}" data-foot-x="${geometry.footX}" data-foot-y="${geometry.footY}" aria-hidden="true" style="${reset}position:relative;width:var(--garden-bird-width,100%);aspect-ratio:850 / 1000;overflow:visible;pointer-events:none;animation:none;transition:none"><span class="garden-bird-pose-window" style="${style.frame}"><img src="${escape(base + 'game-art/' + geometry.asset + '.' + geometry.extension)}" alt="" width="${geometry.width}" height="${geometry.height}" draggable="false" decoding="sync" style="${style.image}"></span></span>`;
 }
 
