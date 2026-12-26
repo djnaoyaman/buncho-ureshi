@@ -198,7 +198,7 @@ for(const [label,stage,days,departed] of [
   await expect(sheet.locator('.game-nest-watch')).toBeVisible();
   await expect(sheet.locator('[data-home-signal-offer]')).toHaveCount(0);
  }else{
-  await expect(sheet.locator('.game-sheet-heading p')).toContainText('成鳥');
+  await expect(sheet.locator('.game-sheet-heading>div>div>p')).toContainText('成鳥');
   const sprite=sheet.locator('#game-care-pet .game-sprite');
   await sheet.locator('#game-signal-copy').tap();
   await expect(sprite).toHaveAttribute('data-pose','tilt');
