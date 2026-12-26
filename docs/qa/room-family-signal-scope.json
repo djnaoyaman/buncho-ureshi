@@ -4,7 +4,7 @@
   "changedSource": {
     "src/home-care-response.js": {
       "before": "859b76d2adf6dfe65df465f2d3352556aa098cdc4348f39408ed052b5e0b29df",
-      "after": "0ae847cf88ac1eb8ee065746f5fbe3efbf840d363b2a4ac5fb4896f964789802"
+      "after": "4f2c8fbe58539337361d5c0b948b8f9c753c1f97020a8740c2f07eab5fc88754"
     },
     "src/game.js": {
       "before": "576173c77c60e03b6404182c4996e7c68c3244069a60322d75691e0b26e369ca",
@@ -15,7 +15,7 @@
     "src/home-care-response.js": [
       {
         "before": "const PLAY=Object.freeze({",
-        "after": "// The other bird replies from its own spot. An old response or a bird\n// that has since left the room cannot carry the exchange forward.\nexport function homeFamilySignal(world,lead,response){\n if(!response?.choice||response.worldId!==world.worldId||response.revision!==world.revision||\n    response.birdId!==lead?.id||!homeSignal(world,lead)||lead.needs.energy<60)return null;\n const peer=world.birds.find(b=>b.id!==lead.id&&\n  (b.parents.includes(lead.id)||lead.parents.includes(b.id))&&\n  b.needs.energy>=60&&homeSignal(world,b));\n if(!peer)return null;\n if(response.choice==='stay')return {peer,pose:'rest',line:'そばで まるくなった。'};\n if(response.choice!=='copy')return null;\n const {curiosity,sociability,caution}=peer.personality;\n if(caution>Math.max(curiosity,sociability))return {peer,pose:'left',line:lead.name+'を そっと見てる。'};\n return peer.stage==='juvenile'\n  ?{peer,pose:'right',line:lead.name+'を見て、くるっと ふりむいた。'}\n  :{peer,pose:'tilt',line:lead.name+'の まねをして、こてん。'};\n}\nconst PLAY=Object.freeze({"
+        "after": "// The other bird replies from its own spot. An old response or a bird\n// that has since left the room cannot carry the exchange forward.\nexport function homeFamilySignal(world,lead,response){\n if(!response?.choice||response.worldId!==world.worldId||response.revision!==world.revision||\n    response.birdId!==lead?.id||!homeSignal(world,lead)||lead.needs.energy<60)return null;\n const peer=world.birds.find(b=>b.id!==lead.id&&\n  (b.parents.includes(lead.id)||lead.parents.includes(b.id))&&\n  b.needs.energy>=60&&homeSignal(world,b));\n if(!peer)return null;\n if(response.choice==='stay')return {peer,pose:'rest',line:'そばで まるくなった。'};\n if(response.choice!=='copy')return null;\n const {curiosity,sociability,caution}=peer.personality;\n if(caution>Math.max(curiosity,sociability))return {peer,pose:'left',line:lead.name+'を そっと見てる。'};\n if(response.pose==='preen')return {peer,pose:'preen',line:lead.name+'と、羽を すいっ。'};\n return peer.stage==='juvenile'\n  ?{peer,pose:'right',line:lead.name+'を見て、くるっと ふりむいた。'}\n  :{peer,pose:'tilt',line:lead.name+'の まねをして、こてん。'};\n}\nconst PLAY=Object.freeze({"
       }
     ],
     "src/game.js": [

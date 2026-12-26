@@ -70,6 +70,11 @@ test('a parent and child answer in either order, with a different response to qu
  assert.equal(say(child,'copy').peer,a);
  assert.equal(say(child,'copy').pose,'tilt');
  assert.equal(say(child,'stay').pose,'rest');
+ const close=homeSignal(world,child,'stay');
+ const look=homeSignal(world,child,'copy',close);
+ const change=homeSignal(world,child,'copy',look);
+ assert.equal(change.pose,'preen');
+ assert.equal(homeFamilySignal(world,child,change).pose,'preen');
  assert.equal(say(child,null),null);
  assert.deepEqual(world,before);
  const old=homeSignal(world,a,'copy');

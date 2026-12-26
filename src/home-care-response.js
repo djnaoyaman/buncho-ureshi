@@ -120,6 +120,7 @@ export function homeFamilySignal(world,lead,response){
  if(response.choice!=='copy')return null;
  const {curiosity,sociability,caution}=peer.personality;
  if(caution>Math.max(curiosity,sociability))return {peer,pose:'left',line:lead.name+'を そっと見てる。'};
+ if(response.pose==='preen')return {peer,pose:'preen',line:lead.name+'と、羽を すいっ。'};
  return peer.stage==='juvenile'
   ?{peer,pose:'right',line:lead.name+'を見て、くるっと ふりむいた。'}
   :{peer,pose:'tilt',line:lead.name+'の まねをして、こてん。'};
