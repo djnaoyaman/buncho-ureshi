@@ -1,8 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createBird,validateWorld} from '../src/engine.js';
+import {createBird,economyToken,inviteHomeDiscovery,validateWorld} from '../src/engine.js';
 import {colorPlayWorld} from './fixtures/color-play.js';
-import {homeSignal,homeFamilySignal} from '../src/home-care-response.js';
+import {homeSignal,homeFamilySignal,homeMemorySignal} from '../src/home-care-response.js';
+import {encounterSystem} from '../src/encounters.js';
+import {startExpedition,chooseExpedition,completeExpedition,revisitExpedition,expeditionToken} from '../src/garden-expedition.js';
 
 function pair(){
  const world=colorPlayWorld(),a=world.birds[0],b=createBird(world,{home:'resident',name:'ゆき'});
@@ -11,6 +13,71 @@ function pair(){
  validateWorld(world);
  return {world,a,b};
 }
+
+function discovered(){
+ const {world,a,b}=pair();
+ world.paused=false;
+ encounterSystem.selectGarden(world,'komorebi',expeditionToken(world));
+ const actors=world.encounters.gardenFriends.regulars.slice(0,2);
+ for(const actor of actors)actor.lastInteractionTick=world.tick;
+ assert.ok(startExpedition(world,'brook',actors.map(actor=>actor.id),expeditionToken(world)).changed);
+ assert.ok(chooseExpedition(world,'listen',expeditionToken(world)).changed);
+ assert.ok(completeExpedition(world,expeditionToken(world)).changed);
+ assert.ok(revisitExpedition(world,'expedition-brook',expeditionToken(world)).changed);
+ encounterSystem.leaveGarden(world,expeditionToken(world));
+ for(const bird of [a,b]){
+  bird.needs.food=bird.needs.energy=90;
+  bird.action={kind:'rest',target:null,startedTick:world.tick};
+ }
+ return {world,a,b};
+}
+
+test('only a shared personal discovery can start a fresh signal, and answering never writes the world',()=>{
+ const {world,a,b}=discovered();
+ assert.equal(homeMemorySignal(world,a),null);
+ assert.equal(inviteHomeDiscovery(world,a.id,'discovery:expedition-brook',economyToken(world)).topic,'play');
+ a.action={kind:'rest',target:null,startedTick:world.tick};
+ validateWorld(world);
+ const saved=JSON.stringify(world),lead=homeMemorySignal(world,a);
+ assert.match(lead.line,/みずの リズム/);
+ assert.equal(homeMemorySignal(world,b),null);
+ assert.equal(homeMemorySignal(world,b,'copy',lead),null);
+ assert.equal(homeMemorySignal(world,a,'copy',{...lead,birdId:b.id}),null);
+ assert.equal(homeMemorySignal(world,a,'copy',{...lead,memoryId:'e0'}),null);
+ assert.equal(homeMemorySignal(world,a,'copy',{...lead,worldId:'foreign'}),null);
+ assert.equal(homeMemorySignal(world,a,'copy',{...lead,revision:world.revision+1}),null);
+ assert.equal(homeSignal(world,a).memoryId,undefined);
+ for(let i=0;i<3;i++){
+  const copy=homeMemorySignal(world,a,'copy',lead),stay=homeMemorySignal(world,a,'stay',copy);
+  assert.equal(copy.pose,'preen');
+  assert.match(copy.line,/ぴっ、ぴぴっ/);
+  assert.equal(stay.pose,'rest');
+  assert.equal(homeFamilySignal(world,a,copy),null);
+ }
+ assert.equal(JSON.stringify(world),saved);
+ for(const update of [
+  (w,bird)=>{bird.needs.energy=59;},(w,bird)=>{bird.needs.food=59;},
+  (w,bird)=>{bird.action.kind='nest';},(w,bird)=>{bird.home='departed';},
+  w=>{w.field.place='friend';},w=>{w.expedition.entries[0].approach='look';},
+  w=>{w.expedition.entries[0].completedTick=null;}
+ ]){
+  const copy=JSON.parse(saved),bird=copy.birds[0];
+  update(copy,bird);
+  assert.equal(homeMemorySignal(copy,bird),null);
+  assert.equal(homeMemorySignal(copy,bird,'copy',lead),null);
+ }
+});
+
+test('a younger bird recalls the shape it played with using its own sprite',()=>{
+ const {world,b}=discovered();
+ b.stage='juvenile';
+ assert.equal(inviteHomeDiscovery(world,b.id,'discovery:expedition-brook:look',economyToken(world)).topic,'play');
+ b.action={kind:'rest',target:null,startedTick:world.tick};
+ const lead=homeMemorySignal(world,b);
+ assert.match(lead.line,/そらの うつった なみ/);
+ assert.equal(homeMemorySignal(world,b,'copy',lead).pose,'right');
+ assert.equal(homeMemorySignal(world,b,'stay',lead).pose,'rest');
+});
 test('same greeting, different distance, and a new game once on the finger',()=>{
  const {world,a,b}=pair(),before=structuredClone(world);
  assert.equal(homeSignal(world,a).pose,'tilt');
