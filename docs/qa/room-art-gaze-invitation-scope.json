@@ -1,0 +1,72 @@
+{
+  "baseCommit": "7b2852b090cf16a5b1172b0ec49433ec5420a314",
+  "reason": "Respond to a real bird looking at the displayed artwork, or quietly watch without writing the save.",
+  "changedSource": {
+    "src/home-care-response.js": {
+      "before": "155188cae46652902273237860816c9158650a44f999c6159151bd25104b9d0b",
+      "after": "4a3beb306ed50c2ad42b56218bd2b3dae758f41d287e834fad0ca0e0b890829a"
+    },
+    "src/game.js": {
+      "before": "98e0cd462a3e21460e3e3fae939fafde911ca2f1a340bd660bc00cdf07eaf4a3",
+      "after": "49496fe340b666cdfb597835ac257a8126833580dab6c29d788e7aacc619408f"
+    }
+  },
+  "sourceEdits": {
+    "src/home-care-response.js": [
+      {
+        "before": "export function homeArtGaze(world,bird,theme,birdBox,artBox,clip,memory=null){",
+        "after": "// Join the bird's own look with its real artwork and current readiness.\nexport function inviteHomeArtFromGaze(world,birdId,art,token){\n const bird=world.birds.find(b=>b.id===birdId);\n if(!validRoomArt(art)||!homeArtInterest(world,bird,art.theme,art.memory)){\n  return {reason:'unavailable',answer:'いまは そっと見守ろう。',gemAward:0,goldAward:0,careChanged:false};\n }\n const memory=roomArtMemory(world,bird,art.memory);\n const approach=art.memory?.ids.length===1&&homeArtComparison(world,bird,art).some(o=>o.approach===memory?.approach)\n   ?memory.approach:null;\n return inviteHomeArt(world,birdId,art,token,approach);\n}\nexport function homeArtGaze(world,bird,theme,birdBox,artBox,clip,memory=null){"
+      },
+      {
+        "before": "if(!validRoomArt(art)||!homeArtInterest",
+        "after": "if(!art||!validRoomArt(art)||!homeArtInterest"
+      },
+      {
+        "before": " const approach=art.memory?.ids.length===1&&homeArtComparison",
+        "after": " const approach=art.memory?.ids?.length===1&&homeArtComparison"
+      }
+    ],
+    "src/game.js": [
+      {
+        "before": "homeArtComparison,inviteHomeArtTogether,canReplayArtGesture",
+        "after": "homeArtComparison,inviteHomeArtTogether,inviteHomeArtFromGaze,canReplayArtGesture"
+      },
+      {
+        "before": "  let roomArt=readRoomArt(guideStorage);",
+        "after": "  let roomArt=readRoomArt(guideStorage);\n  let artLooks={worldId:null,frameId:null,birds:new Map()};"
+      },
+      {
+        "before": "  function syncArtCaption(){",
+        "after": "  function artLookStates(){\n    const frameId=roomArt?.id??null;\n    if(artLooks.worldId!==world.worldId||artLooks.frameId!==frameId){\n      artLooks={worldId:world.worldId,frameId,birds:new Map()};\n    }\n    return artLooks.birds;\n  }\n  function syncArtCaption(){\n    if(roomArt&&panel==='garden'&&world.field.place==='home'&&!sheetOpen){\n      const states=artLookStates();\n      for(const node of root.querySelectorAll('.game-room-bird:is([data-home-art-look],[data-home-autonomy=\"gaze\"])')){\n        const id=node.dataset.birdId;\n        if(!states.has(id))states.set(id,'noticed');\n      }\n    }"
+      },
+      {
+        "before": "  function birdSheet(){",
+        "after": "  function roomArtOffer(bird){\n    if(!roomArt||panel!=='garden'||world.field.place!=='home'||artLookStates().get(bird.id)!=='noticed')return '';\n    if(!homeArtInterest(world,bird,roomArt.theme,roomArt.memory))return '';\n    return `<section data-home-art-invitation aria-label=\"文鳥が絵を見ている\"><p class=\"game-small\">絵が きになるみたい。</p><div class=\"game-talk-choices\"><button type=\"button\" data-game-art-invitation=\"join\">いっしょに見る</button><button type=\"button\" data-game-art-invitation=\"watch\">そっと見守る</button></div></section>`;\n  }\n  function birdSheet(){"
+      },
+      {
+        "before": "${urgent?health:''}${careControls(b)}${urgent?'':health}",
+        "after": "${urgent?health:''}${roomArtOffer(b)}${careControls(b)}${urgent?'':health}"
+      },
+      {
+        "before": "    if(button.dataset.gameReplayArt){",
+        "after": "    if(button.dataset.gameArtInvitation){\n      if(busy||!sheetOpen||!roomArt||panel!=='garden'||world.field.place!=='home')return;\n      const birdId=selected,frameId=roomArt.id,states=artLookStates();\n      if(states.get(birdId)!=='noticed')return;\n      if(button.dataset.gameArtInvitation==='watch'){\n        states.set(birdId,'done');\n        render();\n        root.querySelector('#game-sheet-close')?.focus({preventScroll:true});\n        return;\n      }\n      if(button.dataset.gameArtInvitation!=='join')return;\n      const talk=root.querySelector('.game-bird-sheet .game-sheet-talk');\n      if(talk)talk.open=true;\n      const joined=await talkAction('えを いっしょに見よう',false,'art:'+frameId,null,null,true);\n      if(joined&&selected===birdId&&roomArt?.id===frameId&&artLookStates()===states){\n        states.set(birdId,'done');\n        render();\n        revealTalkResult();\n      }\n      return;\n    }\n    if(button.dataset.gameReplayArt){"
+      },
+      {
+        "before": "artApproach=null){",
+        "after": "artApproach=null,fromArtLook=false){"
+      },
+      {
+        "before": "const reply=playChoice?.startsWith('art:')?(companionId?",
+        "after": "const matchedArt=currentArt?.id===playChoice?.slice(4)?currentArt:null;const reply=playChoice?.startsWith('art:')?(fromArtLook?inviteHomeArtFromGaze(w,birdId,matchedArt,token):companionId?"
+      },
+      {
+        "before": "currentArt?.id===playChoice.slice(4)?currentArt:null,token,artApproach):inviteHomeArt(w,birdId,currentArt?.id===playChoice.slice(4)?currentArt:null,token,artApproach)",
+        "after": "matchedArt,token,artApproach):inviteHomeArt(w,birdId,matchedArt,token,artApproach)"
+      },
+      {
+        "before": "inviteHomeArt,homeArtGaze,roomArtMemoryReference",
+        "after": "inviteHomeArt,homeArtGaze,homeArtInterest,roomArtMemoryReference"
+      }
+    ]
+  }
+}

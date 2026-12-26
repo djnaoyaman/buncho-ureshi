@@ -4,7 +4,7 @@ import {colorPlayWorld} from './fixtures/color-play.js';
 import {createBird,economyToken,validateWorld} from '../src/engine.js';
 import {makeStudioTemplate} from '../src/studio.js';
 import {ROOM_ART_KEY,studioRoomTheme,validRoomArt,readRoomArt,writeRoomArt,clearRoomArt} from '../src/room-art.js';
-import {homeArtPlan,inviteHomeArt} from '../src/home-care-response.js';
+import {homeArtPlan,inviteHomeArt,inviteHomeArtFromGaze} from '../src/home-care-response.js';
 const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Xl8AAAAASUVORK5CYII=';
 const art=theme=>({version:1,id:'synthetic-art-'+theme,theme,image});
 test('the editable composition chooses a theme; the frame stays separate from the draft',()=>{
@@ -74,4 +74,25 @@ test('art interest is an individual, stationary, optional observation and does n
  }
  const cautious=structuredClone(w);cautious.birds[0].personality.caution=99;
  assert.deepEqual(homeArtGaze(cautious,cautious.birds[0],'quiet',bird,left,clip),{pose:'left',duration:2600});
+});
+
+test('joining a self-initiated look rechecks the current bird and frame, and uses the ordinary response',()=>{
+ const w=colorPlayWorld(),a=w.birds[0];
+ a.needs.food=a.needs.energy=85;
+ a.action={kind:'rest',target:null,startedTick:w.tick};
+ a.personality={curiosity:85,sociability:20,caution:10};
+ a.preference='水浴び';
+ const before=structuredClone(w),token=economyToken(w);
+ assert.equal(inviteHomeArtFromGaze(w,a.id,null,token).reason,'unavailable');
+ assert.equal(inviteHomeArtFromGaze(w,a.id,art('friends'),token).reason,'unavailable');
+ assert.equal(inviteHomeArtFromGaze(w,a.id,art('nature'),{...token,revision:w.revision-1}).reason,'stale');
+ assert.deepEqual(w,before);
+ const hungry=structuredClone(w);hungry.birds[0].needs.food=59;
+ const hungryBefore=structuredClone(hungry);
+ assert.equal(inviteHomeArtFromGaze(hungry,a.id,art('nature'),economyToken(hungry)).reason,'unavailable');
+ assert.deepEqual(hungry,hungryBefore);
+ const expected=structuredClone(w),ordinary=inviteHomeArt(expected,a.id,art('nature'),token);
+ assert.deepEqual(inviteHomeArtFromGaze(w,a.id,art('nature'),token),ordinary);
+ assert.deepEqual(w,expected);
+ assert.equal(w.birds[0].action.kind,'explore');
 });
