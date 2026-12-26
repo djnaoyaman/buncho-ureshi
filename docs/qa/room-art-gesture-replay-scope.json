@@ -1,0 +1,90 @@
+{
+  "baseCommit": "39c6d8674dd6be6fb26ed66ecc9026ccea61e46f",
+  "reason": "Replay just the observation linked to a saved art gesture when the matching picture is displayed. Preserve the old note and use the live birds' ordinary responses.",
+  "changedSource": {
+    "src/home-care-response.js": {
+      "before": "d5ba388d96c458754d7cdb9de67df2dd47929a43d9bbd526987719cb9f688748",
+      "after": "155188cae46652902273237860816c9158650a44f999c6159151bd25104b9d0b"
+    },
+    "src/game.js": {
+      "before": "ecbcca0c67966c1ec9a5ee85436e5ea3fc1fdb8c11d7608793a54692afbea8b3",
+      "after": "98e0cd462a3e21460e3e3fae939fafde911ca2f1a340bd660bc00cdf07eaf4a3"
+    },
+    "src/diary-paper.js": {
+      "before": "03e19337a38051868b9b899d112b6f223c550093162c6f7d14e90e62542c7cbf",
+      "after": "7510ca3ed36bf0d35f7f17880319f2802d04e76ee2af05235dd9c8ef407c75fe"
+    }
+  },
+  "sourceEdits": {
+    "src/home-care-response.js": [
+      {
+        "before": "// Match the actual displayed subject to a healthy resting resident's interests.",
+        "after": "// Reuse the current invitation rules for the actual birds in this old note.\nexport function canReplayArtGesture(world,entry,art){\n if(entry?.kind!=='room-art-gesture'||!art?.memory||art.memory.eventId!==entry.data?.sourceId||\n    !Array.isArray(entry.ids)||![1,2].includes(entry.ids.length)||!world.journal.includes(entry))return false;\n const bird=world.birds.find(b=>b.id===entry.ids[0]);\n if(!homeArtPlan(world,bird,art)||!homeArtComparison(world,bird,art).some(o=>o.approach===entry.data.approach))return false;\n return entry.ids.length===1||homeArtCompanions(world,bird,art).some(b=>b.id===entry.ids[1]);\n}\nexport function replayArtGesture(world,entryId,art,token){\n const entry=world.journal.find(e=>e.id===entryId);\n if(!canReplayArtGesture(world,entry,art))return null;\n const [bird,peer]=entry.ids;\n return peer?inviteHomeArtTogether(world,bird,peer,art,token,entry.data.approach)\n   :inviteHomeArt(world,bird,art,token,entry.data.approach);\n}\n\n// Match the actual displayed subject to a healthy resting resident's interests."
+      }
+    ],
+    "src/game.js": [
+      {
+        "before": "homeArtComparison,inviteHomeArtTogether}",
+        "after": "homeArtComparison,inviteHomeArtTogether,canReplayArtGesture,replayArtGesture}"
+      },
+      {
+        "before": "  let artGesture=null;",
+        "after": "  let artGesture=null,artReplay=null;"
+      },
+      {
+        "before": "careGeneration++;artGesture=null;clearCareFeedback();",
+        "after": "careGeneration++;artGesture=null;artReplay=null;clearCareFeedback();"
+      },
+      {
+        "before": "  function diary(fullLoaded) {",
+        "after": "  function diaryArtReplay(entry){\n    if(!canReplayArtGesture(world,entry,roomArt))return null;\n    const reply=artReplay?.eventId===entry.id&&artReplay.worldId===world.worldId&&artReplay.frameId===roomArt.id?artReplay.answer:'';\n    return {frameId:roomArt.id,reply};\n  }\n  function diary(fullLoaded) {"
+      },
+      {
+        "before": "renderDiaryPaper(world,{birdId,deferFull:!fullLoaded,portrait:",
+        "after": "renderDiaryPaper(world,{birdId,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:"
+      },
+      {
+        "before": "renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,portrait:",
+        "after": "renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:"
+      },
+      {
+        "before": "populateFullDiary(details,world);",
+        "after": "populateFullDiary(details,world,diaryArtReplay);"
+      },
+      {
+        "before": "    if(button.hasAttribute('data-game-art-gesture')){",
+        "after": "    if(button.dataset.gameReplayArt){\n      if(busy||panel!=='diary'||world.field.place!=='home')return;\n      const eventId=button.dataset.gameReplayArt,frameId=button.dataset.gameReplayFrame;\n      const token=economyToken(world),generation=careGeneration;\n      const current=()=>alive&&panel==='diary'&&world.worldId===token.worldId&&careGeneration===generation;\n      let response;\n      const committed=await mutate(w=>{\n        const frame=readRoomArt(guideStorage);\n        if(frame?.id===frameId)response=replayArtGesture(w,eventId,frame,token);\n      },'',current,{bump:false,advanceCurrent:false,renderAfter:false});\n      if(!current())return;\n      const answer=committed&&!response?.reason&&response?.topic\n        ? response.answer : response?.answer||'いまは そっと見守ろう。';\n      artReplay={eventId,frameId,worldId:world.worldId,answer};\n      render();\n      root.querySelector('[data-diary-now=\"'+eventId+'\"]')?.focus();\n      return;\n    }\n    if(button.hasAttribute('data-game-art-gesture')){"
+      }
+    ],
+    "src/diary-paper.js": [
+      {
+        "before": "function diaryRows(world, portrait = () => '', birdId = null) {",
+        "after": "function diaryRows(world, portrait = () => '', birdId = null, artReplay = () => null) {"
+      },
+      {
+        "before": "    const original=e.kind==='room-art-gesture'&&journalIds.has(e.data?.sourceId);",
+        "after": "    const original=e.kind==='room-art-gesture'&&journalIds.has(e.data?.sourceId);\n    const comparison=original?artReplay(e):null;\n    const replay=comparison?`<button type=\"button\" data-game-replay-art=\"${esc(e.id)}\" data-game-replay-frame=\"${esc(comparison.frameId)}\">いまの しぐさを 見る</button>${comparison.reply?`<p class=\"diary-paper-event\" data-diary-now=\"${esc(e.id)}\" role=\"status\" tabindex=\"-1\"><strong>いま</strong> ${esc(comparison.reply)}</p>`:''}`:'';"
+      },
+      {
+        "before": "<p class=\"diary-paper-event\">${esc(text)}</p>${image}",
+        "after": "<p class=\"diary-paper-event\">${comparison?'<strong>まえ</strong> ':''}${esc(text)}</p>${replay}${image}"
+      },
+      {
+        "before": "otherMemories = '', birdId = null} = {})",
+        "after": "otherMemories = '', birdId = null, artReplay} = {})"
+      },
+      {
+        "before": "diaryRows(world, portrait, bird?.id);",
+        "after": "diaryRows(world, portrait, bird?.id,artReplay);"
+      },
+      {
+        "before": "export function populateFullDiary(details, world) {",
+        "after": "export function populateFullDiary(details, world,artReplay) {"
+      },
+      {
+        "before": "diaryRows(world,undefined,birdId);",
+        "after": "diaryRows(world,undefined,birdId,artReplay);"
+      }
+    ]
+  }
+}

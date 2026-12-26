@@ -3,13 +3,37 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const artGestureReplay=JSON.parse(readCurrent('docs/qa/room-art-gesture-replay-scope.json'));
+assert.equal(artGestureReplay.baseCommit,'39c6d8674dd6be6fb26ed66ecc9026ccea61e46f');
+assert.deepEqual(Object.keys(artGestureReplay.changedSource),["src/home-care-response.js","src/game.js","src/diary-paper.js"]);
+assert.deepEqual(Object.keys(artGestureReplay.sourceEdits),Object.keys(artGestureReplay.changedSource));
+const beforeArtGestureReplay=new Map();
+for(const [file,edge] of Object.entries(artGestureReplay.changedSource)){
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ assert.ok(artGestureReplay.sourceEdits[file].length);
+ for(const edit of [...artGestureReplay.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeArtGestureReplay.set(file,source);
+}
+const readBeforeArtGestureReplay=file=>beforeArtGestureReplay.has(file)?Buffer.from(beforeArtGestureReplay.get(file)):readCurrent(file);
+function afterArtGestureReplay(file,prior){
+ const edge=artGestureReplay.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);
+ return edge.after;
+}
 const artGestureDiary=JSON.parse(readCurrent('docs/qa/room-art-gesture-diary-scope.json'));
 assert.equal(artGestureDiary.baseCommit,'50fdeac121e2592de9dba0a0f9b70268da1c3b5d');
 assert.deepEqual(Object.keys(artGestureDiary.changedSource),["src/engine.js","src/home-care-response.js","src/game.js","src/diary-paper.js"]);
 assert.deepEqual(Object.keys(artGestureDiary.sourceEdits),Object.keys(artGestureDiary.changedSource));
 const beforeArtGestureDiary=new Map();
 for(const [file,edge] of Object.entries(artGestureDiary.changedSource)){
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeArtGestureReplay(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  assert.ok(artGestureDiary.sourceEdits[file].length);
  for(const edit of [...artGestureDiary.sourceEdits[file]].reverse()){
@@ -20,12 +44,12 @@ for(const [file,edge] of Object.entries(artGestureDiary.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeArtGestureDiary.set(file,source);
 }
-const readBeforeArtGestureDiary=file=>beforeArtGestureDiary.has(file)?Buffer.from(beforeArtGestureDiary.get(file)):readCurrent(file);
+const readBeforeArtGestureDiary=file=>beforeArtGestureDiary.has(file)?Buffer.from(beforeArtGestureDiary.get(file)):readBeforeArtGestureReplay(file);
 function afterArtGestureDiary(file,prior){
  const edge=artGestureDiary.changedSource[file];
- if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);
- return edge.after;
+ if(!edge)return afterArtGestureReplay(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeArtGestureReplay(file)),edge.after,file);
+ return afterArtGestureReplay(file,edge.after);
 }
 const soloArtComparison=JSON.parse(readCurrent('docs/qa/room-art-solo-compare-scope.json'));
 assert.equal(soloArtComparison.baseCommit,'b62e7ffc70b2048f91e7b3f3d1a5025def4b9bed');

@@ -266,6 +266,22 @@ export function inviteHomeArt(world,birdId,art,token,approach=null){
  return {...empty,topic:'play',answer:response.answer,homePlayPose:response.pose,...(observation?{artGesture:artGestureReceipt(world,art,observation,[bird],tired)}:{})};
 }
 
+// Reuse the current invitation rules for the actual birds in this old note.
+export function canReplayArtGesture(world,entry,art){
+ if(entry?.kind!=='room-art-gesture'||!art?.memory||art.memory.eventId!==entry.data?.sourceId||
+    !Array.isArray(entry.ids)||![1,2].includes(entry.ids.length)||!world.journal.includes(entry))return false;
+ const bird=world.birds.find(b=>b.id===entry.ids[0]);
+ if(!homeArtPlan(world,bird,art)||!homeArtComparison(world,bird,art).some(o=>o.approach===entry.data.approach))return false;
+ return entry.ids.length===1||homeArtCompanions(world,bird,art).some(b=>b.id===entry.ids[1]);
+}
+export function replayArtGesture(world,entryId,art,token){
+ const entry=world.journal.find(e=>e.id===entryId);
+ if(!canReplayArtGesture(world,entry,art))return null;
+ const [bird,peer]=entry.ids;
+ return peer?inviteHomeArtTogether(world,bird,peer,art,token,entry.data.approach)
+   :inviteHomeArt(world,bird,art,token,entry.data.approach);
+}
+
 // Match the actual displayed subject to a healthy resting resident's interests.
 // This is not a reward, a new action, or a change to the simulation.
 export function homeArtInterest(world,bird,theme,memory=null){

@@ -812,6 +812,9 @@ test('the first bird and an old personal picture can try both observations quiet
    await expect.poll(()=>record(page)).toEqual(expected);
   }
  }
+ // Synthetic later state: the same bird now prefers resting near the picture.
+ expected.birds[0].needs.energy=25;
+ await record(page,expected);
  await page.reload();
  await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art','solo-old-frame');
  expect(await record(page)).toEqual(expected);
@@ -822,6 +825,17 @@ test('the first bird and an old personal picture can try both observations quiet
  const saved=page.locator('[data-diary-art-gestures]');
  await expect(saved.locator('.diary-paper-entry')).toHaveCount(1);
  await expect(saved).toContainText('リズムに あわせて 鳴いた');
+ const replay=saved.getByRole('button',{name:'いまの しぐさを 見る'});
+ expect((await replay.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await replay.click();
+ const now=saved.locator('[data-diary-now]');
+ await expect(now).toBeFocused();
+ await expect(now).toContainText('そばで ひとやすみした');
+ await expect(saved).toContainText('まえ');
+ await expect(saved).toContainText('リズムに あわせて 鳴いた');
+ expected.revision++;
+ expected.birds[0].action={kind:'rest',target:null,startedTick:w.tick};
+ await expect.poll(()=>record(page)).toEqual(expected);
  await saved.getByRole('button',{name:'もとの思い出を 工房でひらく'}).click();
  await expect(page.locator('[data-studio="title"]')).toHaveValue('みずの リズムを見せた日');
  expect(await record(page)).toEqual(expected);

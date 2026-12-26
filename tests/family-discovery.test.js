@@ -268,3 +268,36 @@ test('a single bird can compare its old framed memory of two actual discoveries,
  duplicate.journal.push({...structuredClone(entry),id:'e'+duplicate.nextEvent++});
  assert.throws(()=>validateWorld(duplicate),/絵を見たしぐさ/);
 });
+
+test('a saved family reaction only replays with the matching art and the two actual birds',async()=>{
+ const {revisitExpedition}=await import('../src/garden-expedition.js');
+ const {canReplayArtGesture,replayArtGesture,inviteHomeArtTogether,roomArtMemoryReference}=await import('../src/home-care-response.js');
+ const {rememberArtGesture}=await import('../src/engine.js');
+ const w=family(),[a,b,c]=w.birds;
+ invite(w,a,'brook');share(w,a,c,'brook');
+ const memory=roomArtMemoryReference(w,w.journal.at(-1));
+ const frame={version:1,id:'synthetic-replay',theme:'quiet',image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Xl8AAAAASUVORK5CYII=',memory};
+ for(const bird of [a,b,c])bird.action={kind:'rest',target:null,startedTick:w.tick};
+ w.paused=false;encounterSystem.selectGarden(w,'komorebi',expeditionToken(w));
+ assert.equal(revisitExpedition(w,'expedition-brook',expeditionToken(w)).changed,true);
+ encounterSystem.leaveGarden(w,expeditionToken(w));w.paused=true;
+ const old=inviteHomeArtTogether(w,a.id,c.id,frame,economyToken(w),'listen');
+ assert.equal(rememberArtGesture(w,old.artGesture,economyToken(w)),true);
+ const note=w.journal.at(-1);
+ c.preference='おしゃべり';c.personality={curiosity:30,sociability:80,caution:10};
+ const before=structuredClone(w);
+ assert.equal(canReplayArtGesture(w,note,frame),true);
+ assert.equal(canReplayArtGesture(w,note,{...frame,memory:{...memory,worldId:'wrong'}}),false);
+ assert.equal(replayArtGesture(w,note.id,{...frame,memory:{...memory,eventId:'e999999'}},economyToken(w)),null);
+ assert.equal(replayArtGesture(w,note.id,frame,{...economyToken(w),revision:w.revision-1}).reason,'stale');
+ assert.deepEqual(w,before);
+ const result=replayArtGesture(w,note.id,frame,economyToken(w));
+ assert.deepEqual(result.artGesture.actions,['talk','talk']);
+ assert.deepEqual(note.data.actions,['talk','rest']);
+ before.revision++;before.birds[2].action={kind:'talk',target:null,startedTick:w.tick};
+ assert.deepEqual(w,before);assert.deepEqual(parseSave(serializeWorld(w)),w);
+ c.needs.energy=25;
+ const tired=structuredClone(w);
+ assert.equal(replayArtGesture(w,note.id,frame,economyToken(w)),null);
+ assert.deepEqual(w,tired);
+});

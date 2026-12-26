@@ -75,7 +75,7 @@ export function gameCardSeed(world,b,e) {
 }
 
 // Read-only presentation. portrait is trusted application HTML, never saved HTML.
-function diaryRows(world, portrait = () => '', birdId = null) {
+function diaryRows(world, portrait = () => '', birdId = null, artReplay = () => null) {
   const birds = Array.isArray(world?.birds) ? allBirds(world) : [];
   // Index the read-only roster once. eventText only needs the participants
   // of the current event; do not rebuild the full archive for every name.
@@ -103,7 +103,9 @@ function diaryRows(world, portrait = () => '', birdId = null) {
     const art = scope === 'milestone' && subject ? portrait({ id: subject.id, name: subject.name, color: subject.color, stage }) : '';
     const image = scope === 'milestone' ? (art ? `<figure class="diary-paper-portrait"><div aria-hidden="true">${art}</div><figcaption>${esc(subject.name)}</figcaption></figure>` : `<p class="diary-paper-no-portrait">${esc(subject?.name || '文鳥')}の記録</p>`) : '';
     const original=e.kind==='room-art-gesture'&&journalIds.has(e.data?.sourceId);
-    return `<li class="diary-paper-entry"><time${validDate ? ` datetime="${date.toISOString()}"` : ''}>${esc(day(e.tick))}<span class="diary-paper-date">${esc(dateLabel)}</span></time><p class="diary-paper-event">${esc(text)}</p>${image}<details data-game-details="diary-${keyScope}-${esc(e.id)}"><summary>くわしく</summary><p>${esc(e.condition)}。${esc(e.result)}。</p><p>${esc(dateLabel)}</p></details>${(CARD.has(e.kind)||scope==='all'&&!keyScope.endsWith('-highlight')&&(socialParticipants(e,byId)||homeDiscoveryMemory(e))) ? `<button type="button"${SOCIAL_CARD.has(e.kind)?' class="diary-social-card"':''} data-game-event-art="${esc(e.id)}">${SOCIAL_CARD.has(e.kind)?'今のすがたで記念カード':'記念カード'}</button>` : ''}${original?`<button type="button" data-game-event-art="${esc(e.data.sourceId)}">もとの思い出を 工房でひらく</button>`:''}</li>`;
+    const comparison=original?artReplay(e):null;
+    const replay=comparison?`<button type="button" data-game-replay-art="${esc(e.id)}" data-game-replay-frame="${esc(comparison.frameId)}">いまの しぐさを 見る</button>${comparison.reply?`<p class="diary-paper-event" data-diary-now="${esc(e.id)}" role="status" tabindex="-1"><strong>いま</strong> ${esc(comparison.reply)}</p>`:''}`:'';
+    return `<li class="diary-paper-entry"><time${validDate ? ` datetime="${date.toISOString()}"` : ''}>${esc(day(e.tick))}<span class="diary-paper-date">${esc(dateLabel)}</span></time><p class="diary-paper-event">${comparison?'<strong>まえ</strong> ':''}${esc(text)}</p>${replay}${image}<details data-game-details="diary-${keyScope}-${esc(e.id)}"><summary>くわしく</summary><p>${esc(e.condition)}。${esc(e.result)}。</p><p>${esc(dateLabel)}</p></details>${(CARD.has(e.kind)||scope==='all'&&!keyScope.endsWith('-highlight')&&(socialParticipants(e,byId)||homeDiscoveryMemory(e))) ? `<button type="button"${SOCIAL_CARD.has(e.kind)?' class="diary-social-card"':''} data-game-event-art="${esc(e.id)}">${SOCIAL_CARD.has(e.kind)?'今のすがたで記念カード':'記念カード'}</button>` : ''}${original?`<button type="button" data-game-event-art="${esc(e.data.sourceId)}">もとの思い出を 工房でひらく</button>`:''}</li>`;
   };
   // Give a short choice of real recent moments, without a second diary or save.
   const recent=[];
@@ -122,9 +124,9 @@ function diaryRows(world, portrait = () => '', birdId = null) {
  * original order. The live screen may defer these rows until the child opens
  * it; the default full markup is also useful for static consumers.
  * otherMemories is trusted application-rendered HTML, never saved HTML. */
-export function renderDiaryPaper(world, {portrait = () => '', deferFull = false, otherMemories = '', birdId = null} = {}) {
+export function renderDiaryPaper(world, {portrait = () => '', deferFull = false, otherMemories = '', birdId = null, artReplay} = {}) {
   const bird=birdId&&Array.isArray(world?.birds)?allBirds(world).find(b=>b.id===birdId):null;
-  const {all, important, row, recentPlay,savedGestures} = diaryRows(world, portrait, bird?.id);
+  const {all, important, row, recentPlay,savedGestures} = diaryRows(world, portrait, bird?.id,artReplay);
   if(bird){
     const art=portrait({id:bird.id,name:bird.name,color:bird.color,stage:bird.stage});
     const key=esc(bird.id),highlights=important.length?important:all.slice(0,6);
@@ -133,13 +135,13 @@ export function renderDiaryPaper(world, {portrait = () => '', deferFull = false,
   return `<section class="diary-paper"><header class="diary-paper-heading"><h3>文鳥たちの日記</h3></header><details class="game-full-diary" data-game-details="full-diary"><summary>すべての日記 · ${all.length}件</summary><ol class="game-diary diary-paper-all"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e => row(e, 'all')).join('')}</ol><p class="game-small">日常は新しい240件、大切な出来事はずっと保存します。名前と家系は名簿にも残ります。</p></details>${otherMemories}${savedGestures}${recentPlay}<h4 class="diary-paper-milestone-heading">大切なできごと</h4><ol class="game-diary diary-paper-pages">${important.map(e => row(e, 'milestone')).join('') || '<li class="diary-paper-empty">家族の節目が、ここに残ります。</li>'}</ol></section>`;
 }
 
-export function populateFullDiary(details, world) {
+export function populateFullDiary(details, world,artReplay) {
   if(!details?.open || !details.isConnected) return false;
   const list=details.querySelector(':scope > .diary-paper-all[data-diary-deferred]');
   if(!list) return false;
   const birdId=details.dataset.diaryBird||null;
   if(birdId&&!allBirds(world).some(b=>b.id===birdId))return false;
-  const {all, row} = diaryRows(world,undefined,birdId);
+  const {all, row} = diaryRows(world,undefined,birdId,artReplay);
   list.innerHTML=all.map(e=>row(e,'all',birdId?'bird-'+esc(birdId)+'-all':'all')).join('');
   list.removeAttribute('data-diary-deferred');
   return true;
