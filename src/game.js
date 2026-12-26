@@ -227,8 +227,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let signalReply=null,signalLead=null,firstCareExchange=null;
   const playedMemorySignals=new Set();
   function roomSignal(bird){
-    const memory=homeMemorySignal(world,bird);
-    return memory&&!playedMemorySignals.has(memory.memoryId)?memory:homeSignal(world,bird);
+    return homeMemorySignal(world,bird,null,null,playedMemorySignals)||homeSignal(world,bird);
   }
   let toyLooks={worldId:null,itemId:null,birds:new Map()};
   let carePracticeStep=null;
@@ -1032,7 +1031,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(!signal)return '';
     const family=homeFamilySignal(world,bird,signal);
     const reply=family?`<p class="game-small" role="status" data-home-family-signal="${escape(family.peer.id)}"><span class="game-mini-bird" aria-hidden="true">${birdSvg(family.peer.color,family.peer.stage,family.pose)}</span> <strong>${escape(family.peer.name)}</strong>も、${escape(family.line)}</p>`:'';
-    return `<section data-home-signal-offer${signal.memoryId?' data-home-memory-signal':''} aria-label="${signal.memoryId?'庭の おもいで':'ふたりの あいず'}"><p class="game-small" role="status">${escape(signal.line)}</p>${reply}<div class="game-talk-choices"><button type="button" id="game-signal-copy" data-signal-answer="copy">まねする</button><button type="button" id="game-signal-stay" data-signal-answer="stay">そばにいる</button></div></section>`;
+    return `<section data-home-signal-offer${signal.memoryId?' data-home-memory-signal':''} aria-label="${signal.memoryId?'庭の おもいで':'ふたりの あいず'}"><p class="game-small" role="status">${escape(signal.line)}</p>${signal.inherited?'':reply}<div class="game-talk-choices"><button type="button" id="game-signal-copy" data-signal-answer="copy">まねする</button><button type="button" id="game-signal-stay" data-signal-answer="stay">そばにいる</button></div>${signal.inherited?reply:''}</section>`;
   }
   function birdSheet(){
     const b=chosen();
