@@ -1,0 +1,92 @@
+{
+  "baseCommit": "8a652a132163aaf9718ef323ec6b0f7c7ef4241e",
+  "reason": "Let a resting bird lead a silent two-way gesture exchange. Only ephemeral view state changes, never the world or its care receipt.",
+  "changedSource": {
+    "src/home-care-response.js": {
+      "before": "ff35a3d2cf85f69e984f70ccad2d26c34a0ac2c751d9c97e5de466e08b47408c",
+      "after": "859b76d2adf6dfe65df465f2d3352556aa098cdc4348f39408ed052b5e0b29df"
+    },
+    "src/game.js": {
+      "before": "fdf004bb7b25f469ea90e227943256d4f91e36cd977d1e55f1ad5689ba2549c4",
+      "after": "9e8f80f4aff5c514b3a2734979ad6621785c14cf65a533e81f273cc94d7221dc"
+    }
+  },
+  "sourceEdits": {
+    "src/home-care-response.js": [
+      {
+        "before": "const PLAY=Object.freeze({",
+        "after": "// A conversation in gestures. The bird chooses the distance. Nothing\n// here is a care receipt or a command to change a bird's saved activity.\nexport function homeSignal(world,bird,choice=null,previous=null){\n if(!eligible(world,bird)||bird.home!=='resident'||bird.action.kind!=='rest'||\n    bird.action.target!==null||bird.needs.food<60||!world.birds.includes(bird))return null;\n const {curiosity,sociability,caution}=bird.personality;\n const quiet=caution>Math.max(curiosity,sociability);\n const young=bird.stage==='juvenile',look=young?'right':'tilt';\n const tired=bird.needs.energy<60;\n const key={worldId:world.worldId,revision:world.revision,birdId:bird.id};\n const show=(pose,line,perched=false)=>({...key,pose,line,perched,choice});\n if(choice===null){\n  if(tired)return show('rest','ふわっ。まるく なったよ');\n  if(quiet)return show('left','ちらっ。こっちを 見たよ');\n  return show(look,young?'ぴっ。ふりむいたよ':'こてん。首を かしげたよ');\n }\n if(!['copy','stay'].includes(choice))return null;\n const copy=choice==='copy';\n if(tired)return copy?show('rest','ふたりで まんまる。'):show('preen','ゆっくり 羽のおていれ。');\n const close=previous?.perched&&previous.worldId===key.worldId&&\n  previous.revision===key.revision&&previous.birdId===bird.id;\n if(close){\n  if(!copy)return show('rest','ゆびの上で もちになった。',true);\n  return previous.pose===look?show('preen','こんどは 羽を すいっ。',true)\n   :show(look,young?'ゆびの上で くるっ。':'ゆびの上で こてん。',true);\n }\n if(quiet)return copy?show(look,young?'ちらっ。見つめあった。':'あれっ。首を かしげた。')\n  :show('preen','そっとしてたら ゆびに ぴとっ。',true);\n if(!copy)return show('preen','となりで 羽を すいっ。');\n return show(look,young?'ぴょん。ゆびで くるっ。':'ゆびに ぴょん。もう一度 こてん。',true);\n}\nconst PLAY=Object.freeze({"
+      }
+    ],
+    "src/game.js": [
+      {
+        "before": "import {homeCareResponse,homeResponsePose,",
+        "after": "import {homeSignal,homeCareResponse,homeResponsePose,"
+      },
+      {
+        "before": "  let toyLooks=",
+        "after": "  let signalReply=null,signalLead=null;\n  let toyLooks="
+      },
+      {
+        "before": "    const line=art?'えを 見てるよ'",
+        "after": "    const line=node?.dataset.homeSignal|| (art?'えを 見てるよ'"
+      },
+      {
+        "before": "'おもちゃを そっと見てるよ':null;",
+        "after": "'おもちゃを そっと見てるよ':null);"
+      },
+      {
+        "before": "      delete node.dataset.homeArtLook;delete node.dataset.homeToyLook;",
+        "after": "      delete node.dataset.homeArtLook;delete node.dataset.homeToyLook;delete node.dataset.homeSignal;"
+      },
+      {
+        "before": "        if(toy){node.dataset.homeToyLook=toy.interest;return toy.pose;}\n      }",
+        "after": "        if(toy){node.dataset.homeToyLook=toy.interest;return toy.pose;}\n      }\n      // Let the toy or picture finish first. A short look in the existing\n      // idle cycle is enough to invite a reply, with no deadline to answer.\n      if(bird.id===selected&&!animationPose&&!node.dataset.homeAutonomy&&!waiting&&\n         (!poseEnabled()||poseClock.elapsed%14000>=3800&&poseClock.elapsed%14000<7200)&&\n         canObserveRoom(node.closest('.game-room'),node)){\n        const lead=homeSignal(world,bird);\n        if(lead){\n          signalLead=lead;node.dataset.homeSignal=lead.line;\n          return lead.pose;\n        }\n      }"
+      },
+      {
+        "before": "    clearCareRub();pendingCareIntent=null;careGeneration++;",
+        "after": "    signalReply=null;clearCareRub();pendingCareIntent=null;careGeneration++;"
+      },
+      {
+        "before": "    const responsePose=homeResponsePose(currentHomeResponse(),b);",
+        "after": "    const signal=signalFor(b);\n    const responsePose=homeResponsePose(currentHomeResponse(),b)||(signal?.choice||signal===signalLead?signal.pose:null);"
+      },
+      {
+        "before": "responsePose&&homeResponse?.perched?perchArt",
+        "after": "responsePose&&(homeResponse?.perched||signal?.perched)?perchArt"
+      },
+      {
+        "before": "  function birdSheet(){",
+        "after": "  function signalFor(b){\n    if(!sheetOpen||panel!=='garden'||b.id!==selected||error||fieldPending||document.hidden||\n       document.body.dataset.gameViewBlocked||endingPlayer?.active()||currentHomeResponse()||\n       firstCareText(true)||careFeedback||lastReply)return null;\n    const lead=homeSignal(world,b);\n    if(!lead)return null;\n    const same=x=>x?.worldId===lead.worldId&&x.revision===lead.revision&&x.birdId===lead.birdId;\n    if(same(signalReply))return signalReply;\n    // A real, still-visible look at a toy/picture keeps its original choice.\n    if((roomArtOffer(b)||roomToyOffer(b))&&(!same(signalLead)||!poseEnabled()))return null;\n    return same(signalLead)?signalLead:lead;\n  }\n  function signalOffer(signal){\n    if(!signal)return '';\n    return `<section data-home-signal-offer aria-label=\"ふたりの あいず\"><p class=\"game-small\" role=\"status\">${escape(signal.line)}</p><div class=\"game-talk-choices\"><button type=\"button\" id=\"game-signal-copy\" data-signal-answer=\"copy\">まねする</button><button type=\"button\" id=\"game-signal-stay\" data-signal-answer=\"stay\">そばにいる</button></div></section>`;\n  }\n  function birdSheet(){"
+      },
+      {
+        "before": "    return `<header class=\"game-sheet-heading\"><div><div><h2 id=\"game-sheet-title\">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${ACTIONS[b.action.kind]}",
+        "after": "    const signal=signalFor(b),interest=roomArtOffer(b)||roomToyOffer(b);\n    return `<header class=\"game-sheet-heading\"><div><div><h2 id=\"game-sheet-title\">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${ACTIONS[b.action.kind]}"
+      },
+      {
+        "before": "${roomArtOffer(b)||roomToyOffer(b)}${careControls(b)}",
+        "after": "${signalOffer(signal)||interest}${careControls(b)}"
+      },
+      {
+        "before": "</summary>${talkControls(b)}</details>",
+        "after": "</summary>${signal?interest:''}${talkControls(b)}</details>"
+      },
+      {
+        "before": "if(homeScene&&(roomArt||world.decor?.equipped?.toy)&&!poseEnabled())updatePoses(true);",
+        "after": "if(homeScene&&!poseEnabled())updatePoses(true);"
+      },
+      {
+        "before": "    if(button.dataset.gameToyInvitation){",
+        "after": "    if(button.dataset.signalAnswer){\n      if(busy||careRub||!button.closest('.game-bird-sheet[open] [data-home-signal-offer]'))return;\n      const bird=chosen(),current=signalFor(bird);\n      if(!current)return;\n      const next=homeSignal(world,bird,button.dataset.signalAnswer,current);\n      if(!next)return;\n      signalReply=next;render();\n      root.querySelector('#'+button.id)?.focus({preventScroll:true});\n      return;\n    }\n    if(button.dataset.gameToyInvitation){"
+      },
+      {
+        "before": "data-home-response=\"${responsePose||''}\"",
+        "after": "data-home-response=\"${signal?'':responsePose||''}\" data-signal-pose=\"${signal&&responsePose||''}\""
+      },
+      {
+        "before": "    const art=node?.dataset.homeArtLook||node?.dataset.homeAutonomy==='gaze'&&!toy;",
+        "after": "    const art=node?.dataset.homeArtLook||node?.dataset.homeAutonomy==='gaze'&&!toy;\n    if(art||toy)signalLead=null;"
+      }
+    ]
+  }
+}
