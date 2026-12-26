@@ -1,10 +1,10 @@
 {
-  "base": "9223aacde017eb8dba7c84d71b0db5d1e5b40d20",
+  "base": "37a893f29e808181b3332404b76bac0e2be1597e",
   "tests": [
     "tests/browser/home-care-response.spec.js",
     "tests/browser/welcome-away-presentation.spec.js",
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/garden-story-controls.spec.js"
   ],
-  "reason": "幅320pxの無音・動き軽減で日記から既存のふれあいへ。同名別個体、確定前と帰宅時の保存、公開済みの親子案内、初回案内と手紙をChromeとWebKitで確認。"
+  "reason": "幅320pxの無音・動き軽減で親子の音と模様を選び分け、保存とフォーカス、退避中の操作、日記と初回案内・手紙をChromeとWebKitで確認。"
 }

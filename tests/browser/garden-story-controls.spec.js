@@ -2,12 +2,12 @@ import {test,expect} from '@playwright/test';
 import {familyGuideWorld} from '../fixtures/family-garden-guide.js';
 import {COLOR_PLAY_NOW} from '../fixtures/color-play.js';
 
-test('the taught child guides its actual parent through two views without a save transaction',async({page,baseURL},info)=>{
+async function openFamilyGuide(page,baseURL,fixture){
  await page.setViewportSize({width:320,height:568});
  await page.emulateMedia({reducedMotion:'reduce'});
  const base=new URL('./',baseURL).href,fixtureURL=new URL('game/?qa-family-guide',base).href;
  await page.route(fixtureURL,route=>route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${base}src/style.css"><link rel="stylesheet" href="${base}src/encounter-ui.css"><link rel="stylesheet" href="${base}src/game.css"><body data-world="buncho" data-scene-controls="open"><main class="game-world"><div id="event-test" class="game-encounter-host" style="position:fixed;inset:0"></div></main></body>`}));
- const {world,parent,child}=familyGuideWorld();
+ const {world,parent,child}=fixture;
  await page.addInitScript(now=>{Date.now=()=>now;},COLOR_PLAY_NOW+1000000);
  await page.goto(fixtureURL);
  const before=JSON.stringify(world);
@@ -17,6 +17,11 @@ test('the taught child guides its actual parent through two views without a save
   window.eventPanel=mountEncounterPanel(document.querySelector('#event-test'),{base,getWorld:()=>world,
    initialMode:'garden',getSound:()=>false,transact:async fn=>{window.guideTransactions++;return fn(world);}});
  },{base,world});
+ return {base,before,world,parent,child};
+}
+
+test('the taught child guides its actual parent through two views without a save transaction',async({page,baseURL},info)=>{
+ const {base,before,parent,child}=await openFamilyGuide(page,baseURL,familyGuideWorld());
  const card=page.locator('[data-garden-details=expedition]'),summary=card.locator(':scope > summary');
  await summary.click();
  const guide=card.locator('[data-family-guide-key]'),follow=guide.getByRole('button',{name:'あとを ついていく'}),stay=guide.getByRole('button',{name:'ここで いっしょに きく'});
@@ -63,6 +68,59 @@ test('the taught child guides its actual parent through two views without a save
  expect(await exit.evaluate(button=>{
   const r=button.getBoundingClientRect();
   return button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+ })).toBe(true);
+ expect(await page.evaluate(()=>window.guideTransactions)).toBe(0);
+ await page.evaluate(()=>window.eventPanel.destroy());
+});
+
+test('the family can choose two inherited clues, keeping focus and the exact save',async({page,baseURL},info)=>{
+ const {base,before,child,parent}=await openFamilyGuide(page,baseURL,familyGuideWorld('listen',{both:true}));
+ const expedition=page.locator('[data-garden-details=expedition]'),summary=expedition.locator(':scope > summary');
+ await summary.click();
+ const guide=expedition.locator('[data-family-guide-key]');
+ const sound=guide.getByRole('button',{name:'みずの リズム'}),pattern=guide.getByRole('button',{name:'そらの うつった なみ'});
+ await expect(pattern).toHaveAttribute('aria-pressed','true');
+ expect((await sound.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ const scene=guide.locator('[data-family-guide-result]'),young=scene.locator('[data-family-guide-role=child] [data-family-guide-bird]'),adult=scene.locator('[data-family-guide-role=parent] [data-family-guide-bird]');
+ await guide.getByRole('button',{name:'ここで いっしょに みる'}).click();
+ await expect(scene.locator('[data-expedition-observation]')).toHaveAttribute('data-expedition-observation','look');
+ await expect(young).toHaveAttribute('data-family-guide-bird',child.id);
+ await expect(adult).toHaveAttribute('data-family-guide-bird',parent.id);
+ await expect(young).toHaveAttribute('data-pose','right');
+ await sound.click();
+ await expect(sound).toBeFocused();
+ await expect(sound).toHaveAttribute('aria-pressed','true');
+ await expect(scene).toHaveCount(0);
+ await page.evaluate(()=>window.eventPanel.refresh());
+ await expect(sound).toBeFocused();
+ await expect(sound).toHaveAttribute('aria-pressed','true');
+ await guide.getByRole('button',{name:'ここで いっしょに きく'}).click();
+ await expect(scene.locator('[data-expedition-observation]')).toHaveAttribute('data-expedition-observation','listen');
+ await expect(young).toHaveAttribute('data-pose','left');
+ await scene.scrollIntoViewIfNeeded();
+ await page.screenshot({path:info.outputPath('family-guide-memory.png')});
+ await page.keyboard.press('Escape');
+ await expect(summary).toBeFocused();
+ expect(await page.evaluate(()=>[JSON.stringify(window.eventWorld),window.guideTransactions])).toEqual([before,0]);
+ await summary.click();
+ await expect(sound).toHaveAttribute('aria-pressed','true');
+ const retreat=await page.evaluate(async base=>{
+  const {arriveGardenCrow}=await import(base+'src/garden-crows.js'),w=window.eventWorld;
+  w.paused=false;
+  const r=arriveGardenCrow(w,'large-billed-crow',Date.now(),{worldId:w.worldId,revision:w.revision,gardenId:w.encounters.garden.id});
+  const saved=JSON.stringify(w);
+  document.querySelector('[data-family-guide-memory="brook:look"]').click();
+  const ignored=document.querySelector('[data-family-guide-selected]')?.getAttribute('data-family-guide-selected')==='brook:listen';
+  window.eventPanel.refresh();
+  return r.changed&&r.hostile&&ignored&&JSON.stringify(w)===saved;
+ },base);
+ expect(retreat).toBe(true);
+ await expect(guide).toHaveCount(0);
+ await expect(expedition).not.toHaveAttribute('open','');
+ const exit=page.locator('.finch-crow-notice[data-crow-phase=visiting] [data-finch-go-home]');
+ expect(await exit.evaluate(button=>{
+  const box=button.getBoundingClientRect();
+  return button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
  })).toBe(true);
  expect(await page.evaluate(()=>window.guideTransactions)).toBe(0);
  await page.evaluate(()=>window.eventPanel.destroy());

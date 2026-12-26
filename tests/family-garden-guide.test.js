@@ -13,10 +13,12 @@ test('a taught child and the same accompanying parent can replay only their reco
   assert.equal(guide.child.id,child.id);
   assert.notEqual(guide.child.id,sibling.id);
   assert.equal(guide.memory.approach,approach);
+  assert.equal(guide.memories.length,1);
   for(const choice of ['follow','stay']){
    const html=renderExpedition(loaded,{familyGuide:guide,guideChoice:choice});
    assert.match(html,new RegExp('data-family-guide-result="'+choice+'"'));
    assert.match(html,new RegExp('data-expedition-observation="'+approach+'"'));
+   assert.doesNotMatch(html,/data-family-guide-memory=/);
   }
   assert.equal(serializeWorld(loaded),saved);
   const key=guide.key;
@@ -25,6 +27,30 @@ test('a taught child and the same accompanying parent can replay only their reco
   loaded.encounters.garden.visits.komorebi++;
   assert.notEqual(gardenFamilyGuide(loaded).key,key);
  }
+});
+
+test('only discoveries actually passed to this attending child appear, newest first without duplicates',()=>{
+ const {world,child,sibling}=familyGuideWorld('listen',{both:true});
+ const saved=serializeWorld(world);
+ const loaded=parseSave(saved),guide=gardenFamilyGuide(loaded);
+ assert.equal(guide.child.id,child.id);
+ assert.deepEqual(guide.memories.map(item=>item.memoryKey),['brook:look','brook:listen']);
+ assert.equal(guide.memoryKey,'brook:look');
+ const html=renderExpedition(loaded,{familyGuide:guide,guideChoice:'stay'});
+ assert.match(html,/data-family-guide-memory="brook:look" aria-pressed="true"/);
+ assert.match(html,/data-family-guide-memory="brook:listen" aria-pressed="false"/);
+ assert.match(html,new RegExp(`data-family-guide-bird="${child.id}"[^>]*data-pose="right"`));
+ assert.equal(serializeWorld(loaded),saved);
+
+ const family=loaded.journal.filter(event=>event.kind==='family-garden-memory');
+ loaded.journal.push({...family[1],id:'duplicate-fixture'});
+ assert.deepEqual(gardenFamilyGuide(loaded).memories.map(item=>item.memoryKey),['brook:look','brook:listen']);
+ loaded.journal.filter(event=>event.kind==='family-garden-memory'&&event.condition.endsWith(':look'))
+  .forEach(event=>{event.ids=[event.ids[0],sibling.id];});
+ const otherGuide=gardenFamilyGuide(loaded);
+ assert.notEqual(otherGuide.key,guide.key);
+ assert.equal(otherGuide.child.id,sibling.id);
+ assert.deepEqual(otherGuide.memories.map(item=>item.memoryKey),['brook:look']);
 });
 
 test('the guide yields to other activities, absent family and different memories',()=>{
