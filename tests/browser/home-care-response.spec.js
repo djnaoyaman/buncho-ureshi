@@ -1393,6 +1393,8 @@ test('diary discovery chooses a same-named bird, waits for confirmation and reus
  expect(await record(page)).toEqual(before);
  await open(child).click();
  await expect(confirm).toBeFocused();
+ await expect(page.locator('.game-bird-sheet .game-sheet-talk')).toHaveCount(1);
+ await expect(page.locator('.game-bird-sheet details.game-sheet-talk')).toHaveCount(1);
  expect(await record(page)).toEqual(before);
  await page.keyboard.press('Escape');
  await expect(summary).toBeFocused();
