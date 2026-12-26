@@ -1,6 +1,6 @@
 // Add an isolated editorial layer AFTER the unchanged legacy/game build.
 // Never rewrite an existing runtime/asset file: /game keeps its exact document and dependency graph.
-import {cp,readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
+import {cp,readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {PAGE_CATALOG,BASE_PATH} from '../src/metadata.js';
 import {photos,birdVideo} from '../src/data/photos.js';
@@ -13,17 +13,6 @@ import {renderEncyclopedia,renderEncyclopediaChapters,renderArticleBase,renderEd
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const baseline=JSON.parse(await readFile('site/game-protected-baseline.json','utf8'));
 async function assertGame(){for(const [path,expected]of Object.entries(baseline.files)){if(hash(await readFile('dist/'+path))!==expected)throw Error('Protected game/shared output changed: '+path);}}
-const sample={changed:{},removed:{},added:{}};
-for(const [path,before] of Object.entries(baseline.files)){
- try{const after=hash(await readFile('dist/'+path));if(after!==before)sample.changed[path]={before,after};}
- catch(e){if(e.code!=='ENOENT')throw e;sample.removed[path]=before;}
-}
-for(const filename of await readdir('dist/game-fast/src')){
- const path='game-fast/src/'+filename;
- if(filename.startsWith('chunk-')&&!Object.hasOwn(baseline.files,path))sample.added[path]=hash(await readFile('dist/'+path));
-}
-console.log('WELCOME_VISIT_BYTE_REPORT '+JSON.stringify(sample));
-throw Error('Measurement only. This draft cannot publish.');
 await assertGame();
 await mkdir('dist/site',{recursive:true});
 for(const file of ['articles.js','home.js','renewal.css','hero.webp','feather.svg','brush.svg','encyclopedia.js','encyclopedia.css','omochi.js','omochi.css'])await cp('site/'+file,'dist/site/'+file);
