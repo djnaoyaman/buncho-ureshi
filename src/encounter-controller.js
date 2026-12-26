@@ -54,10 +54,12 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   // Earn at most one point per second of active input, never idle time.
   const petClock=createPettingClock(petNow);
   let expeditionCelebration=null,showcaseCelebration=null,guideSelection=null;
-  const currentFamilyGuide=w=>mode==='garden'&&!busy&&!doc.hidden&&
-    !doc.body.hasAttribute('data-game-view-blocked')&&!root.closest?.('[inert]')&&
-    !doc.querySelector('dialog:modal,.game-bird-sheet[open]')?
-      gardenFamilyGuide(w,{blocked:!!crowClock.warning||crowFlight}):null;
+  const currentFamilyGuide=w=>{
+    if(mode!=='garden'||busy||doc.hidden||doc.body.hasAttribute('data-game-view-blocked')||
+      root.closest?.('[inert]')||doc.querySelector('dialog:modal,.game-bird-sheet[open]'))return null;
+    const crow=crowScene(w);
+    return gardenFamilyGuide(w,{blocked:!!crowClock.warning||crowFlight||crow?.retreat||crow?.phase==='visiting'});
+  };
   const focusedGuide=()=> {
     const button=doc.activeElement,card=button?.closest?.('[data-family-guide-key]');
     return card&&root.contains(card)?{key:card.dataset.familyGuideKey,choice:button.dataset.familyGuideChoice}:null;

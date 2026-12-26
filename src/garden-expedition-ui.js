@@ -4,7 +4,6 @@ import {gardenById} from './data/gardens.js';
 import {GARDEN_REGULARS} from './garden-friends.js';
 import {expeditionStatus,expeditionObservation,expeditionObservations,familyDiscoveryMemory} from './garden-expedition.js';
 import {renderGardenBirdSprite} from './garden-bird-motion.js';
-import {crowScene} from './garden-crows.js';
 import {lifeStatus} from './life-care.js';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const title='<ruby>鳥<rt>とり</rt></ruby>たちの<ruby>小<rt>ちい</rt></ruby>さな<ruby>探検<rt>たんけん</rt></ruby>';
@@ -125,7 +124,7 @@ function revisitResult(entry,base){
  return `<div class="expedition-celebration" data-expedition-revisit-result="${esc(entry.id)}"><h4 tabindex="-1">${esc(expeditionObservation(view))}を みつけた！</h4>${scene(view,base)}${approachNarrative(view)}<div class="expedition-keepsake">${expeditionKeepsakeArt(view,base)}</div>${returnConversation(view)}</div><div class="leaf-gift-choices">${diaryButton()}<button type="button" data-expedition-next>たんけんに もどる</button></div>`;
 }
 // Actual attendees are fixed at entry, unlike preferences for a later visit.
-export function gardenFamilyGuide(w,{blocked=false,now=Date.now()}={}){
+export function gardenFamilyGuide(w,{blocked=false}={}){
  const {garden,gardenFriends,active,raptor}=w.encounters;
  const attendees=gardenFriends?.attendees;
  if(blocked||!garden.open||!attendees||attendees.length<2||active||raptor?.active)return null;
@@ -133,8 +132,6 @@ export function gardenFamilyGuide(w,{blocked=false,now=Date.now()}={}){
  if(entries.some(entry=>entry.completedTick===null))return null;
  const local=entries.filter(entry=>entry.gardenId===garden.id&&expeditionObservations(entry).length);
  if(!local.length)return null;
- const crow=crowScene(w,now);
- if(crow?.retreat||crow?.phase==='visiting')return null;
  const resident=id=>{
   if(!attendees.includes(id))return null;
   const bird=w.birds.find(b=>b.id===id),health=lifeStatus(w,bird);
