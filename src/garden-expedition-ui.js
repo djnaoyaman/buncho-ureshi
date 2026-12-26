@@ -47,10 +47,10 @@ const observationPictures={
  grove:{listen:['さらさら・かさこそ・さらさら','<path d="M12 37Q12 9 38 9Q38 37 12 37ZM51 32Q52 15 69 15Q68 32 51 32ZM82 37Q82 9 108 9Q108 37 82 37Z" fill="#8aa77e"/><path d="m12 37 26-28m13 23 18-17m13 22 26-28"/>'],look:['ハートの かげ','<path d="M65 42 29 18Q23 2 42 4Q54 3 65 16Q76 3 88 4Q107 2 101 18Z" fill="#d5b78a"/><path d="M65 42 65 16" stroke="#fffdf6" stroke-width="2"/>']},
  flower:{listen:['そよ・そよ・ふわり','<path d="M10 25q12-15 24 0m14 0q12-15 24 0m12 5q15-27 36 0" stroke="#a47984"/><circle cx="22" cy="25" r="4" fill="#edc6ca"/><circle cx="60" cy="25" r="4" fill="#edc6ca"/><circle cx="102" cy="30" r="7" fill="#edc6ca"/>'],look:['ちがう はなびらの もよう','<g fill="#edc6ca"><ellipse cx="31" cy="25" rx="17" ry="11" transform="rotate(-35 31 25)"/><ellipse cx="98" cy="25" rx="13" ry="17" transform="rotate(25 98 25)"/></g><path d="m20 31 23-12m46-5 17 21" stroke="#a47984"/><path d="m59 25 12 0" stroke="#aaa28c" stroke-dasharray="2 4"/>']}
 };
-function observationStamp(e){
+function observationStamp(e,wide=false){
  const picture=observationPictures[e.path]?.[e.approach],label=expeditionObservation(e);
  if(!picture||!label)return '';
- return `<span class="expedition-observation" data-expedition-observation="${e.approach}"><svg viewBox="0 0 130 50" aria-hidden="true" focusable="false" fill="none" stroke="#567d71" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${picture[1]}</svg><span>${picture[0]}</span></span>`;
+ return `<span class="expedition-observation" data-expedition-observation="${e.approach}"${wide?' style="left:18%;right:18%"':''}><svg viewBox="0 0 130 50" aria-hidden="true" focusable="false" fill="none" stroke="#567d71" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${picture[1]}</svg><span>${picture[0]}</span></span>`;
 }
 // A short observation in the remembered landscape with the household bird.
 export function renderMemoryGarden(view,{base,portrait}){
@@ -61,9 +61,9 @@ export function renderMemoryGarden(view,{base,portrait}){
   flower:{listen:'はなの あいだを かぜが とおる。',look:'はなが ゆれるたびに いろが かわる。'}
  };
  const pick=(value,label)=>`<button id="game-memory-${value}" type="button" data-game-memory-observe="${value}" aria-pressed="${choice===value}">${label}</button>`;
- const picture=known?observationStamp({path,approach:choice}):'';
+ const picture=known?observationStamp({path,approach:choice},true):'';
  const observation=choice?`<p role="status" class="game-small"><strong>${esc(known||nearby[path][choice])}</strong><br>${esc(bird.name)}は、${esc(view.line)}</p>`:'';
- return `<header class="game-sheet-heading"><div><h2 id="game-sheet-title" tabindex="-1">${esc(EXPEDITION_PATH_LABELS[path])}</h2><p>${esc(gardenById(view.gardenId)?.name)} · ${esc(bird.name)}と</p></div><button id="game-sheet-close" type="button" data-game-memory-back>おへやに もどる</button></header><section aria-label="おもいでの にわ" data-home-memory-garden="${esc(view.gardenId)}" data-memory-path="${path}"><div class="game-talk-choices">${pick('look','じっくり みる')}${pick('listen','耳を すます')}</div>${observation}<div class="expedition-keepsake"><div class="expedition-keepsake-art" data-keepsake-place="${path}"><img class="keepsake-paper" src="${esc(base)}game-art/keepsakes/${path}.webp" width="960" height="960" alt="" draggable="false"><span class="keepsake-bird" aria-hidden="true">${portrait(bird,view.pose)}</span>${picture}<span class="keepsake-lettering"><span class="keepsake-title">${esc(known||view.remembered)}</span></span></div></div></section>`;
+ return `<header class="game-sheet-heading"><div><h2 id="game-sheet-title" tabindex="-1">${esc(EXPEDITION_PATH_LABELS[path])}</h2><p>${esc(gardenById(view.gardenId)?.name)} · ${esc(bird.name)}と</p></div><button id="game-memory-back" type="button" data-game-memory-back>おへやに もどる</button></header><section aria-label="おもいでの にわ" data-home-memory-garden="${esc(view.gardenId)}" data-memory-path="${path}"><div class="game-talk-choices">${pick('look','じっくり みる')}${pick('listen','耳を すます')}</div>${observation}<div class="expedition-keepsake"><div class="expedition-keepsake-art" data-keepsake-place="${path}"><img class="keepsake-paper" src="${esc(base)}game-art/keepsakes/${path}.webp" width="960" height="960" alt="" draggable="false"><span class="keepsake-bird" aria-hidden="true">${portrait(bird,view.pose)}</span>${picture}<span class="keepsake-lettering"><span class="keepsake-title">${esc(known||view.remembered)}</span></span></div></div></section>`;
 }
 
 /** Art is a pure projection of the original participants; no save/reward changes. */

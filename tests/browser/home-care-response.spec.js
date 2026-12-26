@@ -1288,6 +1288,9 @@ test('the bird who remembered the spot can look or listen there without adding a
   await entry.click();
   await expect(sheet).toHaveAttribute('data-bird-id',bird.id);
   await expect(sheet.locator('#game-sheet-title')).toHaveText('みずべの ほとり');
+  const heading=await sheet.locator('#game-sheet-title').boundingBox();
+  const back=await sheet.locator('#game-memory-back').boundingBox();
+  expect(heading.x+heading.width<=back.x||heading.y+heading.height<=back.y||back.y+back.height<=heading.y).toBe(true);
   await expect(trip).toHaveAttribute('data-memory-path','brook');
   await expect(portrait).toBeVisible();
   await expect(trip.locator('.keepsake-paper')).toHaveAttribute('src',/keepsakes\/brook\.webp$/);
