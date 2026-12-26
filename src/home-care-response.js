@@ -76,6 +76,37 @@ const eligible=(world,bird)=>world.field.place==='home'&&!world.encounters?.rapt
  bird&&bird.home!=='departed'&&['adult','juvenile'].includes(bird.stage)&&
  !lifeStatus(world,bird)?.death&&!lifeStatus(world,bird)?.condition&&
  !world.birds.some(b=>b.home==='resident'&&lifeStatus(world,b)?.condition);
+// A conversation in gestures. The bird chooses the distance. Nothing
+// here is a care receipt or a command to change a bird's saved activity.
+export function homeSignal(world,bird,choice=null,previous=null){
+ if(!eligible(world,bird)||bird.home!=='resident'||bird.action.kind!=='rest'||
+    bird.action.target!==null||bird.needs.food<60||!world.birds.includes(bird))return null;
+ const {curiosity,sociability,caution}=bird.personality;
+ const quiet=caution>Math.max(curiosity,sociability);
+ const young=bird.stage==='juvenile',look=young?'right':'tilt';
+ const tired=bird.needs.energy<60;
+ const key={worldId:world.worldId,revision:world.revision,birdId:bird.id};
+ const show=(pose,line,perched=false)=>({...key,pose,line,perched,choice});
+ if(choice===null){
+  if(tired)return show('rest','ふわっ。まるく なったよ');
+  if(quiet)return show('left','ちらっ。こっちを 見たよ');
+  return show(look,young?'ぴっ。ふりむいたよ':'こてん。首を かしげたよ');
+ }
+ if(!['copy','stay'].includes(choice))return null;
+ const copy=choice==='copy';
+ if(tired)return copy?show('rest','ふたりで まんまる。'):show('preen','ゆっくり 羽のおていれ。');
+ const close=previous?.perched&&previous.worldId===key.worldId&&
+  previous.revision===key.revision&&previous.birdId===bird.id;
+ if(close){
+  if(!copy)return show('rest','ゆびの上で もちになった。',true);
+  return previous.pose===look?show('preen','こんどは 羽を すいっ。',true)
+   :show(look,young?'ゆびの上で くるっ。':'ゆびの上で こてん。',true);
+ }
+ if(quiet)return copy?show(look,young?'ちらっ。見つめあった。':'あれっ。首を かしげた。')
+  :show('preen','そっとしてたら ゆびに ぴとっ。',true);
+ if(!copy)return show('preen','となりで 羽を すいっ。');
+ return show(look,young?'ぴょん。ゆびで くるっ。':'ゆびに ぴょん。もう一度 こてん。',true);
+}
 const PLAY=Object.freeze({
  bath:{words:'水浴びしよう',pose:'preen',line:'水浴びをして、羽をととのえたよ。'},
  explore:{words:'遊ぼう',pose:'tilt',line:'きょろきょろ。おうちの中をたんけんするよ。'},

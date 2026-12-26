@@ -3,13 +3,37 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
-const toyInterest=JSON.parse(readCurrent('docs/qa/room-toy-interest-scope.json'));
+const birdSignal=JSON.parse(readCurrent('docs/qa/room-bird-signal-scope.json'));
+assert.equal(birdSignal.baseCommit,'8a652a132163aaf9718ef323ec6b0f7c7ef4241e');
+assert.deepEqual(Object.keys(birdSignal.changedSource),["src/home-care-response.js","src/game.js"]);
+assert.deepEqual(Object.keys(birdSignal.sourceEdits),Object.keys(birdSignal.changedSource));
+const beforeBirdSignal=new Map();
+for(const [file,edge] of Object.entries(birdSignal.changedSource)){
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ assert.ok(birdSignal.sourceEdits[file].length);
+ for(const edit of [...birdSignal.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeBirdSignal.set(file,source);
+}
+const readBeforeBirdSignal=file=>beforeBirdSignal.has(file)?Buffer.from(beforeBirdSignal.get(file)):readCurrent(file);
+function afterBirdSignal(file,prior){
+ const edge=birdSignal.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);
+ return edge.after;
+}
+const toyInterest=JSON.parse(readBeforeBirdSignal('docs/qa/room-toy-interest-scope.json'));
 assert.equal(toyInterest.baseCommit,'8aa5b7bcdaf481f598aeddde12986a160a479b10');
 assert.deepEqual(Object.keys(toyInterest.changedSource),["src/home-care-response.js","src/home-autonomy.js","src/game.js"]);
 assert.deepEqual(Object.keys(toyInterest.sourceEdits),Object.keys(toyInterest.changedSource));
 const beforeToyInterest=new Map();
 for(const [file,edge] of Object.entries(toyInterest.changedSource)){
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeBirdSignal(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  assert.ok(toyInterest.sourceEdits[file].length);
  for(const edit of [...toyInterest.sourceEdits[file]].reverse()){
@@ -20,12 +44,12 @@ for(const [file,edge] of Object.entries(toyInterest.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeToyInterest.set(file,source);
 }
-const readBeforeToyInterest=file=>beforeToyInterest.has(file)?Buffer.from(beforeToyInterest.get(file)):readCurrent(file);
+const readBeforeToyInterest=file=>beforeToyInterest.has(file)?Buffer.from(beforeToyInterest.get(file)):readBeforeBirdSignal(file);
 function afterToyInterest(file,prior){
  const edge=toyInterest.changedSource[file];
- if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readCurrent(file)),edge.after,file);
- return edge.after;
+ if(!edge)return afterBirdSignal(file,prior);
+ assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeBirdSignal(file)),edge.after,file);
+ return afterBirdSignal(file,edge.after);
 }
 const artGazeInvitation=JSON.parse(readBeforeToyInterest('docs/qa/room-art-gaze-invitation-scope.json'));
 assert.equal(artGazeInvitation.baseCommit,'7b2852b090cf16a5b1172b0ec49433ec5420a314');
