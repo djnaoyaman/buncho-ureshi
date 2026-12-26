@@ -57,7 +57,13 @@ test('the taught child guides its actual parent through two views without a save
  },base);
  expect(retreat).toBe(true);
  await expect(guide).toHaveCount(0);
- await expect(page.locator('[data-crow-phase=visiting]').first()).toBeVisible();
+ await expect(card).not.toHaveAttribute('open','');
+ const exit=page.locator('.finch-crow-notice[data-crow-phase=visiting] [data-finch-go-home]');
+ await expect(exit).toBeVisible();
+ expect(await exit.evaluate(button=>{
+  const r=button.getBoundingClientRect();
+  return button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+ })).toBe(true);
  expect(await page.evaluate(()=>window.guideTransactions)).toBe(0);
  await page.evaluate(()=>window.eventPanel.destroy());
 });

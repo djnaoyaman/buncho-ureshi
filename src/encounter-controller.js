@@ -105,6 +105,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       view:renderedView,world:garden.dataset.gardenWorld,
       gardenId:garden.querySelector('[aria-current=page]')?.dataset.gardenSelect,
       bookletFocus:bookletSummaryFocus(),guideFocus:focusedGuide(),
+      familyGuideOpen:!!garden.querySelector('details[data-garden-details=expedition][open] [data-family-guide-key]'),
       expeditionActors:[...garden.querySelectorAll("[data-expedition-actor]")].map(n=>n.value),
       showcaseSelection:[...garden.querySelectorAll('[data-showcase-actor],[data-showcase-item]')].map(n=>n.value),
       details:new Map([...garden.querySelectorAll('details[data-garden-details][open]')].map(d=>[d.dataset.gardenDetails,d.scrollTop])),
@@ -144,6 +145,10 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const familyGuide=currentFamilyGuide(w);
     if(!familyGuide||guideSelection?.key!==familyGuide.key)guideSelection=null;
     const guideFocus=focusedGuide()||savedGarden?.guideFocus;
+    const guideWasOpen=savedGarden?.familyGuideOpen||oldGarden?.querySelector('details[data-garden-details=expedition][open] [data-family-guide-key]');
+    const guideInterrupted=guideWasOpen&&!familyGuide&&
+      (crowClock.warning||w.encounters.raptor?.active||crowScene(w)?.retreat);
+    if(guideInterrupted)oldDetails.delete('expedition');
     const showcaseSelection=sameBooklet?(savedGarden?.showcaseSelection||[...root.querySelectorAll('[data-showcase-actor],[data-showcase-item]')].map(n=>n.value)):[];
     const showcaseFocus=focused?.hasAttribute?.('data-showcase-item')?'item':focused?.dataset?.showcaseActor;
     onCrowWarning(!!crowClock.warning);
@@ -235,6 +240,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(busy)for(const button of root.querySelectorAll('button'))button.disabled=true;
     doc.dispatchEvent(new win.CustomEvent('buncho-game-encounter-view',{detail:{mode}}));
     if(focus)root.querySelector('h3')?.focus({preventScroll:true});
+    else if(guideInterrupted&&guideFocus)root.querySelector('.finch-crow-notice [data-finch-go-home]')?.focus({preventScroll:true});
     else if(familyGuide&&guideFocus?.key===familyGuide.key&&['follow','stay'].includes(guideFocus.choice)&&
       (doc.activeElement===doc.body||doc.activeElement===doc.documentElement))root.querySelector(`[data-family-guide-choice="${guideFocus.choice}"]`)?.focus({preventScroll:true});
     else if(jogFocus)root.querySelector('[data-jog-center]')?.focus({preventScroll:true});
