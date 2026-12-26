@@ -3,6 +3,26 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const discoveryPlay=JSON.parse(readCurrent('docs/qa/garden-discovery-play-scope.json'));
+assert.equal(discoveryPlay.baseCommit,'cab23207738fb27b6bd0e20f9dd06e3a8e274b08');
+const discoveryPlayFile='src/garden-expedition-ui.js';
+assert.deepEqual(Object.keys(discoveryPlay.changedSource),[discoveryPlayFile]);
+assert.deepEqual(Object.keys(discoveryPlay.sourceEdits),[discoveryPlayFile]);
+const discoveryPlayEdge=discoveryPlay.changedSource[discoveryPlayFile];
+assert.equal(sha(readCurrent(discoveryPlayFile)),discoveryPlayEdge.after);
+const beforeDiscoveryPlay=(()=>{
+ let source=readCurrent(discoveryPlayFile).toString('utf8');
+ const edits=discoveryPlay.sourceEdits[discoveryPlayFile];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),discoveryPlayEdge.before);
+ return Buffer.from(source);
+})();
+const readBeforeDiscoveryPlay=file=>file===discoveryPlayFile?beforeDiscoveryPlay:readCurrent(file);
 const familySignal=JSON.parse(readCurrent('docs/qa/room-family-signal-scope.json'));
 assert.equal(familySignal.baseCommit,'3ff64dddab4191f41e77cd00dc1623cf6f38a335');
 assert.deepEqual(Object.keys(familySignal.changedSource),['src/home-care-response.js','src/game.js']);
@@ -20,7 +40,7 @@ for(const [file,edge] of Object.entries(familySignal.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeFamilySignal.set(file,source);
 }
-const readBeforeFamilySignal=file=>beforeFamilySignal.has(file)?Buffer.from(beforeFamilySignal.get(file)):readCurrent(file);
+const readBeforeFamilySignal=file=>beforeFamilySignal.has(file)?Buffer.from(beforeFamilySignal.get(file)):readBeforeDiscoveryPlay(file);
 const birdSignal=JSON.parse(readCurrent('docs/qa/room-bird-signal-scope.json'));
 assert.equal(birdSignal.baseCommit,'8a652a132163aaf9718ef323ec6b0f7c7ef4241e');
 assert.deepEqual(Object.keys(birdSignal.changedSource),["src/home-care-response.js","src/game.js"]);
@@ -38,7 +58,7 @@ for(const [file,edge] of Object.entries(birdSignal.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeBirdSignal.set(file,source);
 }
-const readBeforeBirdSignal=file=>beforeBirdSignal.has(file)?Buffer.from(beforeBirdSignal.get(file)):readCurrent(file);
+const readBeforeBirdSignal=file=>beforeBirdSignal.has(file)?Buffer.from(beforeBirdSignal.get(file)):readBeforeDiscoveryPlay(file);
 function afterBirdSignal(file,prior){
  const edge=birdSignal.changedSource[file];
  if(edge){
@@ -46,10 +66,16 @@ function afterBirdSignal(file,prior){
   assert.equal(sha(readBeforeFamilySignal(file)),edge.after,file);
  }
  const reviewed=familySignal.changedSource[file];
- if(!reviewed)return edge?.after??prior;
- assert.equal(reviewed.before,edge?.after??prior,file);
- assert.equal(sha(readCurrent(file)),reviewed.after,file);
- return reviewed.after;
+ const latest=edge?.after??prior;
+ if(reviewed){
+  assert.equal(reviewed.before,latest,file);
+  assert.equal(sha(readBeforeDiscoveryPlay(file)),reviewed.after,file);
+ }
+ const previous=reviewed?.after??latest;
+ if(file!==discoveryPlayFile)return previous;
+ assert.equal(discoveryPlayEdge.before,previous,file);
+ assert.equal(sha(readCurrent(file)),discoveryPlayEdge.after,file);
+ return discoveryPlayEdge.after;
 }
 const toyInterest=JSON.parse(readBeforeBirdSignal('docs/qa/room-toy-interest-scope.json'));
 assert.equal(toyInterest.baseCommit,'8aa5b7bcdaf481f598aeddde12986a160a479b10');

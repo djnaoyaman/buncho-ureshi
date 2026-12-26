@@ -3,6 +3,7 @@ import {pausedEventMessage} from './garden-event-status-ui.js';
 import {gardenById} from './data/gardens.js';
 import {GARDEN_REGULARS} from './garden-friends.js';
 import {expeditionStatus,expeditionObservation,expeditionObservations} from './garden-expedition.js';
+import {renderGardenBirdSprite} from './garden-bird-motion.js';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const title='<ruby>鳥<rt>とり</rt></ruby>たちの<ruby>小<rt>ちい</rt></ruby>さな<ruby>探検<rt>たんけん</rt></ruby>';
 export const EXPEDITION_PATH_LABELS=Object.freeze({brook:'みずべの ほとり',grove:'こかげの こみち',flower:'はなの まわり'});
@@ -74,6 +75,31 @@ const revisitChoices=(w,s)=>{
  return `<div class="expedition-revisit"><p>もういちど たんけん</p><div class="leaf-gift-choices">${choices.map(e=>`<button type="button" data-expedition-revisit="${esc(e.id)}">${esc(EXPEDITION_PATH_LABELS[e.path])}で ${e.approach==='listen'?'こんどは よく みる':'こんどは みみを すます'}</button>`).join('')}</div></div>`;
 };
 function returnConversation(e){const a=bird(e.actorIds[0]),b=bird(e.actorIds[1]);return `<div class="expedition-conversation"><p><strong>${esc(a?.name||'ともだち')}</strong>「${e.approach==='listen'?'いっしょに きいた おと、わすれないよ':e.approach==='look'?'ふたりで みつけた もよう、すてきだったね':'いっしょに みつけられて、うれしいな'}」</p><p><strong>${esc(b?.name||'ともだち')}</strong>「にっきを ひらけば、また この おもいでに あえるね」</p></div>`;}
+// These are scenes with the two birds from the saved outing. A native
+// disclosure lets the player switch between them without touching the world.
+function discoveryPlay(w,base){
+ const groups=[];
+ for(const entry of w.expedition.entries){
+  if(entry.completedTick===null||entry.gardenId!==w.encounters.garden.id)continue;
+  const observations=expeditionObservations(entry),actors=entry.actorIds.map(bird);
+  if(!observations.length||actors.length!==2||actors.some(b=>!b))continue;
+  const options=observations.map(({approach,label})=>{
+   const listen=approach==='listen',favorite=listen?'play':'watch';
+   const leader=actors.find(b=>b.favorite===favorite)||actors[listen?0:1];
+   const partner=actors.find(b=>b!==leader);
+   const pose=(b,frame)=>renderGardenBirdSprite(b.appearance.color,b.id,{base,pose:frame})
+    .replace('data-garden-bird-id=', 'data-expedition-play-bird=')
+    .replace('decoding="sync"', 'loading="lazy" decoding="async"');
+   const poses=listen?['tilt','tilt']:['peck','rest'];
+   const response=listen?'が こてん。'+partner.name+'も こてん。':'が ぐっと のぞく。'+partner.name+'は じっと 見ている。';
+   const key=entry.id+'-'+approach;
+   return `<details name="${esc(entry.id)}-play" data-garden-details="play-${esc(key)}" data-expedition-play="${approach}"><summary style="min-height:44px;padding:8px 4px;cursor:pointer">${esc(label)}${listen?'を まねる':'を ながめる'}</summary><div data-expedition-play-result="${approach}"><div style="display:flex;gap:12px;--garden-bird-width:58px" aria-hidden="true">${pose(leader,poses[0])}${pose(partner,poses[1])}</div><p>${esc(leader.name+response)}</p></div></details>`;
+  });
+  const names=actors.map(b=>b.name).join(' と ');
+  groups.push(`<section data-expedition-play-path="${esc(entry.id)}"><p><strong>${EXPEDITION_PATH_LABELS[entry.path]}</strong><br>${esc(names)}の おもいで</p>${options.join('')}</section>`);
+ }
+ return groups.length?`<section aria-label="はっけんで あそぶ" data-expedition-play-area><h4>はっけんで あそぶ</h4>${groups.join('')}</section>`:'';
+}
 function revisitResult(entry,base){
  const view={...entry,approach:entry.revisitApproach};
  return `<div class="expedition-celebration" data-expedition-revisit-result="${esc(entry.id)}"><h4 tabindex="-1">${esc(expeditionObservation(view))}を みつけた！</h4>${scene(view,base)}${approachNarrative(view)}<div class="expedition-keepsake">${expeditionKeepsakeArt(view,base)}</div>${returnConversation(view)}</div><div class="leaf-gift-choices">${diaryButton()}<button type="button" data-expedition-next>たんけんに もどる</button></div>`;
@@ -98,6 +124,7 @@ export function renderExpedition(w,{base='/buncho-ureshi/',celebrationId=null}={
  const choose=i=>storyFriendPicker('expedition',i,s.known,{base});
  body=`${e?'<p>おもいでを にっきに のこしたよ。べつの みちも、すきなときに たのしもう。</p>'+diaryButton():''}<p>こうりゅうした ともだちを ふたり さそおう。すきなことが ちがうと、はっけんも かわるよ。</p><div class="expedition-invitations">${choose(0)}${choose(1)}</div><p>どこを たんけんする？</p><div class="leaf-gift-choices">${s.remaining.map(path=>`<button type="button" data-expedition-start="${path}">${EXPEDITION_PATH_LABELS[path]}<small>${hints[path]}</small></button>`).join('')}<button type="button" data-expedition-later>いまは みおくる</button></div>${storyRewardNote('どの みちも おれいは おなじ。ひとつの みちは いちどだけ、2 Gold と ふたりの なかよし +1。Gems は つかわないよ。まちじかんも ないよ。','expedition-reward')}`;
  }
+ if(s.safe&&!active)body=discoveryPlay(w,base)+body;
  if(!revisited)body+=revisitChoices(w,s);
  if(!body.includes('data-story-scene='))body=gardenStoryArt('expedition',{base,actors:e?e.actorIds.map(bird):[]})+body;
  return `<details name="garden-story" class="leaf-gift expedition-gift" data-garden-details="expedition" data-expedition-world="${esc(w.worldId)}" data-expedition-revision="${w.revision}"><summary aria-label="鳥たちの小さな探検をひらく" title="鳥たちの小さな探検">${eventIcon(base)}<span class="garden-story-label" aria-hidden="true">たんけん</span></summary><div class="leaf-gift-content"><header class="garden-story-header"><h3 class="garden-story-title">${title}</h3><button type="button" class="garden-story-close" data-garden-story-close aria-label="探検を閉じる"><span aria-hidden="true">×</span><span>とじる</span></button></header>${body}</div></details>`;

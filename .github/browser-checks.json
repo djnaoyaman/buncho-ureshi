@@ -1,7 +1,7 @@
 {
-  "base": "3ff64dddab4191f41e77cd00dc1623cf6f38a335",
+  "base": "cab23207738fb27b6bd0e20f9dd06e3a8e274b08",
   "tests": [
-    "tests/browser/home-care-response.spec.js"
+    "tests/browser/garden-story-controls.spec.js"
   ],
-  "reason": "親子の双方から合図し、選び方と性格で返事・姿勢が変わることを幅320pxのChromeとWebKitで確認。休む個体、無関係な個体の除外、セーブ全体の一致と既存のふれあいも検査。"
+  "reason": "幅320pxで探検の達成済み観察だけを遊び直し、同じ二羽の姿が選択で変わることをChromeとWebKitで確認。日記と報酬が合成セーブで維持され、通常の探検・外出取り消しを検証する。"
 }
