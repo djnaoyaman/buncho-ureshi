@@ -3,13 +3,39 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const diaryDiscoveryShare=JSON.parse(readCurrent('docs/qa/diary-discovery-share-scope.json'));
+assert.equal(diaryDiscoveryShare.baseCommit,'9223aacde017eb8dba7c84d71b0db5d1e5b40d20');
+assert.deepEqual(Object.keys(diaryDiscoveryShare.changedSource),['src/game.js', 'src/garden-expedition-ui.js', 'src/game.css']);
+assert.deepEqual(Object.keys(diaryDiscoveryShare.sourceEdits),Object.keys(diaryDiscoveryShare.changedSource));
+const beforeDiaryDiscoveryShare=new Map();
+for(const [file,edge] of Object.entries(diaryDiscoveryShare.changedSource)){
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=diaryDiscoveryShare.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeDiaryDiscoveryShare.set(file,Buffer.from(source));
+}
+const readBeforeDiaryDiscoveryShare=file=>beforeDiaryDiscoveryShare.get(file)??readCurrent(file);
+function afterDiaryDiscoveryShare(file,prior){
+ const edge=diaryDiscoveryShare.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readCurrent(file)),edge.after,file);
+ return edge.after;
+}
 const familyGardenGuide=JSON.parse(readCurrent('docs/qa/family-garden-guide-scope.json'));
 assert.equal(familyGardenGuide.baseCommit,'6090fcb40a5aed5b38af6157fe4a4e6c53af4ada');
 assert.deepEqual(Object.keys(familyGardenGuide.changedSource),['src/encounter-controller.js', 'src/encounter-ui.js', 'src/garden-expedition-ui.js', 'src/garden-bird-motion.js']);
 assert.deepEqual(Object.keys(familyGardenGuide.sourceEdits),Object.keys(familyGardenGuide.changedSource));
 const beforeFamilyGardenGuide=new Map();
 for(const [file,edge] of Object.entries(familyGardenGuide.changedSource)){
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeDiaryDiscoveryShare(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  const edits=familyGardenGuide.sourceEdits[file];
  assert.ok(edits.length);
@@ -21,13 +47,13 @@ for(const [file,edge] of Object.entries(familyGardenGuide.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeFamilyGardenGuide.set(file,Buffer.from(source));
 }
-const readBeforeFamilyGardenGuide=file=>beforeFamilyGardenGuide.get(file)??readCurrent(file);
+const readBeforeFamilyGardenGuide=file=>beforeFamilyGardenGuide.get(file)??readBeforeDiaryDiscoveryShare(file);
 function afterFamilyGardenGuide(file,prior){
  const edge=familyGardenGuide.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterDiaryDiscoveryShare(file,prior);
  assert.equal(edge.before,prior,file);
- assert.equal(sha(readCurrent(file)),edge.after,file);
- return edge.after;
+ assert.equal(sha(readBeforeDiaryDiscoveryShare(file)),edge.after,file);
+ return afterDiaryDiscoveryShare(file,edge.after);
 }
 const memoryGardenExchange=JSON.parse(readCurrent('docs/qa/memory-garden-exchange-scope.json'));
 assert.equal(memoryGardenExchange.baseCommit,'2ec02548301643af957c2426e0774fb616a514d2');
