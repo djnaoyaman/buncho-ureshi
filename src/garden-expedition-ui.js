@@ -197,7 +197,17 @@ export function expeditionStudioSeed(w,key){
  if(!picture)return null;
  return {source:'game',event:'expedition',observation:e.path+':'+e.approach,title:picture[0],birds:actors.map(b=>({id:b.id,name:b.name,color:b.appearance.color,stage:'adult'}))};
 }
-export function renderExpeditionDiary(w,{base='/buncho-ureshi/'}={}){
+export function diaryDiscovery(w,key){
+ for(const entry of w.expedition?.entries||[]){
+  if(entry.completedTick===null)continue;
+  for(const observation of expeditionObservations(entry)){
+   const recordedKey=observation.approach===entry.approach?entry.id:entry.id+':'+observation.approach;
+   if(recordedKey===key)return {key,label:observation.label,choice:'discovery:'+key};
+  }
+ }
+ return null;
+}
+export function renderExpeditionDiary(w,{base='/buncho-ureshi/',shareDiscovery=()=>''}={}){
  const entries=w.expedition?.entries||[];if(!entries.length)return '';
- return `<section class="leaf-gift leaf-gift-diary expedition-diary"><h3>${title}</h3><ol>${entries.map(e=>`<li><h4>${EXPEDITION_PATH_LABELS[e.path]}</h4><p>${e.actorIds.map(id=>esc(bird(id)?.name||'ともだち')).join(' と ')}</p>${e.approach===null?'<p>ふたりで みちの ひみつを さがしているよ。はっけんは、つづきを たのしんでから。</p>':expeditionObservations(e).map(o=>{const view={...e,approach:o.approach},artKey=o.approach===e.approach?e.id:e.id+':'+o.approach;return `<div data-expedition-diary-observation="${o.approach}">${expeditionNarrative(view)}${result(view,base)}${expeditionStudioSeed(w,artKey)?`<button type="button" data-game-expedition-art="${esc(artKey)}">${esc(o.label)}を こうぼうで えにする</button>`:''}</div>`}).join('')}${e.completedTick===null?`<p>つづきは いつでも だいじょうぶ。</p><button type="button" data-expedition-go-garden="${esc(e.gardenId)}" data-expedition-world="${esc(w.worldId)}">たんけんの にわへ</button>`:`<p class="leaf-gift-note">おもいでを もちかえったよ。${e.goldAward} Gold を うけとりずみ。おれいは いちどだけだよ。</p>`}</li>`).join('')}</ol></section>`;
+ return `<section class="leaf-gift leaf-gift-diary expedition-diary"><h3>${title}</h3><ol>${entries.map(e=>`<li><h4>${EXPEDITION_PATH_LABELS[e.path]}</h4><p>${e.actorIds.map(id=>esc(bird(id)?.name||'ともだち')).join(' と ')}</p>${e.approach===null?'<p>ふたりで みちの ひみつを さがしているよ。はっけんは、つづきを たのしんでから。</p>':expeditionObservations(e).map(o=>{const view={...e,approach:o.approach},key=o.approach===e.approach?e.id:e.id+':'+o.approach;return `<div data-expedition-diary-observation="${o.approach}">${expeditionNarrative(view)}${result(view,base)}${e.completedTick!==null?shareDiscovery(key):''}${expeditionStudioSeed(w,key)?`<button type="button" data-game-expedition-art="${esc(key)}">${esc(o.label)}を こうぼうで えにする</button>`:''}</div>`}).join('')}${e.completedTick===null?`<p>つづきは いつでも だいじょうぶ。</p><button type="button" data-expedition-go-garden="${esc(e.gardenId)}" data-expedition-world="${esc(w.worldId)}">たんけんの にわへ</button>`:`<p class="leaf-gift-note">おもいでを もちかえったよ。${e.goldAward} Gold を うけとりずみ。おれいは いちどだけだよ。</p>`}</li>`).join('')}</ol></section>`;
 }

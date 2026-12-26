@@ -1,6 +1,9 @@
 import {test,expect} from '@playwright/test';
-import {feedBird,petBird,talkToBird,economyToken,createBird,collectDropping,cleanGarden,validateWorld,inviteHomeCompanion,equipDecoration,acceptIndependence,familyReunionOffer,inviteIndependentFamily,dismissHomeFriend} from '../../src/engine.js';
+import {feedBird,petBird,talkToBird,economyToken,createBird,collectDropping,cleanGarden,validateWorld,inviteHomeCompanion,equipDecoration,acceptIndependence,familyReunionOffer,inviteIndependentFamily,dismissHomeFriend,inviteHomeDiscovery,travelTo} from '../../src/engine.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
+import {familyGuideWorld} from '../fixtures/family-garden-guide.js';
+import {expeditionToken,revisitExpedition} from '../../src/garden-expedition.js';
+import {encounterSystem} from '../../src/encounters.js';
 import {advanceObservedWorld} from '../../src/away-session.js';
 import {inviteHomePlay,homeToyChoice,inviteHomeArt} from '../../src/home-care-response.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
@@ -1355,4 +1358,82 @@ test('the bird who remembered the spot can look or listen there without adding a
  await sheet.locator('#game-sheet-close').click();await page.reload();
  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  expect(JSON.stringify(await record(page))).toBe(before);
+});
+
+function diaryShareWorld(){
+ const fixture=familyGuideWorld(),{world,child,sibling}=fixture;
+ world.paused=false;
+ expect(revisitExpedition(world,'expedition-brook',expeditionToken(world)).changed).toBe(true);
+ expect(encounterSystem.leaveGarden(world,expeditionToken(world)).changed).toBe(true);
+ world.paused=true;
+ world.encounters.crow.lastArrivalAt=NOW-950000;
+ child.personality={curiosity:85,sociability:40,caution:30};child.preference='探検';
+ sibling.personality={curiosity:30,sociability:40,caution:85};sibling.preference='静かな枝';
+ for(const b of [child,sibling]){
+  b.needs.food=b.needs.energy=90;b.action={kind:'rest',target:null,startedTick:world.tick};
+ }
+ validateWorld(world);
+ return fixture;
+}
+
+test('diary discovery chooses a same-named bird, waits for confirmation and reuses its exact home reaction',async({page},info)=>{
+ const {world,child,sibling}=diaryShareWorld();
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await start(page,world,320);
+ await page.locator('[data-game-open-menu]').click();
+ await page.locator('.game-secondary-menu [data-game-panel="diary"]').click();
+ const before=await record(page),expected=structuredClone(before);
+ const picker=page.locator('[data-diary-discovery="expedition-brook:look"]'),summary=picker.locator('summary');
+ const open=bird=>picker.locator(`[data-diary-discovery-bird="${bird.id}"]`);
+ const confirm=page.locator('#game-diary-discovery-confirm');
+ await summary.click();
+ expect((await summary.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await expect(open(child)).toHaveText(`そら（番号 ${child.id.slice(1)}）の ところへ`);
+ await expect(open(sibling)).toHaveText(`そら（番号 ${sibling.id.slice(1)}）の ところへ`);
+ expect(await record(page)).toEqual(before);
+ await open(child).click();
+ await expect(confirm).toBeFocused();
+ await expect(page.locator('.game-bird-sheet .game-sheet-talk')).toHaveCount(1);
+ await expect(page.locator('.game-bird-sheet details.game-sheet-talk')).toHaveCount(1);
+ expect(await record(page)).toEqual(before);
+ await page.keyboard.press('Escape');
+ await expect(summary).toBeFocused();
+ expect(await record(page)).toEqual(before);
+ for(const bird of [child,sibling,sibling]){
+  await open(bird).click();
+  await expect(page.locator('[data-diary-discovery-scene] strong')).toHaveText('そらの うつった なみ');
+  expect((await confirm.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  const reaction=inviteHomeDiscovery(expected,bird.id,'discovery:expedition-brook:look',economyToken(expected));
+  expect(reaction.homePlayPose).toBe(bird.id===child.id?'right':'rest');
+  await confirm.click();
+  await expect(page.locator('[data-diary-discovery-scene] .game-reply')).toHaveText(reaction.answer);
+  await expect.poll(()=>record(page)).toEqual(expected);
+  if(bird.id===child.id)await page.screenshot({path:info.outputPath('diary-discovery-reply.png')});
+  await page.getByRole('button',{name:'日記へ もどる'}).click();
+  await expect(summary).toBeFocused();
+ }
+ expect(expected.journal.length).toBe(before.journal.length+2);
+});
+
+test('diary opened from the garden requires a real return and keeps the selected observation',async({page})=>{
+ const {world,child}=diaryShareWorld();
+ world.paused=false;
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await start(page,world,320);
+ await page.locator('.game-field-nav [data-game-panel=outdoors]').click();
+ const expedition=page.locator('[data-garden-details=expedition]');
+ await expedition.locator(':scope>summary').click();
+ await expedition.locator('[data-expedition-diary]').click();
+ const picker=page.locator('[data-diary-discovery="expedition-brook:look"]');
+ const before=await record(page),expected=structuredClone(before);
+ expect(before.encounters.garden.open).toBe(true);
+ await picker.locator('summary').click();
+ await expect(picker.locator('[data-diary-discovery-bird]')).toHaveCount(0);
+ expect(await record(page)).toEqual(before);
+ travelTo(expected,'home');
+ expect(encounterSystem.leaveGarden(expected,expeditionToken(expected)).changed).toBe(true);
+ await picker.getByRole('button',{name:'おうちへ かえる'}).click();
+ await expect(picker.locator('summary')).toBeFocused();
+ await expect(picker.locator(`[data-diary-discovery-bird="${child.id}"]`)).toBeVisible();
+ await expect.poll(()=>record(page)).toEqual(expected);
 });
