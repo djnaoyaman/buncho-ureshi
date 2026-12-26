@@ -294,6 +294,17 @@ export function homeArtInterest(world,bird,theme,memory=null){
  if(theme==='quiet'&&(caution>Math.max(curiosity,sociability)||bird.preference==='静かな枝'))return 2600;
  return null;
 }
+// Join the bird's own look with its real artwork and current readiness.
+export function inviteHomeArtFromGaze(world,birdId,art,token){
+ const bird=world.birds.find(b=>b.id===birdId);
+ if(!art||!validRoomArt(art)||!homeArtInterest(world,bird,art.theme,art.memory)){
+  return {reason:'unavailable',answer:'いまは そっと見守ろう。',gemAward:0,goldAward:0,careChanged:false};
+ }
+ const memory=roomArtMemory(world,bird,art.memory);
+ const approach=art.memory?.ids?.length===1&&homeArtComparison(world,bird,art).some(o=>o.approach===memory?.approach)
+   ?memory.approach:null;
+ return inviteHomeArt(world,birdId,art,token,approach);
+}
 export function homeArtGaze(world,bird,theme,birdBox,artBox,clip,memory=null){
  const duration=homeArtInterest(world,bird,theme,memory);
  const inside=r=>r&&clip&&[r.left,r.right,r.top,r.bottom,clip.left,clip.right,clip.top,clip.bottom].every(Number.isFinite)&&

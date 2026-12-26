@@ -680,10 +680,36 @@ test('watching a framed picture is individual, voluntary, and still in quiet mod
  expect(await node(b).boundingBox()).toEqual(quietBox);
  await expect(page.locator('[data-home-autonomy]')).toHaveCount(0);
  expect(await record(page)).toEqual(before);
+ const offer=page.locator('[data-home-art-invitation]');
+ await node(a).click();
+ await expect(offer).toHaveCount(0);
+ await page.locator('#game-sheet-close').click();
+ await node(b).click();
+ const watch=offer.getByRole('button',{name:'そっと見守る',exact:true});
+ await expect(watch).toBeVisible();
+ expect((await watch.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await watch.click();await expect(offer).toHaveCount(0);
+ expect(await record(page)).toEqual(before);
+ await page.locator('#game-sheet-close').click();await node(b).click();
+ await expect(offer).toHaveCount(0);
+ await page.locator('#game-sheet-close').click();
  // Removing the actual picture also removes its look; no collectible or timer.
  await page.evaluate(()=>localStorage.removeItem('buncho-ureshi-room-art-v1'));await page.reload();
  await expect(page.locator('.game-room')).toBeVisible();await expect(page.locator('[data-room-art],[data-home-art-look]')).toHaveCount(0);
  expect(await record(page)).toEqual(before);
+ await frame('nature');
+ await expect(node(a)).toHaveAttribute('data-home-art-look',await direction(a));
+ await node(a).click();
+ const join=offer.getByRole('button',{name:'いっしょに見る',exact:true});
+ await expect(join).toBeVisible();
+ expect((await join.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await join.click();
+ await expect(page.locator('.game-sheet-talk .game-reply')).toContainText('絵の みどり');
+ const expected=structuredClone(before);
+ expected.revision++;
+ expected.birds[0].action={kind:'explore',target:null,startedTick:w.tick};
+ await expect.poll(()=>record(page)).toEqual(expected);
+ await expect(offer).toHaveCount(0);
 });
 
 test('a genuine hatch picture becomes a family activity for the actual parent and grown chick, with no second payout',async({page})=>{
