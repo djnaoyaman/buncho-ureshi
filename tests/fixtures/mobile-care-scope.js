@@ -41,9 +41,15 @@ for(const [file,edge] of Object.entries(birdSignal.changedSource)){
 const readBeforeBirdSignal=file=>beforeBirdSignal.has(file)?Buffer.from(beforeBirdSignal.get(file)):readCurrent(file);
 function afterBirdSignal(file,prior){
  const edge=birdSignal.changedSource[file];
- if(!edge)return prior;
- assert.equal(edge.before,prior,file);assert.equal(sha(readBeforeFamilySignal(file)),edge.after,file);
- return edge.after;
+ if(edge){
+  assert.equal(edge.before,prior,file);
+  assert.equal(sha(readBeforeFamilySignal(file)),edge.after,file);
+ }
+ const reviewed=familySignal.changedSource[file];
+ if(!reviewed)return edge?.after??prior;
+ assert.equal(reviewed.before,edge?.after??prior,file);
+ assert.equal(sha(readCurrent(file)),reviewed.after,file);
+ return reviewed.after;
 }
 const toyInterest=JSON.parse(readBeforeBirdSignal('docs/qa/room-toy-interest-scope.json'));
 assert.equal(toyInterest.baseCommit,'8aa5b7bcdaf481f598aeddde12986a160a479b10');
