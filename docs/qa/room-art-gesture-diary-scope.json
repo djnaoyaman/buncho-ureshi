@@ -1,0 +1,168 @@
+{
+  "baseCommit": "50fdeac121e2592de9dba0a0f9b70268da1c3b5d",
+  "reason": "Keep a witnessed room-art reaction only when chosen and link the immutable earlier discovery in the diary.",
+  "changedSource": {
+    "src/engine.js": {
+      "before": "5c2a5276ec41e5df6d85fe3b0f8161db8b4758b33fe3ae496f6b35f43176cf3e",
+      "after": "a5360bdb7096bc5c67a75318834d0aefae4ea6467e38f9eeb5889b1a1a2ae259"
+    },
+    "src/home-care-response.js": {
+      "before": "47e8d91664337972a2a64a5bccf608004d58bdd701e28bedd1d6aab174f68be5",
+      "after": "d5ba388d96c458754d7cdb9de67df2dd47929a43d9bbd526987719cb9f688748"
+    },
+    "src/game.js": {
+      "before": "1cd3fa6d25271214711ff465d05429e2568b76b61f598acdbd87c92ffe07874b",
+      "after": "ecbcca0c67966c1ec9a5ee85436e5ea3fc1fdb8c11d7608793a54692afbea8b3"
+    },
+    "src/diary-paper.js": {
+      "before": "6987b1594b6dc13b54054d83bda8994b2d6af0b460e3db2bd8f9cdce32c48649",
+      "after": "03e19337a38051868b9b899d112b6f223c550093162c6f7d14e90e62542c7cbf"
+    }
+  },
+  "sourceEdits": {
+    "src/engine.js": [
+      {
+        "before": "function grow(w) {",
+        "after": "const artGestureKinds=new Set(['talk','explore','rest']);\nfunction validArtGesture(w,source,entry){\n  const memory=homeDiscoveryMemory(source)||familyDiscoveryMemory(source);\n  const {approach,actions}=entry.data||{};\n  if(!memory||!['listen','look'].includes(approach)||!Array.isArray(actions)||actions.length!==source.ids.length||\n    !actions.every(action=>artGestureKinds.has(action))||entry.ids.length!==source.ids.length||\n    !entry.ids.every((id,i)=>id===source.ids[i])||source.tick>entry.tick||source.at>entry.at)return false;\n  const route=w.expedition?.entries?.find(x=>x.path===memory.path&&Number.isSafeInteger(x.completedTick)&&x.completedTick<=entry.tick);\n  const observations=expeditionObservations(route);\n  return observations.length===2&&entry.condition===observations.find(o=>o.approach===approach)?.label&&entry.result==='絵を見たしぐさ';\n}\nexport function hasArtGesture(w,moment){\n  return w.journal.some(e=>e.kind==='room-art-gesture'&&e.data.sourceId===moment.sourceId&&e.data.approach===moment.approach);\n}\nexport function rememberArtGesture(w,moment,token){\n  if(!currentToken(w,token)||moment?.worldId!==w.worldId||!Array.isArray(moment.ids)||!Array.isArray(moment.actions))return false;\n  const source=w.journal.find(e=>e.id===moment.sourceId);\n  if(!source||hasArtGesture(w,moment)||w.nextEvent>=Number.MAX_SAFE_INTEGER)return false;\n  if(!Number.isSafeInteger(moment.tick)||moment.tick<0||moment.tick>w.tick||\n     !Number.isSafeInteger(moment.at)||moment.at<0||moment.at>w.lifecycle.seenAt)return false;\n  const entry={\n    id:'e'+w.nextEvent,kind:'room-art-gesture',ids:[...moment.ids],\n    condition:moment.label,result:'絵を見たしぐさ',\n    data:{sourceId:moment.sourceId,approach:moment.approach,actions:[...moment.actions]},tick:moment.tick,at:moment.at\n  };\n  if(!validArtGesture(w,source,entry))return false;\n  w.journal.push(entry);w.nextEvent++;bumpRevision(w);\n  return true;\n}\nfunction grow(w) {"
+      },
+      {
+        "before": "  const n = e.ids.map(i => birdName(w, i));",
+        "after": "  const n = e.ids.map(i => birdName(w, i));\n  if(e.kind==='room-art-gesture'){\n    const words=e.data?.approach==='listen'\n      ?{talk:'リズムに あわせて 鳴いた',rest:'耳を すませた'}\n      :{explore:'もように 近づいた',rest:'じっと もようを 見た'};\n    return '絵を見て、'+e.condition+'を思い出した。'+n.map((name,i)=>name+'は '+(words[e.data?.actions?.[i]]||'そばで 休んだ')+'。').join('');\n  }"
+      },
+      {
+        "before": "knownDiscoveries=new Map(),sharedDiscoveries=new Set();",
+        "after": "knownDiscoveries=new Map(),sharedDiscoveries=new Set(),artSources=new Map(),artGestures=new Map();"
+      },
+      {
+        "before": "      const family=version>=22?familyDiscoveryMemory(e):null,discovery=family||(version>=22?homeDiscoveryMemory(e):null);",
+        "after": "      const gesture=version>=22&&e?.kind==='room-art-gesture';\n      const family=version>=22?familyDiscoveryMemory(e):null,discovery=family||(version>=22?homeDiscoveryMemory(e):null);"
+      },
+      {
+        "before": "||(!discovery&&!['welcome'",
+        "after": "||(!discovery&&!gesture&&!['welcome'"
+      },
+      {
+        "before": "      const count=family||",
+        "after": "      const count=gesture?artSources.get(e.data?.sourceId)?.ids.length:family||"
+      },
+      {
+        "before": "      if(['grow','hatch'].includes(e.kind)?!shape(e.data,['stage'])",
+        "after": "      if(discovery)artSources.set(e.id,e);\n      if(gesture){\n        const source=artSources.get(e.data?.sourceId);\n        const used=artGestures.get(e.data?.sourceId)||new Set();\n        if(!shape(e.data,['sourceId','approach','actions'])||!source||Number(source.id.slice(1))>=number||\n          used.has(e.data.approach)||!validArtGesture(w,source,e))fail('絵を見たしぐさの記録が不正です。');\n        used.add(e.data.approach);artGestures.set(e.data.sourceId,used);\n      }\n      if(!gesture&&(['grow','hatch'].includes(e.kind)?!shape(e.data,['stage'])"
+      },
+      {
+        "before": ":!shape(e.data,[]))fail('大切な日記の追加情報が不正です。');",
+        "after": ":!shape(e.data,[])))fail('大切な日記の追加情報が不正です。');"
+      },
+      {
+        "before": "const artGestureKinds=new Set(['talk','explore','rest']);",
+        "after": "const artGestureKinds={listen:new Set(['talk','rest','tired']),look:new Set(['explore','rest','tired'])};"
+      },
+      {
+        "before": "!actions.every(action=>artGestureKinds.has(action))",
+        "after": "!actions.every(action=>artGestureKinds[approach].has(action))"
+      },
+      {
+        "before": "words[e.data?.actions?.[i]]||'そばで 休んだ'",
+        "after": "e.data?.actions?.[i]==='tired'?'そばで ひとやすみした':(words[e.data?.actions?.[i]]||'そばで 休んだ')"
+      }
+    ],
+    "src/home-care-response.js": [
+      {
+        "before": "function compareArtReaction(bird,approach){",
+        "after": "function artGestureReceipt(world,art,observation,participants){\n const ids=[...art.memory.ids];\n return {worldId:world.worldId,sourceId:art.memory.eventId,ids,approach:observation.approach,\n  label:observation.label,actions:ids.map(id=>participants.find(bird=>bird.id===id).action.kind),\n  tick:world.tick,at:world.lifecycle.seenAt};\n}\nfunction compareArtReaction(bird,approach){"
+      },
+      {
+        "before": "homePlayPose:pose};\n }\n const a=homeArtPlan",
+        "after": "homePlayPose:pose,artGesture:artGestureReceipt(world,art,observation,[bird,peer])};\n }\n const a=homeArtPlan"
+      },
+      {
+        "before": " let response=plan;\n if(approach!==null){\n  const observation=",
+        "after": " let response=plan,observation;\n if(approach!==null){\n  observation="
+      },
+      {
+        "before": "answer:response.answer,homePlayPose:response.pose};",
+        "after": "answer:response.answer,homePlayPose:response.pose,...(observation?{artGesture:artGestureReceipt(world,art,observation,[bird])}:{})};"
+      },
+      {
+        "before": "function artGestureReceipt(world,art,observation,participants){",
+        "after": "function artGestureReceipt(world,art,observation,participants,tired=false){"
+      },
+      {
+        "before": "actions:ids.map(id=>participants.find(bird=>bird.id===id).action.kind),",
+        "after": "actions:ids.map(id=>tired?'tired':participants.find(bird=>bird.id===id).action.kind),"
+      },
+      {
+        "before": " let response=plan,observation;",
+        "after": " let response=plan,observation;\n const tired=bird.needs.energy<40||bird.needs.food<40;"
+      },
+      {
+        "before": "  const reaction=bird.needs.energy<40||bird.needs.food<40\n",
+        "after": "  const reaction=tired\n"
+      },
+      {
+        "before": "artGestureReceipt(world,art,observation,[bird])",
+        "after": "artGestureReceipt(world,art,observation,[bird],tired)"
+      }
+    ],
+    "src/game.js": [
+      {
+        "before": "homeFamilyDiscoveryChoices,familyReunionOffer",
+        "after": "homeFamilyDiscoveryChoices,hasArtGesture,rememberArtGesture,familyReunionOffer"
+      },
+      {
+        "before": "  let alive=true, store, world, panel=",
+        "after": "  let artGesture=null;\n  let alive=true, store, world, panel="
+      },
+      {
+        "before": "    clearCareRub();pendingCareIntent=null;careGeneration++;clearCareFeedback();",
+        "after": "    clearCareRub();pendingCareIntent=null;careGeneration++;artGesture=null;clearCareFeedback();"
+      },
+      {
+        "before": "      ?`<p class=\"game-reply\" role=\"status\">${escape(lastReply)}</p>`:'';",
+        "after": "      ?`<p class=\"game-reply\" role=\"status\">${escape(lastReply)}</p>${inTalk&&artGesture?.worldId===world.worldId?`<div class=\"game-talk-choices\">${hasArtGesture(world,artGesture)?'<p class=\"game-small\" role=\"status\">日記に のこしたよ。</p>':'<button type=\"button\" data-game-art-gesture>この しぐさを 日記に のこす</button>'}</div>`:''}`:'';\n"
+      },
+      {
+        "before": "    if(button.dataset.gameEventArt){",
+        "after": "    if(button.hasAttribute('data-game-art-gesture')){\n      if(busy||!artGesture||!sheetOpen||replyBird!==selected||panel!=='garden'||world.field.place!=='home')return;\n      const moment=artGesture,token=economyToken(world);\n      await mutate(w=>{rememberArtGesture(w,moment,token);},'',()=>alive&&artGesture===moment,{bump:false,advanceCurrent:false});\n      return;\n    }\n    if(button.dataset.gameEventArt){"
+      },
+      {
+        "before": "        careFeedback=null;lastReply=voice?.text??answer;replyBird=birdId;replyInTalk=!callName;render();",
+        "after": "        artGesture=responseResult?.artGesture??null;\n        careFeedback=null;lastReply=voice?.text??answer;replyBird=birdId;replyInTalk=!callName;render();"
+      }
+    ],
+    "src/diary-paper.js": [
+      {
+        "before": "    return `<li class=\"diary-paper-entry\"><time",
+        "after": "    const original=e.kind==='room-art-gesture'&&world.journal?.some(row=>row.id===e.data?.sourceId);\n    return `<li class=\"diary-paper-entry\"><time"
+      },
+      {
+        "before": "${SOCIAL_CARD.has(e.kind)?'今のすがたで記念カード':'記念カード'}</button>` : ''}</li>`;",
+        "after": "${SOCIAL_CARD.has(e.kind)?'今のすがたで記念カード':'記念カード'}</button>` : ''}${original?`<button type=\"button\" data-game-event-art=\"${esc(e.data.sourceId)}\">もとの思い出を 工房でひらく</button>`:''}</li>`;"
+      },
+      {
+        "before": "  return {all, important, row, recentPlay};",
+        "after": "  const gestures=all.filter(e=>e.kind==='room-art-gesture').slice(0,3);\n  const savedGestures=gestures.length?`<section data-diary-art-gestures><h4>絵を見たときの しぐさ</h4><ol class=\"game-diary diary-paper-pages\">${gestures.map(e=>row(e,'gesture')).join('')}</ol></section>`:'';\n  return {all, important, row, recentPlay,savedGestures};"
+      },
+      {
+        "before": "const {all, important, row, recentPlay} = diaryRows",
+        "after": "const {all, important, row, recentPlay,savedGestures} = diaryRows"
+      },
+      {
+        "before": "</ol></details>${recentPlay}<h4",
+        "after": "</ol></details>${savedGestures}${recentPlay}<h4"
+      },
+      {
+        "before": "${otherMemories}${recentPlay}<h4",
+        "after": "${otherMemories}${savedGestures}${recentPlay}<h4"
+      },
+      {
+        "before": "  const important = all.filter",
+        "after": "  const journalIds=new Set((world.journal||[]).map(e=>e.id));\n  const important = all.filter"
+      },
+      {
+        "before": "world.journal?.some(row=>row.id===e.data?.sourceId)",
+        "after": "journalIds.has(e.data?.sourceId)"
+      }
+    ]
+  }
+}

@@ -19,7 +19,7 @@ import {FOOD_CATALOG} from './food-growth.js';
 import {advanceObservedWorld,advanceHomeClock,confirmFamilyTime,familyTimeHeld,crossesFamilyLifetime,familyMinutesLeft} from './away-session.js';
 import {notePresence,unreadAway,acknowledgeAway,awayText,awayViewKey,returnMemory} from './away-reports.js';
 import {careFamily,familyCareStatus} from './family-care.js';
-import {pairProposals,resolvePairProposal,homeCompanionCandidates,inviteHomeCompanion,homeDiscoveryChoices,inviteHomeDiscovery,homeFamilyDiscoveryChoices,familyReunionOffer,inviteIndependentFamily} from './engine.js';
+import {pairProposals,resolvePairProposal,homeCompanionCandidates,inviteHomeCompanion,homeDiscoveryChoices,inviteHomeDiscovery,homeFamilyDiscoveryChoices,hasArtGesture,rememberArtGesture,familyReunionOffer,inviteIndependentFamily} from './engine.js';
 import {allBirds,activateBird} from './world-birds.js';
 import {GACHA_MACHINES,gachaMachine} from './gacha-machines.js';
 import {mountGachaMotion,primeGachaAudio} from './gacha-motion.js';
@@ -162,6 +162,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const foodChoices=new Map();
   const foodChoiceKey=b=>`${world.worldId}:${b.id}`;
   const selectedFood=b=>foodChoices.get(foodChoiceKey(b))||b.foodGrowth?.lastFood||'seed';
+  let artGesture=null;
   let alive=true, store, world, panel='garden', selected='b1', message='', error='', busy=0, lastReply='', replyBird=null, replyInTalk=false, timer, channel, importRequest=0;
   root.innerHTML='<div class="game-loading" role="status">文鳥たちの庭をひらいているよ…</div>';
   // Older false values were the old default, not proof of an explicit mute.
@@ -541,7 +542,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let pollFlight=null, pendingCareIntent=null, homeGoodbyePending=false;
   const careSoundEnabled = () => soundChoice ?? explicitSound ?? true;
   function cancelCareEffects() {
-    clearCareRub();pendingCareIntent=null;careGeneration++;clearCareFeedback();
+    clearCareRub();pendingCareIntent=null;careGeneration++;artGesture=null;clearCareFeedback();
   }
   function clearCareFeedback(){
     clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);careGesture=null;careFeedback=null;
@@ -842,7 +843,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   }
   function replyMarkup(b,inTalk){
     return lastReply&&replyBird===b.id&&replyInTalk===inTalk
-      ?`<p class="game-reply" role="status">${escape(lastReply)}</p>`:'';
+      ?`<p class="game-reply" role="status">${escape(lastReply)}</p>${inTalk&&artGesture?.worldId===world.worldId?`<div class="game-talk-choices">${hasArtGesture(world,artGesture)?'<p class="game-small" role="status">日記に のこしたよ。</p>':'<button type="button" data-game-art-gesture>この しぐさを 日記に のこす</button>'}</div>`:''}`:'';
+
   }
   // Only move the open sheet, and only while the same conversation is visible.
   function revealTalkResult(){
@@ -2380,6 +2382,12 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(button.dataset.gameArticle){cancelCareEffects();goArticle(button.dataset.gameArticle);return;}
     if(button.dataset.gameArt){cancelCareEffects();const b=findBird(world,button.dataset.gameArt);if(b)goArt(artPayload(b));return;}
     if(button.dataset.gameExpeditionArt){const seed=expeditionStudioSeed(world,button.dataset.gameExpeditionArt);if(seed){cancelCareEffects();goArt(seed);}return;}
+    if(button.hasAttribute('data-game-art-gesture')){
+      if(busy||!artGesture||!sheetOpen||replyBird!==selected||panel!=='garden'||world.field.place!=='home')return;
+      const moment=artGesture,token=economyToken(world);
+      await mutate(w=>{rememberArtGesture(w,moment,token);},'',()=>alive&&artGesture===moment,{bump:false,advanceCurrent:false});
+      return;
+    }
     if(button.dataset.gameEventArt){cancelCareEffects();const e=[...(world.journal||[]),...world.events].find(e=>e.id===button.dataset.gameEventArt);if(e)goArt(artPayload(findBird(world,e.ids[0]),e));return;}
     if(button.dataset.pairDecision){let result;const committed=await mutate(w=>{result=resolvePairProposal(w,button.dataset.pairEvent,button.dataset.pairDecision==='accept',economyToken(w));return w;},'',undefined,{bump:false});if(committed&&result?.changed){setMessage(result.message);render();}return;}
     if(button.dataset.gameTalk){await talkAction(button.dataset.gameTalk,button.id==='game-talk-call',button.dataset.homePlay||button.dataset.homeCompanionToy,button.dataset.homeCompanion||button.dataset.homeToyCompanion,button.dataset.homeArtApproach??null);return;}
@@ -2460,6 +2468,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
             voice=nameCallReply(world,currentHomeResponse(),findBird(world,birdId),careFeedback,gestureAt,replyBird===birdId?lastReply:'');
           }
         }
+        artGesture=responseResult?.artGesture??null;
         careFeedback=null;lastReply=voice?.text??answer;replyBird=birdId;replyInTalk=!callName;render();
         showGemReward(gemAward,undefined,goldAward);
       }

@@ -1,7 +1,7 @@
 {
-  "base": "b62e7ffc70b2048f91e7b3f3d1a5025def4b9bed",
+  "base": "50fdeac121e2592de9dba0a0f9b70268da1c3b5d",
   "tests": [
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "一羽で飾った既存の庭の額から音と模様を続けて選ぶ。合成セーブで個体、観察と日記、時計、通貨、再読込、片手での押しやすさを検査し、無音・動き軽減と二羽での遊びをChrome/WebKitで確認する。"
+  "reason": "幅320pxの無音・動き軽減で、絵を見た二つの反応から一つだけ日記に残す。再読み込み後の日記、元の工房カード、合成セーブの全体比較、旧版の遊びをChromeとWebKitで検証する。"
 }

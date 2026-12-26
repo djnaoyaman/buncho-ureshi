@@ -86,6 +86,7 @@ function diaryRows(world, portrait = () => '', birdId = null) {
   });
   const events = Array.isArray(world?.events) ? world.events : [];
   const all=[...new Map([...(world.journal||[]),...events].map(e=>[e.id,e])).values()].sort((a,b)=>b.tick-a.tick||Number(b.id.slice(1))-Number(a.id.slice(1))).filter(e=>!birdId||(Array.isArray(e.ids)&&e.ids.includes(birdId)));
+  const journalIds=new Set((world.journal||[]).map(e=>e.id));
   const important = all.filter(e => IMPORTANT.has(e?.kind)).slice(0, 12);
   const row = (record, scope, keyScope = scope) => {
     const e = record && typeof record === 'object' ? record : {};
@@ -101,7 +102,8 @@ function diaryRows(world, portrait = () => '', birdId = null) {
     // Pass only copied visual fields, not a mutable reference to a saved bird.
     const art = scope === 'milestone' && subject ? portrait({ id: subject.id, name: subject.name, color: subject.color, stage }) : '';
     const image = scope === 'milestone' ? (art ? `<figure class="diary-paper-portrait"><div aria-hidden="true">${art}</div><figcaption>${esc(subject.name)}</figcaption></figure>` : `<p class="diary-paper-no-portrait">${esc(subject?.name || '文鳥')}の記録</p>`) : '';
-    return `<li class="diary-paper-entry"><time${validDate ? ` datetime="${date.toISOString()}"` : ''}>${esc(day(e.tick))}<span class="diary-paper-date">${esc(dateLabel)}</span></time><p class="diary-paper-event">${esc(text)}</p>${image}<details data-game-details="diary-${keyScope}-${esc(e.id)}"><summary>くわしく</summary><p>${esc(e.condition)}。${esc(e.result)}。</p><p>${esc(dateLabel)}</p></details>${(CARD.has(e.kind)||scope==='all'&&!keyScope.endsWith('-highlight')&&(socialParticipants(e,byId)||homeDiscoveryMemory(e))) ? `<button type="button"${SOCIAL_CARD.has(e.kind)?' class="diary-social-card"':''} data-game-event-art="${esc(e.id)}">${SOCIAL_CARD.has(e.kind)?'今のすがたで記念カード':'記念カード'}</button>` : ''}</li>`;
+    const original=e.kind==='room-art-gesture'&&journalIds.has(e.data?.sourceId);
+    return `<li class="diary-paper-entry"><time${validDate ? ` datetime="${date.toISOString()}"` : ''}>${esc(day(e.tick))}<span class="diary-paper-date">${esc(dateLabel)}</span></time><p class="diary-paper-event">${esc(text)}</p>${image}<details data-game-details="diary-${keyScope}-${esc(e.id)}"><summary>くわしく</summary><p>${esc(e.condition)}。${esc(e.result)}。</p><p>${esc(dateLabel)}</p></details>${(CARD.has(e.kind)||scope==='all'&&!keyScope.endsWith('-highlight')&&(socialParticipants(e,byId)||homeDiscoveryMemory(e))) ? `<button type="button"${SOCIAL_CARD.has(e.kind)?' class="diary-social-card"':''} data-game-event-art="${esc(e.id)}">${SOCIAL_CARD.has(e.kind)?'今のすがたで記念カード':'記念カード'}</button>` : ''}${original?`<button type="button" data-game-event-art="${esc(e.data.sourceId)}">もとの思い出を 工房でひらく</button>`:''}</li>`;
   };
   // Give a short choice of real recent moments, without a second diary or save.
   const recent=[];
@@ -111,7 +113,9 @@ function diaryRows(world, portrait = () => '', birdId = null) {
     if(recent.length===3)break;
   }
   const recentPlay=recent.length?`<h4>いっしょに遊んだ思い出</h4><p class="game-small">今のすがたで、思い出の絵をつくろう。</p><ul class="game-diary diary-paper-play">${recent.map(({e,pair})=>`<li><p class="diary-paper-event">${esc(eventText({birds:pair},{...e,data:e.data||{}}))}</p><p>${esc(day(e.tick))}</p><button type="button" class="diary-social-card" data-game-event-art="${esc(e.id)}">記念カードをつくる</button></li>`).join('')}</ul>`:'';
-  return {all, important, row, recentPlay};
+  const gestures=all.filter(e=>e.kind==='room-art-gesture').slice(0,3);
+  const savedGestures=gestures.length?`<section data-diary-art-gestures><h4>絵を見たときの しぐさ</h4><ol class="game-diary diary-paper-pages">${gestures.map(e=>row(e,'gesture')).join('')}</ol></section>`:'';
+  return {all, important, row, recentPlay,savedGestures};
 }
 
 /** Every retained entry stays in the native full-diary disclosure, in its
@@ -120,13 +124,13 @@ function diaryRows(world, portrait = () => '', birdId = null) {
  * otherMemories is trusted application-rendered HTML, never saved HTML. */
 export function renderDiaryPaper(world, {portrait = () => '', deferFull = false, otherMemories = '', birdId = null} = {}) {
   const bird=birdId&&Array.isArray(world?.birds)?allBirds(world).find(b=>b.id===birdId):null;
-  const {all, important, row, recentPlay} = diaryRows(world, portrait, bird?.id);
+  const {all, important, row, recentPlay,savedGestures} = diaryRows(world, portrait, bird?.id);
   if(bird){
     const art=portrait({id:bird.id,name:bird.name,color:bird.color,stage:bird.stage});
     const key=esc(bird.id),highlights=important.length?important:all.slice(0,6);
-    return `<section class="diary-paper" data-diary-focus="${key}"><header class="diary-paper-heading diary-paper-focus-heading">${art?`<figure class="diary-paper-portrait diary-paper-focus-portrait" aria-hidden="true"><div>${art}</div></figure>`:''}<h3>${esc(bird.name)}の思い出</h3></header><div class="diary-paper-focus-nav"><button type="button" data-game-select="${key}">紹介へ戻る</button><button type="button" data-game-panel="diary">みんなの日記</button></div><details class="game-full-diary" data-game-details="full-diary-${key}" data-diary-bird="${key}"><summary>この子の日記 · ${all.length}件</summary><ol class="game-diary diary-paper-all"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e=>row(e,'all','bird-'+key+'-all')).join('')}</ol></details>${recentPlay}<h4 class="diary-paper-milestone-heading">${important.length?'大切なできごと':'最近のできごと'}</h4><ol class="game-diary diary-paper-pages">${highlights.map(e=>row(e,important.length?'milestone':'all','bird-'+key+'-highlight')).join('')||'<li class="diary-paper-empty">これから、この子の思い出が残っていくよ。</li>'}</ol></section>`;
+    return `<section class="diary-paper" data-diary-focus="${key}"><header class="diary-paper-heading diary-paper-focus-heading">${art?`<figure class="diary-paper-portrait diary-paper-focus-portrait" aria-hidden="true"><div>${art}</div></figure>`:''}<h3>${esc(bird.name)}の思い出</h3></header><div class="diary-paper-focus-nav"><button type="button" data-game-select="${key}">紹介へ戻る</button><button type="button" data-game-panel="diary">みんなの日記</button></div><details class="game-full-diary" data-game-details="full-diary-${key}" data-diary-bird="${key}"><summary>この子の日記 · ${all.length}件</summary><ol class="game-diary diary-paper-all"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e=>row(e,'all','bird-'+key+'-all')).join('')}</ol></details>${savedGestures}${recentPlay}<h4 class="diary-paper-milestone-heading">${important.length?'大切なできごと':'最近のできごと'}</h4><ol class="game-diary diary-paper-pages">${highlights.map(e=>row(e,important.length?'milestone':'all','bird-'+key+'-highlight')).join('')||'<li class="diary-paper-empty">これから、この子の思い出が残っていくよ。</li>'}</ol></section>`;
   }
-  return `<section class="diary-paper"><header class="diary-paper-heading"><h3>文鳥たちの日記</h3></header><details class="game-full-diary" data-game-details="full-diary"><summary>すべての日記 · ${all.length}件</summary><ol class="game-diary diary-paper-all"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e => row(e, 'all')).join('')}</ol><p class="game-small">日常は新しい240件、大切な出来事はずっと保存します。名前と家系は名簿にも残ります。</p></details>${otherMemories}${recentPlay}<h4 class="diary-paper-milestone-heading">大切なできごと</h4><ol class="game-diary diary-paper-pages">${important.map(e => row(e, 'milestone')).join('') || '<li class="diary-paper-empty">家族の節目が、ここに残ります。</li>'}</ol></section>`;
+  return `<section class="diary-paper"><header class="diary-paper-heading"><h3>文鳥たちの日記</h3></header><details class="game-full-diary" data-game-details="full-diary"><summary>すべての日記 · ${all.length}件</summary><ol class="game-diary diary-paper-all"${deferFull?' data-diary-deferred':''}>${deferFull?'':all.map(e => row(e, 'all')).join('')}</ol><p class="game-small">日常は新しい240件、大切な出来事はずっと保存します。名前と家系は名簿にも残ります。</p></details>${otherMemories}${savedGestures}${recentPlay}<h4 class="diary-paper-milestone-heading">大切なできごと</h4><ol class="game-diary diary-paper-pages">${important.map(e => row(e, 'milestone')).join('') || '<li class="diary-paper-empty">家族の節目が、ここに残ります。</li>'}</ol></section>`;
 }
 
 export function populateFullDiary(details, world) {
