@@ -382,6 +382,7 @@ for(const kind of ['feed','pet','name'])test(`first ${kind} can lead straight to
  expect((await state(page)).step).toBe('done');
  const cared=await saveWorld(page);
  await enter.click();
+ await expect(sheet.locator('.game-sheet-heading p').first()).toContainText('ふれあい');
  const copy=offer.getByRole('button',{name:'まねする',exact:true}),stay=offer.getByRole('button',{name:'そばにいる',exact:true});
  const sprite=sheet.locator('#game-care-pet .game-sprite');
  await expect(copy).toBeFocused();
