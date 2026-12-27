@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {setup} from '../fixtures/garden-terrain-browser.js';
 import {encounterSystem,getGardenEncounterAvailability} from '../../src/encounters.js';
 import {syncCollectionEndings} from '../../src/collection-endings.js';
-import {notePresence} from '../../src/away-reports.js';
+import {advanceObservedWorld} from '../../src/away-session.js';
 import {createBird,rememberCompanionWater,travelTo,validateWorld} from '../../src/engine.js';
 import {companionWaterObservation,companionWaterReply} from '../../src/garden-companion-memory.js';
 test.use({hasTouch:true});
@@ -509,12 +509,12 @@ test('a water diary lets a remembered parent and a real child make a new compari
  expect(await writes()).toBe(start);
  await page.screenshot({path:info.outputPath('family-water-diary.png')});
 
- // The simulated peer records the same presence time as the open tab.
+ // Bring the simulated peer's clocks to the open tab's time before the update.
  // Replaying the card must still produce no additional save writes.
  const peerTime=await page.evaluate(()=>Date.now());
  await page.clock.setFixedTime(peerTime);
  const resting=structuredClone(home);
- notePresence(resting,peerTime);
+ advanceObservedWorld(resting,peerTime);
  resting.revision++;
  resting.birds.find(bird=>bird.id===second.id).needs.energy=20;
  resting.careRules.birds.find(bird=>bird.birdId===second.id).energyRemainder=0;
