@@ -3,13 +3,39 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const gardenFamilyExchange=JSON.parse(readCurrent('docs/qa/garden-family-exchange-scope.json'));
+assert.equal(gardenFamilyExchange.baseCommit,'362adde883b0e3ec69b9b9d6bf0fbe5a5f863cae');
+assert.deepEqual(Object.keys(gardenFamilyExchange.changedSource),['src/encounter-controller.js', 'src/garden-expedition-ui.js']);
+assert.deepEqual(Object.keys(gardenFamilyExchange.sourceEdits),Object.keys(gardenFamilyExchange.changedSource));
+const beforeGardenFamilyExchange=new Map();
+for(const [file,edge] of Object.entries(gardenFamilyExchange.changedSource)){
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=gardenFamilyExchange.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeGardenFamilyExchange.set(file,Buffer.from(source));
+}
+const readBeforeGardenFamilyExchange=file=>beforeGardenFamilyExchange.get(file)??readCurrent(file);
+function afterGardenFamilyExchange(file,prior){
+ const edge=gardenFamilyExchange.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readCurrent(file)),edge.after,file);
+ return edge.after;
+}
 const reunionFamilyMemory=JSON.parse(readCurrent('docs/qa/reunion-family-memory-scope.json'));
 assert.equal(reunionFamilyMemory.baseCommit,'edb738e5d912242d1f2e063ccfe27e946549ff8d');
 assert.deepEqual(Object.keys(reunionFamilyMemory.changedSource),['src/game.js']);
 assert.deepEqual(Object.keys(reunionFamilyMemory.sourceEdits),Object.keys(reunionFamilyMemory.changedSource));
 const beforeReunionFamilyMemory=new Map();
 for(const [file,edge] of Object.entries(reunionFamilyMemory.changedSource)){
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeGardenFamilyExchange(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  const edits=reunionFamilyMemory.sourceEdits[file];
  assert.ok(edits.length);
@@ -21,12 +47,12 @@ for(const [file,edge] of Object.entries(reunionFamilyMemory.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeReunionFamilyMemory.set(file,Buffer.from(source));
 }
-const readBeforeReunionFamilyMemory=file=>beforeReunionFamilyMemory.get(file)??readCurrent(file);
+const readBeforeReunionFamilyMemory=file=>beforeReunionFamilyMemory.get(file)??readBeforeGardenFamilyExchange(file);
 function afterReunionFamilyMemory(file,prior){
  const edge=reunionFamilyMemory.changedSource[file];
  if(!edge)return prior;
  assert.equal(edge.before,prior,file);
- assert.equal(sha(readCurrent(file)),edge.after,file);
+ assert.equal(sha(readBeforeGardenFamilyExchange(file)),edge.after,file);
  return edge.after;
 }
 const familyGuideSiblings=JSON.parse(readCurrent('docs/qa/family-guide-siblings-scope.json'));
@@ -76,10 +102,10 @@ for(const [file,edge] of Object.entries(familyGuideGesture.changedSource)){
 const readBeforeFamilyGuideGesture=file=>beforeFamilyGuideGesture.get(file)??readBeforeFamilyGuideSiblings(file);
 function afterFamilyGuideGesture(file,prior){
  const edge=familyGuideGesture.changedSource[file];
- if(!edge)return afterReunionFamilyMemory(file,afterFamilyGuideSiblings(file,prior));
+ if(!edge)return afterGardenFamilyExchange(file,afterReunionFamilyMemory(file,afterFamilyGuideSiblings(file,prior)));
  assert.equal(edge.before,prior,file);
  assert.equal(sha(readBeforeFamilyGuideSiblings(file)),edge.after,file);
- return afterReunionFamilyMemory(file,afterFamilyGuideSiblings(file,edge.after));
+ return afterGardenFamilyExchange(file,afterReunionFamilyMemory(file,afterFamilyGuideSiblings(file,edge.after)));
 }
 const diaryFamilyHandoff=JSON.parse(readCurrent('docs/qa/diary-family-handoff-scope.json'));
 assert.equal(diaryFamilyHandoff.baseCommit,'6f0604514ecf208988a77032daa3812075a55936');

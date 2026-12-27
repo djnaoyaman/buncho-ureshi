@@ -48,10 +48,10 @@ const observationPictures={
  grove:{listen:['さらさら・かさこそ・さらさら','<path d="M12 37Q12 9 38 9Q38 37 12 37ZM51 32Q52 15 69 15Q68 32 51 32ZM82 37Q82 9 108 9Q108 37 82 37Z" fill="#8aa77e"/><path d="m12 37 26-28m13 23 18-17m13 22 26-28"/>'],look:['ハートの かげ','<path d="M65 42 29 18Q23 2 42 4Q54 3 65 16Q76 3 88 4Q107 2 101 18Z" fill="#d5b78a"/><path d="M65 42 65 16" stroke="#fffdf6" stroke-width="2"/>']},
  flower:{listen:['そよ・そよ・ふわり','<path d="M10 25q12-15 24 0m14 0q12-15 24 0m12 5q15-27 36 0" stroke="#a47984"/><circle cx="22" cy="25" r="4" fill="#edc6ca"/><circle cx="60" cy="25" r="4" fill="#edc6ca"/><circle cx="102" cy="30" r="7" fill="#edc6ca"/>'],look:['ちがう はなびらの もよう','<g fill="#edc6ca"><ellipse cx="31" cy="25" rx="17" ry="11" transform="rotate(-35 31 25)"/><ellipse cx="98" cy="25" rx="13" ry="17" transform="rotate(25 98 25)"/></g><path d="m20 31 23-12m46-5 17 21" stroke="#a47984"/><path d="m59 25 12 0" stroke="#aaa28c" stroke-dasharray="2 4"/>']}
 };
-function observationStamp(e,wide=false){
+function observationStamp(e,wide=false,inline=false){
  const picture=observationPictures[e.path]?.[e.approach],label=expeditionObservation(e);
  if(!picture||!label)return '';
- return `<span class="expedition-observation" data-expedition-observation="${e.approach}"${wide?' style="left:18%;right:18%"':''}><svg viewBox="0 0 130 50" aria-hidden="true" focusable="false" fill="none" stroke="#567d71" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${picture[1]}</svg><span>${picture[0]}</span></span>`;
+ return `<span class="expedition-observation" data-expedition-observation="${e.approach}"${inline?' style="position:static;display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:.4rem;transform:none"':wide?' style="left:18%;right:18%"':''}><svg viewBox="0 0 130 50" aria-hidden="true" focusable="false" fill="none" stroke="#567d71" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${picture[1]}</svg><span>${picture[0]}</span></span>`;
 }
 // A short observation in the remembered landscape with the household bird.
 export function renderMemoryGarden(view,{base,portrait}){
@@ -153,20 +153,51 @@ export function gardenFamilyGuide(w,{blocked=false,selection=null}={}){
   if(!guidesByMemory.has(memoryKey))guidesByMemory.set(memoryKey,new Map());
   const known=guidesByMemory.get(memoryKey);
   if(known.has(child.id))continue;
-  known.set(child.id,{child,memory});
+  known.set(child.id,{child,memory,eventId:event.id});
   if(child.id===guide.child.id)memories.push({memoryKey,memory});
  }
  if(!guide)return null;
  const remembered=selection?.key===guide.key?memories.find(item=>item.memoryKey===selection.memoryKey):null;
  const memoryKey=remembered?.memoryKey??guide.memoryKey,known=guidesByMemory.get(memoryKey);
  const selected=(remembered&&known.get(selection.childId))||known.get(guide.child.id);
- return {...guide,...selected,memoryKey,candidates:[...known.values()]};
+ const sounds=guidesByMemory.get(selected.memory.path+':listen');
+ const sights=guidesByMemory.get(selected.memory.path+':look');
+ let exchange=null;
+ if(sounds&&sights)for(const sound of sounds.values()){
+  const sight=[...sights.values()].find(item=>item.child.id!==sound.child.id);
+  if(!sight)continue;
+  const key=JSON.stringify([guide.key,selected.memory.path,sound.child.id,sound.eventId,sight.child.id,sight.eventId]);
+  const order=selection?.exchange?.key===key&&['listen','look'].includes(selection.exchange.order)?selection.exchange.order:null;
+  exchange={key,order,sound,sight};
+  break;
+ }
+ return {...guide,...selected,memoryKey,candidates:[...known.values()],exchange};
 }
 const familyGuideGestures={
  explore:{short:'さきへ ぴょん',cue:'さきへ ぴょん。おやを ふりむいた。',pose:'right',follow:'子が さきへ。おやも となりに ならんだ。',stay:'子が そのばで みつけた ほうを むいた。おやも そちらを むいた。'},
  talk:{short:'おやに ピッ',cue:'おやに ピッと よびかけた。',pose:'left',follow:'子が ピッ。よばれた おやが そばに きた。',stay:'子が ピッ。おやも そのばで ピッと こたえた。'},
  rest:{short:'そっと たちどまる',cue:'おやの そばで そっと たちどまった。',pose:'rest',follow:'子が そっと ひとあし。ふたりで たちどまった。',stay:'子が そのばで ゆったり。おやも となりで おちついた。'}
 };
+const exchangeClues={
+ brook:{listen:['こいしの そばで「ぽちゃん」。','おとが した ところに、そらを うつす 小さな わ。'],look:['大きな わの なかに、小さな わ。','小さな わが ひろがる とき、「ころん」と きこえた。']},
+ grove:{listen:['風が はっぱを「かさこそ」。','ゆれた はっぱの すきまに、ハートの ひかり。'],look:['ハートの ひかりが ふっと ゆれた。','ひかりが ゆれた ほうから、はっぱの「さらさら」。']},
+ flower:{listen:['はなの あいだを 風が「そよそよ」。','風で ゆれた はなびらに、ちがう もようが 見えた。'],look:['ちがう もようの はなびらが、いっしょに ゆれた。','ゆれに あわせて、風が「そよ、そよ、ふわり」。']}
+};
+const exchangeMoves={talk:'ピッと よびかけた。',explore:'ぽんと さきへ すすんだ。',rest:'そっと たちどまった。'};
+function familyExchangeMarkup({key,order,sound,sight}){
+ const sameName=sound.child.name.normalize('NFKC').replace(/\s+/g,'')===sight.child.name.normalize('NFKC').replace(/\s+/g,'');
+ const label=({child})=>esc(child.name)+(sameName?'（番号 '+esc(child.id.slice(1))+'）':'');
+ const options=[sound,sight].map(item=>{
+  const {approach,observation}=item.memory;
+  return `<button type="button" data-family-exchange-order="${approach}" aria-pressed="${order===approach}" style="min-height:48px;text-align:left;overflow-wrap:anywhere">${label(item)}と ${approach==='listen'?'きく':'みる'}<small>${esc(observation)}</small></button>`;
+ }).join('');
+ const path=sound.memory.path;
+ const steps=order?(order==='listen'?[sound,sight]:[sight,sound]).map((item,i)=>{
+  const title=i?'つぎ':'さいしょ',clue=exchangeClues[path][order][i],move=exchangeMoves[item.memory.actions[1]];
+  return `<p data-family-exchange-bird="${esc(item.child.id)}"><strong>${title}　${label(item)}</strong><br>${move} ${clue}</p>`;
+ }).join(''):'';
+ return `<details data-garden-details="family-exchange" data-family-exchange-key="${esc(key)}"><summary style="min-height:44px;padding:.6rem 0;cursor:pointer">ふたりの はっけん</summary><div class="leaf-gift-choices" style="grid-template-columns:minmax(0,1fr)">${options}</div>${order?`<div class="expedition-choice-memory" data-family-exchange-result="${order}" role="status">${observationStamp({path,approach:order},false,true)}${steps}</div>`:''}</details>`;
+}
 const familyGuideDetails={
  brook:{listen:['すぐ そばで、みずが いしに ぽちゃん。','ここからは、ころん、ぽちゃんと おとが かさなる。'],look:['ちかくでは、いしの まわりに ちいさな わ。','ここからは、なみの むこうに そらが うつる。']},
  grove:{listen:['すぐ そばで、いちまいの はっぱが さらさら。','ここからは、あちこちで はっぱが かさこそ。'],look:['ちかくでは、かげの ふちが すこし ゆれる。','ここからは、かげが ハートの かたちに みえる。']},
@@ -220,7 +251,7 @@ export function renderExpedition(w,{base='/buncho-ureshi/',celebrationId=null,fa
  if(s.safe&&!active)body=discoveryPlay(w,base)+body;
  if(!revisited)body+=revisitChoices(w,s);
  if(!body.includes('data-story-scene='))body=gardenStoryArt('expedition',{base,actors:e?e.actorIds.map(bird):[]})+body;
- if(familyGuide)body=familyGardenGuideMarkup(familyGuide,guideChoice,base)+body;
+ if(familyGuide)body=(familyGuide.exchange?familyExchangeMarkup(familyGuide.exchange):'')+familyGardenGuideMarkup(familyGuide,guideChoice,base)+body;
  return `<details name="garden-story" class="leaf-gift expedition-gift" data-garden-details="expedition" data-expedition-world="${esc(w.worldId)}" data-expedition-revision="${w.revision}"><summary aria-label="鳥たちの小さな探検をひらく" title="鳥たちの小さな探検">${eventIcon(base)}<span class="garden-story-label" aria-hidden="true">たんけん</span></summary><div class="leaf-gift-content"><header class="garden-story-header"><h3 class="garden-story-title">${title}</h3><button type="button" class="garden-story-close" data-garden-story-close aria-label="探検を閉じる"><span aria-hidden="true">×</span><span>とじる</span></button></header>${body}</div></details>`;
 }
 // Read only the completed, actually observed memory. No new reward or save fields.
