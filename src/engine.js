@@ -1,4 +1,4 @@
-import {COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionFamilyChildren,companionFamilyReply,companionGardenObservation,companionGardenReply,storedCompanionMemory,storedCompanionFamilyMemory,validCompanionMemory,validCompanionFamilyMemory} from './garden-companion-memory.js';
+import {COMPANION_WATER_MEMORY,companionWaterScenes,companionWaterObservation,companionWaterReply,companionWaterMemoryKey,storedCompanionWaterMemory,validCompanionWaterMemory,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionFamilyChildren,companionFamilyReply,companionGardenObservation,companionGardenReply,storedCompanionMemory,storedCompanionFamilyMemory,validCompanionMemory,validCompanionFamilyMemory} from './garden-companion-memory.js';
 import {crowScene} from './garden-crows.js';
 import {furnitureFormName} from './furniture-forms.js';
 import {FOOD_CATALOG,initialFoodGrowth,foodDefinition,validateFoodGrowth,applyFoodGrowth,rebaseFoodGrowth,reconcileFoodGrowth} from './food-growth.js';
@@ -20,7 +20,7 @@ import {initialEconomy,validateEconomy,syncEconomy,reserveAutomaticGems,awardHou
 /** A deterministic, offline story simulation with fictional lifecycle rules. No real husbandry advice. */
 import { initializeCareSchedule, validateCareSchedule, syncCareSchedule, applyScheduledCare, reconcileImportedCare as reconcileScheduledCare, careWindow, careDay } from './care-schedule.js';
 import { directLineNameFields, newDefaultNameFields, automaticNaming, manualNaming, legacyNaming, isValidNaming } from './bird-names.js';
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 const careTime = now => Math.max(0, Math.min(253402268399999, now));
 export { careWindow };
 export function reconcileImportedCare(incoming,current,now){const result=reconcileScheduledCare(incoming,current,now);reconcileFoodGrowth(incoming,current);
@@ -607,6 +607,22 @@ export function rememberCompanionGarden(w,birdId,choice,key,token){
   w.journal.push(entry);w.nextEvent++;bumpRevision(w);
   return entry;
 }
+export function rememberCompanionWater(w,ids,choice,key,token){
+  if(!currentToken(w,token)||!Array.isArray(ids)||ids.length!==2||typeof choice!=='string'||
+    !Object.hasOwn(companionWaterScenes,choice))return null;
+  const crow=crowScene(w);
+  const observation=companionWaterObservation(w,{selectedBirdId:ids[0],blocked:!!(crow?.retreat||crow?.phase==='visiting')});
+  if(observation?.key!==key||observation?.birds.length!==2||!observation.birds.every((bird,i)=>bird.id===ids[i]))return null;
+  const known=storedCompanionWaterMemory(w,ids,choice);
+  if(known)return known;
+  if(w.nextEvent>=Number.MAX_SAFE_INTEGER||w.journal.length>=100000)return null;
+  const entry={id:'e'+w.nextEvent,kind:COMPANION_WATER_MEMORY,ids:[...ids],condition:companionWaterScenes[choice],
+    result:'ふたりで 水べを 見た',data:{choice,stages:observation.birds.map(bird=>bird.stage),
+      replies:observation.birds.map(bird=>[...companionWaterReply(bird,choice)])},
+    tick:w.tick,at:w.lifecycle.seenAt};
+  w.journal.push(entry);w.nextEvent++;bumpRevision(w);
+  return entry;
+}
 export function rememberCompanionFamily(w,sourceId,childId,approach,token){
   if(!currentToken(w,token)||!['copy','own'].includes(approach))return null;
   const source=w.journal.find(e=>e.id===sourceId&&e.kind===COMPANION_GARDEN_MEMORY);
@@ -1025,6 +1041,7 @@ export function talkToBird(w, birdId, text, now=w.lifecycle?.seenAt??Date.now(),
 }
 export function eventText(w, e) {
   const n = e.ids.map(i => birdName(w, i));
+  if(e.kind===COMPANION_WATER_MEMORY)return n.join('と')+'が、'+e.condition+'を 見た。';
   if(e.kind===COMPANION_GARDEN_MEMORY)return e.condition+' '+n[0]+'は、'+e.result;
   if(e.kind===COMPANION_FAMILY_MEMORY)return n[1]+'は、'+e.result+
     (e.data.approach==='own'?n[0]+'も その しぐさを まねした。':'');
@@ -1171,17 +1188,18 @@ function validateVersion(input, version) {
   if(version>=8)validateLifecycle(w);
   if(version>=9)validateProtagonist(w);
   if(version>=12){
-    const ids=new Set(w.birds.map(b=>b.id)),seen=new Set(),knownDiscoveries=new Map(),sharedDiscoveries=new Set(),companionMemories=new Map(),companionFamilies=new Set(),artSources=new Map(),artGestures=new Map();
+    const ids=new Set(w.birds.map(b=>b.id)),seen=new Set(),knownDiscoveries=new Map(),sharedDiscoveries=new Set(),companionMemories=new Map(),companionFamilies=new Set(),waterMemories=new Set(),artSources=new Map(),artGestures=new Map();
     for(const e of w.journal){
       const legacy=typeof e?.id==='string'&&/^legacy-pair-b[1-9]\d*$/.test(e.id),number=Number(e?.id?.slice(1));
       const gesture=version>=22&&e?.kind==='room-art-gesture';
       const companion=version>=22&&e?.kind===COMPANION_GARDEN_MEMORY;
       const companionFamily=version>=22&&e?.kind===COMPANION_FAMILY_MEMORY;
+      const companionWater=version>=23&&e?.kind===COMPANION_WATER_MEMORY;
       const family=version>=22?familyDiscoveryMemory(e):null,discovery=family||(version>=22?homeDiscoveryMemory(e):null);
       if(discovery&&!(Array.isArray(w.expedition?.entries)&&w.expedition.entries.some(entry=>entry.path===discovery.path&&expeditionObservations(entry).some(o=>o.approach===discovery.approach)&&Number.isSafeInteger(entry.completedTick)&&entry.completedTick<=e.tick)))fail('庭の思い出の観察が不正です。');
 
-      if(!shape(e,['id','kind','ids','condition','result','data','tick','at'])||seen.has(e.id)||(!discovery&&!gesture&&!companion&&!companionFamily&&!['welcome','adopt','movein','pair','egg','hatch','grow','depart','death','succession','pair-proposal','pair-declined'].includes(e.kind))||!Array.isArray(e.ids)||!e.ids.length||e.ids.length>3||new Set(e.ids).size!==e.ids.length||e.ids.some(id=>!ids.has(id))||!integer(e.tick,0,w.tick)||!integer(e.at,0,MAX_DATE_MS)||!str(e.condition,120)||!str(e.result,120)||(!legacy&&(!/^e[1-9]\d*$/.test(e.id)||!integer(number,1,w.nextEvent-1)))||(legacy&&e.kind!=='pair'))fail('大切な日記が不正です。');
-      const count=gesture?artSources.get(e.data?.sourceId)?.ids.length:family||companionFamily||['pair','succession','pair-proposal','pair-declined'].includes(e.kind)?2:e.kind==='egg'?3:['grow','hatch'].includes(e.kind)?1+findBird(w,e.ids[0]).parents.length:e.kind==='depart'?e.ids.length:1;
+      if(!shape(e,['id','kind','ids','condition','result','data','tick','at'])||seen.has(e.id)||(!discovery&&!gesture&&!companion&&!companionFamily&&!companionWater&&!['welcome','adopt','movein','pair','egg','hatch','grow','depart','death','succession','pair-proposal','pair-declined'].includes(e.kind))||!Array.isArray(e.ids)||!e.ids.length||e.ids.length>3||new Set(e.ids).size!==e.ids.length||e.ids.some(id=>!ids.has(id))||!integer(e.tick,0,w.tick)||!integer(e.at,0,MAX_DATE_MS)||!str(e.condition,120)||!str(e.result,120)||(!legacy&&(!/^e[1-9]\d*$/.test(e.id)||!integer(number,1,w.nextEvent-1)))||(legacy&&e.kind!=='pair'))fail('大切な日記が不正です。');
+      const count=gesture?artSources.get(e.data?.sourceId)?.ids.length:family||companionFamily||companionWater||['pair','succession','pair-proposal','pair-declined'].includes(e.kind)?2:e.kind==='egg'?3:['grow','hatch'].includes(e.kind)?1+findBird(w,e.ids[0]).parents.length:e.kind==='depart'?e.ids.length:1;
       if(e.ids.length!==count||e.kind==='depart'&&count>2||e.ids.some(id=>findBird(w,id).bornTick>e.tick)||(['grow','hatch','egg'].includes(e.kind)&&e.ids.slice(1).join()!==findBird(w,e.ids[0]).parents.join()))fail('大切な日記の家族が不正です。');
       if(discovery){
         const source=discoveryKey(e.ids[0],discovery),recipient=discoveryKey(e.ids[family?1:0],discovery);
@@ -1206,6 +1224,12 @@ function validateVersion(input, version) {
         if(companionMemories.has(key))fail('木のそばで見つけた思い出が重複しています。');
         companionMemories.set(key,e);
       }
+      if(companionWater){
+        if(!shape(e.data,['choice','stages','replies'])||!validCompanionWaterMemory(e))fail('水べの 思い出が不正です。');
+        const key=companionWaterMemoryKey(e.ids,e.data.choice);
+        if(waterMemories.has(key))fail('水べの 思い出が重複しています。');
+        waterMemories.add(key);
+      }
       if(companionFamily){
         if(!shape(e.data,['gardenChoice','approach'])||typeof e.data.gardenChoice!=='string'||
           !findBird(w,e.ids[1]).parents.includes(e.ids[0]))fail('親子の木の思い出が不正です。');
@@ -1215,7 +1239,7 @@ function validateVersion(input, version) {
           !validCompanionFamilyMemory(e,source))fail('親子の木の思い出が不正です。');
         companionFamilies.add(familyKey);
       }
-      if(!gesture&&!companion&&!companionFamily&&(['grow','hatch'].includes(e.kind)?!shape(e.data,['stage'])||!(e.kind==='hatch'?['chick']:['juvenile','adult']).includes(e.data.stage):!shape(e.data,[])))fail('大切な日記の追加情報が不正です。');
+      if(!gesture&&!companion&&!companionFamily&&!companionWater&&(['grow','hatch'].includes(e.kind)?!shape(e.data,['stage'])||!(e.kind==='hatch'?['chick']:['juvenile','adult']).includes(e.data.stage):!shape(e.data,[])))fail('大切な日記の追加情報が不正です。');
       if((legacy||number<=w.clock.legacyEventMax)?e.at!==w.epoch+e.tick*15000:e.at>w.lifecycle.seenAt)fail('大切な日記の日時が不正です。');
       const daily=w.events.find(row=>row.id===e.id);if(daily&&JSON.stringify(daily)!==JSON.stringify(e))fail('日記の記録が一致しません。');seen.add(e.id);
     }
@@ -1303,7 +1327,9 @@ export function migrateV19ToV20(input,now=Date.now()){
 }
 /** Format boundary only; achievements are recognized by a successful fresh transaction. */
 export function migrateV20ToV21(input,now=Date.now()){const w=validateVersion(input,20);w.version=21;return migrateV21ToV22(w,now);}
-export function migrateV21ToV22(input,now=Date.now()){const w=validateVersion(input,21);w.version=22;for(const b of allBirds(w))b.foodGrowth=initialFoodGrowth();return validateWorld(w);}
+export function migrateV21ToV22(input,now=Date.now()){const w=validateVersion(input,21);w.version=22;for(const b of allBirds(w))b.foodGrowth=initialFoodGrowth();return migrateV22ToV23(w);}
+/** A new journal kind is available without editing any old entry or advancing the world. */
+export function migrateV22ToV23(input){const w=validateVersion(input,22);w.version=23;return validateWorld(w);}
 export function readCompatibleWorld(input, now=Date.now()) {
   // Do not execute an accessor even to discover the version of an untrusted object.
   const descriptor = input && typeof input === 'object' ? Object.getOwnPropertyDescriptor(input, 'version') : null;
@@ -1329,6 +1355,7 @@ export function readCompatibleWorld(input, now=Date.now()) {
   if (descriptor.value === 19) return migrateV19ToV20(input,now);
   if (descriptor.value === 20) return migrateV20ToV21(input,now);
   if (descriptor.value === 21) return migrateV21ToV22(input,now);
+  if (descriptor.value === 22) return migrateV22ToV23(input);
   if (descriptor.value === SAVE_VERSION) return validateWorld(input);
   throw new Error('保存データを読み込めません：対応していない版です。元の保存はそのままです。');
 }

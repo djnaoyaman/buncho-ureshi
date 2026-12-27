@@ -2,6 +2,8 @@ import {isAlive,lifeStatus} from './life-care.js';
 
 export const COMPANION_GARDEN_MEMORY='companion-garden-memory';
 export const COMPANION_FAMILY_MEMORY='companion-family-memory';
+export const COMPANION_WATER_MEMORY='companion-water-memory';
+export const companionWaterScenes={ripple:'水の わ',mirror:'水かがみ'};
 export const companionClues={
  listen:'風に ゆれる 葉の「さら、かさ」。',
  look:'えだの すきまに 細い ひかり。'
@@ -50,6 +52,21 @@ const waterReplies={
 };
 export function companionWaterReply(bird,choice){
  return (waterReplies[bird.preference]||waterReplies['静かな枝'])[choice];
+}
+
+export const companionWaterMemoryKey=(ids,choice)=>choice+':'+[...ids].sort().join(',');
+export function storedCompanionWaterMemory(w,ids,choice){
+ const key=companionWaterMemoryKey(ids,choice);
+ return w.journal.find(row=>row.kind===COMPANION_WATER_MEMORY&&companionWaterMemoryKey(row.ids,row.data.choice)===key);
+}
+
+export function validCompanionWaterMemory(entry){
+ const {choice,replies,stages}=entry.data;
+ if(typeof choice!=='string'||!Object.hasOwn(companionWaterScenes,choice)||entry.condition!==companionWaterScenes[choice]||
+   entry.result!=='ふたりで 水べを 見た'||!Array.isArray(replies)||replies.length!==2||
+   !Array.isArray(stages)||stages.length!==2||!stages.every(stage=>['juvenile','adult'].includes(stage)))return false;
+ return replies.every(reply=>Array.isArray(reply)&&reply.length===2&&
+   Object.values(waterReplies).some(variants=>variants[choice][0]===reply[0]&&variants[choice][1]===reply[1]));
 }
 
 export function storedCompanionMemory(w,birdId,choice){
