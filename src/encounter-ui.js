@@ -245,10 +245,25 @@ function renderFriendGardenObservation({birds,place,choice,saved},base){
  return `<section data-friend-garden-host="${esc(birds[0].id)}" aria-label="${esc(birds[0].name)}と みつけた"><div data-friend-garden-result="${choice}" tabindex="-1"><p class="finch-bookmark-title">${esc(birds[0].name)}と みつけた</p><div class="finch-garden-actions" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:.15rem 0" role="group" aria-label="もうすこし みる">${buttons}</div><p class="finch-garden-empty" style="margin:.2rem 0">${nature[choice]}</p>${scene}${record}</div></section>`;
 }
 
-function renderFamilyWater({watching,parent,child,choice,past},base){
- const roles={parent:'親',child:'子'},bird=watching==='parent'?parent:child;
+const familyWaterWaiting={
+ '水浴び':['preen','となりで 羽を ふわっと ととのえた。'],
+ '探検':['right','水から 目を 上げ、となりを ふりむいた。'],
+ 'おしゃべり':['left','となりを 向いて、小さく「ピッ」。'],
+ '静かな枝':['rest','そばで そっと ひとやすみ。']
+};
+function renderFamilyWater({watching,parent,child,choice,past,answer},base){
+ const roles={parent:'親',child:'子'},partner=watching==='parent'?'child':'parent';
+ const lead=watching==='parent'?parent:child,response=partner==='parent'?parent:child;
+ const isPair=answer==='join'||answer==='wait';
+ const birds=isPair?[lead,response]:[lead];
+ const replies=isPair?[companionWaterReply(lead,choice),answer==='join'?companionWaterReply(response,choice):
+   (familyWaterWaiting[response.preference]||familyWaterWaiting['静かな枝'])]:undefined;
  const buttons=Object.entries(roles).map(([id,label])=>`<button type="button" data-family-water-watch="${id}" aria-pressed="${id===watching}" style="min-height:44px;white-space:normal">${label}を 見る</button>`).join('');
- return `<section data-family-water-garden aria-label="親子と 水べで"><p class="finch-bookmark-title">親子と ${companionWaterScenes[choice]}</p><div class="finch-garden-actions" role="group" aria-label="どっちを 見る？">${buttons}</div><div data-family-water-result="${watching}" tabindex="-1">${renderWaterComparison([bird],choice,{base,roles:[roles[watching]],compact:true})}</div><details data-garden-details="family-water-past" style="margin-top:.4rem"><summary style="min-height:44px">日記の 親の しぐさ</summary><p class="finch-garden-empty">${esc(past)}</p></details></section>`;
+ const answers=[['join','いっしょに のぞく'],['wait','そっと まつ']].map(([id,label])=>`<button type="button" data-family-water-answer="${id}" data-family-water-watching="${watching}" aria-pressed="${id===answer}" style="min-height:44px;white-space:normal">${label}</button>`).join('');
+ const hint=answer==='join'?`${roles[partner]}も おなじ 水べを 見たよ。`:answer==='wait'?`${roles[partner]}は となりで ゆっくり すごしたよ。`:'';
+ const buttonsStyle='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible';
+ const scene=renderWaterComparison(birds,choice,{base,replies,roles:birds.map((_,index)=>roles[index?partner:watching]),compact:true});
+ return `<section data-family-water-garden aria-label="親子と 水べで"><p class="finch-bookmark-title">親子と ${companionWaterScenes[choice]}</p><div class="finch-garden-actions" role="group" aria-label="どっちを 見る？" style="${buttonsStyle}">${buttons}</div><div class="finch-garden-actions" role="group" aria-label="もう一羽と どう すごす？" style="${buttonsStyle}">${answers}</div><div data-family-water-result="${watching}"${isPair?` data-family-water-response="${answer}"`:''} tabindex="-1">${hint?`<p class="finch-garden-empty" style="margin:.25rem 0">${hint}</p>`:''}${scene}</div><details data-garden-details="family-water-past" style="margin-top:.4rem"><summary style="min-height:44px">日記の 親の しぐさ</summary><p class="finch-garden-empty">${esc(past)}</p></details></section>`;
 }
 
 export function renderFinchGarden(w,{system=encounterSystem,base='/buncho-ureshi/',selectedBirdId=null,crowWarning=null,companionDraft=null,companionMessage='',expeditionCelebration=null,showcaseCelebration=null,familyGuide=null,guideChoice=null,companionObservation=null,companionChoice=null,companionWaterBird=null,friendObservation=null,familyWater=null,now=Date.now()}={}){

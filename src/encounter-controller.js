@@ -74,7 +74,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(gardenInterfaceBlocked()||gardenWarning(w)||active||queue.length)return null;
     const parent=w.birds.find(bird=>bird.id===trip.parentId),child=w.birds.find(bird=>bird.id===trip.childId);
     const ready=bird=>companionReady(w,bird)&&bird.needs.energy>=40&&bird.action.kind!=='nest';
-    if(!ready(parent)||!ready(child)||!child.parents.includes(parent.id))return null;
+    if(!ready(parent)||!ready(child)||!child.parents.includes(parent.id)){trip.answer=null;return null;}
     return {...trip,parent,child};
   }
   function focusFamilyWater({open=false}={}){
@@ -108,7 +108,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   const currentFamilyGuide=w=>gardenInterfaceBlocked()?null:
     gardenFamilyGuide(w,{blocked:gardenWarning(w),selection:guideSelection});
   const currentCompanionObservation=w=>{
-    if(gardenInterfaceBlocked())return null;
+    if(familyWaterTrip||gardenInterfaceBlocked())return null;
     const options={blocked:gardenWarning(w),selectedBirdId:getSelectedBirdId()};
     return w.encounters.garden.id==='mizukagami'?companionWaterObservation(w,options):companionGardenObservation(w,options);
   };
@@ -231,6 +231,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const expeditionActors=sameBooklet?(savedGarden?.expeditionActors||[...root.querySelectorAll('[data-expedition-actor]')].map(n=>n.value)):[];
     const expeditionFocus=focused?.dataset?.expeditionActor;
     const familyGuide=currentFamilyGuide(w);
+    const familyWater=currentFamilyWater(w);
     const nearby=currentCompanionObservation(w);
     if(companionObservation?.key!==nearby?.key||companionObservation?.pairKey!==nearby?.pairKey)companionObservation=null;
     if(!familyGuide||guideSelection?.key!==familyGuide.key||guideSelection.memoryKey!==familyGuide.memoryKey)guideSelection=null;
@@ -249,7 +250,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const showcaseFocus=focused?.hasAttribute?.('data-showcase-item')?'item':focused?.dataset?.showcaseActor;
     onCrowWarning(!!crowClock.warning);
     media.preserve();
-    const html=(mode==='raptors'?renderRaptorNotebook(w,{base,id:pageId}):mode==='crows'?renderCrowNotebook(w,{base,id:pageId}):mode==='event'?renderEncounterScene(w,{system,base}):mode==='garden'?renderFinchGarden(w,{system,base,selectedBirdId:getSelectedBirdId(),crowWarning:crowClock.warning,companionDraft,companionMessage,expeditionCelebration,showcaseCelebration,familyGuide,guideChoice:guideSelection?.choice,companionObservation:nearby,companionChoice:companionObservation?.choice,companionWaterBird:companionObservation?.birdId,friendObservation:currentFriendObservation(w),familyWater:currentFamilyWater(w)}):mode==='entry'?renderEncounterPage(w,pageId,{system,base,showPhoto}):renderEncounterNotebook(w,{system,base}))+`<p class="finch-notice" role="status">${escape(notice)}</p><button type="button" class="finch-media-retry" data-media-retry hidden>絵をもう一度読み込む</button>`;
+    const html=(mode==='raptors'?renderRaptorNotebook(w,{base,id:pageId}):mode==='crows'?renderCrowNotebook(w,{base,id:pageId}):mode==='event'?renderEncounterScene(w,{system,base}):mode==='garden'?renderFinchGarden(w,{system,base,selectedBirdId:getSelectedBirdId(),crowWarning:crowClock.warning,companionDraft,companionMessage,expeditionCelebration,showcaseCelebration,familyGuide,guideChoice:guideSelection?.choice,companionObservation:nearby,companionChoice:companionObservation?.choice,companionWaterBird:companionObservation?.birdId,friendObservation:currentFriendObservation(w),familyWater}):mode==='entry'?renderEncounterPage(w,pageId,{system,base,showPhoto}):renderEncounterNotebook(w,{system,base}))+`<p class="finch-notice" role="status">${escape(notice)}</p><button type="button" class="finch-media-retry" data-media-retry hidden>絵をもう一度読み込む</button>`;
     const sharedGarden=mode==='garden'?w.encounters.garden.id:null;
     if(sharedGarden==='bird-zebra-finch'||sharedGarden==='bird-masked-finch'){
       const tpl=doc.createElement('template');tpl.innerHTML=html;
@@ -412,11 +413,21 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const summary=event.target.closest('summary');
     if(summary?.parentElement?.matches('.finch-companion-settings')&&busy){event.preventDefault();return;}
     const button=event.target.closest('button');if(!button||!root.contains(button)||busy)return;
-    if(button.hasAttribute('data-family-water-watch')){
-      const current=currentFamilyWater(getWorld()),role=button.dataset.familyWaterWatch;
-      if(!current||!['parent','child'].includes(role)||
-        !button.closest('details[data-garden-details=observe][open] [data-family-water-garden]'))return;
-      familyWaterTrip.watching=role;
+    if(button.matches('[data-family-water-watch],[data-family-water-answer]')){
+      const current=currentFamilyWater(getWorld());
+      const card=button.closest('details[data-garden-details=observe][open] [data-family-water-garden]');
+      if(!current||!card)return;
+      if(button.hasAttribute('data-family-water-watch')){
+        const role=button.dataset.familyWaterWatch;
+        if(!['parent','child'].includes(role)||role===current.watching&&!current.answer)return;
+        familyWaterTrip.watching=role;
+        familyWaterTrip.answer=null;
+      }else{
+        const answer=button.dataset.familyWaterAnswer;
+        if(!['join','wait'].includes(answer)||button.dataset.familyWaterWatching!==current.watching||
+          answer===current.answer)return;
+        familyWaterTrip.answer=answer;
+      }
       render();focusFamilyWater();return;
     }
     if(button.hasAttribute('data-friend-garden-choice')){
