@@ -1,3 +1,4 @@
+import {clickWhileWorldIsBeingChecked} from '../fixtures/diary-poll-browser.js';
 import {test,expect} from '@playwright/test';
 import {COLOR_PLAY_NOW as NOW} from '../fixtures/color-play.js';
 import {companionFamilyWorld} from '../fixtures/companion-family-memory.js';
@@ -66,7 +67,9 @@ test('both parent cues support role reversal without a write and save exactly on
   const childPose=scene.locator('[data-companion-family-child="'+child.id+'"] .game-sprite');
   await expect(childPose).toHaveAttribute('data-pose',parentPose);
   await expect(scene.locator('[data-companion-family-mirror]')).toHaveCount(0);
-  await scene.getByRole('button',{name:'じぶんで やってみる'}).click();
+  const own=scene.getByRole('button',{name:'じぶんで やってみる'});
+  if(cue==='listen')await clickWhileWorldIsBeingChecked(page,own);
+  else await own.click();
   await expect(childPose).not.toHaveAttribute('data-pose',parentPose);
   const mirrored=await childPose.getAttribute('data-pose');
   await expect(scene.locator('[data-companion-family-mirror="'+parent.id+'"] .game-sprite')).toHaveAttribute('data-pose',mirrored);

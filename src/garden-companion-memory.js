@@ -22,11 +22,30 @@ export function companionReady(w,bird){
 }
 
 export function companionGardenObservation(w,{selectedBirdId=null,blocked=false}={}){
+ return gardenObservation(w,'komorebi',selectedBirdId,blocked);
+}
+
+export function companionWaterObservation(w,{selectedBirdId=null,blocked=false}={}){
+ const observation=gardenObservation(w,'mizukagami',selectedBirdId,blocked);
+ return observation?{...observation,surface:'water'}:null;
+}
+
+function gardenObservation(w,gardenId,selectedBirdId,blocked){
  const {garden,gardenFriends,active,queue,raptor}=w.encounters;
- if(blocked||!garden.open||garden.id!=='komorebi'||raptor?.active||active||queue.length)return null;
+ if(blocked||!garden.open||garden.id!==gardenId||raptor?.active||active||queue.length)return null;
  const birds=gardenFriends.attendees.map(id=>w.birds.find(b=>b.id===id)).filter(b=>companionReady(w,b));
  const bird=birds.find(b=>b.id===selectedBirdId)||birds[0];
  return bird?{bird,key:JSON.stringify([w.worldId,garden.id,garden.visits[garden.id],bird.id])}:null;
+}
+
+const waterReplies={
+ '水浴び':{ripple:['preen','水の わに あわせて、羽を ふるっと ゆらした。'],mirror:['peck','くちばしを 下げると、水の中の かおも うごいた。']},
+ '探検':{ripple:['right','いちばん 外の わまで、目で 追いかけた。'],mirror:['tilt','首を かしげると、水の中の かおも かしげた。']},
+ 'おしゃべり':{ripple:['left','ひろがる わに「ピッ」と 声を かけた。'],mirror:['right','右を むくと、水の中の かおも 右を むいた。']},
+ '静かな枝':{ripple:['rest','岸で とまって、わが ひろがるのを 見ていた。'],mirror:['left','じっと のぞくと、水の中にも じっとした かおが あった。']}
+};
+export function companionWaterReply(bird,choice){
+ return (waterReplies[bird.preference]||waterReplies['静かな枝'])[choice];
 }
 
 export function storedCompanionMemory(w,birdId,choice){

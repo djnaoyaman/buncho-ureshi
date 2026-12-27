@@ -2237,16 +2237,31 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     openBirdSheet(pair.sound.child.id,null,null,{key,entryId,worldId:world.worldId,previousBird:selected});
     root.querySelector('#game-home-exchange-rhythm')?.focus();
   }
+  async function settleDiaryObservation(){
+    const flight=pollFlight,expected=economyToken(world);
+    if(!flight)return false;
+    await flight.promise;
+    return !busy&&world.worldId===expected.worldId&&flight.before?.worldId===expected.worldId&&
+      flight.before?.revision===expected.revision&&flight.after?.worldId===expected.worldId&&flight.after.revision===world.revision;
+  }
   async function openDiaryDiscovery(button){
     const picker=button.closest('details[open][data-diary-discovery]'),key=picker?.dataset.diaryDiscovery;
-    if(panel!=='diary'||sheetOpen||document.hidden||document.body.dataset.gameViewBlocked||!picker||!root.contains(picker)||busy||world.encounters.raptor.active)return;
+    const view=fieldViewRequest,birdId=button.dataset.diaryDiscoveryBird;
+    const available=()=>alive&&panel==='diary'&&!sheetOpen&&!document.hidden&&!document.body.dataset.gameViewBlocked&&
+      view===fieldViewRequest&&!fieldPending&&!world.encounters.raptor.active;
+    if(!available()||!picker||!root.contains(picker))return;
+    if(busy){
+      if(!birdId||!await settleDiaryObservation()||!available())return;
+      const openPickers=root.querySelectorAll('details[open][data-diary-discovery]');
+      if(![...openPickers].some(detail=>detail.dataset.diaryDiscovery===key))return;
+    }
     const discovery=diaryDiscovery(world,key);
     if(!discovery)return;
     if(button.hasAttribute('data-diary-discovery-home')){
       await bringDiaryHome(w=>diaryDiscovery(w,key),()=>focusDiaryDiscovery(key));
       return;
     }
-    const bird=findBird(world,button.dataset.diaryDiscoveryBird);
+    const bird=findBird(world,birdId);
     if(!bird||!homeDiscoveryChoices(world,bird).some(o=>o.choice===discovery.choice))return;
     panel='garden';
     openBirdSheet(bird.id,null,{...discovery,previousBird:selected,answer:''});
@@ -2766,17 +2781,22 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const bird=chosen(),scene=currentCompanionFamily(bird);
       const section=button.closest('.game-bird-sheet[open] [data-companion-family-home]');
       if(!scene||!section||section.dataset.companionFamilyHome!==scene.entry.id||
-        Number(section.dataset.view)!==fieldViewRequest||document.hidden||document.body.dataset.gameViewBlocked||busy||fieldPending)return;
+        Number(section.dataset.view)!==fieldViewRequest||document.hidden||document.body.dataset.gameViewBlocked||fieldPending)return;
       const choice=button.dataset.companionFamilyChoice,{entry,memory}=scene;
       if(choice){
         if(!['copy','own'].includes(choice))return;
+        if(busy){
+          const view=fieldViewRequest;
+          if(!await settleDiaryObservation()||!alive||view!==fieldViewRequest||document.hidden||
+            document.body.dataset.gameViewBlocked||fieldPending||currentCompanionFamily(chosen())?.memory!==memory)return;
+        }
         memory.approach=choice;render();
         const active=root.querySelector('[data-companion-family-choice][aria-pressed="true"]');
         active?.focus({preventScroll:true});
         root.querySelector('[data-companion-family-result]')?.scrollIntoView({block:'nearest',behavior:'instant'});
         return;
       }
-      if(!memory.approach||storedCompanionFamilyMemory(world,entry,bird.id))return;
+      if(busy||!memory.approach||storedCompanionFamilyMemory(world,entry,bird.id))return;
       const approach=memory.approach,token=economyToken(world),view=fieldViewRequest;
       const current=()=>view===fieldViewRequest&&sheetReturn?.companionMemory===memory&&!document.hidden&&!document.body.dataset.gameViewBlocked;
       let saved;

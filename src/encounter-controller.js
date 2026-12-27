@@ -1,4 +1,4 @@
-import {companionGardenObservation,storedCompanionMemory} from './garden-companion-memory.js';
+import {companionGardenObservation,companionWaterObservation,storedCompanionMemory} from './garden-companion-memory.js';
 import {rememberCompanionGarden} from './engine.js';
 import {createEncounterPetResponse} from './encounter-pet-response.js';
 import {syncStoryFriendPortraits} from './garden-story-art-ui.js';
@@ -64,8 +64,13 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   };
   const currentFamilyGuide=w=>gardenInterfaceBlocked()?null:
     gardenFamilyGuide(w,{blocked:gardenWarning(w),selection:guideSelection});
-  const currentCompanionObservation=w=>gardenInterfaceBlocked()?null:
-    companionGardenObservation(w,{blocked:gardenWarning(w),selectedBirdId:getSelectedBirdId()});
+  const currentCompanionObservation=w=>{
+    if(gardenInterfaceBlocked())return null;
+    const options={blocked:gardenWarning(w),selectedBirdId:getSelectedBirdId()};
+    return w.encounters.garden.id==='mizukagami'?companionWaterObservation(w,options):companionGardenObservation(w,options);
+  };
+  const canChooseObservation=(observation,choice)=>!!observation&&
+    (observation.surface==='water'?['ripple','mirror']:['listen','look']).includes(choice);
   const guideButton=({memory,child,choice,exchangeOrder})=>{
     if(exchangeOrder)return [...root.querySelectorAll('[data-family-exchange-order]')].find(button=>button.dataset.familyExchangeOrder===exchangeOrder);
     if(memory)return [...root.querySelectorAll('[data-family-guide-memory]')].find(button=>button.dataset.familyGuideMemory===memory);
@@ -271,7 +276,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(focus)root.querySelector('h3')?.focus({preventScroll:true});
     else if((guideInterrupted||observationInterrupted)&&guideFocus)root.querySelector('.finch-crow-notice [data-finch-go-home]')?.focus({preventScroll:true});
     else if(guideFocus?.companionKey&&(doc.activeElement===doc.body||doc.activeElement===doc.documentElement)){
-      const target=nearby?.key===guideFocus.companionKey&&['listen','look'].includes(guideFocus.companionChoice)
+      const target=nearby?.key===guideFocus.companionKey&&canChooseObservation(nearby,guideFocus.companionChoice)
         ?root.querySelector(`[data-companion-observe="${guideFocus.companionChoice}"]`):null;
       (target||root.querySelector('[data-garden-details=observe] > summary'))?.focus({preventScroll:true});
     }
@@ -492,7 +497,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(button.matches('[data-companion-memory-save],[data-companion-memory-diary]')){
       const w=getWorld(),observation=currentCompanionObservation(w),state=companionObservation;
       const card=button.closest('[data-companion-observation-key]');
-      if(!observation||!state||!card?.closest('details[data-garden-details=observe][open]')||
+      if(!observation||observation.surface==='water'||!state||!card?.closest('details[data-garden-details=observe][open]')||
         card.dataset.companionObservationKey!==observation.key||state.key!==observation.key)return;
       const id=observation.bird.id,existing=storedCompanionMemory(w,id,state.choice);
       if(button.hasAttribute('data-companion-memory-diary')){
@@ -513,11 +518,11 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(button.hasAttribute('data-companion-observe')){
       const observation=currentCompanionObservation(getWorld()),choice=button.dataset.companionObserve;
       const card=button.closest('[data-companion-observation-key]');
-      if(!observation||!card?.closest('details[data-garden-details=observe][open]')||
-        card.dataset.companionObservationKey!==observation.key||!['listen','look'].includes(choice))return;
+      if(!canChooseObservation(observation,choice)||!card?.closest('details[data-garden-details=observe][open]')||
+        card.dataset.companionObservationKey!==observation.key)return;
       companionObservation={key:observation.key,choice};render();
       root.querySelector(`[data-companion-observe="${choice}"]`)?.focus({preventScroll:true});
-      root.querySelector('[data-companion-observation-memory]')?.scrollIntoView({block:'nearest',behavior:'instant'});
+      root.querySelector('[data-companion-observation-memory],[data-companion-water-art]')?.scrollIntoView({block:'nearest',behavior:'instant'});
       return;
     }
     if(button.hasAttribute('data-encounter-open')){await open(button.dataset.encounterOpen);return;}
@@ -533,6 +538,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   async function garden(gardenId=getWorld().encounters.garden.id){
     guideSelection=null;
     if(!alive||busy)return false;discardCompanions();const token=++generation,originalWorld=getWorld().worldId;notice='';
+    if(gardenId!==getWorld().encounters.garden.id)companionObservation=null;
     try{await onGarden(gardenId);}catch{if(alive&&token===generation){notice='庭をひらけなかったよ。もう一度試してね。';render();}return false;}
     if(!alive||token!==generation||getWorld().worldId!==originalWorld)return false;
     const w=getWorld(),expected={worldId:w.worldId,revision:w.revision},startingGarden=w.encounters.garden.id;
