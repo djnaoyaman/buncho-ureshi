@@ -511,7 +511,10 @@ test('a water diary lets a remembered parent and a real child make a new compari
  // Simulate another tab changing the eligible children, without refreshing the card.
  // Keep the ordinary background clock at the last saved time.
  await page.clock.setSystemTime(home.lastUpdated);
- const resting={...home,revision:home.revision+1,birds:home.birds.map(bird=>bird.id===second.id?{...bird,needs:{...bird.needs,energy:20}}:bird)};
+ const resting=structuredClone(home);
+ resting.revision++;
+ resting.birds.find(bird=>bird.id===second.id).needs.energy=20;
+ resting.careRules.birds.find(bird=>bird.birdId===second.id).energyRemainder=0;
  validateWorld(resting);
  await page.evaluate(w=>new Promise((resolve,reject)=>{
   const request=indexedDB.open('buncho-ureshi-garden-v1',1);
