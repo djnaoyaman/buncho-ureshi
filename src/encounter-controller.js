@@ -544,7 +544,10 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       if(saved)return;
       const expected={worldId:w.worldId,revision:w.revision},token=++generation;
       const entry=await mutate(latest=>rememberCompanionWater(latest,ids,state.choice,state.key,expected),token,{recognizeEndings:false});
-      if(!alive||token!==generation||currentCompanionObservation(getWorld())?.pairKey!==state.pairKey)return;
+      if(!alive||token!==generation)return;
+      const current=currentCompanionObservation(getWorld());
+      if(current?.key!==state.key||current.pairKey!==state.pairKey)return;
+      companionObservation=state;
       if(entry)notice='にっきに のこしたよ。';
       render();
       const action=root.querySelector('[data-companion-water-record] button');
