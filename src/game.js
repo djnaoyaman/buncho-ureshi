@@ -1103,9 +1103,19 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const departure=world.journal.findIndex(e=>e.kind==='depart'&&e.ids.includes(child.id)&&
       e.condition==='成鳥の独立の相談を利用者が承諾した');
     if(departure<0)return [];
+    const departed=world.journal[departure];
     const memories=new Map(),sources=new Map(),presentParents=new Map(parents.map(b=>[b.id,b]));
     for(let i=0;i<departure;i++){
       const entry=world.journal[i];
+      if(entry.kind===COMPANION_WATER_MEMORY){
+        const childIndex=entry.ids.indexOf(child.id),parent=presentParents.get(entry.ids[1-childIndex]);
+        if(childIndex>=0&&parent&&child.needs.energy>=40&&child.action.kind!=='nest'&&canFollowWaterHome(world,parent)&&
+           entry.tick<=departed.tick&&entry.at<=departed.at){
+          const {choice}=entry.data;
+          memories.set(parent.id+':water:'+choice,{entry,parent,water:true,memory:{observation:companionWaterScenes[choice]}});
+        }
+        continue;
+      }
       const parent=presentParents.get(entry.ids[0]);
       if(!parent)continue;
       if(entry.kind===COMPANION_GARDEN_MEMORY){
@@ -1130,6 +1140,15 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
     return [...memories.values()].reverse();
   }
+  function reunionWaterScene(child,parent,entry,choice){
+    const birds=[parent,child],base=new URL('../',GAME_ART).href,roles=['親','子'];
+    const indices=birds.map(bird=>entry.ids.indexOf(bird.id));
+    const saved=birds.map((bird,index)=>({...bird,stage:entry.data.stages[indices[index]]}));
+    const replies=indices.map(index=>entry.data.replies[index]);
+    const waterButton=(value,label)=>`<button type="button" data-reunion-water="${value}" aria-pressed="${choice===value}" style="min-height:44px;white-space:normal">${label}</button>`;
+    const current=choice?`<div data-reunion-water-now tabindex="-1"><p class="game-small"><strong>また あえた いま · ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(birds,choice,{base,roles})}</div>`:'';
+    return `<div class="game-reply" data-reunion-scene data-reunion-water-scene="${escape(entry.id)}"><div data-reunion-water-past><p class="game-small"><strong>あのときの ${companionWaterScenes[entry.data.choice]}</strong></p>${renderWaterComparison(saved,entry.data.choice,{base,replies,roles})}</div><div class="game-talk-choices">${waterButton('ripple','水の わを つくる')}${waterButton('mirror','水を そっと のぞく')}</div>${current}</div>`;
+  }
   function reunionMemoryScene(child,choices){
     if(!choices.length){if(sheetReturn)delete sheetReturn.reunionMemory;return '';}
     const selection=sheetReturn.reunionMemory;
@@ -1137,7 +1156,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const parentLabel=parent=>diaryDiscoveryBirdLabel(parent,world.birds);
     const buttons=choices.map(({entry,parent,memory})=>`<button type="button" id="game-reunion-memory-${escape(entry.id)}" data-reunion-memory="${escape(entry.id)}" aria-pressed="${entry.id===chosen?.entry.id}" style="min-height:44px;overflow-wrap:anywhere">${escape(memory.observation)}<br>${parentLabel(parent)}と</button>`).join('');
     let scene='';
-    if(chosen){
+    if(chosen?.water)scene=reunionWaterScene(child,chosen.parent,chosen.entry,selection.waterChoice);
+    else if(chosen){
       const {parent,memory,entry,pose:remembered}=chosen;
       const name=diaryDiscoveryBirdLabel(child,world.birds),older=parentLabel(parent);
       const listen=memory.approach==='listen',still=!remembered&&memory.actions[1]==='rest';
@@ -1173,7 +1193,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const familyPlay=renderCompanionFamilyScene(b);
     const sharing=share?diaryDiscoveryScene(b,share):renderHomeExchange(b)||familyPlay||renderCompanionMemoryScene(b);
     const reunionChoices=reunionMemories(b),reunion=reunionMemoryScene(b,reunionChoices);
-    const leadWithReunion=reunionChoices.some(choice=>choice.pose);
+    const leadWithReunion=reunionChoices.some(choice=>choice.pose||choice.water);
     const fromDiary=sheetReturn?.discovery||sheetReturn?.homeExchange||sheetReturn?.companionMemory,back=fromDiary?'日記へ もどる':'とじる';
     const water=!sharing&&!fromDiary&&!sheetReturn?.welcome?waterReturnFor(b):null;
     return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${fromDiary?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${sharing}${water?renderWaterReturn(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
@@ -2914,6 +2934,22 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const reply=root.querySelector('[data-water-return-result]');
       reply?.focus({preventScroll:true});
       reply?.scrollIntoView({block:'nearest',behavior:'instant'});
+      return;
+    }
+    if(button.hasAttribute('data-reunion-water')){
+      const picker=button.closest('.game-bird-sheet[open] [data-reunion-memories][open]');
+      const card=button.closest('[data-reunion-water-scene]'),choice=button.dataset.reunionWater;
+      if(!picker||!card||document.hidden||document.body.dataset.gameViewBlocked||busy||fieldPending||homeGoodbyePending||
+         Number(picker.dataset.view)!==fieldViewRequest||Number(picker.dataset.revision)!==world.revision||
+         !Object.hasOwn(companionWaterScenes,choice))return;
+      const child=chosen(),selection=sheetReturn?.reunionMemory;
+      if(!selection||selection.id!==card.dataset.reunionWaterScene||selection.arrivedTick!==child.arrivedTick||
+         !reunionMemories(child).some(item=>item.water&&item.entry.id===selection.id))return;
+      selection.waterChoice=choice;
+      render();
+      const now=root.querySelector('[data-reunion-water-now]');
+      now?.focus({preventScroll:true});
+      now?.scrollIntoView({block:'nearest',behavior:'instant'});
       return;
     }
     if(button.hasAttribute('data-reunion-memory')){
