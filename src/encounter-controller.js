@@ -1,5 +1,5 @@
-import {companionGardenObservation,companionWaterObservation,storedCompanionMemory} from './garden-companion-memory.js';
-import {rememberCompanionGarden} from './engine.js';
+import {companionGardenObservation,companionWaterObservation,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
+import {rememberCompanionGarden,rememberCompanionWater} from './engine.js';
 import {createEncounterPetResponse} from './encounter-pet-response.js';
 import {syncStoryFriendPortraits} from './garden-story-art-ui.js';
 import {startShowcase,completeShowcase,buyShowcaseItem} from './garden-showcase.js';
@@ -528,6 +528,31 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       const action=root.querySelector('[data-companion-observation-memory] button');
       action?.focus({preventScroll:true});
       root.querySelector('[data-companion-observation-memory]')?.scrollIntoView({block:'nearest',behavior:'instant'});
+      return;
+    }
+    if(button.matches('[data-companion-water-save],[data-companion-water-diary]')){
+      const w=getWorld(),observation=currentCompanionObservation(w),state=companionObservation;
+      const card=button.closest('[data-companion-observation-key]');
+      if(observation?.surface!=='water'||observation.birds.length!==2||!state||
+        !card?.closest('details[data-garden-details=observe][open]')||card.dataset.companionObservationKey!==observation.key||
+        state.key!==observation.key||state.pairKey!==observation.pairKey||!canChooseObservation(observation,state.choice))return;
+      const ids=observation.birds.map(bird=>bird.id),saved=storedCompanionWaterMemory(w,ids,state.choice);
+      if(button.hasAttribute('data-companion-water-diary')){
+        if(saved)onDiary({companionWaterMemoryId:saved.id});
+        return;
+      }
+      if(saved)return;
+      const expected={worldId:w.worldId,revision:w.revision},token=++generation;
+      const entry=await mutate(latest=>rememberCompanionWater(latest,ids,state.choice,state.key,expected),token,{recognizeEndings:false});
+      if(!alive||token!==generation)return;
+      const current=currentCompanionObservation(getWorld());
+      if(current?.key!==state.key||current.pairKey!==state.pairKey)return;
+      companionObservation=state;
+      if(entry)notice='にっきに のこしたよ。';
+      render();
+      const action=root.querySelector('[data-companion-water-record] button');
+      action?.focus({preventScroll:true});
+      action?.scrollIntoView({block:'nearest',behavior:'instant'});
       return;
     }
     if(button.hasAttribute('data-companion-water-follow')){

@@ -2,13 +2,13 @@ import {test,expect} from '@playwright/test';
 import {setup} from '../fixtures/garden-terrain-browser.js';
 import {encounterSystem,getGardenEncounterAvailability} from '../../src/encounters.js';
 import {syncCollectionEndings} from '../../src/collection-endings.js';
-import {createBird,travelTo,validateWorld} from '../../src/engine.js';
-import {companionWaterReply} from '../../src/garden-companion-memory.js';
+import {createBird,rememberCompanionWater,travelTo,validateWorld} from '../../src/engine.js';
+import {companionWaterObservation,companionWaterReply} from '../../src/garden-companion-memory.js';
 test.use({hasTouch:true});
-const current=page=>page.evaluate(()=>new Promise((resolve,reject)=>{
+const current=(page,key='current')=>page.evaluate(key=>new Promise((resolve,reject)=>{
  const q=indexedDB.open('buncho-ureshi-garden-v1',1);
- q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result,t=db.transaction('world','readonly'),r=t.objectStore('world').get('current');t.oncomplete=()=>{db.close();resolve(r.result)};t.onerror=()=>reject(t.error)};
-}));
+ q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result,t=db.transaction('world','readonly'),r=t.objectStore('world').get(key);t.oncomplete=()=>{db.close();resolve(r.result)};t.onerror=()=>reject(t.error)};
+}),key);
 const menu=page=>page.locator('[data-garden-details=observe]');
 const notice=page=>menu(page).locator('[data-garden-encounter-notice]');
 async function showMenu(page){await menu(page).locator(':scope>summary').tap();await expect(menu(page)).toHaveJSProperty('open',true);await expect(notice(page)).toBeVisible();}
@@ -253,7 +253,7 @@ test('visiting another garden clears the earlier water invitation before coming 
  await expect(page.locator('[data-water-return]')).toHaveCount(0);
 });
 
-async function setupWaterPair(page){
+async function setupWaterPair(page,inspectWorld){
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(()=>{
   window.pairSaveWrites=0;
@@ -271,6 +271,7 @@ async function setupWaterPair(page){
   second.preference='静かな枝';
   w.encounters.gardenFriends.companions=[first.id,second.id];
   w.encounters.gardenFriends.attendees=[first.id,second.id];
+  inspectWorld?.(structuredClone(w));
  }});
  const before=await current(page);
  expect(before.encounters.gardenFriends.attendees).toEqual(before.birds.map(bird=>bird.id));
@@ -357,4 +358,87 @@ test('looking with two companions can end with an ordinary return and no invitat
  await expect(page.locator('.game-bird-sheet')).toHaveAttribute('data-bird-id',before.birds[0].id);
  await expect(page.locator('[data-water-return]')).toHaveCount(0);
  expect(await current(page)).toEqual(destination);
+});
+
+test('the shared scene survives v22 migration and a second visit to its diary card',async({page},info)=>{
+ await page.addInitScript(()=>{
+  if(location.pathname.endsWith('/game/'))return;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current'&&value?.version===23)return put.call(this,{...value,version:22},key);
+   return put.apply(this,arguments);
+  };
+ });
+ let seeded;
+ const before=await setupWaterPair(page,w=>{seeded=w;}),[left,right]=before.birds;
+ const old=await current(page,'migration-backup-v22');
+ expect(old).toEqual({...seeded,version:22});
+ expect(before.version).toBe(23);
+ expect(before.journal).toEqual(old.journal);
+ expect(before.birds).toEqual(old.birds);
+ expect(before.seed).toBe(old.seed);
+ const writes=()=>page.evaluate(()=>window.pairSaveWrites),startingWrites=await writes();
+ const water=menu(page).locator('[data-companion-water]');
+ await water.locator('[data-companion-observe=ripple]').tap();
+ const compare=companionWaterObservation(before),expected=structuredClone(before);
+ const entry=rememberCompanionWater(expected,[left.id,right.id],'ripple',compare.key,{worldId:expected.worldId,revision:expected.revision});
+ expect(entry?.id).toBeTruthy();
+ await water.locator('[data-companion-water-save]').tap();
+ await expect(water.locator('[data-companion-water-diary]')).toBeVisible();
+ expect(await current(page)).toEqual(expected);
+ expect(await writes()).toBe(startingWrites+1);
+ await water.locator('[data-companion-water-diary]').tap();
+ const card=page.locator(`[data-water-diary-card=${entry.id}]`);
+ const past=card.locator('[data-water-diary-past]'),now=card.locator('[data-water-diary-now]');
+ await expect(card).toHaveJSProperty('open',true);
+ await expect(past).toContainText('あの日の 水の わ');
+ await expect(past.locator('[data-companion-water-bird]').first()).toHaveAttribute('data-companion-water-bird',left.id);
+ await expect(past.locator('[data-companion-water-bird]').last()).toHaveAttribute('data-companion-water-bird',right.id);
+ const appearances=part=>part.locator('[data-companion-water-bird]').evaluateAll(nodes=>nodes.map(node=>[node.dataset.companionWaterBird,node.dataset.waterPose]));
+ const saved=await appearances(past);
+ for(const choice of ['ripple','mirror']){
+  const action=card.locator(`[data-water-diary-play=${choice}]`);
+  const box=await action.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x+box.width).toBeLessThanOrEqual(320);
+  await action.tap();
+  await expect(now).toBeFocused();
+  await expect(now).toContainText(choice==='ripple'?'いまの 水の わ':'いまの 水かがみ');
+  expect(await appearances(now)).toEqual([left,right].map(bird=>[bird.id,companionWaterReply(bird,choice)[0]]));
+  expect(await appearances(past)).toEqual(saved);
+  expect(await current(page)).toEqual(expected);
+  expect(await writes()).toBe(startingWrites+1);
+ }
+ await page.screenshot({path:info.outputPath('water-diary.png')});
+ await page.reload();await page.clock.runFor(2500);
+ await page.locator('.game-scene-controls-toggle').click();
+ await page.locator('#game-nav-open').tap();
+ await page.locator('#game-menu-diary').tap();
+ await card.locator('summary').tap();
+ await expect(past).toContainText('あの日の 水の わ');
+ expect(await appearances(past)).toEqual(saved);
+ await expect(now).toHaveCount(0);
+ const reloaded=await current(page);
+ expect(reloaded.journal).toEqual(expected.journal);
+ expect(reloaded.birds).toEqual(expected.birds);
+ expect(reloaded.seed).toBe(expected.seed);
+ expect(await current(page,'migration-backup-v22')).toEqual(old);
+ // This isolated fixture now has one bird resting. The record still names both.
+ await page.evaluate(w=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open('buncho-ureshi-garden-v1',1);
+  request.onerror=()=>reject(request.error);
+  request.onsuccess=()=>{
+   const db=request.result,tx=db.transaction('world','readwrite');
+   tx.objectStore('world').put(w,'current');
+   tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>{db.close();reject(tx.error);};
+  };
+ }),{...reloaded,revision:reloaded.revision+1,birds:reloaded.birds.map(bird=>bird.id===right.id?{...bird,needs:{...bird.needs,energy:20}}:bird)});
+ await page.reload();await page.clock.runFor(2500);
+ await page.locator('.game-scene-controls-toggle').click();
+ await page.locator('#game-nav-open').tap();
+ await page.locator('#game-menu-diary').tap();
+ await card.locator('summary').tap();
+ expect(await appearances(past)).toEqual(saved);
+ await expect(card.locator('[data-water-diary-play]')).toHaveCount(0);
 });
