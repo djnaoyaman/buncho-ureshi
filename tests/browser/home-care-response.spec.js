@@ -1783,6 +1783,23 @@ test('same-named hosts play their own welcome at home without writing the save',
   }
   expect(await record(page)).toEqual(before);
   expect(await writes()).toBe(writeCount);
+  if(host.id===explorer.id){
+   // A synthetic peer sends the live tab to another same-named host.
+   const peer=structuredClone(before);
+   expect(travelTo(peer,'friend',quiet.id).changed).toBe(true);
+   await record(page,peer);
+   await page.evaluate(revision=>{
+    const channel=new BroadcastChannel('buncho-garden-updates');
+    channel.postMessage({revision});
+    channel.close();
+   },peer.revision);
+   await expect(scene).toHaveCount(0);
+   expect(await record(page)).toEqual(peer);
+   expect(await writes()).toBe(writeCount+1);
+   await openControls();
+   await page.locator('.game-field-nav [data-field-travel=home]').click();
+   await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
+  }
  }
  await page.screenshot({path:info.outputPath('friend-home-welcome.png')});
  const beforeClose=await record(page),writeCount=await writes();

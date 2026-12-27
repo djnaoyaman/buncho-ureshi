@@ -1,7 +1,8 @@
 {
   "base": "c458bf983d9aa614a7a2f90b6938ac1bce274917",
   "tests": [
+    "tests/browser/friend-cages.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "同名の二羽の家を同じ文鳥で訪ね、家主の好みに沿う誘いと二択の姿・会話、合成セーブ全体の一致と書き込みゼロ、疲れている家主・帰宅・小画面の配置をChromeとWebKitで確認。"
+  "reason": "同名の二羽の家を同じ文鳥で訪ね、家主の好みに沿う誘いと二択の姿・会話、合成セーブ全体の一致と書き込みゼロ、別タブの家主交代、疲れている家主・帰宅・小画面の配置、既存の友だち宅の背景・操作・再読込をChromeとWebKitで確認。"
 }
