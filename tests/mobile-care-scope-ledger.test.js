@@ -8,8 +8,8 @@ import {spawnSync} from 'node:child_process';
 const root=fileURLToPath(new URL('../',import.meta.url));
 function isolate(t){
  const dir=mkdtempSync(join(tmpdir(),'buncho-ledger-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
- mkdirSync(join(dir,'docs'),{recursive:true});mkdirSync(join(dir,'tests/fixtures'),{recursive:true});
- for(const file of ['src','docs/qa','tests/fixtures/mobile-care-scope.js','package.json'])cpSync(join(root,file),join(dir,file),{recursive:true});
+ mkdirSync(join(dir,'docs'),{recursive:true});mkdirSync(join(dir,'scripts'),{recursive:true});mkdirSync(join(dir,'tests/fixtures'),{recursive:true});
+ for(const file of ['src','docs/qa','tests/fixtures/mobile-care-scope.js','scripts/build.mjs','package.json'])cpSync(join(root,file),join(dir,file),{recursive:true});
  const run=()=>spawnSync(process.execPath,['tests/fixtures/mobile-care-scope.js'],{cwd:dir,encoding:'utf8',timeout:60000});
  const change=(path,rewrite)=>{const file=join(dir,path);writeFileSync(file,rewrite(readFileSync(file,'utf8')));};
  return {run,change};
