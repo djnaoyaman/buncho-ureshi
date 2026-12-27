@@ -186,10 +186,7 @@ for(const [water,answer,expectedPose,expectedReply] of [
  });
  await setup(page,'mizukagami',320,false,false,{nativeSource:true,quietPredators:true,height:501,prepareWorld:w=>{
   w.paused=true;w.birds[0].preference='探検';
-  if(water==='mirror'&&answer==='watch'){
-   const other=createBird(w,{home:'resident',stage:'adult'});
-   other.name=w.birds[0].name;
-  }
+  if(water==='mirror'&&answer==='watch')createBird(w,{home:'resident',stage:'adult',name:w.birds[0].name});
  }});
  await showMenu(page);
  const card=menu(page).locator('[data-companion-water]');
@@ -249,7 +246,7 @@ test('visiting another garden clears the earlier water invitation before coming 
  await expect(card.locator('[data-companion-water-art]')).toBeVisible();
  await menu(page).locator(':scope>summary').tap();
  await page.locator('[data-garden-scroll=next]').tap();
- await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-garden-id','komugi');
+ await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-garden-id','bird-white-headed-munia');
  await page.locator('[data-game-close-panel][data-home-icon]').tap();
  await expect(page.locator('.game-main .game-room[data-field=home]')).toBeVisible();
  await page.locator('#game-open-bird').tap();
