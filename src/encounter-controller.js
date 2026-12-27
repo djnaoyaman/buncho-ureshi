@@ -1,5 +1,6 @@
-import {companionGardenObservation,companionWaterObservation,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
-import {rememberCompanionGarden,rememberCompanionWater} from './engine.js';
+import {companionReady,companionGardenObservation,companionWaterObservation,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
+import {findBird,friendHomeHost,friendVisitBirds,rememberCompanionGarden,rememberCompanionWater} from './engine.js';
+import {lifeStatus} from './life-care.js';
 import {createEncounterPetResponse} from './encounter-pet-response.js';
 import {syncStoryFriendPortraits} from './garden-story-art-ui.js';
 import {startShowcase,completeShowcase,buyShowcaseItem} from './garden-showcase.js';
@@ -20,7 +21,7 @@ import {mountEncounterMedia} from './encounter-media.js';
 import {mountGardenBirdMotion} from './garden-bird-motion.js';
 import {hasSharedStageLease} from './garden-actor-motion.js';
 import {encounterSystem} from './encounters.js';
-import {renderEncounterNotebook,renderEncounterPage,renderEncounterScene,renderFinchGarden,renderEncounterFriendship} from './encounter-ui.js';
+import {friendGardenOptions,renderEncounterNotebook,renderEncounterPage,renderEncounterScene,renderFinchGarden,renderEncounterFriendship} from './encounter-ui.js';
 // Narrow presentation proof. Compare authoritative parsed markup before any
 // actor style, shadow, flight renderer or media-ready attribute can mutate it.
 export function retainReadyGardenStage(old,next,prior){
@@ -62,6 +63,28 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const crow=crowScene(w);
     return !!(w.encounters.raptor?.active||crowClock.warning||crowFlight||crow?.retreat||crow?.phase==='visiting');
   };
+  let friendTrip=null;
+  function isFriendTripSource(w,trip){
+    return trip?.worldId===w.worldId&&w.field.place==='friend'&&w.field.hostId===trip.hostId&&
+      w.field.enteredTick===trip.enteredTick;
+  }
+  function currentFriendObservation(w){
+    const trip=friendTrip,{garden,active,queue}=w.encounters;
+    if(!trip)return null;
+    if(mode!=='garden'||!isFriendTripSource(w,trip)||!garden.open||garden.id!==trip.place||
+       garden.visits[garden.id]!==trip.visits){friendTrip=null;return null;}
+    if(gardenInterfaceBlocked()||gardenWarning(w)||active||queue.length)return null;
+    const host=friendHomeHost(w,trip.hostId),guest=findBird(w,trip.guestId);
+    const ready=b=>b&&b.needs.energy>=40&&b.needs.food>=40&&b.action.kind!=='nest';
+    return ready(host)&&!lifeStatus(w,host)?.condition&&ready(guest)&&companionReady(w,guest)
+      ?{birds:[host,guest],place:trip.place,choice:trip.choice}:null;
+  }
+  function focusFriendObservation(open=false){
+    const item=root.querySelector('[data-friend-garden-result]');
+    if(!item)return;
+    if(open)item.closest('details').open=true;
+    item.focus({preventScroll:true});item.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
   const currentFamilyGuide=w=>gardenInterfaceBlocked()?null:
     gardenFamilyGuide(w,{blocked:gardenWarning(w),selection:guideSelection});
   const currentCompanionObservation=w=>{
@@ -198,7 +221,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const showcaseFocus=focused?.hasAttribute?.('data-showcase-item')?'item':focused?.dataset?.showcaseActor;
     onCrowWarning(!!crowClock.warning);
     media.preserve();
-    const html=(mode==='raptors'?renderRaptorNotebook(w,{base,id:pageId}):mode==='crows'?renderCrowNotebook(w,{base,id:pageId}):mode==='event'?renderEncounterScene(w,{system,base}):mode==='garden'?renderFinchGarden(w,{system,base,selectedBirdId:getSelectedBirdId(),crowWarning:crowClock.warning,companionDraft,companionMessage,expeditionCelebration,showcaseCelebration,familyGuide,guideChoice:guideSelection?.choice,companionObservation:nearby,companionChoice:companionObservation?.choice,companionWaterBird:companionObservation?.birdId}):mode==='entry'?renderEncounterPage(w,pageId,{system,base,showPhoto}):renderEncounterNotebook(w,{system,base}))+`<p class="finch-notice" role="status">${escape(notice)}</p><button type="button" class="finch-media-retry" data-media-retry hidden>絵をもう一度読み込む</button>`;
+    const html=(mode==='raptors'?renderRaptorNotebook(w,{base,id:pageId}):mode==='crows'?renderCrowNotebook(w,{base,id:pageId}):mode==='event'?renderEncounterScene(w,{system,base}):mode==='garden'?renderFinchGarden(w,{system,base,selectedBirdId:getSelectedBirdId(),crowWarning:crowClock.warning,companionDraft,companionMessage,expeditionCelebration,showcaseCelebration,familyGuide,guideChoice:guideSelection?.choice,companionObservation:nearby,companionChoice:companionObservation?.choice,companionWaterBird:companionObservation?.birdId,friendObservation:currentFriendObservation(w)}):mode==='entry'?renderEncounterPage(w,pageId,{system,base,showPhoto}):renderEncounterNotebook(w,{system,base}))+`<p class="finch-notice" role="status">${escape(notice)}</p><button type="button" class="finch-media-retry" data-media-retry hidden>絵をもう一度読み込む</button>`;
     const sharedGarden=mode==='garden'?w.encounters.garden.id:null;
     if(sharedGarden==='bird-zebra-finch'||sharedGarden==='bird-masked-finch'){
       const tpl=doc.createElement('template');tpl.innerHTML=html;
@@ -361,6 +384,12 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const summary=event.target.closest('summary');
     if(summary?.parentElement?.matches('.finch-companion-settings')&&busy){event.preventDefault();return;}
     const button=event.target.closest('button');if(!button||!root.contains(button)||busy)return;
+    if(button.hasAttribute('data-friend-garden-choice')){
+      const current=currentFriendObservation(getWorld()),choice=button.dataset.friendGardenChoice;
+      if(!current||!button.closest('details[data-garden-details=observe][open] [data-friend-garden-host]')||
+         !Object.hasOwn(friendGardenOptions[current.place].choices,choice))return;
+      friendTrip.choice=choice;render();focusFriendObservation();return;
+    }
     if(button.hasAttribute('data-garden-story-close')){const card=button.closest('details[name=garden-story]');if(card){card.open=false;card.querySelector('summary')?.focus({preventScroll:true});}return;}
     if(button.matches('[data-family-exchange-order],[data-family-exchange-diary]')){
       const card=button.closest('[data-family-exchange-key][open]'),guide=currentFamilyGuide(getWorld());
@@ -586,9 +615,10 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       render({focus:true});if(feedback?.gemAward)onReward(feedback.gemAward);
     }
   }
-  async function garden(gardenId=getWorld().encounters.garden.id){
+  async function garden(gardenId=getWorld().encounters.garden.id,friend=null){
     guideSelection=null;
-    if(!alive||busy)return false;discardCompanions();const token=++generation,originalWorld=getWorld().worldId;notice='';
+    if(!alive||busy)return false;
+    friendTrip=null;discardCompanions();const token=++generation,originalWorld=getWorld().worldId;notice='';
     if(gardenId!==getWorld().encounters.garden.id)companionObservation=null;
     try{await onGarden(gardenId);}catch{if(alive&&token===generation){notice='庭をひらけなかったよ。もう一度試してね。';render();}return false;}
     if(!alive||token!==generation||getWorld().worldId!==originalWorld)return false;
@@ -597,12 +627,20 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     // newer selection in another tab must still win, but unrelated updates do
     // not invalidate this garden choice.
     const result=await mutate(current=>{
+      if(friend&&(!Object.hasOwn(friendGardenOptions,gardenId)||!isFriendTripSource(current,friend)||
+         current.revision!==friend.revision||!friendVisitBirds(current,friend.hostId,friend.guestId)))return {changed:false,reason:'stale'};
       const sameChoiceContext=current.worldId===expected.worldId&&current.encounters.garden.id===startingGarden;
       return system.selectGarden(current,gardenId,sameChoiceContext?{worldId:current.worldId,revision:current.revision}:expected);
     },token);
     if(!alive||token!==generation)return false;
     if(!(result?.changed||result?.resumed)){notice=result?.message||'庭をひらけなかったよ。もう一度試してね。';render();return false;}
-    mode='garden';render({focus:true});try{Promise.resolve(onGardenChanged({gardenId,worldId:getWorld().worldId,generation:token})).catch(()=>{});}catch{}return true;
+    if(friend&&result.changed){
+      const garden=getWorld().encounters.garden;
+      friendTrip={...friend,place:gardenId,visits:garden.visits[gardenId],choice:Object.keys(friendGardenOptions[gardenId].choices)[0]};
+    }
+    mode='garden';render({focus:true});
+    if(friendTrip)focusFriendObservation(true);
+    try{Promise.resolve(onGardenChanged({gardenId,worldId:getWorld().worldId,generation:token})).catch(()=>{});}catch{}return true;
   }
   async function open(id){
     const destination=system.status(getWorld(),id).gardenId||getWorld().encounters.garden.id;
