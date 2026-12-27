@@ -167,13 +167,14 @@ export function renderGardenEncounterNotice(w,{now=Date.now(),system=encounterSy
  return `<p class="finch-garden-empty" data-garden-encounter-notice="ready">${esc(clues[scene]||clues.quiet)}</p>`;
 }
 
-export function renderWaterComparison(birds,choice,{base,followBird,replies,roles}={}){
+export function renderWaterComparison(birds,choice,{base,followBird,replies,roles,compact=false}={}){
  const paired=birds.map((bird,index)=>{
   const [pose,reply]=replies?.[index]||companionWaterReply(bird,choice);
   const portrait=renderGardenBirdSprite(bird.color,bird.id,{base,stage:bird.stage,pose})
    .replace('data-garden-bird-id=','data-companion-observation-portrait=');
   const left=index===0?'25%':'75%';
-  const position=`position:absolute;width:42px;left:calc(${left} - 21px)`;
+  const width=compact?36:42;
+  const position=`position:absolute;width:${width}px;left:calc(${left} - ${width/2}px)`;
   const figure=`<span data-companion-water-bird="${esc(bird.id)}" data-water-pose="${pose}" style="${position};bottom:51%">${portrait}</span>`;
   const reflection=`<span data-companion-water-reflection style="${position};top:49%;transform:scaleY(-1);opacity:.64">${portrait}</span>`;
   const name=`${esc(roles?.[index]??(index===0?'左':'右'))}の ${esc(bird.name)}`;
@@ -185,7 +186,7 @@ export function renderWaterComparison(birds,choice,{base,followBird,replies,role
  const rings='<span data-companion-water-rings style="position:absolute;left:27%;right:27%;top:63%;height:24%;border:2px solid #356779;border-radius:50%;display:grid;place-items:center"><span style="width:55%;height:62%;border:2px solid #356779;border-radius:50%"></span></span>';
  const ripple=choice==='ripple';
  const text=ripple?'ふたりの 前に、水の わが ひろがった。':'水に ふたりの かおが うつった。';
- return `<div data-companion-water-art="${choice}"><div aria-hidden="true" style="${waterSceneStyle}">${paired.map(bird=>bird.figure).join('')}${ripple?rings:paired.map(bird=>bird.reflection).join('')}</div>${followBird===undefined?'':`<p class="finch-garden-empty" role="status"><strong>${text}</strong></p>`}<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem">${paired.map(bird=>bird.response).join('')}</div></div>`;
+ return `<div data-companion-water-art="${choice}"><div aria-hidden="true" style="${waterSceneStyle}${compact?';height:76px':''}">${paired.map(bird=>bird.figure).join('')}${ripple?rings:paired.map(bird=>bird.reflection).join('')}</div>${followBird===undefined?'':`<p class="finch-garden-empty" role="status"><strong>${text}</strong></p>`}<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem">${paired.map(bird=>bird.response).join('')}</div></div>`;
 }
 
 const waterSceneStyle='position:relative;height:100px;border-radius:.55rem;overflow:hidden;background:linear-gradient(#ecf2dd 0 48%,#568394 48% 50%,#b4deea 50%)';
@@ -229,10 +230,10 @@ export const friendGardenOptions={
 };
 function renderFriendGardenObservation({birds,place,choice},base){
  const choices=friendGardenOptions[place].choices;
- const roles=['ともだち','いっしょに来た子'];
+ const roles=['ともだち','うちの子'];
  const nature={ripple:'水に まるい わが ひろがった。',mirror:'水に ふたりの かおが うつった。',
   listen:'風で はっぱが ゆれた。',look:'はっぱの あいだから ひかりが みえた。'};
- const scene=place==='mizukagami'?renderWaterComparison(birds,choice,{base,roles}):
+ const scene=place==='mizukagami'?renderWaterComparison(birds,choice,{base,roles,compact:true}):
   `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem">${birds.map((bird,index)=>{
     const [pose,line]=companionGardenReply(bird,choice);
     const portrait=renderGardenBirdSprite(bird.color,bird.id,{base,stage:bird.stage,pose})
@@ -240,7 +241,7 @@ function renderFriendGardenObservation({birds,place,choice},base){
     return `<div data-friend-garden-bird="${esc(bird.id)}" data-friend-garden-pose="${pose}"><span aria-hidden="true" style="display:block;width:48px;margin:auto">${portrait}</span><p class="finch-garden-empty" style="margin:0;text-align:left;overflow-wrap:anywhere"><strong>${roles[index]}の ${esc(bird.name)}</strong><br>${esc(line)}</p></div>`;
   }).join('')}</div>`;
  const buttons=Object.entries(choices).map(([id,label])=>`<button type="button" data-friend-garden-choice="${id}" aria-pressed="${choice===id}" style="min-height:44px;white-space:normal">${label}</button>`).join('');
- return `<section data-friend-garden-host="${esc(birds[0].id)}" aria-label="${esc(birds[0].name)}と みつけた"><div data-friend-garden-result="${choice}" tabindex="-1"><p class="finch-bookmark-title">${esc(birds[0].name)}と みつけた</p><p class="finch-garden-empty" style="margin:.35rem 0">${nature[choice]}</p>${scene}</div><div class="finch-garden-actions" style="margin:.45rem 0" role="group" aria-label="もうすこし みる">${buttons}</div></section>`;
+ return `<section data-friend-garden-host="${esc(birds[0].id)}" aria-label="${esc(birds[0].name)}と みつけた"><div data-friend-garden-result="${choice}" tabindex="-1"><p class="finch-bookmark-title">${esc(birds[0].name)}と みつけた</p><div class="finch-garden-actions" style="margin:.15rem 0" role="group" aria-label="もうすこし みる">${buttons}</div><p class="finch-garden-empty" style="margin:.2rem 0">${nature[choice]}</p>${scene}</div></section>`;
 }
 
 export function renderFinchGarden(w,{system=encounterSystem,base='/buncho-ureshi/',selectedBirdId=null,crowWarning=null,companionDraft=null,companionMessage='',expeditionCelebration=null,showcaseCelebration=null,familyGuide=null,guideChoice=null,companionObservation=null,companionChoice=null,companionWaterBird=null,friendObservation=null,now=Date.now()}={}){
