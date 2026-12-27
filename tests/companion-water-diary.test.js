@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {IDBFactory} from 'fake-indexeddb';
 import {DB_NAME,STORAGE_KEY,openGameStore} from '../src/game-store.js';
-import {createBird,createWorld,parseSave,readCompatibleWorld,rememberCompanionWater,serializeWorld,validateWorld} from '../src/engine.js';
+import {createBird,createWorld,parseSave,readCompatibleWorld,rememberCompanionWater,rememberFriendGardenWater,travelTo,serializeWorld,validateWorld} from '../src/engine.js';
+import {encounterSystem} from '../src/encounters.js';
 import {companionWaterObservation,COMPANION_WATER_MEMORY} from '../src/garden-companion-memory.js';
 
 const at=Date.UTC(2026,10,8,9);
@@ -102,4 +103,36 @@ test('both save backends keep a raw v22 copy while an exported card keeps both i
     }finally{store.close();}
   }
   assert.equal(data.get(STORAGE_KEY+'-migration-v22'),raw);
+});
+
+test('a friend waterside memory uses the existing save format and requires the exact visit',()=>{
+  const w=createWorld(at,42),guest=w.birds[0];
+  guest.preference='水浴び';
+  const host=createBird(w,{name:guest.name,home:'visitor',stage:'adult'});
+  host.preference='静かな枝';
+  assert.equal(travelTo(w,'friend',host.id).changed,true);
+  assert.equal(encounterSystem.selectGarden(w,'mizukagami',token(w)).changed,true);
+  const {garden}=w.encounters;
+  const trip={worldId:w.worldId,hostId:host.id,guestId:guest.id,enteredTick:w.field.enteredTick,place:garden.id,visits:garden.visits[garden.id]};
+  const before=structuredClone(w),stale=token(w);
+  for(const invalid of [{visits:trip.visits+1},{worldId:'other-world'},{enteredTick:-1},{guestId:host.id}]){
+    assert.equal(rememberFriendGardenWater(w,{...trip,...invalid},'mirror',token(w)),null);
+  }
+  const home=structuredClone(w);home.field={place:'home',hostId:null,enteredTick:w.tick};
+  const atHome=structuredClone(home);
+  assert.equal(rememberFriendGardenWater(home,trip,'mirror',token(home)),null);
+  assert.deepEqual(home,atHome);
+  assert.deepEqual(w,before);
+  const saved=rememberFriendGardenWater(w,trip,'mirror',token(w));
+  assert.deepEqual(saved.ids,[host.id,guest.id]);
+  assert.deepEqual(saved.data,{choice:'mirror',stages:['adult','adult'],replies:[
+    ['left','じっと のぞくと、水の中にも じっとした かおが あった。'],
+    ['peck','くちばしを 下げると、水の中の かおも うごいた。']
+  ]});
+  const expected={...before,journal:[...before.journal,saved],nextEvent:before.nextEvent+1,revision:before.revision+1};
+  assert.equal(rememberFriendGardenWater(w,trip,'ripple',stale),null);
+  assert.equal(rememberFriendGardenWater(w,trip,'mirror',token(w)),saved);
+  assert.deepEqual(w,expected);
+  assert.deepEqual(parseSave(serializeWorld(w)),expected);
+  assert.deepEqual(readCompatibleWorld({...w,version:23},at),expected);
 });

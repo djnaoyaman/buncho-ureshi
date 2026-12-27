@@ -2026,3 +2026,72 @@ test('a bird diary compares its recorded childhood with its own present without 
  expect(await record(page)).toEqual(before);
  expect(await writes()).toBe(initialWrites);
 });
+
+test('a chosen friend waterside scene stays in the existing diary with the same two birds',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.friendWaterWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.friendWaterWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ const w=colorPlayWorld(),guest=w.birds[0],host=createBird(w,{name:guest.name,home:'visitor',stage:'adult'});
+ host.preference='静かな枝';guest.preference='水浴び';
+ await start(page,w,320,NOW,501);
+ const controls=page.locator('.game-scene-controls-toggle'),visit=page.locator('[data-friend-visit-play]');
+ const go=async()=>{
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+  await page.locator('.game-field-nav [data-game-panel=friends]').click();
+  await page.locator(`[data-field-travel=friend][data-field-host="${host.id}"]`).click();
+  await visit.getByRole('button',{name:'そっと みる'}).click();
+  await visit.locator('[data-friend-garden-go=mizukagami]').click();
+  await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-garden-id','mizukagami');
+ };
+ await go();
+ const result=page.locator('[data-friend-garden-result]');
+ const before=await record(page),writes=()=>page.evaluate(()=>window.friendWaterWrites),beforeWrites=await writes();
+ await result.locator('[data-friend-garden-choice=mirror]').click();
+ expect(await record(page)).toEqual(before);
+ expect(await writes()).toBe(beforeWrites);
+ const replies=await result.locator('[data-companion-water-reply]').allTextContents();
+ const save=result.locator('[data-friend-water-save]');
+ await save.scrollIntoViewIfNeeded();
+ expect((await save.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await save.evaluate(el=>{el.click();el.click();});
+ const open=result.locator('[data-friend-water-diary]');
+ await expect(open).toBeFocused();
+ const after=await record(page),entry=after.journal.at(-1);
+ expect(entry).toMatchObject({kind:'companion-water-memory',ids:[host.id,guest.id],data:{choice:'mirror'}});
+ expect(after).toEqual({...before,journal:[...before.journal,entry],nextEvent:before.nextEvent+1,revision:before.revision+1});
+ expect(await writes()).toBe(beforeWrites+1);
+ await result.locator('[data-friend-garden-choice=ripple]').click();
+ await expect(save).toBeVisible();
+ await result.locator('[data-friend-garden-choice=mirror]').click();
+ await open.click();
+ const card=page.locator(`[data-water-diary-card="${entry.id}"]`);
+ await expect(card).toHaveAttribute('open','');
+ await expect(card.locator('summary')).toBeFocused();
+ await expect(card.locator('summary')).toContainText(`番号 ${host.id.slice(1)}`);
+ await expect(card.locator('summary')).toContainText(`番号 ${guest.id.slice(1)}`);
+ const old=card.locator('[data-water-diary-past]');
+ await expect(old.locator('[data-companion-water-art]')).toHaveAttribute('data-companion-water-art','mirror');
+ for(const [i,bird] of [host,guest].entries()){
+  const text=await old.locator(`[data-companion-water-reply="${bird.id}"]`).innerText();
+  expect(text).toContain(entry.data.replies[i][1]);
+  expect(replies[i]).toContain(entry.data.replies[i][1]);
+  await expect(old.locator(`[data-companion-water-bird="${bird.id}"]`)).toHaveAttribute('data-water-pose',entry.data.replies[i][0]);
+ }
+ expect(await record(page)).toEqual(after);
+ expect(await writes()).toBe(beforeWrites+1);
+ await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+ await page.locator('[data-game-open-menu]').click();
+ await page.locator('.game-secondary-menu [data-game-panel=diary]').click();
+ await card.locator('summary').click();
+ await expect(old.locator('[data-companion-water-art]')).toHaveAttribute('data-companion-water-art','mirror');
+ await expect(old.locator(`[data-companion-water-reply="${host.id}"]`)).toContainText(entry.data.replies[0][1]);
+ expect(await record(page)).toEqual(after);
+});
