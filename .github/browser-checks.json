@@ -1,8 +1,8 @@
 {
-  "base": "9f9d0b18b39969029991c5a60c98c172883bc683",
+  "base": "e93d8b9e7d6b6adcdeac549eef37733d14daa87f",
   "tests": [
     "tests/browser/companion-family-memory.spec.js",
-    "tests/browser/home-care-response.spec.js"
+    "tests/browser/garden-observation-clue.spec.js"
   ],
-  "reason": "幅320px・無音・動き軽減で、アーカイブから再会した成鳥が実際の親との独立前の日記を音と光で再演し、親の返事を受けて異なるしぐさを見せることを確認。独立後の記録と同名の別個体を除外し、保存書き込みゼロ、既存の遠足の思い出と部屋の遊びもChromeとWebKitで確認。"
+  "reason": "一羽を連れてみずかがみの庭に着き、水の輪と映り込みの二択、好みによるしぐさ、幅320px・無音・動き軽減、選択前後の保存一致と書き込みゼロを確認。庭の観察5択と野鳥の出会い、木陰の観察と日記への往復をChromeとWebKitで回帰確認。"
 }
