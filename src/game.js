@@ -144,6 +144,18 @@ export function careFloorOpacity(cleanliness) {
   const value = Number.isFinite(cleanliness) ? Math.max(0, Math.min(100, cleanliness)) : 100;
   return Math.min(.22, Math.max(0, (100 - value) / 100 * .22));
 }
+const growthChoices={wait:'そっと まつ',call:'こえを かける'};
+const growthPast={
+  chick:{label:'ひなの ころ',wait:['rest','すの中で まるくなる。'],call:['left','くちばしを ちょこんと あける。']},
+  juvenile:{label:'わかい ころ',wait:['preen','はねを ゆっくり ととのえる。'],call:['tilt','ひょこっと かおを むける。']}
+};
+const growthNow={
+  '探検':{wait:['peck','えだの さきを のぞく。'],call:['tilt','くびを かしげる。']},
+  '静かな枝':{wait:['rest','えだで ふわっと まるくなる。'],call:['left','そっと かおを むける。']},
+  '水浴び':{wait:['preen','はねを ゆっくり ととのえる。'],call:['right','はねを ふるっと ゆらす。']},
+  'おしゃべり':{wait:['tilt','ちいさく「ピッ」。'],call:['left','こちらを むいて「ピピッ」。']}
+};
+
 export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () => {}, goArt = () => {}, audioFactory = createCareAudio, raptorRandom = Math.random, predatorRandom = Math.random } = {}) {
   let raptorReturnPrompt=null,endingPlayer=null,crowMusicWarning=false;
   const friendshipMovieOffers=new Map();
@@ -161,7 +173,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let machineChoice='house';try{const saved=localStorage.getItem('buncho.gacha-machine.v1');if(GACHA_MACHINES.some(m=>m.id===saved))machineChoice=saved;}catch{}
   let drawMotion=null,pendingGachaAudio=null;
   let decorSlot='perch', previewItem=null, drawResult=null, fieldPending=false, fieldViewRequest=0;
-  let diaryFocus=null,rosterQuery='';
+  let diaryFocus=null,diaryGrowthChoice=null,rosterQuery='';
   const foodChoices=new Map();
   const foodChoiceKey=b=>`${world.worldId}:${b.id}`;
   const selectedFood=b=>foodChoices.get(foodChoiceKey(b))||b.foodGrowth?.lastFood||'seed';
@@ -2560,9 +2572,31 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       return `<li data-friend-diary-card="${escape(entry.id)}"><strong>${diaryDiscoveryBirdLabel(byId.get(entry.ids[0]),birds)}の おうち</strong><div style="display:flex;justify-content:center;gap:${entry.data.choice==='together'?'.5rem':'1.5rem'}">${poses}</div><p>${escape(entry.result)}</p>${visit}</li>`;
     }).join('')}</ol></section>`;
   }
+  function diaryGrowthRecord(birdId){
+    const bird=findBird(world,birdId);
+    if(bird?.home!=='resident'||!['juvenile','adult'].includes(bird.stage)||
+      !isAlive(world,bird)||lifeStatus(world,bird)?.condition)return null;
+    const own=entry=>entry.ids[0]===bird.id;
+    const entry=world.journal.find(e=>e.kind==='hatch'&&own(e))??
+      (bird.stage==='adult'?world.journal.find(e=>e.kind==='grow'&&e.data.stage==='juvenile'&&own(e)):null);
+    return entry?{bird,entry,past:entry.kind==='hatch'?'chick':'juvenile'}:null;
+  }
+  function diaryGrowthPlay(birdId){
+    const record=diaryGrowthRecord(birdId);
+    if(!record)return '';
+    const {bird,entry,past}=record,pastReply=growthPast[past],nowReply=growthNow[bird.preference]??growthNow['静かな枝'];
+    const key=JSON.stringify([world.worldId,bird.id,entry.id,bird.stage,fieldViewRequest]);
+    const choice=diaryGrowthChoice?.key===key?diaryGrowthChoice.choice:null;
+    const portrait=(stage,label,reply)=>{
+      const [pose,line]=reply??['left',''];
+      return `<div data-diary-growth-stage="${stage}" style="min-width:0;text-align:center"><strong>${label}</strong><span class="game-mini-bird" style="display:block;width:48px;margin:.15rem auto" aria-hidden="true">${birdSvg(bird.color,stage,pose)}</span>${line?`<p style="margin:0;overflow-wrap:anywhere">${line}</p>`:''}</div>`;
+    };
+    const buttons=Object.entries(growthChoices).map(([id,label])=>`<button type="button" data-diary-growth-choice="${id}" aria-pressed="${id===choice}" style="min-height:44px;min-width:0;white-space:normal">${label}</button>`).join('');
+    return `<details data-game-details="diary-growth-${escape(bird.id)}" data-diary-growth-key="${escape(key)}" class="game-reply" style="margin:.6rem 0;padding:.6rem"><summary style="min-height:44px;padding:.5rem 0">ちいさいころと くらべる</summary><p class="game-small" style="margin:0 0 .25rem">日記の すがたで、しぐさを 想像して あそぼう。</p><div role="group" aria-label="ふたつの ころに おなじ ことを する" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem">${buttons}</div><div data-diary-growth-result="${choice??''}" tabindex="-1" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.4rem">${portrait(past,pastReply.label,pastReply[choice])}${portrait(bird.stage,'いま',nowReply[choice])}</div></details>`;
+  }
   function diary(fullLoaded) {
     const birdId=diaryBirdId();
-    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:friendVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
+    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+friendVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
     const otherMemories=friendVisitDiary(world)+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);
     return renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`})+(world.away.reports.length?`<details class="game-away-history" data-game-details="away-history"><summary>留守の小さな記録（直近7日）</summary><ul class="game-away-reports">${world.away.reports.map(r=>`<li><time datetime="${r.day}">${r.day}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul></details>`:'');
   }
@@ -3052,6 +3086,20 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       render();
       document.getElementById('game-reunion-memory-'+id)?.focus({preventScroll:true});
       root.querySelector('[data-reunion-scene]')?.scrollIntoView({block:'nearest',behavior:'instant'});
+      return;
+    }
+    if(button.hasAttribute('data-diary-growth-choice')){
+      const card=button.closest('[data-diary-growth-key][open]'),choice=button.dataset.diaryGrowthChoice;
+      if(panel!=='diary'||sheetOpen||busy||document.hidden||document.body.dataset.gameViewBlocked||
+        !card||!root.contains(card)||!Object.hasOwn(growthChoices,choice))return;
+      const record=diaryGrowthRecord(diaryBirdId());
+      if(!record)return;
+      const {bird,entry}=record,key=JSON.stringify([world.worldId,bird.id,entry.id,bird.stage,fieldViewRequest]);
+      if(card.dataset.diaryGrowthKey!==key)return;
+      diaryGrowthChoice={key,choice};render();
+      const result=root.querySelector('[data-diary-growth-result]');
+      result?.focus({preventScroll:true});
+      result?.scrollIntoView({block:'nearest',behavior:'instant'});
       return;
     }
     if(button.matches('[data-water-family-pair],[data-water-family-play]')){playWaterFamily(button);return;}
