@@ -1947,3 +1947,82 @@ test('friend home invitations reach the real garden and reveal two individual vi
   await expect(card).toHaveCount(0);
  }
 });
+
+test('a bird diary compares its recorded childhood with its own present without writing',async({page})=>{
+ const {advanceTicks,growthDuration}=await import('../../src/engine.js');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.growthWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.growthWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ const w=colorPlayWorld(),parent=w.birds[0],otherParent=createBird(w,{home:'resident',sex:'male',name:'ゆき'});
+ const growing=preference=>{
+  const child=createBird(w,{home:'resident',stage:'egg',name:parent.name,parents:[parent.id,otherParent.id],generation:1});
+  child.growthPace='legacy';child.preference=preference;
+  return child;
+ };
+ const explorer=growing('探検'),quiet=growing('静かな枝');
+ w.paused=false;
+ for(let i=0;i<3;i++)advanceTicks(w,growthDuration(explorer));
+ w.paused=true;
+ for(const bird of w.birds){
+  bird.action={kind:'rest',target:null,startedTick:w.tick};bird.needs.food=bird.needs.energy=90;
+ }
+ expect(explorer.stage).toBe('adult');
+ expect(quiet.stage).toBe('adult');
+ expect(w.journal.some(e=>e.kind==='hatch'&&e.ids[0]===explorer.id&&e.ids.includes(parent.id))).toBe(true);
+ const quietHatch=w.journal.find(e=>e.kind==='hatch'&&e.ids[0]===quiet.id).id;
+ w.journal=w.journal.filter(e=>e.id!==quietHatch);
+ w.events=w.events.filter(e=>e.id!==quietHatch);
+ await start(page,w,320,NOW,501);
+ const before=await record(page),writes=()=>page.evaluate(()=>window.growthWrites),initialWrites=await writes();
+ const openDiary=async bird=>{
+  const controls=page.locator('.game-scene-controls-toggle');
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+  await page.locator('[data-game-open-menu]').click();
+  await page.locator('.game-secondary-menu [data-game-panel=roster]').click();
+  await page.locator(`.game-roster-card[data-game-select="${bird.id}"]`).click();
+  await page.locator(`.game-profile-actions [data-diary-bird="${bird.id}"]`).click();
+  await expect(page.locator('.diary-paper')).toHaveAttribute('data-diary-focus',bird.id);
+ };
+ const card=page.locator('[data-diary-growth-key]');
+ const result=card.locator('[data-diary-growth-result]');
+ const now=result.locator('[data-diary-growth-stage=adult]');
+ for(const [bird,stage,waitReply,callReply,reply] of [
+  [explorer,'chick','すの中で まるくなる。','くちばしを ちょこんと あける。','くびを かしげる。'],
+  [quiet,'juvenile','はねを ゆっくり ととのえる。','ひょこっと かおを むける。','そっと かおを むける。']
+ ]){
+  const past=result.locator(`[data-diary-growth-stage="${stage}"]`);
+  await openDiary(bird);
+  await expect(card).toHaveCount(1);
+  await card.locator('summary').click();
+  const wait=card.getByRole('button',{name:'そっと まつ'}),call=card.getByRole('button',{name:'こえを かける'});
+  await expect(wait).toBeInViewport({ratio:1});
+  await expect(call).toBeInViewport({ratio:1});
+  expect((await wait.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect((await call.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await wait.click();
+  await expect(past).toContainText(waitReply);
+  const resting=await now.innerText();
+  await call.click();
+  await expect(result).toBeFocused();
+  await expect(past).toContainText(callReply);
+  await expect(now).toContainText(reply);
+  expect(await now.innerText()).not.toBe(resting);
+  await expect(wait).toBeInViewport({ratio:1});
+  await expect(call).toBeInViewport({ratio:1});
+  await expect(past).toBeInViewport({ratio:1});
+  await expect(now).toBeInViewport({ratio:1});
+  expect(await record(page)).toEqual(before);
+  expect(await writes()).toBe(initialWrites);
+  await page.locator('[data-game-close-panel]').click();
+ }
+ await openDiary(parent);
+ await expect(card).toHaveCount(0);
+ expect(await record(page)).toEqual(before);
+ expect(await writes()).toBe(initialWrites);
+});
