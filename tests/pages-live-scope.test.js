@@ -45,6 +45,7 @@ test('PR and main run the complete Node suite in mandatory partitions on the sea
  assert.match(node,/shard: \[1, 2, 3, 4, 5, 6\]/);
  assert.ok(node.includes('NODE_TEST_SHARD: ${{ matrix.shard }}/6'));
  assert.ok(node.includes('run: '+expected+'\n'));
+ assert.match(node,/node scripts\/prepare-ending02\.mjs[\s\S]*node scripts\/prepare-ending04\.mjs[\s\S]*--test-shard=/);
  assert.ok(node.includes('name: verified-build-${{ github.sha }}'));
  assert.ok(node.includes('sha256sum --check SHA256SUMS'));
  assert.ok(node.includes('test "$(cat SOURCE_SHA)" = "$GITHUB_SHA"'));

@@ -6,7 +6,7 @@ import {mountGame,gameBirdSvg} from '../src/game.js';
 import {DB_NAME} from '../src/game-store.js';
 import {eventText,serializeWorld,bumpRevision} from '../src/engine.js';
 import {renderDiaryPaper} from '../src/diary-paper.js';
-import {diaryFixture,validated,expectedDiary,detailSelector,summarySelector,FULL,CARD} from './fixtures/diary-paper.js';
+import {diaryFixture,validated,expectedDiary,detailSelector,FULL,CARD} from './fixtures/diary-paper.js';
 async function record(indexedDB,value){
   const db=await new Promise((resolve,reject)=>{
     const request=indexedDB.open(DB_NAME,1);
@@ -63,13 +63,32 @@ function preflight(root,w){
  expandNativeFullDiary(root,w);
  assert.equal(root.querySelectorAll('.diary-paper-pages > .diary-paper-entry').length,important.length);
  assert.equal(root.querySelectorAll('.diary-paper-all > .diary-paper-entry').length,all.length);
- for(const [scope,events] of [['milestone',important],['all',all]])for(const e of events){
-  const details=one(root,detailSelector(scope,e.id));one(root,summarySelector(scope,e.id));const row=details.parentElement;
-  assert.equal(row.querySelector('.diary-paper-event').textContent,eventText(w,e));
-  assert.equal(row.querySelector('time').dateTime,new Date(e.at).toISOString());
-  assert.equal(details.querySelector('p').textContent,`${e.condition}。${e.result}。`);
-  if(CARD.has(e.kind))one(root,`${scope==='all'?'.diary-paper-all':'.diary-paper-pages'} [data-game-event-art="${e.id}"]`);
-  if(scope==='milestone')assert.equal(row.querySelector('figcaption').textContent,w.birds.find(b=>b.id===e.ids[0]).name);
+ const detailsByKey=new Map();
+ for(const details of root.querySelectorAll('[data-game-details^="diary-"]')){
+  const key=details.dataset.gameDetails;
+  assert.equal(detailsByKey.has(key),false,key);
+  detailsByKey.set(key,details);
+ }
+ for(const [scope,events] of [['milestone',important],['all',all]]){
+  const list=one(root,scope==='all'?'.diary-paper-all':'.diary-paper-pages');
+  const cards=new Map();
+  for(const card of list.querySelectorAll('[data-game-event-art]')){
+   const id=card.dataset.gameEventArt;
+   assert.equal(cards.has(id),false,id);
+   cards.set(id,card);
+  }
+  for(const e of events){
+   const key=`diary-${scope}-${e.id}`,details=detailsByKey.get(key);
+   assert.ok(details,key);
+   assert.equal([...details.children].filter(node=>node.localName==='summary').length,1,key);
+   const row=details.parentElement;
+   assert.equal(row.parentElement,list,key);
+   assert.equal(row.querySelector('.diary-paper-event').textContent,eventText(w,e));
+   assert.equal(row.querySelector('time').dateTime,new Date(e.at).toISOString());
+   assert.equal(details.querySelector('p').textContent,`${e.condition}。${e.result}。`);
+   if(CARD.has(e.kind))assert.equal(cards.get(e.id)?.closest('li'),row,e.id);
+   if(scope==='milestone')assert.equal(row.querySelector('figcaption').textContent,w.birds.find(b=>b.id===e.ids[0]).name);
+  }
  }
 }
 for(const kind of ['mixed','historical','manual-omochi','deceased','empty'])test(`diary integrated ${kind}: all browser selectors unique, real identity/date and unchanged valid save`,async t=>{

@@ -88,6 +88,11 @@ jobs:
           test "$(cat SOURCE_SHA)" = "$GITHUB_SHA"
           tar -xf dist.tar -C ..
           test -f ../dist/.nojekyll
+      # The pretest build also prepares these public media inputs for Node.
+      - name: Prepare the original media fixtures required by Node
+        run: |
+          node scripts/prepare-ending02.mjs
+          node scripts/prepare-ending04.mjs
       # Use the same complete test glob and concurrency as npm test.
       # The build's existing checks and pretest build run before these shards.
       - name: Run this partition of the full Node suite
