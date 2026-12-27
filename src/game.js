@@ -13,7 +13,7 @@ import {renderHomeScene} from './home-scene.js';
 import {createHomeAutonomy} from './home-autonomy.js';
 import {homeAtmosphere,homeIdlePose} from './home-atmosphere.js';
 import {GAME_VIEW_EVENT} from './game-environment.js';
-import {homeSignal,homeMemorySignal,homeMemoryGarden,homeFamilySignal,homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeToyInterest,inviteHomeToyFromInterest,homeArtPlan,inviteHomeArt,homeArtGaze,homeArtInterest,roomArtMemoryReference,homeArtCompanions,homeArtComparison,inviteHomeArtTogether,inviteHomeArtFromGaze,canReplayArtGesture,replayArtGesture} from './home-care-response.js';
+import {homeSignal,firstCarePlaySignal,homeMemorySignal,homeMemoryGarden,homeFamilySignal,homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeToyInterest,inviteHomeToyFromInterest,homeArtPlan,inviteHomeArt,homeArtGaze,homeArtInterest,roomArtMemoryReference,homeArtCompanions,homeArtComparison,inviteHomeArtTogether,inviteHomeArtFromGaze,canReplayArtGesture,replayArtGesture} from './home-care-response.js';
 import {renderNextEnjoyments} from './game-next-goals.js';
 import {renderFoodChoice} from './food-choice-ui.js';
 import {FOOD_CATALOG} from './food-growth.js';
@@ -239,19 +239,20 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(!bird||!isAlive(world,bird)||(inSheet&&selected!==bird.id))return '';
     return firstCareGuideMarkup({step:firstGuide.step,name:bird.name||'この子',sheetOpen:inSheet,
       portrait:()=>birdVignette(bird),
-      food:getFullness(world,bird.id)<100,signal:inSheet&&!!firstCareLead(bird)});
+      food:getFullness(world,bird.id)<100,signal:inSheet&&firstCareLead(bird)});
   }
-  function firstCareLead(bird){
+  function firstCareLead(bird,choice=firstCareExchange?.choice??null){
     const exchange=firstCareExchange;
-    if(!exchange||!bird||exchange.worldId!==world.worldId||exchange.revision!==world.revision||exchange.birdId!==bird.id)return null;
-    return homeSignal(world,bird,null,null,exchange);
+    if(exchange?.view!==fieldViewRequest||!sheetOpen||panel!=='garden'||selected!==bird?.id)return null;
+    const signal=firstCarePlaySignal(world,bird,exchange,choice);
+    return signal&&{...signal,view:exchange.view};
   }
   function firstCareEarned(birdId,kind){
     if(!sheetOpen||panel!=='garden'||world.field.place!=='home'||birdId!==getProtagonistId(world))return;
     const wasCare=firstGuide.step==='care';
     firstGuide.complete();
     if(wasCare&&firstGuide.step==='done'&&store.mode!=='memory'){
-      firstCareExchange={worldId:world.worldId,revision:world.revision,birdId,kind,playing:false};
+      firstCareExchange={worldId:world.worldId,view:fieldViewRequest,birdId,kind,playing:false};
     }
   }
   const gardenAnalytics=createGardenAnalytics();
@@ -1021,12 +1022,11 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(!sheetOpen||panel!=='garden'||b.id!==selected||error||fieldPending||document.hidden||
        document.body.dataset.gameViewBlocked||endingPlayer?.active()||currentHomeResponse()||
        firstCareText(true)||careFeedback||lastReply)return null;
-    const initial=firstCareExchange?.playing?firstCareLead(b):null;
-    const lead=initial||homeSignal(world,b);
+    if(firstCareExchange?.playing)return firstCareLead(b);
+    const lead=homeSignal(world,b);
     if(!lead)return null;
     const same=x=>x?.worldId===lead.worldId&&x.revision===lead.revision&&x.birdId===lead.birdId;
     if(same(signalReply))return signalReply;
-    if(initial)return initial;
     // The letter opens the same encounter even when idle room motion is off.
     if(sheetReturn?.welcome&&sheetReturn.birdId===b.id&&sheetReturn.worldId===world.worldId&&
        sheetReturn.welcome.revision===world.revision&&sheetReturn.welcome.generation===careGeneration)return lead;
@@ -1041,7 +1041,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const family=homeFamilySignal(world,bird,signal);
     const trip=homeMemoryGarden(world,bird,signal)?'<button id="game-memory-outing" type="button" data-game-memory-outing>この子と にわへ</button>':'';
     const reply=family?`<p class="game-small" role="status" data-home-family-signal="${escape(family.peer.id)}"><span class="game-mini-bird" aria-hidden="true">${birdSvg(family.peer.color,family.peer.stage,family.pose)}</span> <strong>${escape(family.peer.name)}</strong>も、${escape(family.line)}</p>`:'';
-    return `<section data-home-signal-offer${signal.memoryId?' data-home-memory-signal':''} aria-label="${signal.memoryId?'庭の おもいで':'ふたりの あいず'}"><p class="game-small" role="status">${escape(signal.line)}</p>${signal.inherited?'':reply}<div class="game-talk-choices"><button type="button" id="game-signal-copy" data-signal-answer="copy">まねする</button><button type="button" id="game-signal-stay" data-signal-answer="stay">そばにいる</button></div>${signal.inherited?reply:''}${trip}</section>`;
+    return `<section data-home-signal-offer${signal.firstCare?` data-first-play="${signal.view}"`:signal.memoryId?' data-home-memory-signal':''} aria-label="${signal.memoryId?'庭の おもいで':'ふたりの あいず'}"><p class="game-small" role="status">${escape(signal.line)}</p>${signal.inherited?'':reply}<div class="game-talk-choices"><button type="button" id="game-signal-copy" data-signal-answer="copy">まねする</button><button type="button" id="game-signal-stay" data-signal-answer="stay">そばにいる</button></div>${signal.inherited?reply:''}${trip}</section>`;
   }
   function memoryGardenFor(bird,choice=memoryGarden?.choice,exchange=memoryGarden?.exchange){
     if(!memoryGarden||!sheetOpen||panel!=='garden'||error||fieldPending||document.hidden||
@@ -2739,11 +2739,13 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       else if(action==='signal'){
         if(busy||fieldPending||error||document.hidden||document.body.dataset.gameViewBlocked||endingPlayer?.active()||
            !sheetOpen||firstGuide.step!=='done'||!button.closest('.game-bird-sheet[open]'))return;
-        if(!firstCareLead(chosen()))return;
+        const choice=button.dataset.firstCareChoice;
+        if(!['copy','stay'].includes(choice)||Number(button.dataset.firstCareView)!==fieldViewRequest||
+           !firstCareLead(chosen(),choice))return;
         const exchange=firstCareExchange;
         firstGuide.dismiss();cancelCareEffects();lastReply='';replyBird=null;setMessage('');
-        firstCareExchange={...exchange,playing:true};
-        render();root.querySelector('#game-signal-copy')?.focus();
+        firstCareExchange={...exchange,choice,playing:true};
+        render();root.querySelector('#game-signal-'+choice)?.focus();
         return;
       }
       else if(action==='finish'){
@@ -2830,12 +2832,20 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       return;
     }
     if(button.dataset.signalAnswer){
-      if(busy||careRub||!button.closest('.game-bird-sheet[open] [data-home-signal-offer]'))return;
+      const offer=button.closest('.game-bird-sheet[open] [data-home-signal-offer]');
+      if(busy||careRub||!offer)return;
       const bird=chosen(),current=signalFor(bird);
       if(!current)return;
       const choice=button.dataset.signalAnswer;
+      if(!!current.firstCare!==offer.hasAttribute('data-first-play'))return;
+      if(current.firstCare){
+        if(!['copy','stay'].includes(choice)||Number(offer.dataset.firstPlay)!==fieldViewRequest||!firstCareLead(bird,choice))return;
+        firstCareExchange.choice=choice;render();
+        root.querySelector('#'+button.id)?.focus({preventScroll:true});
+        return;
+      }
       const next=current.memoryId?homeMemorySignal(world,bird,choice,current)
-        :homeSignal(world,bird,choice,current,firstCareExchange?.playing?firstCareExchange:null);
+        :homeSignal(world,bird,choice,current);
       if(!next)return;
       if(next.memoryId)playedMemorySignals.add(next.memoryId);
       signalReply=next;render();

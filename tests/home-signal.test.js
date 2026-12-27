@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createBird,economyToken,inviteHomeCompanion,inviteHomeDiscovery,validateWorld} from '../src/engine.js';
 import {colorPlayWorld} from './fixtures/color-play.js';
-import {homeSignal,homeFamilySignal,homeMemorySignal,homeMemoryGarden} from '../src/home-care-response.js';
+import {homeSignal,firstCarePlaySignal,homeFamilySignal,homeMemorySignal,homeMemoryGarden} from '../src/home-care-response.js';
 import {encounterSystem} from '../src/encounters.js';
 import {startExpedition,chooseExpedition,completeExpedition,revisitExpedition,expeditionToken} from '../src/garden-expedition.js';
 
@@ -308,4 +308,31 @@ test('recent first care alone allows a signal during the matching saved action',
  }
  a.action.target=b.id;
  assert.equal(homeSignal(world,a,'copy',null,{worldId:world.worldId,revision:world.revision,birdId:a.id,kind:'pet'}),null);
+});
+
+test('first care reveals the saved favorite and both choices respect the bird’s distance without writes',()=>{
+ const {world,a,b}=pair();
+ a.preference='水浴び';b.preference='おしゃべり';b.stage='juvenile';
+ a.action.kind='eat';b.action.kind='talk';
+ const receipt=(bird,kind)=>({worldId:world.worldId,birdId:bird.id,kind});
+ const fed=receipt(a,'feed'),petted=receipt(b,'pet');
+ const before=structuredClone(world);
+ assert.match(firstCarePlaySignal(world,a,fed).line,/ぱしゃっ/);
+ assert.match(firstCarePlaySignal(world,b,petted).line,/ピッ、ピピッ/);
+ assert.equal(firstCarePlaySignal(world,a,fed,'copy').pose,'preen');
+ assert.equal(firstCarePlaySignal(world,b,petted,'copy').pose,'left');
+ assert.equal(firstCarePlaySignal(world,a,fed,'copy').perched,true);
+ assert.equal(firstCarePlaySignal(world,b,petted,'copy').perched,false);
+ assert.equal(firstCarePlaySignal(world,b,petted,'stay').perched,true);
+ assert.equal(firstCarePlaySignal(world,b,fed,'copy'),null);
+ assert.equal(firstCarePlaySignal(world,b,{...petted,worldId:'another'},'stay'),null);
+ assert.deepEqual(world,before);
+ // An ordinary observed revision does not expire a completed receipt.
+ world.revision++;
+ assert.ok(firstCarePlaySignal(world,b,petted));
+ b.needs.energy=59;
+ assert.equal(firstCarePlaySignal(world,b,petted,'copy').perched,false);
+ assert.equal(firstCarePlaySignal(world,b,petted,'stay').pose,'preen');
+ b.action.target=a.id;
+ assert.equal(firstCarePlaySignal(world,b,petted),null);
 });
