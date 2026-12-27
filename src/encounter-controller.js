@@ -18,7 +18,7 @@ import {mountEncounterMedia} from './encounter-media.js';
 import {mountGardenBirdMotion} from './garden-bird-motion.js';
 import {hasSharedStageLease} from './garden-actor-motion.js';
 import {encounterSystem} from './encounters.js';
-import {renderEncounterNotebook,renderEncounterPage,renderEncounterScene,renderFinchGarden,renderEncounterFriendship} from './encounter-ui.js';
+import {renderEncounterNotebook,renderEncounterPage,renderEncounterScene,renderFinchGarden,renderEncounterFriendship,companionGardenObservation} from './encounter-ui.js';
 // Narrow presentation proof. Compare authoritative parsed markup before any
 // actor style, shadow, flight renderer or media-ready attribute can mutate it.
 export function retainReadyGardenStage(old,next,prior){
@@ -53,13 +53,17 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   let rawSharedStage=null;
   // Earn at most one point per second of active input, never idle time.
   const petClock=createPettingClock(petNow);
-  let expeditionCelebration=null,showcaseCelebration=null,guideSelection=null;
-  const currentFamilyGuide=w=>{
-    if(mode!=='garden'||busy||doc.hidden||doc.body.hasAttribute('data-game-view-blocked')||
-      root.closest?.('[inert]')||doc.querySelector('dialog:modal,.game-bird-sheet[open]'))return null;
+  let expeditionCelebration=null,showcaseCelebration=null,guideSelection=null,companionObservation=null;
+  const gardenInterfaceBlocked=()=>mode!=='garden'||busy||doc.hidden||doc.body.hasAttribute('data-game-view-blocked')||
+      !!root.closest?.('[inert]')||!!doc.querySelector('dialog:modal,.game-bird-sheet[open]');
+  const gardenWarning=w=>{
     const crow=crowScene(w);
-    return gardenFamilyGuide(w,{blocked:!!crowClock.warning||crowFlight||crow?.retreat||crow?.phase==='visiting',selection:guideSelection});
+    return !!(w.encounters.raptor?.active||crowClock.warning||crowFlight||crow?.retreat||crow?.phase==='visiting');
   };
+  const currentFamilyGuide=w=>gardenInterfaceBlocked()?null:
+    gardenFamilyGuide(w,{blocked:gardenWarning(w),selection:guideSelection});
+  const currentCompanionObservation=w=>gardenInterfaceBlocked()?null:
+    companionGardenObservation(w,{blocked:gardenWarning(w),selectedBirdId:getSelectedBirdId()});
   const guideButton=({memory,child,choice,exchangeOrder})=>{
     if(exchangeOrder)return [...root.querySelectorAll('[data-family-exchange-order]')].find(button=>button.dataset.familyExchangeOrder===exchangeOrder);
     if(memory)return [...root.querySelectorAll('[data-family-guide-memory]')].find(button=>button.dataset.familyGuideMemory===memory);
@@ -68,6 +72,9 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   };
   const focusedGuide=()=> {
     const button=doc.activeElement,card=button?.closest?.('[data-family-guide-key]');
+    const observation=button?.closest?.('[data-companion-observation-key]');
+    if(observation&&root.contains(observation))return {companionKey:observation.dataset.companionObservationKey,
+      companionChoice:button.dataset.companionObserve};
     const exchange=button?.closest?.('[data-family-exchange-key]');
     if(exchange&&root.contains(exchange))return {exchangeKey:exchange.dataset.familyExchangeKey,
       exchangeOrder:button.dataset.familyExchangeOrder};
@@ -155,6 +162,8 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const expeditionActors=sameBooklet?(savedGarden?.expeditionActors||[...root.querySelectorAll('[data-expedition-actor]')].map(n=>n.value)):[];
     const expeditionFocus=focused?.dataset?.expeditionActor;
     const familyGuide=currentFamilyGuide(w);
+    const nearby=currentCompanionObservation(w);
+    if(companionObservation?.key!==nearby?.key)companionObservation=null;
     if(!familyGuide||guideSelection?.key!==familyGuide.key||guideSelection.memoryKey!==familyGuide.memoryKey)guideSelection=null;
     else if(guideSelection.childId!==familyGuide.child.id)guideSelection={...guideSelection,childId:familyGuide.child.id,choice:null};
     if(guideSelection?.exchange&&guideSelection.exchange.key!==familyGuide?.exchange?.key)delete guideSelection.exchange;
@@ -163,12 +172,15 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const guideInterrupted=guideWasOpen&&!familyGuide&&
       (crowClock.warning||w.encounters.raptor?.active||crowScene(w)?.retreat);
     if(guideInterrupted)oldDetails.delete('expedition');
+    const observationInterrupted=oldDetails.has('observe')&&!nearby&&gardenWarning(w)&&
+      (guideFocus?.companionKey||oldGarden?.querySelector('[data-companion-observation-key]'));
+    if(observationInterrupted)oldDetails.delete('observe');
     if(!oldDetails.has('expedition'))oldDetails.delete('family-exchange');
     const showcaseSelection=sameBooklet?(savedGarden?.showcaseSelection||[...root.querySelectorAll('[data-showcase-actor],[data-showcase-item]')].map(n=>n.value)):[];
     const showcaseFocus=focused?.hasAttribute?.('data-showcase-item')?'item':focused?.dataset?.showcaseActor;
     onCrowWarning(!!crowClock.warning);
     media.preserve();
-    const html=(mode==='raptors'?renderRaptorNotebook(w,{base,id:pageId}):mode==='crows'?renderCrowNotebook(w,{base,id:pageId}):mode==='event'?renderEncounterScene(w,{system,base}):mode==='garden'?renderFinchGarden(w,{system,base,selectedBirdId:getSelectedBirdId(),crowWarning:crowClock.warning,companionDraft,companionMessage,expeditionCelebration,showcaseCelebration,familyGuide,guideChoice:guideSelection?.choice}):mode==='entry'?renderEncounterPage(w,pageId,{system,base,showPhoto}):renderEncounterNotebook(w,{system,base}))+`<p class="finch-notice" role="status">${escape(notice)}</p><button type="button" class="finch-media-retry" data-media-retry hidden>絵をもう一度読み込む</button>`;
+    const html=(mode==='raptors'?renderRaptorNotebook(w,{base,id:pageId}):mode==='crows'?renderCrowNotebook(w,{base,id:pageId}):mode==='event'?renderEncounterScene(w,{system,base}):mode==='garden'?renderFinchGarden(w,{system,base,selectedBirdId:getSelectedBirdId(),crowWarning:crowClock.warning,companionDraft,companionMessage,expeditionCelebration,showcaseCelebration,familyGuide,guideChoice:guideSelection?.choice,companionObservation:nearby,companionChoice:companionObservation?.choice}):mode==='entry'?renderEncounterPage(w,pageId,{system,base,showPhoto}):renderEncounterNotebook(w,{system,base}))+`<p class="finch-notice" role="status">${escape(notice)}</p><button type="button" class="finch-media-retry" data-media-retry hidden>絵をもう一度読み込む</button>`;
     const sharedGarden=mode==='garden'?w.encounters.garden.id:null;
     if(sharedGarden==='bird-zebra-finch'||sharedGarden==='bird-masked-finch'){
       const tpl=doc.createElement('template');tpl.innerHTML=html;
@@ -255,7 +267,12 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(busy)for(const button of root.querySelectorAll('button'))button.disabled=true;
     doc.dispatchEvent(new win.CustomEvent('buncho-game-encounter-view',{detail:{mode}}));
     if(focus)root.querySelector('h3')?.focus({preventScroll:true});
-    else if(guideInterrupted&&guideFocus)root.querySelector('.finch-crow-notice [data-finch-go-home]')?.focus({preventScroll:true});
+    else if((guideInterrupted||observationInterrupted)&&guideFocus)root.querySelector('.finch-crow-notice [data-finch-go-home]')?.focus({preventScroll:true});
+    else if(guideFocus?.companionKey&&(doc.activeElement===doc.body||doc.activeElement===doc.documentElement)){
+      const target=nearby?.key===guideFocus.companionKey&&['listen','look'].includes(guideFocus.companionChoice)
+        ?root.querySelector(`[data-companion-observe="${guideFocus.companionChoice}"]`):null;
+      (target||root.querySelector('[data-garden-details=observe] > summary'))?.focus({preventScroll:true});
+    }
     else if(familyGuide&&guideFocus&&(doc.activeElement===doc.body||doc.activeElement===doc.documentElement)){
       const target=guideFocus.exchangeKey
         ?(guideFocus.exchangeKey===familyGuide.exchange?.key?guideButton(guideFocus)||root.querySelector('[data-family-exchange-key] > summary'):null)
@@ -469,6 +486,16 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
           root.querySelector('.finch-garden-visitor[data-encounter-open]')?.focus({preventScroll:true});
         }
       }return;
+    }
+    if(button.hasAttribute('data-companion-observe')){
+      const observation=currentCompanionObservation(getWorld()),choice=button.dataset.companionObserve;
+      const card=button.closest('[data-companion-observation-key]');
+      if(!observation||!card?.closest('details[data-garden-details=observe][open]')||
+        card.dataset.companionObservationKey!==observation.key||!['listen','look'].includes(choice))return;
+      companionObservation={key:observation.key,choice};render();
+      root.querySelector(`[data-companion-observe="${choice}"]`)?.focus({preventScroll:true});
+      root.querySelector('[data-companion-observation-result]')?.scrollIntoView({block:'nearest',behavior:'instant'});
+      return;
     }
     if(button.hasAttribute('data-encounter-open')){await open(button.dataset.encounterOpen);return;}
     if(button.hasAttribute('data-encounter-act')){

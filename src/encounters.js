@@ -1,5 +1,5 @@
 import {prepareGarden35Visits} from './garden35-migration.js';
-import {isAlive} from './life-care.js';
+import {isAlive,lifeStatus} from './life-care.js';
 import {initializeGardenVisitSessions,switchGardenVisitSession,pendingGardenGuestLocation,clearCompletedGardenGuest,gardenVisitSessionFields} from './garden-visit-sessions.js';
 import {initialRaptorState,validateRaptorState} from './garden-raptors.js';
 import {initialCrowState,validateCrowState} from './garden-crows.js';
@@ -124,14 +124,23 @@ export function createEncounterSystem(catalog=ENCOUNTER_CATALOG,{knownCatalog=ca
     const ids=catalog.filter(e=>encounterFriendship(w,e.id).points>=60&&!pendingGardenGuestLocation(w.encounters,e.id)&&!w.encounters.cageVisitors.some(v=>v.id===e.id)).map(e=>e.id);
     recordGardenVisit(w,ids);
   }
-  function beginVisit(w){
+  function beginVisit(w,companionId=null){
     beginGardenOuting(w);const g=w.encounters.garden;g.open=true;
+    const attendees=w.encounters.gardenFriends.attendees;
+    if(companionId&&!attendees.includes(companionId))attendees.unshift(companionId);
     g.visits[g.id]=Math.min(ENCOUNTER_LIMITS.visits,g.visits[g.id]+1);recordVisit(w);
   }
-  function enterGarden(w,expected){
+  function enterGarden(w,expected,companionId=null){
     if(!guard(w,expected))return stale();validate(w.encounters,w.tick);
+    if(companionId!==null){
+      const bird=w.birds.find(b=>b.id===companionId);
+      const friends=w.encounters.gardenFriends;
+      if(w.field.place!=='home'||w.encounters.garden.open||w.encounters.raptor?.active||
+         bird?.home!=='resident'||!['juvenile','adult'].includes(bird.stage)||!isAlive(w,bird)||lifeStatus(w,bird)?.condition||
+         (friends.accompany&&friends.companions.length===4&&!friends.companions.includes(companionId)))return {changed:false,reason:'companion'};
+    }
     if(w.encounters.garden.open)return {changed:false,resumed:true};
-    upgradeEncounterState(w.encounters);beginVisit(w);bump(w);return {changed:true};
+    upgradeEncounterState(w.encounters);beginVisit(w,companionId);bump(w);return {changed:true};
   }
   function selectGarden(w,id,expected){
     if(!guard(w,expected))return stale();validate(w.encounters,w.tick);const entry=gardenById(id),g=w.encounters.garden;

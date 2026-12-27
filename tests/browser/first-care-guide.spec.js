@@ -1,5 +1,7 @@
 import {test,expect,devices} from '@playwright/test';
 import {validateWorld,createBird,renameBird} from '../../src/engine.js';
+import {encounterSystem} from "../../src/encounters.js";
+import {expeditionToken} from "../../src/garden-expedition.js";
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 const GUIDE_KEY='buncho.first-care-guide.v1';
 const state=page=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),GUIDE_KEY);
@@ -413,4 +415,57 @@ for(const kind of ['feed','pet','name'])test(`first ${kind} can lead straight to
  await expect(page.locator('[data-first-care-step], [data-first-care=signal]')).toHaveCount(0);
  expect((await state(page)).step).toBe('done');
  expect(await saveWorld(page)).toEqual(cared);
+});
+
+test('first care leads to two ways to notice the garden with the same bird',async({page})=>{
+ await setup(page,320,501);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.gardenObservationWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.gardenObservationWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ await page.goto('game/');await ready(page);
+ await page.locator('[data-first-care=begin]').click();
+ await page.locator('button[data-game-scene-select][data-bird-id=b1]').click();
+ await page.locator('#game-care-feed').click();
+ await page.locator('[data-first-care-choice=copy]').click();
+ const invitation=page.getByRole('button',{name:'エドと にわへ',exact:true});
+ await expect(invitation).toBeVisible();
+ const before=await saveWorld(page);
+ const expected=structuredClone(before);
+ expect(encounterSystem.enterGarden(expected,expeditionToken(expected)).changed).toBe(true);
+ expect(expected.encounters.gardenFriends.attendees).toEqual([]);
+ expected.encounters.gardenFriends.attendees=['b1'];
+ await expect(page.locator('body')).toHaveAttribute('data-scene-controls','closed');
+ await invitation.click();
+ await expect(page.locator('body')).toHaveAttribute('data-scene-controls','open');
+ await expect(page.locator('[data-garden-household=b1]')).toHaveCount(1);
+ const observation=page.locator('details[data-garden-details=observe][open] [data-companion-observation-key]');
+ await expect(observation).toContainText('エドと 木の そばで');
+ await expect.poll(()=>saveWorld(page)).toEqual(expected);
+ const writes=await page.evaluate(()=>window.gardenObservationWrites);
+ const hear=observation.getByRole('button',{name:'みみを すます',exact:true});
+ const look=observation.getByRole('button',{name:'じっくり みる',exact:true});
+ const result=observation.locator('[data-companion-observation-result]');
+ const portrait=observation.locator('[data-companion-observation-portrait=b1]');
+ for(const choice of [hear,look])expect((await choice.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await hear.click();
+ await expect(result).toHaveAttribute('data-companion-observation-result','listen');
+ await expect(result).toHaveAttribute('data-companion-observation-bird','b1');
+ await expect(result).toContainText('葉の「さら、かさ」');
+ await expect(result).toBeInViewport({ratio:.9});
+ const pose=await portrait.getAttribute('data-pose');
+ expect(pose).toBeTruthy();
+ await look.click();
+ await expect(result).toHaveAttribute('data-companion-observation-result','look');
+ await expect(result).toContainText('えだの すきまに 細い ひかり');
+ await expect(result).toBeInViewport({ratio:.9});
+ await expect(portrait).not.toHaveAttribute('data-pose',pose);
+ expect(await saveWorld(page)).toEqual(expected);
+ expect(await page.evaluate(()=>window.gardenObservationWrites)).toBe(writes);
+ await expect(page.locator('details[data-garden-details=observe] [data-garden-observe]').first()).toBeVisible();
 });

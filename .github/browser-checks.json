@@ -1,10 +1,11 @@
 {
-  "base": "13aef0077eb35fc8e12e888d0da28e2d821ee900",
+  "base": "3bde27ca10b9c6c87cf00c27f17696fe6b12da67",
   "tests": [
     "tests/browser/home-care-response.spec.js",
     "tests/browser/welcome-away-presentation.spec.js",
     "tests/browser/first-care-guide.spec.js",
-    "tests/browser/garden-story-controls.spec.js"
+    "tests/browser/garden-story-controls.spec.js",
+    "tests/browser/garden-observation-clue.spec.js"
   ],
-  "reason": "幅320px・無音・動き軽減で初回の給餌・なでる・名前の直後に個体の合図と二択を出す。全セーブの一致と書き込み0、既存の字サイズ・庭・帰宅・お世話をChromeとWebKitで確認。"
+  "reason": "初回のお世話から同じ文鳥と実際の庭へ出かけ、音と光で別の反応を見る。幅320px・無音・動き軽減、書き込み0と合成セーブ、既存の庭の手がかり・帰宅・ふれあいを両エンジンで確認。"
 }
