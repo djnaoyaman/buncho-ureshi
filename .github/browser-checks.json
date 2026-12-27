@@ -1,11 +1,13 @@
 {
-  "base": "3bde27ca10b9c6c87cf00c27f17696fe6b12da67",
+  "base": "f468dec0b4f4b0d4ce7b651aa742f0a761d1267f",
   "tests": [
     "tests/browser/home-care-response.spec.js",
     "tests/browser/welcome-away-presentation.spec.js",
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/garden-story-controls.spec.js",
-    "tests/browser/garden-observation-clue.spec.js"
+    "tests/browser/garden-observation-clue.spec.js",
+    "tests/browser/bird-diary-focus.spec.js",
+    "tests/browser/diary-deferred.spec.js"
   ],
-  "reason": "初回のお世話から同じ文鳥と実際の庭へ出かけ、音と光で別の反応を見る。幅320px・無音・動き軽減、書き込み0と合成セーブ、既存の庭の手がかり・帰宅・ふれあいを両エンジンで確認。"
+  "reason": "幅320px・無音・動き軽減で同じ文鳥の観察→任意保存→日記→部屋の再演を確認。既存のふれあい、庭の手がかり、通常・個体日記、遅延描画をChromeとWebKitで確認。"
 }

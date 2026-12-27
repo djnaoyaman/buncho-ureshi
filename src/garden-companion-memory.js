@@ -1,0 +1,50 @@
+import {isAlive,lifeStatus} from './life-care.js';
+
+export const COMPANION_GARDEN_MEMORY='companion-garden-memory';
+export const companionClues={
+ listen:'風に ゆれる 葉の「さら、かさ」。',
+ look:'えだの すきまに 細い ひかり。'
+};
+const gardenReplies={
+ '水浴び':{listen:['preen','葉の おとに あわせて、羽を ふるっと ゆらした。'],look:['right','ゆれる ひかりを、羽を かたむけて 見た。']},
+ '探検':{listen:['right','おとが する ほうへ くるっと むいた。'],look:['left','首を かしげて えだの すきまを 見た。']},
+ 'おしゃべり':{listen:['left','葉の おとに「ピッ」と こたえた。'],look:['right','ひかりを 見つけて「ピピッ」と よんだ。']},
+ '静かな枝':{listen:['rest','えだで じっと 耳を すました。'],look:['left','動かずに、ひかりの ほうへ 目を むけた。']}
+};
+export function companionGardenReply(bird,choice){
+ return (gardenReplies[bird.preference]||gardenReplies['静かな枝'])[choice];
+}
+
+export function companionReady(w,bird){
+ return bird?.home==='resident'&&['juvenile','adult'].includes(bird.stage)&&
+  isAlive(w,bird)&&!lifeStatus(w,bird)?.condition;
+}
+
+export function companionGardenObservation(w,{selectedBirdId=null,blocked=false}={}){
+ const {garden,gardenFriends,active,queue,raptor}=w.encounters;
+ if(blocked||!garden.open||garden.id!=='komorebi'||raptor?.active||active||queue.length)return null;
+ const birds=gardenFriends.attendees.map(id=>w.birds.find(b=>b.id===id)).filter(b=>companionReady(w,b));
+ const bird=birds.find(b=>b.id===selectedBirdId)||birds[0];
+ return bird?{bird,key:JSON.stringify([w.worldId,garden.id,garden.visits[garden.id],bird.id])}:null;
+}
+
+export function storedCompanionMemory(w,birdId,choice){
+ return w.journal.find(e=>e.kind===COMPANION_GARDEN_MEMORY&&e.ids[0]===birdId&&e.data.choice===choice);
+}
+
+export function validCompanionMemory(entry){
+ const choice=entry.data?.choice;
+ return entry.ids.length===1&&typeof choice==='string'&&Object.hasOwn(companionClues,choice)&&
+  entry.condition===companionClues[choice]&&Object.values(gardenReplies).some(reply=>reply[choice][1]===entry.result);
+}
+
+export function companionHomeReply(bird,choice){
+ const tired=bird.needs.energy<40||bird.action.kind==='nest';
+ if(tired||bird.preference==='静かな枝'){
+  if(choice==='listen')return ['rest','となりで 目をとじて、リズムを きいた。'];
+  return [tired?'rest':'left','となりで そっと 光のほうに 目を むけた。'];
+ }
+ if(choice==='listen')
+  return bird.preference==='おしゃべり'?['left','「ピッ、ピピッ」と リズムを かえした。']:['tilt','トン、トトンに あわせて、首を かしげた。'];
+ return bird.preference==='探検'?['right','先に くるっと むいて、こっちだよ と見あげた。']:['left','となりで おなじ ほうを むいた。'];
+}

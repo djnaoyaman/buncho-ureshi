@@ -8,8 +8,8 @@ import {spawnSync} from 'node:child_process';
 const root=fileURLToPath(new URL('../',import.meta.url));
 function isolate(t){
  const dir=mkdtempSync(join(tmpdir(),'buncho-ledger-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
- mkdirSync(join(dir,'docs'),{recursive:true});mkdirSync(join(dir,'tests/fixtures'),{recursive:true});
- for(const file of ['src','docs/qa','tests/fixtures/mobile-care-scope.js','package.json'])cpSync(join(root,file),join(dir,file),{recursive:true});
+ mkdirSync(join(dir,'docs'),{recursive:true});mkdirSync(join(dir,'scripts'),{recursive:true});mkdirSync(join(dir,'tests/fixtures'),{recursive:true});
+ for(const file of ['src','docs/qa','tests/fixtures/mobile-care-scope.js','scripts/build.mjs','package.json'])cpSync(join(root,file),join(dir,file),{recursive:true});
  const run=()=>spawnSync(process.execPath,['tests/fixtures/mobile-care-scope.js'],{cwd:dir,encoding:'utf8',timeout:60000});
  const change=(path,rewrite)=>{const file=join(dir,path);writeFileSync(file,rewrite(readFileSync(file,'utf8')));};
  return {run,change};
@@ -18,6 +18,8 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['companion garden diary history','docs/qa/companion-garden-diary-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/encounter-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['companion garden diary added source','src/garden-companion-memory.js',text=>text+'\n/* synthetic tamper */'],
  ['first garden companion history','docs/qa/first-garden-companion-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/encounter-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['first care favorite history','docs/qa/first-care-favorite-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/first-care-guide.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['home family exchange history','docs/qa/home-family-exchange-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

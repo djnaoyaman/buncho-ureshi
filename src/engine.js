@@ -1,3 +1,5 @@
+import {COMPANION_GARDEN_MEMORY,companionClues,companionGardenObservation,companionGardenReply,storedCompanionMemory,validCompanionMemory} from './garden-companion-memory.js';
+import {crowScene} from './garden-crows.js';
 import {furnitureFormName} from './furniture-forms.js';
 import {FOOD_CATALOG,initialFoodGrowth,foodDefinition,validateFoodGrowth,applyFoodGrowth,rebaseFoodGrowth,reconcileFoodGrowth} from './food-growth.js';
 export {FOOD_CATALOG};
@@ -591,6 +593,20 @@ export function inviteFamilyDiscovery(w,parentId,childId,choice,token){
   bumpRevision(w);
   return {topic:'play',answer:eventText(w,memory),homePlayPose:discoveryPose(parent,actions[0]),gemAward:0,goldAward:0,careChanged:false};
 }
+export function rememberCompanionGarden(w,birdId,choice,key,token){
+  if(!currentToken(w,token)||typeof birdId!=='string'||typeof choice!=='string'||!Object.hasOwn(companionClues,choice))return null;
+  const crow=crowScene(w);
+  const observation=companionGardenObservation(w,{selectedBirdId:birdId,blocked:!!(crow?.retreat||crow?.phase==='visiting')});
+  if(observation?.bird.id!==birdId||observation.key!==key)return null;
+  const saved=storedCompanionMemory(w,birdId,choice);
+  if(saved)return saved;
+  if(w.nextEvent>=Number.MAX_SAFE_INTEGER||w.journal.length>=100000)return null;
+  const entry={id:'e'+w.nextEvent,kind:COMPANION_GARDEN_MEMORY,ids:[birdId],
+    condition:companionClues[choice],result:companionGardenReply(observation.bird,choice)[1],
+    data:{choice},tick:w.tick,at:w.lifecycle.seenAt};
+  w.journal.push(entry);w.nextEvent++;bumpRevision(w);
+  return entry;
+}
 const artGestureKinds={listen:new Set(['talk','rest','tired']),look:new Set(['explore','rest','tired'])};
 function validArtGesture(w,source,entry){
   const memory=homeDiscoveryMemory(source)||familyDiscoveryMemory(source);
@@ -993,6 +1009,7 @@ export function talkToBird(w, birdId, text, now=w.lifecycle?.seenAt??Date.now(),
 }
 export function eventText(w, e) {
   const n = e.ids.map(i => birdName(w, i));
+  if(e.kind===COMPANION_GARDEN_MEMORY)return e.condition+' '+n[0]+'は、'+e.result;
   if(e.kind==='room-art-gesture'){
     const words=e.data?.approach==='listen'
       ?{talk:'リズムに あわせて 鳴いた',rest:'耳を すませた'}
@@ -1136,14 +1153,15 @@ function validateVersion(input, version) {
   if(version>=8)validateLifecycle(w);
   if(version>=9)validateProtagonist(w);
   if(version>=12){
-    const ids=new Set(w.birds.map(b=>b.id)),seen=new Set(),knownDiscoveries=new Map(),sharedDiscoveries=new Set(),artSources=new Map(),artGestures=new Map();
+    const ids=new Set(w.birds.map(b=>b.id)),seen=new Set(),knownDiscoveries=new Map(),sharedDiscoveries=new Set(),companionMemories=new Set(),artSources=new Map(),artGestures=new Map();
     for(const e of w.journal){
       const legacy=typeof e?.id==='string'&&/^legacy-pair-b[1-9]\d*$/.test(e.id),number=Number(e?.id?.slice(1));
       const gesture=version>=22&&e?.kind==='room-art-gesture';
+      const companion=version>=22&&e?.kind===COMPANION_GARDEN_MEMORY;
       const family=version>=22?familyDiscoveryMemory(e):null,discovery=family||(version>=22?homeDiscoveryMemory(e):null);
       if(discovery&&!(Array.isArray(w.expedition?.entries)&&w.expedition.entries.some(entry=>entry.path===discovery.path&&expeditionObservations(entry).some(o=>o.approach===discovery.approach)&&Number.isSafeInteger(entry.completedTick)&&entry.completedTick<=e.tick)))fail('庭の思い出の観察が不正です。');
 
-      if(!shape(e,['id','kind','ids','condition','result','data','tick','at'])||seen.has(e.id)||(!discovery&&!gesture&&!['welcome','adopt','movein','pair','egg','hatch','grow','depart','death','succession','pair-proposal','pair-declined'].includes(e.kind))||!Array.isArray(e.ids)||!e.ids.length||e.ids.length>3||new Set(e.ids).size!==e.ids.length||e.ids.some(id=>!ids.has(id))||!integer(e.tick,0,w.tick)||!integer(e.at,0,MAX_DATE_MS)||!str(e.condition,120)||!str(e.result,120)||(!legacy&&(!/^e[1-9]\d*$/.test(e.id)||!integer(number,1,w.nextEvent-1)))||(legacy&&e.kind!=='pair'))fail('大切な日記が不正です。');
+      if(!shape(e,['id','kind','ids','condition','result','data','tick','at'])||seen.has(e.id)||(!discovery&&!gesture&&!companion&&!['welcome','adopt','movein','pair','egg','hatch','grow','depart','death','succession','pair-proposal','pair-declined'].includes(e.kind))||!Array.isArray(e.ids)||!e.ids.length||e.ids.length>3||new Set(e.ids).size!==e.ids.length||e.ids.some(id=>!ids.has(id))||!integer(e.tick,0,w.tick)||!integer(e.at,0,MAX_DATE_MS)||!str(e.condition,120)||!str(e.result,120)||(!legacy&&(!/^e[1-9]\d*$/.test(e.id)||!integer(number,1,w.nextEvent-1)))||(legacy&&e.kind!=='pair'))fail('大切な日記が不正です。');
       const count=gesture?artSources.get(e.data?.sourceId)?.ids.length:family||['pair','succession','pair-proposal','pair-declined'].includes(e.kind)?2:e.kind==='egg'?3:['grow','hatch'].includes(e.kind)?1+findBird(w,e.ids[0]).parents.length:e.kind==='depart'?e.ids.length:1;
       if(e.ids.length!==count||e.kind==='depart'&&count>2||e.ids.some(id=>findBird(w,id).bornTick>e.tick)||(['grow','hatch','egg'].includes(e.kind)&&e.ids.slice(1).join()!==findBird(w,e.ids[0]).parents.join()))fail('大切な日記の家族が不正です。');
       if(discovery){
@@ -1163,7 +1181,13 @@ function validateVersion(input, version) {
           used.has(e.data.approach)||!validArtGesture(w,source,e))fail('絵を見たしぐさの記録が不正です。');
         used.add(e.data.approach);artGestures.set(e.data.sourceId,used);
       }
-      if(!gesture&&(['grow','hatch'].includes(e.kind)?!shape(e.data,['stage'])||!(e.kind==='hatch'?['chick']:['juvenile','adult']).includes(e.data.stage):!shape(e.data,[])))fail('大切な日記の追加情報が不正です。');
+      if(companion){
+        if(!shape(e.data,['choice'])||!validCompanionMemory(e))fail('木のそばで見つけた思い出が不正です。');
+        const key=e.ids[0]+':'+e.data.choice;
+        if(companionMemories.has(key))fail('木のそばで見つけた思い出が重複しています。');
+        companionMemories.add(key);
+      }
+      if(!gesture&&!companion&&(['grow','hatch'].includes(e.kind)?!shape(e.data,['stage'])||!(e.kind==='hatch'?['chick']:['juvenile','adult']).includes(e.data.stage):!shape(e.data,[])))fail('大切な日記の追加情報が不正です。');
       if((legacy||number<=w.clock.legacyEventMax)?e.at!==w.epoch+e.tick*15000:e.at>w.lifecycle.seenAt)fail('大切な日記の日時が不正です。');
       const daily=w.events.find(row=>row.id===e.id);if(daily&&JSON.stringify(daily)!==JSON.stringify(e))fail('日記の記録が一致しません。');seen.add(e.id);
     }
