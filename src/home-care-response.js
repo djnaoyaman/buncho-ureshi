@@ -2,6 +2,7 @@ import {validRoomArt,validRoomArtMemory} from './room-art.js';
 import {expeditionObservations,homeDiscoveryMemory,familyDiscoveryMemory} from './garden-expedition.js';
 import {allBirds} from './world-birds.js';
 import {lifeStatus} from './life-care.js';
+import {COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionFamilyRecall} from './garden-companion-memory.js';
 import {talkToBird,economyToken,homeToyReaction,homeCompanionCandidates,bumpRevision} from './engine.js';
 /** Ephemeral receipt of a completed action, never an instruction to the engine.
  * Caller supplies only transaction results after a successful durable commit. */
@@ -114,11 +115,26 @@ export function homeSignal(world,bird,choice=null,previous=null,firstCare=null){
 }
 // A room pose can refresh several times before the player answers.
 const discoverySignals=new WeakMap();
-function discoverySignalMemories(world,birdId){
+function roomMemoryRecords(world,birdId){
  let cached=discoverySignals.get(world);
  if(cached?.revision!==world.revision||cached?.journal!==world.journal){
-  const memories=new Map(),birds=new Map(allBirds(world).map(b=>[b.id,b]));
+  const memories=new Map(),companion=new Map(),sources=new Map(),birds=new Map(allBirds(world).map(b=>[b.id,b]));
   for(const event of world.journal){
+   if(event.kind===COMPANION_GARDEN_MEMORY){
+    sources.set(event.ids[0]+':'+event.data.choice,event);
+    continue;
+   }
+   if(event.kind===COMPANION_FAMILY_MEMORY){
+    const [parentId,childId]=event.ids;
+    const source=sources.get(parentId+':'+event.data.gardenChoice);
+    const pose=companionFamilyRecall(event,source);
+    if(pose&&birds.get(childId)?.parents.includes(parentId)){
+     const list=companion.get(childId)||[];
+     list.push({eventId:event.id,parentId,pose,cue:event.data.gardenChoice,gesture:event.result});
+     companion.set(childId,list);
+    }
+    continue;
+   }
    const personal=homeDiscoveryMemory(event),memory=personal||familyDiscoveryMemory(event);
    if(!memory)continue;
    const recipient=personal?event.ids[0]:event.ids[1];
@@ -133,17 +149,33 @@ function discoverySignalMemories(world,birdId){
     memories.set(recipient,other?[recall,other]:[recall]);
    }
   }
-  cached={revision:world.revision,journal:world.journal,memories};
+  for(const list of companion.values())list.reverse();
+  cached={revision:world.revision,journal:world.journal,memories,companion};
   discoverySignals.set(world,cached);
  }
- return cached.memories.get(birdId)||[];
+ return {expedition:cached.memories.get(birdId)||[],companion:cached.companion.get(birdId)||[]};
 }
 
 // The bird starts a replay of a moment already shared in the room.
 export function homeMemorySignal(world,bird,choice=null,previous=null,played=null){
  const lead=homeSignal(world,bird);
  if(!lead||bird.needs.energy<60)return null;
- const memories=discoverySignalMemories(world,bird.id);
+ if(choice!==null&&(previous?.worldId!==world.worldId||previous.revision!==world.revision||previous.birdId!==bird.id))return null;
+ const {companion,expedition:memories}=roomMemoryRecords(world,bird.id);
+ const remembered=choice===null?companion.find(item=>!played?.has(item.eventId)&&companionSignalParent(world,bird,item.parentId))
+  :previous.companion&&companion.find(item=>item.eventId===previous.memoryId&&item.parentId===previous.parentId);
+ if(remembered){
+  const parent=companionSignalParent(world,bird,remembered.parentId);
+  if(!parent)return null;
+  const {pose,gesture,cue,eventId}=remembered;
+  const recall={...lead,companion:true,memoryId:eventId,parentId:parent.id,choice};
+  if(choice===null)return {...recall,pose,line:parent.name+'と あそんだ '+(cue==='listen'?'葉の おと':'えだの ひかり')+'。また やってみる？'};
+  if(choice==='copy')return {...recall,pose,line:bird.name+'は、'+gesture};
+  if(choice!=='stay')return null;
+  const finish=cue==='listen'&&pose!=='preen'?'preen':pose==='left'?'rest':'left';
+  return {...recall,pose:finish,line:bird.name+'は、'+(finish==='preen'?'さいごに 羽を すいっ。':finish==='rest'?'そっと 目を とじた。':'ゆっくり ふりむいた。')};
+ }
+ if(previous?.companion)return null;
  const memory=choice===null?memories.find(item=>!played?.has(item.eventId))
   :memories.find(item=>item.eventId===previous?.memoryId);
  if(!memory)return null;
@@ -169,7 +201,7 @@ export function homeMemorySignal(world,bird,choice=null,previous=null,played=nul
 
 // Spend a moment with the bird who brought up this particular place.
 export function homeMemoryGarden(world,bird,signal,choice=null,{alreadyOpen=false,exchange=null}={}){
- if(!signal?.memoryId||signal.worldId!==world.worldId||signal.revision!==world.revision||
+ if(!signal?.memoryId||signal.companion||signal.worldId!==world.worldId||signal.revision!==world.revision||
     signal.birdId!==bird?.id||world.encounters.raptor?.active||
     ![null,'look','listen'].includes(choice))return null;
  // A normal tick can change a bird's idle activity during observation.
@@ -177,7 +209,7 @@ export function homeMemoryGarden(world,bird,signal,choice=null,{alreadyOpen=fals
  if(alreadyOpen){
   if(!eligible(world,bird)||bird.home!=='resident'||!world.birds.includes(bird))return null;
  }else if(!homeSignal(world,bird)||bird.needs.energy<60)return null;
- const memory=discoverySignalMemories(world,bird.id).find(m=>m.eventId===signal.memoryId);
+ const memory=roomMemoryRecords(world,bird.id).expedition.find(m=>m.eventId===signal.memoryId);
  if(!memory)return null;
  const {curiosity,sociability,caution}=bird.personality;
  const quiet=bird.preference==='静かな枝'||caution>Math.max(curiosity,sociability);
@@ -227,7 +259,7 @@ function memoryGardenMoves(bird,quiet,friend,choice,first){
 }
 
 function inheritedSignalReply(world,lead,response){
- const memory=discoverySignalMemories(world,lead.id).find(item=>item.eventId===response.memoryId);
+ const memory=roomMemoryRecords(world,lead.id).expedition.find(item=>item.eventId===response.memoryId);
  const peer=memory?.parent;
  if(!peer||!homeSignal(world,peer)||peer.needs.energy<60)return null;
  if(response.choice==='stay')return {peer,pose:'rest',line:'いっしょに ひとやすみ。'};
@@ -243,6 +275,13 @@ function inheritedSignalReply(world,lead,response){
 export function homeFamilySignal(world,lead,response){
  if(!response?.choice||response.worldId!==world.worldId||response.revision!==world.revision||
     response.birdId!==lead?.id||!homeSignal(world,lead)||lead.needs.energy<60)return null;
+ if(response.companion){
+  const answer=homeMemorySignal(world,lead,response.choice,response);
+  if(!answer)return null;
+  const peer=companionSignalParent(world,lead,answer.parentId);
+  return answer.choice==='copy'?{peer,pose:answer.pose,line:lead.name+'の しぐさを まねした。'}
+   :{peer,pose:answer.pose==='left'?'right':'left',line:'となりで そっと 見ていた。'};
+ }
  if(response.memoryId)return inheritedSignalReply(world,lead,response);
  const peer=world.birds.find(b=>b.id!==lead.id&&
   (b.parents.includes(lead.id)||lead.parents.includes(b.id))&&
@@ -256,6 +295,12 @@ export function homeFamilySignal(world,lead,response){
  return peer.stage==='juvenile'
   ?{peer,pose:'right',line:lead.name+'を見て、くるっと ふりむいた。'}
   :{peer,pose:'tilt',line:lead.name+'の まねをして、こてん。'};
+}
+function companionSignalParent(world,child,parentId){
+ if(child.home!=='resident'||world.encounters.garden.open||world.encounters.raptor.active)return null;
+ if(!child.parents.includes(parentId))return null;
+ const parent=world.birds.find(b=>b.id===parentId&&b.home==='resident'&&b.needs.energy>=60);
+ return homeSignal(world,parent)?parent:null;
 }
 const PLAY=Object.freeze({
  bath:{words:'水浴びしよう',pose:'preen',line:'水浴びをして、羽をととのえたよ。'},

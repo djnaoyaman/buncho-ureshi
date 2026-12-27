@@ -83,6 +83,18 @@ export function companionFamilyReply(source,child,approach){
  return {parentPose,childPose:pose===parentPose?(pose==='right'?'left':'back'):pose,line};
 }
 
+// The line written to the diary identifies the original gesture even
+// when replaying it with a grown bird or a different current preference.
+export function companionFamilyRecall(record,source){
+ if(!source||!validCompanionFamilyMemory(record,source))return null;
+ const choice=source.data.choice;
+ const parentPose=Object.values(gardenReplies).find(reply=>reply[choice][1]===source.result)?.[choice][0];
+ if(!parentPose)return null;
+ if(record.data.approach==='copy')return parentPose;
+ const [pose]=Object.values(familyOwn[choice]).find(([,line])=>line===record.result);
+ return pose===parentPose?(pose==='right'?'left':'back'):pose;
+}
+
 export function storedCompanionFamilyMemory(w,source,childId){
  return w.journal.find(e=>e.kind===COMPANION_FAMILY_MEMORY&&e.ids[0]===source.ids[0]&&
   e.ids[1]===childId&&e.data.gardenChoice===source.data.choice);

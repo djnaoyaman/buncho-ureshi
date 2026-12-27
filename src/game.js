@@ -499,7 +499,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const node=root.querySelector('.game-room-bird[data-bird-id="'+bird.id+'"]');
     const toy=node?.dataset.homeToyLook||node?.dataset.homeToyInterest;
     const art=node?.dataset.homeArtLook||node?.dataset.homeAutonomy==='gaze'&&!toy;
-    if(!sheetOpen&&(art||toy))signalLead=null;
+    if(!sheetOpen&&(art||toy)&&!signalLead?.companion)signalLead=null;
     const remembered=signalLead?.memoryId&&signalLead.birdId===bird.id&&
       signalLead.worldId===world.worldId&&signalLead.revision===world.revision&&
       !playedMemorySignals.has(signalLead.memoryId)&&canObserveRoom(node?.closest('.game-room'),node);
@@ -512,9 +512,23 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const waiting=mealWaiting(node);
     if(node){
       delete node.dataset.homeArtLook;delete node.dataset.homeToyLook;delete node.dataset.homeSignal;
+      const room=node.closest('.game-room');
+      let lead=null;
+      if(bird.id===selected&&!animationPose&&!node.dataset.homeAutonomy&&!waiting&&
+         (!poseEnabled()||poseClock.elapsed%14000>=3800&&poseClock.elapsed%14000<7200)&&canObserveRoom(room,node)){
+        const box=node.getBoundingClientRect(),view=root.querySelector('.game-main')?.getBoundingClientRect();
+        if(view&&box.width>0&&box.height>0&&box.left<view.right&&box.right>view.left&&box.top<view.bottom&&box.bottom>view.top)
+          lead=roomSignal(bird);
+      }
+      // A chosen bird's remembered gesture speaks before a passing glance
+      // at furniture. Ongoing room animations still have their own turn.
+      if(lead?.companion){
+        signalLead=lead;node.dataset.homeSignal=lead.line;
+        return lead.pose;
+      }
       // Keep the direction and the choice readable when movement is off.
       if(!animationPose&&!poseEnabled()&&!waiting){
-        const room=node.closest('.game-room'),box=node.getBoundingClientRect();
+        const box=node.getBoundingClientRect();
         const look=roomArtLook(room,node,box);
         if(look){node.dataset.homeArtLook=look.pose;return look.pose;}
         const toy=roomToyLook(room,node,box);
@@ -522,17 +536,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       }
       // Let the toy or picture finish first. A short look in the existing
       // idle cycle is enough to invite a reply, with no deadline to answer.
-      if(bird.id===selected&&!animationPose&&!node.dataset.homeAutonomy&&!waiting&&
-         (!poseEnabled()||poseClock.elapsed%14000>=3800&&poseClock.elapsed%14000<7200)&&
-         canObserveRoom(node.closest('.game-room'),node)){
-        const box=node.getBoundingClientRect(),view=root.querySelector('.game-main')?.getBoundingClientRect();
-        if(view&&box.width>0&&box.height>0&&box.left<view.right&&box.right>view.left&&box.top<view.bottom&&box.bottom>view.top){
-          const lead=roomSignal(bird);
-          if(lead){
-            signalLead=lead;node.dataset.homeSignal=lead.line;
-            return lead.pose;
-          }
-        }
+      if(lead){
+        signalLead=lead;node.dataset.homeSignal=lead.line;
+        return lead.pose;
       }
     }
     return animationPose?(waiting&&animationPose==='peck'?'rest':animationPose):poseFor(bird,positions,birds,mealAnchor(node),waiting);
@@ -1031,10 +1037,14 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // The letter opens the same encounter even when idle room motion is off.
     if(sheetReturn?.welcome&&sheetReturn.birdId===b.id&&sheetReturn.worldId===world.worldId&&
        sheetReturn.welcome.revision===world.revision&&sheetReturn.welcome.generation===careGeneration)return lead;
+    if(signalLead?.companion&&signalLead.worldId===world.worldId&&signalLead.birdId===b.id){
+      const fresh=homeMemorySignal(world,b,null,null,playedMemorySignals);
+      if(fresh?.memoryId===signalLead.memoryId)return fresh;
+    }
     // A real, still-visible look at a toy/picture keeps its original choice.
     if((roomArtOffer(b)||roomToyOffer(b))&&(!same(signalLead)||!poseEnabled()))return null;
     if(!same(signalLead))return null;
-    if(signalLead.memoryId&&playedMemorySignals.has(signalLead.memoryId))return lead;
+    if(signalLead.companion||signalLead.memoryId&&playedMemorySignals.has(signalLead.memoryId))return lead;
     return signalLead;
   }
   function signalOffer(bird,signal){
@@ -1046,7 +1056,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const trip=firstOuting?`<button type="button" data-first-garden-bird="${escape(bird.id)}" style="min-height:44px">${escape(bird.name)}と にわへ</button>`
       :homeMemoryGarden(world,bird,signal)?'<button id="game-memory-outing" type="button" data-game-memory-outing>この子と にわへ</button>':'';
     const reply=family?`<p class="game-small" role="status" data-home-family-signal="${escape(family.peer.id)}"><span class="game-mini-bird" aria-hidden="true">${birdSvg(family.peer.color,family.peer.stage,family.pose)}</span> <strong>${escape(family.peer.name)}</strong>も、${escape(family.line)}</p>`:'';
-    return `<section data-home-signal-offer${signal.firstCare?` data-first-play="${signal.view}"`:signal.memoryId?' data-home-memory-signal':''} aria-label="${signal.memoryId?'庭の おもいで':'ふたりの あいず'}"><p class="game-small" role="status">${escape(signal.line)}</p>${signal.inherited?'':reply}<div class="game-talk-choices"><button type="button" id="game-signal-copy" data-signal-answer="copy">まねする</button><button type="button" id="game-signal-stay" data-signal-answer="stay">そばにいる</button></div>${signal.inherited?reply:''}${trip}</section>`;
+    const memory=signal.companion?` data-companion-signal="${escape(signal.memoryId)}" data-companion-view="${fieldViewRequest}" data-companion-revision="${signal.revision}"`
+      :signal.memoryId?' data-home-memory-signal':'';
+    const touch=signal.companion?' style="min-height:44px"':'';
+    return `<section data-home-signal-offer${signal.firstCare?` data-first-play="${signal.view}"`:memory} aria-label="${signal.companion?'親子の しぐさ':signal.memoryId?'庭の おもいで':'ふたりの あいず'}"><p class="game-small" role="status">${escape(signal.line)}</p>${signal.inherited?'':reply}<div class="game-talk-choices"><button type="button" id="game-signal-copy" data-signal-answer="copy"${touch}>${signal.companion?'いっしょに やる':'まねする'}</button><button type="button" id="game-signal-stay" data-signal-answer="stay"${touch}>${signal.companion?'そっと みる':'そばにいる'}</button></div>${signal.inherited?reply:''}${trip}</section>`;
   }
   function memoryGardenFor(bird,choice=memoryGarden?.choice,exchange=memoryGarden?.exchange){
     if(!memoryGarden||!sheetOpen||panel!=='garden'||error||fieldPending||document.hidden||
@@ -3001,6 +3014,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       if(!current)return;
       const choice=button.dataset.signalAnswer;
       if(!!current.firstCare!==offer.hasAttribute('data-first-play'))return;
+      if((current.companion?current.memoryId:null)!==(offer.dataset.companionSignal||null))return;
+      if(current.companion&&(Number(offer.dataset.companionView)!==fieldViewRequest||
+        Number(offer.dataset.companionRevision)!==world.revision))return;
       if(current.firstCare){
         if(!['copy','stay'].includes(choice)||Number(offer.dataset.firstPlay)!==fieldViewRequest||!firstCareLead(bird,choice))return;
         firstCareExchange.choice=choice;render();
