@@ -1,8 +1,8 @@
 {
-  "base": "62efe928e195d594e548b2320657fff197b67a38",
+  "base": "5a3e36e56b9e3bf99eecf564213a095005656495",
   "tests": [
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "合成セーブで友だちの家から水べへ移動し、選んだ場面だけを一度保存して同名の二羽の反応を既存の日記で再読込する。保存の完全差分と閉じる操作、既存の庭・水べの日記をChromeとWebKitで確認。"
+  "reason": "合成セーブで水べの日記から同名の二羽が水べ・枝で再会し、元の場面で開始、観察の切替、誘えない鳥、通常の帰宅、連打と一回の保存をChromeとWebKitで確認。既存の日記と庭も回帰確認。"
 }

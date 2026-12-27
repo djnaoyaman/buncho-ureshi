@@ -657,11 +657,21 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(!(result?.changed||result?.resumed)){notice=result?.message||'庭をひらけなかったよ。もう一度試してね。';render();return false;}
     if(friend&&result.changed){
       const garden=getWorld().encounters.garden;
-      friendTrip={...friend,place:gardenId,visits:garden.visits[gardenId],choice:Object.keys(friendGardenOptions[gardenId].choices)[0]};
+      return showFriendGarden({...friend,place:gardenId,visits:garden.visits[gardenId]});
     }
+    showGarden(gardenId,token);return true;
+  }
+  function showGarden(gardenId,token){
     mode='garden';render({focus:true});
     if(friendTrip)focusFriendObservation(true);
-    try{Promise.resolve(onGardenChanged({gardenId,worldId:getWorld().worldId,generation:token})).catch(()=>{});}catch{}return true;
+    try{Promise.resolve(onGardenChanged({gardenId,worldId:getWorld().worldId,generation:token})).catch(()=>{});}catch{}
+  }
+  function showFriendGarden(trip){
+    if(!alive||busy||!Object.hasOwn(friendGardenOptions,trip.place)||!friendGardenVisitCurrent(getWorld(),trip))return false;
+    const choices=friendGardenOptions[trip.place].choices;
+    friendTrip={...trip,choice:Object.hasOwn(choices,trip.choice)?trip.choice:Object.keys(choices)[0]};
+    showGarden(trip.place,generation);
+    return true;
   }
   async function open(id){
     const destination=system.status(getWorld(),id).gardenId||getWorld().encounters.garden.id;
@@ -742,5 +752,5 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   const storyFriendChange=event=>{if(event.target.matches('.story-friend-picker select'))syncStoryFriendPortraits(root);};
   root.classList.add('finch-overlay-content');root.addEventListener('change',storyFriendChange);root.addEventListener('click',click);root.addEventListener('pointerdown',startRub);root.addEventListener('keydown',keyRub);doc.addEventListener('pointermove',moveRub,{passive:false});doc.addEventListener('pointerup',endRub);doc.addEventListener('pointercancel',endRub);render();
   const motion=mountGardenBirdMotion(root,{enabled:()=>alive&&!getWorld().paused&&getWorld().settings.motion});
-  return {waterDeparture,canStartCrowWarning,startCrowWarning,hasCrowPending:()=>alive&&(!!crowClock.warning||crowFlight),open,garden,entry(id){generation++;rub=null;busy=false;mode='entry';pageId=id;showPhoto=false;notice='';render({focus:true});},notebook(){rub=null;generation++;busy=false;mode='notebook';pageId=null;notice='';render({focus:true});},refresh(){render();},destroy(){petResponse.destroy();keepsakeObserver?.disconnect();win.removeEventListener('resize',scheduleKeepsake);root.removeEventListener('load',scheduleKeepsake,true);if(keepsakeFrame!==null)win.cancelAnimationFrame?.(keepsakeFrame);jog.destroy();jogFeedback.close();stopCrow();crowModalObserver?.disconnect();win.clearTimeout(crowTimer);doc.removeEventListener('visibilitychange',crowInterrupted);doc.removeEventListener('buncho-game-view-visibility',viewVisibility);win.removeEventListener('offline',crowInterrupted);win.removeEventListener('pagehide',crowInterrupted);doc.removeEventListener('buncho-game-will-render',rememberCatalog);media.destroy();motion();petClock.reset();alive=false;generation++;rub=null;clearTimeout(petTimer);root.removeEventListener('pointerdown',startRub);root.removeEventListener('keydown',keyRub);doc.removeEventListener('pointermove',moveRub);doc.removeEventListener('pointerup',endRub);doc.removeEventListener('pointercancel',endRub);root.removeEventListener('change',storyFriendChange);root.removeEventListener('click',click);root.removeEventListener('toggle',storyToggle,true);root.removeEventListener('toggle',companionToggle,true);discardCompanions();root.removeAttribute('aria-busy');root.classList.remove('finch-overlay-content');}};
+  return {waterDeparture,canStartCrowWarning,startCrowWarning,hasCrowPending:()=>alive&&(!!crowClock.warning||crowFlight),open,garden,showFriendGarden,entry(id){generation++;rub=null;busy=false;mode='entry';pageId=id;showPhoto=false;notice='';render({focus:true});},notebook(){rub=null;generation++;busy=false;mode='notebook';pageId=null;notice='';render({focus:true});},refresh(){render();},destroy(){petResponse.destroy();keepsakeObserver?.disconnect();win.removeEventListener('resize',scheduleKeepsake);root.removeEventListener('load',scheduleKeepsake,true);if(keepsakeFrame!==null)win.cancelAnimationFrame?.(keepsakeFrame);jog.destroy();jogFeedback.close();stopCrow();crowModalObserver?.disconnect();win.clearTimeout(crowTimer);doc.removeEventListener('visibilitychange',crowInterrupted);doc.removeEventListener('buncho-game-view-visibility',viewVisibility);win.removeEventListener('offline',crowInterrupted);win.removeEventListener('pagehide',crowInterrupted);doc.removeEventListener('buncho-game-will-render',rememberCatalog);media.destroy();motion();petClock.reset();alive=false;generation++;rub=null;clearTimeout(petTimer);root.removeEventListener('pointerdown',startRub);root.removeEventListener('keydown',keyRub);doc.removeEventListener('pointermove',moveRub);doc.removeEventListener('pointerup',endRub);doc.removeEventListener('pointercancel',endRub);root.removeEventListener('change',storyFriendChange);root.removeEventListener('click',click);root.removeEventListener('toggle',storyToggle,true);root.removeEventListener('toggle',companionToggle,true);discardCompanions();root.removeAttribute('aria-busy');root.classList.remove('finch-overlay-content');}};
 }

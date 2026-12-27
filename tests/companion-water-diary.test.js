@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {IDBFactory} from 'fake-indexeddb';
 import {DB_NAME,STORAGE_KEY,openGameStore} from '../src/game-store.js';
-import {createBird,createWorld,parseSave,readCompatibleWorld,rememberCompanionWater,rememberFriendGardenWater,travelTo,serializeWorld,validateWorld} from '../src/engine.js';
+import {createBird,createWorld,friendWaterReunion,parseSave,readCompatibleWorld,rememberCompanionWater,rememberFriendGardenWater,travelTo,serializeWorld,validateWorld} from '../src/engine.js';
 import {encounterSystem} from '../src/encounters.js';
 import {companionWaterObservation,COMPANION_WATER_MEMORY} from '../src/garden-companion-memory.js';
 
@@ -135,4 +135,22 @@ test('a friend waterside memory uses the existing save format and requires the e
   assert.deepEqual(w,expected);
   assert.deepEqual(parseSave(serializeWorld(w)),expected);
   assert.deepEqual(readCompatibleWorld({...w,version:23},at),expected);
+});
+
+test('a waterside memory supports a reunion only for the same active participants',()=>{
+  const w=waterWorld(),[host,guest]=w.birds;
+  const observed=companionWaterObservation(w,{selectedBirdId:guest.id});
+  const row=rememberCompanionWater(w,[guest.id,host.id],'mirror',observed.key,token(w));
+  assert.ok(row);
+  assert.equal(friendWaterReunion(w,row),null);
+  host.home='visitor';
+  const before=structuredClone(w);
+  assert.deepEqual(friendWaterReunion(w,row).map(bird=>bird.id),[host.id,guest.id]);
+  assert.deepEqual(w,before);
+  host.needs.energy=39;
+  assert.equal(friendWaterReunion(w,row),null);
+  host.needs.energy=80;
+  guest.home='departed';
+  assert.equal(friendWaterReunion(w,row),null);
+  assert.deepEqual(w.journal.at(-1),row);
 });
