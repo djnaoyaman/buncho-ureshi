@@ -3,13 +3,39 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const companionReunionGesture=JSON.parse(readCurrent('docs/qa/companion-reunion-gesture-scope.json'));
+assert.equal(companionReunionGesture.baseCommit,'9f9d0b18b39969029991c5a60c98c172883bc683');
+assert.deepEqual(Object.keys(companionReunionGesture.changedSource),['src/game.js']);
+assert.deepEqual(Object.keys(companionReunionGesture.sourceEdits),Object.keys(companionReunionGesture.changedSource));
+const beforeCompanionReunionGesture=new Map();
+for(const [file,edge] of Object.entries(companionReunionGesture.changedSource)){
+ let source=readCurrent(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=companionReunionGesture.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeCompanionReunionGesture.set(file,Buffer.from(source));
+}
+const readBeforeCompanionReunionGesture=file=>beforeCompanionReunionGesture.get(file)??readCurrent(file);
+function afterCompanionReunionGesture(file,prior){
+ const edge=companionReunionGesture.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readCurrent(file)),edge.after,file);
+ return edge.after;
+}
 const companionGestureSignal=JSON.parse(readCurrent('docs/qa/companion-gesture-signal-scope.json'));
 assert.equal(companionGestureSignal.baseCommit,'c6ef25e5e090b8fd548ae59f5a34a796aa8aceeb');
 assert.deepEqual(Object.keys(companionGestureSignal.changedSource),['src/game.js', 'src/garden-companion-memory.js', 'src/home-care-response.js']);
 assert.deepEqual(Object.keys(companionGestureSignal.sourceEdits),Object.keys(companionGestureSignal.changedSource));
 const beforeCompanionGestureSignal=new Map();
 for(const [file,edge] of Object.entries(companionGestureSignal.changedSource)){
- let source=readCurrent(file).toString('utf8');
+ let source=readBeforeCompanionReunionGesture(file).toString('utf8');
  assert.equal(sha(source),edge.after,file);
  const edits=companionGestureSignal.sourceEdits[file];
  assert.ok(edits.length);
@@ -21,12 +47,12 @@ for(const [file,edge] of Object.entries(companionGestureSignal.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeCompanionGestureSignal.set(file,Buffer.from(source));
 }
-const readBeforeCompanionGestureSignal=file=>beforeCompanionGestureSignal.get(file)??readCurrent(file);
+const readBeforeCompanionGestureSignal=file=>beforeCompanionGestureSignal.get(file)??readBeforeCompanionReunionGesture(file);
 function afterCompanionGestureSignal(file,prior){
  const edge=companionGestureSignal.changedSource[file];
  if(!edge)return prior;
  assert.equal(edge.before,prior,file);
- assert.equal(sha(readCurrent(file)),edge.after,file);
+ assert.equal(sha(readBeforeCompanionReunionGesture(file)),edge.after,file);
  return edge.after;
 }
 const companionFamilyDiary=JSON.parse(readCurrent('docs/qa/companion-family-diary-scope.json'));
@@ -260,10 +286,10 @@ for(const [file,edge] of Object.entries(familyGuideGesture.changedSource)){
 const readBeforeFamilyGuideGesture=file=>beforeFamilyGuideGesture.get(file)??readBeforeFamilyGuideSiblings(file);
 function afterFamilyGuideGesture(file,prior){
  const edge=familyGuideGesture.changedSource[file];
- if(!edge)return afterCompanionGestureSignal(file,afterCompanionFamilyDiary(file,afterCompanionGardenDiary(file,afterFirstGardenCompanion(file,afterFirstCareFavorite(file,afterHomeFamilyExchange(file,afterGardenFamilyExchange(file,afterReunionFamilyMemory(file,afterFamilyGuideSiblings(file,prior)))))))));
+ if(!edge)return afterCompanionReunionGesture(file,afterCompanionGestureSignal(file,afterCompanionFamilyDiary(file,afterCompanionGardenDiary(file,afterFirstGardenCompanion(file,afterFirstCareFavorite(file,afterHomeFamilyExchange(file,afterGardenFamilyExchange(file,afterReunionFamilyMemory(file,afterFamilyGuideSiblings(file,prior))))))))));
  assert.equal(edge.before,prior,file);
  assert.equal(sha(readBeforeFamilyGuideSiblings(file)),edge.after,file);
- return afterCompanionGestureSignal(file,afterCompanionFamilyDiary(file,afterCompanionGardenDiary(file,afterFirstGardenCompanion(file,afterFirstCareFavorite(file,afterHomeFamilyExchange(file,afterGardenFamilyExchange(file,afterReunionFamilyMemory(file,afterFamilyGuideSiblings(file,edge.after)))))))));
+ return afterCompanionReunionGesture(file,afterCompanionGestureSignal(file,afterCompanionFamilyDiary(file,afterCompanionGardenDiary(file,afterFirstGardenCompanion(file,afterFirstCareFavorite(file,afterHomeFamilyExchange(file,afterGardenFamilyExchange(file,afterReunionFamilyMemory(file,afterFamilyGuideSiblings(file,edge.after))))))))));
 }
 const diaryFamilyHandoff=JSON.parse(readCurrent('docs/qa/diary-family-handoff-scope.json'));
 assert.equal(diaryFamilyHandoff.baseCommit,'6f0604514ecf208988a77032daa3812075a55936');
