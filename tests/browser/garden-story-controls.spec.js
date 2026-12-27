@@ -181,6 +181,12 @@ test('two siblings notice different details by taking turns leading the same gar
  await page.evaluate(()=>window.eventPanel.refresh());
  await expect(choice('look')).toBeFocused();
  await expect(result).toHaveAttribute('data-family-exchange-result','look');
+ await card.locator('[data-garden-story-close]').click();
+ await expect(card).not.toHaveAttribute('open','');
+ await expect(group).not.toHaveAttribute('open','');
+ await summary.click();
+ await group.locator('summary').click();
+ await expect(result).toHaveAttribute('data-family-exchange-result','look');
  expect(await page.evaluate(()=>[JSON.stringify(window.eventWorld),window.guideTransactions])).toEqual([before,0]);
  const previousVisit=await group.getAttribute('data-family-exchange-key');
  const oldVisitIgnored=await page.evaluate(()=>{

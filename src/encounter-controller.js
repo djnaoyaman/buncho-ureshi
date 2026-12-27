@@ -163,6 +163,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const guideInterrupted=guideWasOpen&&!familyGuide&&
       (crowClock.warning||w.encounters.raptor?.active||crowScene(w)?.retreat);
     if(guideInterrupted)oldDetails.delete('expedition');
+    if(!oldDetails.has('expedition'))oldDetails.delete('family-exchange');
     const showcaseSelection=sameBooklet?(savedGarden?.showcaseSelection||[...root.querySelectorAll('[data-showcase-actor],[data-showcase-item]')].map(n=>n.value)):[];
     const showcaseFocus=focused?.hasAttribute?.('data-showcase-item')?'item':focused?.dataset?.showcaseActor;
     onCrowWarning(!!crowClock.warning);
@@ -545,7 +546,16 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(!detail.open){const restoreFocus=detail.contains(doc.activeElement);discardCompanions();render({closedCompanion:detail});if(restoreFocus)root.querySelector('[data-companion-summary]')?.focus({preventScroll:true});return;}
     if(!companionDraft){companionDraft=createCompanionDraft(getWorld());companionMessage='';}
   };
-  const storyToggle=event=>{const d=event.target;if(d.matches?.('details[name=garden-story]')&&d.open&&root.contains(d)&&d.querySelector('summary')===doc.activeElement)d.querySelector('[data-garden-story-close]')?.focus({preventScroll:true});};
+  const storyToggle=event=>{
+    const d=event.target;
+    if(!d.matches?.('details[name=garden-story]')||!root.contains(d))return;
+    if(!d.open){
+      const exchange=d.querySelector('[data-family-exchange-key][open]');
+      if(exchange)exchange.open=false;
+      return;
+    }
+    if(d.querySelector('summary')===doc.activeElement)d.querySelector('[data-garden-story-close]')?.focus({preventScroll:true});
+  };
   root.addEventListener('toggle',storyToggle,true);
   root.addEventListener('toggle',companionToggle,true);
   const crowInterrupted=()=>{stopCrow();if(alive&&mode==='garden')render();};
