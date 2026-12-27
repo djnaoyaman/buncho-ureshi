@@ -1728,3 +1728,92 @@ test('a returning child and its actual parent see both water scenes from a saved
  await expect(sheet).not.toBeVisible();
  await expect(page.locator('.game-bird-carousel-face')).toHaveAttribute('data-bird-id',parent.id);
 });
+
+test('same-named hosts play their own welcome at home without writing the save',async({page},info)=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.friendVisitWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.friendVisitWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ const w=colorPlayWorld(),guest=w.birds[0];
+ const host=color=>createBird(w,{home:'visitor',stage:'adult',name:guest.name,color});
+ const explorer=host('sakura');explorer.preference='探検';
+ const quiet=host('white');quiet.preference='静かな枝';
+ const tired=host('silver');tired.needs.energy=20;
+ w.paused=true;w.settings.motion=false;
+ await start(page,w,320,NOW,501);
+ const controls=page.locator('.game-scene-controls-toggle'),scene=page.locator('[data-friend-visit-play]');
+ const openControls=async()=>{if(await controls.getAttribute('aria-expanded')==='false')await controls.click();};
+ const travel=async host=>{
+  await openControls();
+  await page.locator('.game-field-nav [data-game-panel=friends]').click();
+  await page.locator(`[data-field-travel=friend][data-field-host="${host.id}"]`).click();
+  await expect(page.locator('.game-room[data-field=friend]')).toBeVisible();
+  await expect.poll(async()=>(await record(page)).field.hostId).toBe(host.id);
+ };
+ const writes=()=>page.evaluate(()=>window.friendVisitWrites);
+ const poses=()=>scene.locator('[data-friend-visit-role]').evaluateAll(actors=>actors.map(actor=>[actor.dataset.birdId,actor.dataset.visitPose]));
+ for(const [host,label,lead,join,watch] of [
+  [explorer,'いっしょに のぞく','tilt',['right','right'],['left','rest']],
+  [quiet,'となりに すわる','rest',['rest','rest'],['preen','rest']]
+ ]){
+  await travel(host);
+  await expect(scene).toHaveAttribute('data-friend-visit-play',host.id);
+  await expect(page.locator('.game-scene-caption')).toHaveCount(0);
+  await expect(page.locator('.game-scene-toolbar')).toBeHidden();
+  await expect(scene.locator('[data-friend-visit-result]')).toHaveCount(0);
+  expect(await poses()).toEqual([[host.id,lead],[guest.id,'rest']]);
+  expect(await scene.locator('p').evaluate(line=>{
+   const box=line.getBoundingClientRect();
+   return line.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+  })).toBe(true);
+  const before=await record(page),writeCount=await writes();
+  const together=scene.getByRole('button',{name:label}),observe=scene.getByRole('button',{name:'そっと みる'});
+  for(const [button,expected] of [[together,join],[observe,watch]]){
+   const box=await button.boundingBox();
+   expect(box.height).toBeGreaterThanOrEqual(44);
+   expect(box.x).toBeGreaterThanOrEqual(0);
+   expect(box.x+box.width).toBeLessThanOrEqual(320);
+   await button.click();
+   await expect(button).toHaveAttribute('aria-pressed','true');
+   await expect(scene.locator('[data-friend-visit-result]')).toBeFocused();
+   expect(await poses()).toEqual([[host.id,expected[0]],[guest.id,expected[1]]]);
+  }
+  expect(await record(page)).toEqual(before);
+  expect(await writes()).toBe(writeCount);
+  if(host.id===explorer.id){
+   // A synthetic peer sends the live tab to another same-named host.
+   const peer=structuredClone(before);
+   expect(travelTo(peer,'friend',quiet.id).changed).toBe(true);
+   await record(page,peer);
+   await page.evaluate(revision=>{
+    const channel=new BroadcastChannel('buncho-garden-updates');
+    channel.postMessage({revision});
+    channel.close();
+   },peer.revision);
+   await expect(scene).toHaveCount(0);
+   expect(await record(page)).toEqual(peer);
+   expect(await writes()).toBe(writeCount+1);
+   await openControls();
+   await page.locator('.game-field-nav [data-field-travel=home]').click();
+   await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
+  }
+ }
+ await page.screenshot({path:info.outputPath('friend-home-welcome.png')});
+ const beforeClose=await record(page),writeCount=await writes();
+ await scene.getByRole('button',{name:'あそびを とじる'}).click();
+ await expect(scene).toHaveCount(0);
+ await expect(page.locator('.game-scene-toolbar')).toBeVisible();
+ expect(await record(page)).toEqual(beforeClose);
+ expect(await writes()).toBe(writeCount);
+ await travel(tired);
+ await expect(scene).toHaveCount(0);
+ await openControls();
+ await page.locator('.game-field-nav [data-field-travel=home]').click();
+ await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
+ await expect(scene).toHaveCount(0);
+});

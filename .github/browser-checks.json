@@ -1,8 +1,8 @@
 {
-  "base": "aecef541e6d083ae712cb4257578eb5a649cb8c9",
+  "base": "c458bf983d9aa614a7a2f90b6938ac1bce274917",
   "tests": [
-    "tests/browser/garden-observation-clue.spec.js",
+    "tests/browser/friend-cages.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "巣立ち前の水辺日記と現在の再会を実親子IDで照合。合成セーブで逆順の同名親子、若鳥と成鳥、二水面の反応、日記と全保存の不変を検査。別タブを模した水辺の日記検査は時刻をそろえ、全セーブの一致と書き込み回数も確認。Chrome・WebKitで実施。"
+  "reason": "同名の二羽の家を同じ文鳥で訪ね、家主の好みに沿う誘いと二択の姿・会話、合成セーブ全体の一致と書き込みゼロ、別タブの家主交代、疲れている家主・帰宅・小画面の配置、既存の友だち宅の背景・操作・再読込をChromeとWebKitで確認。"
 }
