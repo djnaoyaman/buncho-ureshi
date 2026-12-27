@@ -667,6 +667,27 @@ test('the garden passes the exact two birds to a diary game with two kinds of im
  await expect(select).toBeFocused();
  await expect(select).toContainText(`そら（番号 ${sibling.id.slice(1)}）と そら（番号 ${child.id.slice(1)}）`);
  await expect(select).toContainText('おうちへ かえる');
+ const laterVisit=await record(page),oldVisit=laterVisit.encounters.garden.visits.komorebi;
+ expect(encounterSystem.leaveGarden(laterVisit,expeditionToken(laterVisit)).changed).toBe(true);
+ expect(encounterSystem.selectGarden(laterVisit,'komorebi',expeditionToken(laterVisit)).changed).toBe(true);
+ expect(laterVisit.encounters.garden.visits.komorebi).toBe(oldVisit+1);
+ await select.evaluate((button,w)=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open('buncho-ureshi-garden-v1',1);
+  request.onerror=()=>reject(request.error);
+  request.onsuccess=()=>{
+   const db=request.result,t=db.transaction('world','readwrite');
+   t.objectStore('world').put(w,'current');
+   t.onerror=()=>reject(t.error);
+   t.oncomplete=()=>{
+    db.close();
+    const observer=new MutationObserver(()=>{if(!button.isConnected){observer.disconnect();resolve();}});
+    observer.observe(document.body,{childList:true,subtree:true});
+    button.click();
+   };
+  };
+ }),laterVisit);
+ expect(await record(page)).toEqual(laterVisit);
+ await expect(select).toContainText('おうちへ かえる');
  await select.click();
  await expect(select).toContainText('まねっこで あそぶ');
  await expect(select).toBeFocused();
