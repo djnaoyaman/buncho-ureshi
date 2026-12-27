@@ -30,7 +30,10 @@ test('each explicitly saved companion observation adds only one journal entry',(
  const previousLine=heard.result;
  renameBird(w,'b1','テストの子');
  assert.equal(validateWorld(w).journal.find(e=>e.id===heard.id).result,previousLine);
- assert.notDeepEqual(companionHomeReply(w.birds[0],'listen'),companionHomeReply(w.birds[0],'look'));
+ for(const preference of ['水浴び','探検','おしゃべり','静かな枝']){
+  const bird={...w.birds[0],preference};
+  assert.notDeepEqual(companionHomeReply(bird,'listen'),companionHomeReply(bird,'look'));
+ }
 });
 
 test('invalid kind payloads, duplicate keys and false observations cannot enter the journal',()=>{

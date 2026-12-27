@@ -39,8 +39,11 @@ export function validCompanionMemory(entry){
 }
 
 export function companionHomeReply(bird,choice){
- if(bird.needs.energy<40||bird.preference==='静かな枝'||bird.action.kind==='nest')
-  return ['rest','となりで そっと 目をとじた。'];
+ const tired=bird.needs.energy<40||bird.action.kind==='nest';
+ if(tired||bird.preference==='静かな枝'){
+  if(choice==='listen')return ['rest','となりで 目をとじて、リズムを きいた。'];
+  return [tired?'rest':'left','となりで そっと 光のほうに 目を むけた。'];
+ }
  if(choice==='listen')
   return bird.preference==='おしゃべり'?['left','「ピッ、ピピッ」と リズムを かえした。']:['tilt','トン、トトンに あわせて、首を かしげた。'];
  return bird.preference==='探検'?['right','先に くるっと むいて、こっちだよ と見あげた。']:['left','となりで おなじ ほうを むいた。'];
