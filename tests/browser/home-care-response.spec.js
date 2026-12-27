@@ -2254,3 +2254,93 @@ test('a friend waterside gesture comes home only with the resident after a succe
  expect(await record(page)).toEqual(expected);
  expect(await writes()).toBe(count+1);
 });
+
+test('a waterside diary brings the exact parent and child to the garden and lets either go first',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.parentWaterWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.parentWaterWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ const w=colorPlayWorld(),parent=w.birds[0];
+ parent.sex='female';parent.preference='探検';
+ const sameName={home:'resident',stage:'adult',name:parent.name,color:parent.color};
+ const otherParent=createBird(w,{...sameName,sex:'male'});
+ const createChild=preference=>{
+  const bird=createBird(w,{...sameName,stage:'juvenile',parents:[parent.id,otherParent.id],generation:1});
+  bird.preference=preference;
+  return bird;
+ };
+ const sibling=createChild('水浴び'),child=createChild('静かな枝');
+ const friend=createBird(w,sameName);
+ w.paused=true;w.settings.motion=false;
+ Object.assign(w.encounters.gardenFriends,{accompany:true,companions:[friend.id,otherParent.id]});
+ expect(encounterSystem.selectGarden(w,'mizukagami',economyToken(w)).changed).toBe(true);
+ w.encounters.gardenFriends.attendees=[friend.id,parent.id];
+ const view=companionWaterObservation(w,{selectedBirdId:friend.id});
+ const memory=rememberCompanionWater(w,[friend.id,parent.id],'mirror',view.key,economyToken(w));
+ expect(memory?.ids).toEqual([friend.id,parent.id]);
+ encounterSystem.leaveGarden(w,economyToken(w));
+ await start(page,w,320,NOW,501);
+ const writes=()=>page.evaluate(()=>window.parentWaterWrites);
+ const card=page.locator(`[data-water-diary-card="${memory.id}"]`);
+ const diary=async()=>{
+  const controls=page.locator('.game-scene-controls-toggle');
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+  await page.locator('[data-game-open-menu]').click();
+  await page.locator('.game-secondary-menu [data-game-panel=diary]').click();
+  if(await card.getAttribute('open')===null)await card.locator(':scope>summary').click();
+ };
+ const pairRole={parent,child};
+ const shape={parent:'tilt',child:'left'};
+ for(const first of ['parent','child']){
+  const before=await record(page),count=await writes();
+  await diary();
+  const family=card.locator('[data-water-family]');
+  if(await family.getAttribute('open')===null)await family.locator(':scope>summary').click();
+  await expect(family.locator('[data-water-family-outing]')).toHaveCount(0);
+  await family.locator(`[data-water-family-pair="${parent.id}:${child.id}"]`).click();
+  const next=family.locator(`[data-water-family-outing="${first}"]`);
+  await next.scrollIntoViewIfNeeded();
+  const box=await next.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.x+box.width).toBeLessThanOrEqual(320);
+  expect(await record(page)).toEqual(before);
+  expect(await writes()).toBe(count);
+  await next.evaluate(el=>{el.click();el.click();});
+  const stage=page.locator('.finch-garden-stage');
+  await expect(stage).toHaveAttribute('data-garden-id','mizukagami');
+  const ids=await stage.locator('[data-garden-household]').evaluateAll(nodes=>nodes.map(node=>node.dataset.gardenHousehold));
+  expect(ids.sort()).toEqual([parent.id,child.id].sort());
+  expect(ids).not.toContain(sibling.id);
+  const expected=structuredClone(before);
+  expect(encounterSystem.selectGarden(expected,'mizukagami',economyToken(expected)).changed).toBe(true);
+  expected.encounters.gardenFriends.attendees=[parent.id,child.id];
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(count+1);
+  const garden=page.locator('[data-family-water-garden]'),result=garden.locator('[data-family-water-result]');
+  for(const role of [first,first==='parent'?'child':'parent']){
+   if(role!==first)await garden.locator(`[data-family-water-watch="${role}"]`).click();
+   await expect(result).toBeFocused();
+   await expect(result).toHaveAttribute('data-family-water-result',role);
+   await expect(result.locator('[data-companion-water-art]')).toHaveAttribute('data-companion-water-art','mirror');
+   const pose=result.locator(`[data-companion-water-bird="${pairRole[role].id}"]`);
+   await expect(pose).toHaveAttribute('data-water-pose',shape[role]);
+   if(role==='child')await expect(pose.locator('img')).toHaveAttribute('src',/juvenile-/);
+  }
+  const old=garden.locator('[data-garden-details=family-water-past]');
+  await old.locator('summary').click();
+  await expect(old).toContainText(memory.data.replies[1][1]);
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(count+1);
+  await page.locator('[data-game-close-panel][data-home-icon]').click();
+  await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
+  await expect(garden).toHaveCount(0);
+  const home=await record(page);
+  expect(home.journal).toEqual(before.journal);
+  expect(home.encounters.gardenFriends).toMatchObject({attendees:[],accompany:true,companions:[friend.id,otherParent.id]});
+ }
+});
