@@ -1,9 +1,8 @@
 {
-  "base": "e93d8b9e7d6b6adcdeac549eef37733d14daa87f",
+  "base": "6fa416517a7bc853ea05e8bc29fd4d57eac35afb",
   "tests": [
-    "tests/browser/companion-family-memory.spec.js",
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "一羽を連れてみずかがみの庭に着き、水の輪と映り込みの二択、好みによるしぐさ、幅320px・無音・動き軽減、選択前後の保存一致と書き込みゼロを確認。庭の観察5択と野鳥の出会い、木陰の観察と日記への往復、保存確認と重なった親子の選択および同名の子の日記への手渡しをChromeとWebKitで回帰確認。"
+  "reason": "水辺で最後に見た物を実際の同行鳥が通常帰宅後にしぐさで誘い、まねる・そっと見るで結果が分かれる。幅320px・無音・動き軽減・同名個体と実ID、離脱と庭移動、遊び中の保存不変をChromeとWebKitで確認。既存の庭観察、帰宅、鳥のふれあい、同名の日記選択も確認。"
 }
