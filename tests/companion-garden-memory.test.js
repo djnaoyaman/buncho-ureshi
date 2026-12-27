@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readCompatibleWorld,rememberCompanionGarden,validateWorld,createWorld,renameBird} from '../src/engine.js';
+import {readCompatibleWorld,rememberCompanionGarden,rememberCompanionFamily,validateWorld,createWorld,renameBird} from '../src/engine.js';
 import {encounterSystem} from '../src/encounters.js';
-import {companionGardenObservation,companionHomeReply} from '../src/garden-companion-memory.js';
+import {companionGardenObservation,companionHomeReply,companionFamilyChildren,companionFamilyReply} from '../src/garden-companion-memory.js';
+import {companionFamilyWorld} from './fixtures/companion-family-memory.js';
 
 const token=w=>({worldId:w.worldId,revision:w.revision});
 const create=()=>{
@@ -53,4 +54,56 @@ test('invalid kind payloads, duplicate keys and false observations cannot enter 
  const before=structuredClone(w);
  assert.equal(rememberCompanionGarden(w,'b1','look',key,token(w)),null);
  assert.deepEqual(w,before);
+});
+
+test('the real child moves differently on both cues and only the chosen scene adds one event',()=>{
+ const {world,parent,child,stranger,memories}=companionFamilyWorld();
+ const before=structuredClone(world);
+ assert.deepEqual(readCompatibleWorld(before),before);
+ assert.deepEqual(companionFamilyChildren(world,parent).map(b=>b.id),[child.id]);
+ for(const source of Object.values(memories)){
+  for(const preference of ['水浴び','探検','おしゃべり','静かな枝']){
+   const bird={...child,preference};
+   const copy=companionFamilyReply(source,bird,'copy'),own=companionFamilyReply(source,bird,'own');
+   assert.equal(copy.parentPose,copy.childPose);
+   assert.equal(own.parentPose,copy.parentPose);
+   assert.notEqual(own.childPose,copy.childPose);
+   assert.notEqual(own.line,copy.line);
+  }
+ }
+ assert.equal(rememberCompanionFamily(world,memories.listen.id,stranger.id,'copy',token(world)),null);
+ assert.equal(rememberCompanionFamily(world,memories.listen.id,child.id,'other',token(world)),null);
+ assert.deepEqual(world,before);
+ const saved=rememberCompanionFamily(world,memories.listen.id,child.id,'own',token(world));
+ assert.deepEqual(saved.ids,[parent.id,child.id]);
+ assert.deepEqual(saved.data,{gardenChoice:'listen',approach:'own'});
+ assert.deepEqual(world,{...before,revision:before.revision+1,nextEvent:before.nextEvent+1,journal:[...before.journal,saved]});
+ assert.deepEqual(readCompatibleWorld(world),world);
+ assert.equal(rememberCompanionFamily(world,memories.listen.id,child.id,'copy',token(world)),saved);
+ assert.equal(rememberCompanionFamily(world,memories.look.id,child.id,'copy',token(before)),null);
+ assert.equal(world.journal.at(-1),saved);
+ renameBird(world,child.id,'そらの あたらしい 名前');
+ assert.equal(readCompatibleWorld(world).journal.at(-1).result,saved.result);
+});
+
+test('a companion family journal checks source, chronology, kinship, allowed answer and duplicates',()=>{
+ const {world,parent,child,stranger,memories}=companionFamilyWorld();
+ const saved=rememberCompanionFamily(world,memories.listen.id,child.id,'own',token(world));
+ for(const change of [
+  (w,e)=>{e.ids[1]=stranger.id;}, (w,e)=>{e.ids.reverse();},
+  (w,e)=>{e.data.gardenChoice='mizu';}, (w,e)=>{e.data.approach='skip';},
+  (w,e)=>{e.data.approach='copy';}, (w,e)=>{e.result='ちがう しぐさ';},
+  (w,e)=>{e.data.extra=true;}, (w,e)=>{e.condition=memories.look.condition;},
+  (w,e)=>{w.journal=w.journal.filter(row=>row.id!==memories.listen.id);},
+  (w,e)=>{w.journal.unshift(w.journal.pop());},
+  (w,e)=>{w.journal.push({...e,id:'e'+w.nextEvent++});}
+ ]){
+  const candidate=structuredClone(world);
+  change(candidate,candidate.journal.at(-1));
+  assert.throws(()=>readCompatibleWorld(candidate),/保存データ/);
+ }
+ world.birds.find(b=>b.id===parent.id).needs.energy=10;
+ assert.deepEqual(companionFamilyChildren(world,parent),[]);
+ assert.equal(rememberCompanionFamily(world,memories.look.id,child.id,'copy',token(world)),null);
+ assert.equal(readCompatibleWorld(world).journal.at(-1).id,saved.id);
 });

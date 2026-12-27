@@ -1,13 +1,9 @@
 {
-  "base": "f468dec0b4f4b0d4ce7b651aa742f0a761d1267f",
+  "base": "96a9ac3aec0e285e2ba06fd5ee4d15004e167b5c",
   "tests": [
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/welcome-away-presentation.spec.js",
+    "tests/browser/companion-family-memory.spec.js",
     "tests/browser/first-care-guide.spec.js",
-    "tests/browser/garden-story-controls.spec.js",
-    "tests/browser/garden-observation-clue.spec.js",
-    "tests/browser/bird-diary-focus.spec.js",
-    "tests/browser/diary-deferred.spec.js"
+    "tests/browser/bird-diary-focus.spec.js"
   ],
-  "reason": "幅320px・無音・動き軽減で同じ文鳥の観察→任意保存→日記→部屋の再演を確認。既存のふれあい、庭の手がかり、通常・個体日記、遅延描画をChromeとWebKitで確認。"
+  "reason": "幅320px・無音・動き軽減で、音と光それぞれの親子の役割交替、同名の別個体の除外、書き込みなしの試遊、任意の1件保存、再読込とフォーカス復帰を確認。既存の一羽の再演と個別日記もChromeとWebKitで確認。"
 }
