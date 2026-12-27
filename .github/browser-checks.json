@@ -1,9 +1,8 @@
 {
-  "base": "c6ef25e5e090b8fd548ae59f5a34a796aa8aceeb",
+  "base": "9f9d0b18b39969029991c5a60c98c172883bc683",
   "tests": [
     "tests/browser/companion-family-memory.spec.js",
-    "tests/browser/first-care-guide.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "幅320px・無音・動き軽減で、日記どおりの子の誘い、本当の親の返事と見守り、同名の別個体を選んだときの解除、ストレージ書き込みなしを確認。既存の部屋の合図、初回ケア、思い出の再演もChromeとWebKitで確認。"
+  "reason": "幅320px・無音・動き軽減で、アーカイブから再会した成鳥が実際の親との独立前の日記を音と光で再演し、親の返事を受けて異なるしぐさを見せることを確認。独立後の記録と同名の別個体を除外し、保存書き込みゼロ、既存の遠足の思い出と部屋の遊びもChromeとWebKitで確認。"
 }

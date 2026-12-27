@@ -1,7 +1,9 @@
 import {test,expect} from '@playwright/test';
 import {COLOR_PLAY_NOW as NOW} from '../fixtures/color-play.js';
 import {companionFamilyWorld} from '../fixtures/companion-family-memory.js';
-import {economyToken,rememberCompanionFamily} from '../../src/engine.js';
+import {acceptIndependence,createBird,economyToken,rememberCompanionFamily,rememberCompanionGarden,validateWorld} from '../../src/engine.js';
+import {encounterSystem} from '../../src/encounters.js';
+import {companionFamilyRecall,companionGardenObservation} from '../../src/garden-companion-memory.js';
 
 function record(page,world){
  return page.evaluate(value=>new Promise((resolve,reject)=>{
@@ -150,4 +152,88 @@ test('the child initiates a recorded gesture in the room and the recorded parent
  await page.reload();
  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  expect(await record(page)).toEqual(initial);
+});
+
+test('an independent child’s reunion offers only genuine pre-departure diary scenes and never writes while replaying',async({page})=>{
+ const {world,parent,child,stranger,memories}=companionFamilyWorld();
+ const notes={
+  listen:rememberCompanionFamily(world,memories.listen.id,child.id,'copy',economyToken(world)),
+  look:rememberCompanionFamily(world,memories.look.id,child.id,'own',economyToken(world))
+ };
+ const other=world.birds.find(b=>b.id!==parent.id&&child.parents.includes(b.id));
+ expect(encounterSystem.enterGarden(world,economyToken(world),other.id).changed).toBe(true);
+ const {key}=companionGardenObservation(world,{selectedBirdId:other.id});
+ const source=rememberCompanionGarden(world,other.id,'look',key,economyToken(world));
+ expect(encounterSystem.leaveGarden(world,economyToken(world)).changed).toBe(true);
+ child.stage='adult';
+ child.preference='静かな枝';
+ createBird(world,{home:'resident'});createBird(world,{home:'resident'});
+ const sample=structuredClone(world);
+ const after=rememberCompanionFamily(sample,source.id,child.id,'copy',economyToken(sample));
+ expect(acceptIndependence(world,[child.id],economyToken(world),NOW).changed).toBe(true);
+ // A valid journal entry written after the departure should not enter this
+ // scene, even if it has the same tick and proves real kinship.
+ const postDeparture={...after,id:'e'+world.nextEvent++};
+ world.journal.push(postDeparture);
+ world.birds=world.birds.filter(b=>b.id!==child.id);world.archive.push(child);
+ validateWorld(world);
+ await page.setViewportSize({width:320,height:501});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(now=>{
+  Date.now=()=>now;Math.random=()=>.99;
+  localStorage.setItem('buncho.music.v1','{"enabled":false}');
+  localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');
+  window.reunionWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.reunionWrites++;
+   return put.apply(this,arguments);
+  };
+ },NOW);
+ await page.goto('');await record(page,world);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ const controls=page.locator('.game-scene-controls-toggle');
+ if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+ await page.locator('[data-game-open-menu]').click();
+ await page.locator('#game-menu-family').click();
+ const roster=page.locator('[data-game-details="family-text"]');
+ await roster.locator('summary').click();
+ await roster.locator('[data-family-focus="'+child.id+'"]').click();
+ await page.locator('[data-family-reunion="'+child.id+'"]').click();
+ await expect(page.locator('.game-bird-carousel-face')).toHaveAttribute('data-bird-id',child.id);
+ if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+ await page.locator('#game-open-bird').click();
+ const picker=page.locator('.game-bird-sheet [data-reunion-memories]'),scene=picker.locator('[data-reunion-scene]');
+ const before=await record(page),writes=()=>page.evaluate(()=>window.reunionWrites),initialWrites=await writes();
+ await picker.locator('summary').click();
+ await expect(picker.locator('[data-reunion-memory]')).toHaveCount(2);
+ await expect(picker.locator('[data-reunion-memory="'+postDeparture.id+'"]')).toHaveCount(0);
+ for(const cue of ['listen','look','listen']){
+  const note=notes[cue],button=picker.locator('[data-reunion-memory="'+note.id+'"]');
+  const expected=companionFamilyRecall(note,memories[cue]);
+  await expect(button).toContainText(cue==='listen'?'葉の おと':'えだの ひかり');
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed','true');
+  await expect(button).toBeFocused();
+  await expect(scene).toHaveAttribute('data-reunion-approach',cue);
+  await expect(scene).toContainText(note.result);
+  await expect(scene).toContainText(cue==='listen'?'おなじ しぐさで こたえた':'ひかりの ほうを むいた');
+  const grown=scene.locator('[data-reunion-bird="'+child.id+'"] .game-sprite');
+  await expect(grown).toHaveAttribute('data-stage','adult');
+  await expect(grown).toHaveAttribute('data-pose',expected);
+  const echo=scene.locator('[data-reunion-bird="'+parent.id+'"] .game-sprite');
+  if(cue==='listen')await expect(echo).toHaveAttribute('data-pose',expected);
+  else await expect(echo).not.toHaveAttribute('data-pose',expected);
+  await expect(scene.locator('[data-reunion-finish="'+child.id+'"] .game-sprite')).not.toHaveAttribute('data-pose',expected);
+  await expect(scene.locator('[data-reunion-bird="'+stranger.id+'"]')).toHaveCount(0);
+  await expect(scene).toBeInViewport({ratio:.85});
+  expect(await scene.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+ }
+ expect(await record(page)).toEqual(before);
+ expect(await writes()).toBe(initialWrites);
+ await page.locator('#game-sheet-close').click();await page.locator('#game-open-bird').click();
+ await expect(scene).toHaveCount(0);
+ expect(await record(page)).toEqual(before);
+ expect(await writes()).toBe(initialWrites);
 });
