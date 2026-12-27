@@ -18,6 +18,7 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['friend waterside return history','docs/qa/friend-water-home-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/encounter-controller.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['water diary reunion history','docs/qa/water-diary-reunion-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['friend water diary history','docs/qa/friend-water-diary-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/engine.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['diary growth play history','docs/qa/diary-growth-play-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

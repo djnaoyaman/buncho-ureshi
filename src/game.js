@@ -253,7 +253,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       firstGuide.step&&firstGuide.step!=='done'||welcomeViewKey())return null;
     return moment;
   }
-  function waterReturnLine({choice,pairKey}){
+  function waterReturnLine({choice,pairKey,friend}){
+    if(friend)return choice==='mirror'?'ともだちと 水かがみを のぞいた ときの しぐさだよ。':'ともだちと 水の わを 見た ときの しぐさだよ。';
     if(choice==='mirror')return '水に うつる かおを のぞいた しぐさだよ。';
     return pairKey?'水の わを 見ていた ときの しぐさだよ。':'水の わを 追った しぐさだよ。';
   }
@@ -1254,7 +1255,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   }
   function showWaterReturn(moment){
     if(!moment||world.worldId!==moment.worldId||world.field.place!=='home'||world.encounters.garden.open)return;
-    if(moment.pairKey){
+    if(moment.friend||moment.pairKey){
       if(!canFollowWaterHome(world,findBird(world,moment.birdId)))return;
       selected=moment.birdId;
     }
@@ -1262,6 +1263,11 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   }
   function waterCarry(w,departure){
     if(!departure||w.worldId!==departure.worldId||encounterController?.hasCrowPending()||crowScene(w)?.retreat||crowScene(w)?.phase==='visiting')return null;
+    if(departure.friend){
+      const guest=friendGardenBirds(w,departure)?.[1];
+      if(!guest||companionWaterReply(guest,departure.choice)[0]!==departure.pose)return null;
+      return {worldId:w.worldId,birdId:guest.id,friend:true,choice:departure.choice,pose:departure.pose,answer:null};
+    }
     const view=companionWaterObservation(w,{selectedBirdId:departure.birdId});
     if(view?.key!==departure.key||view.bird.id!==departure.birdId)return null;
     if(departure.pairKey){
@@ -1271,20 +1277,23 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     return {...departure,pose:companionWaterReply(view.bird,departure.choice)[0],answer:null};
   }
   async function closePanel({returnHome=false}={}){
-    if(independenceBusy||successorBusy)return;
+    if(independenceBusy||successorBusy||returnHome&&fieldPending)return;
     closeIndependenceDialog(false);closeSuccessorDialog(false);
     if(world.encounters.raptor?.active){await returnRaptorHome(undefined,returnHome);return;}
     const from=panel,view=++fieldViewRequest;
     if(from==='help')carePracticeStep=null;
     if(returnHome){
       const departure=from==='outdoors'?encounterController?.waterDeparture():null;
-      let carried=null;
+      let carried=null,committed;
       const valid=()=>alive&&panel===from&&fieldViewRequest===view;
-      const committed=await mutate(w=>{
-        const moment=waterCarry(w,departure);
-        if(w.encounters.raptor?.active)escapeGardenRaptor(w,raptorToken(w));
-        if(leaveForHome(w))carried=moment;
-      },'',valid,{bump:false,advanceCurrent:false,renderAfter:false});
+      fieldPending=true;
+      try{
+        committed=await mutate(w=>{
+          const moment=waterCarry(w,departure);
+          if(w.encounters.raptor?.active)escapeGardenRaptor(w,raptorToken(w));
+          if(leaveForHome(w))carried=moment;
+        },'',valid,{bump:false,advanceCurrent:false,renderAfter:false});
+      }finally{fieldPending=false;}
       if(!valid())return;
       if(!committed){render();return;}
       showWaterReturn(carried);

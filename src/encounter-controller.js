@@ -1,4 +1,4 @@
-import {companionGardenObservation,companionWaterObservation,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
+import {companionGardenObservation,companionWaterObservation,companionWaterReply,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
 import {friendGardenBirds,friendGardenVisitCurrent,friendVisitBirds,rememberCompanionGarden,rememberCompanionWater,rememberFriendGardenWater} from './engine.js';
 import {createEncounterPetResponse} from './encounter-pet-response.js';
 import {syncStoryFriendPortraits} from './garden-story-art-ui.js';
@@ -94,7 +94,14 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   const canChooseObservation=(observation,choice)=>!!observation&&
     (observation.surface==='water'?['ripple','mirror']:['listen','look']).includes(choice);
   function waterDeparture(){
-    const world=getWorld(),observation=currentCompanionObservation(world),state=companionObservation;
+    const world=getWorld(),trip=friendTrip;
+    if(trip){
+      const observation=currentFriendObservation(world);
+      if(observation?.place!=='mizukagami')return null;
+      const [,guest]=observation.birds;
+      return {...trip,friend:true,pose:companionWaterReply(guest,trip.choice)[0]};
+    }
+    const observation=currentCompanionObservation(world),state=companionObservation;
     if(observation?.surface!=='water'||observation.key!==state?.key||observation.pairKey!==state.pairKey||
       !canChooseObservation(observation,state.choice))return null;
     const departure={worldId:world.worldId,birdId:observation.bird.id,key:observation.key,choice:state.choice};
