@@ -14,6 +14,16 @@ test('only the three entrance captions and scoped closed-story layout advance th
   // Replay the newer observation edge before checking the original labels.
   // Both the current bytes and reconstructed historical bytes must match.
   if(file==='src/garden-expedition-ui.js'){
+   const homePairScope=JSON.parse(read('docs/qa/home-family-exchange-scope.json'));
+   assert.equal(homePairScope.baseCommit,'401562bab4741f9ce1f98bb8181f9a85466e4576');
+   const homePairEdge=homePairScope.changedSource[file];
+   assert.equal(sha(source),homePairEdge.after);
+   for(const edit of [...homePairScope.sourceEdits[file]].reverse()){
+    assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+    assert.equal(source.split(edit.after).length,2);
+    source=source.replace(edit.after,()=>edit.before);
+   }
+   assert.equal(sha(source),homePairEdge.before);
    const exchangeScope=JSON.parse(read('docs/qa/garden-family-exchange-scope.json'));
    assert.equal(exchangeScope.baseCommit,'362adde883b0e3ec69b9b9d6bf0fbe5a5f863cae');
    const partnerExchangeEdge=exchangeScope.changedSource[file];
