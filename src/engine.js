@@ -151,10 +151,22 @@ export function friendGardenBirds(w,trip){
   if(!friendGardenVisitCurrent(w,trip))return null;
   const {active,queue,raptor}=w.encounters;
   if(active||queue.length||raptor?.active)return null;
-  const host=friendHomeHost(w,trip.hostId),guest=findBird(w,trip.guestId);
+  return readyFriendGardenPair(w,trip.hostId,trip.guestId);
+}
+function readyFriendGardenPair(w,hostId,guestId){
+  const host=friendHomeHost(w,hostId),guest=findBird(w,guestId);
   const ready=bird=>bird&&bird.needs.energy>=40&&bird.needs.food>=40&&bird.action.kind!=='nest';
   return ready(host)&&!lifeStatus(w,host)?.condition&&ready(guest)&&companionReady(w,guest)?[host,guest]:null;
 }
+export function friendWaterReunion(w,entry){
+  if(entry?.kind!==COMPANION_WATER_MEMORY)return null;
+  const {active,queue,raptor}=w.encounters;
+  const crow=crowScene(w);
+  if(active||queue.length||raptor?.active||crow?.retreat||crow?.phase==='visiting')return null;
+  const [left,right]=entry.ids;
+  return readyFriendGardenPair(w,left,right)??readyFriendGardenPair(w,right,left);
+}
+
 const friendVisitKey=(hostId,guestId,enteredTick,visitRevision)=>[hostId,guestId,enteredTick,visitRevision].join(':');
 export function savedFriendVisit(w,visit){
   const {hostId,guestId,enteredTick,visitRevision}=visit;
