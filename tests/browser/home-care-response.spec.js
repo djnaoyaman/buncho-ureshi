@@ -1817,3 +1817,65 @@ test('same-named hosts play their own welcome at home without writing the save',
  await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
  await expect(scene).toHaveCount(0);
 });
+
+test('the chosen visit scene survives reload and leads to the same-named host in the diary',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const w=colorPlayWorld(),guest=w.birds[0];
+ const host=createBird(w,{name:guest.name,home:'visitor',stage:'adult'});host.preference='静かな枝';
+ const other=createBird(w,{name:guest.name,home:'visitor',stage:'adult'});other.preference='探検';
+ w.paused=true;w.settings.motion=false;
+ await start(page,w,320,NOW,501);
+ const showControls=async()=>{
+  const controls=page.locator('.game-scene-controls-toggle');
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+ };
+ const toFriend=async id=>{
+  await showControls();
+  await page.locator('.game-field-nav [data-game-panel=friends]').click();
+  await page.locator(`[data-field-travel=friend][data-field-host="${id}"]`).click();
+  await expect(page.locator('[data-friend-visit-play]')).toHaveAttribute('data-friend-visit-play',id);
+ };
+ const home=async()=>{
+  await showControls();
+  await page.locator('.game-field-nav [data-field-travel=home]').click();
+  await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
+ };
+ const openDiary=async()=>{
+  await showControls();
+  await page.locator('#game-nav-open').click();
+  await page.locator('#game-menu-diary').click();
+ };
+ await toFriend(host.id);
+ const card=page.locator('[data-friend-visit-play]');
+ const before=await record(page);
+ await expect(card.locator('[data-friend-visit-save]')).toHaveCount(0);
+ await card.getByRole('button',{name:'となりに すわる'}).click();
+ await card.getByRole('button',{name:'そっと みる'}).click();
+ expect(await record(page)).toEqual(before);
+ const save=card.getByRole('button',{name:'日記に のこす'});
+ await save.evaluate(button=>{button.click();button.click();});
+ await expect(card.locator('[data-friend-visit-saved]')).toBeFocused();
+ const after=await record(page),entry=after.journal.at(-1);
+ expect(entry.kind).toBe('friend-visit-memory');
+ expect(entry.ids).toEqual([host.id,guest.id]);
+ expect(entry.data.choice).toBe('watch');
+ expect(entry.data.poses).toEqual(['preen','rest']);
+ expect(after).toEqual({...before,journal:[...before.journal,entry],nextEvent:before.nextEvent+1,revision:before.revision+1});
+ await home();
+ await toFriend(other.id);
+ await card.getByRole('button',{name:'いっしょに のぞく'}).click();
+ await home();
+ const returned=await record(page);
+ expect(returned.journal).toEqual(after.journal);
+ expect(returned.economy).toEqual(after.economy);
+ await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await openDiary();
+ const memory=page.locator(`[data-friend-diary-card="${entry.id}"]`);
+ await expect(memory).toContainText('羽を ととのえた');
+ await expect(memory).toContainText('番号 '+host.id.slice(1));
+ await memory.getByRole('button',{name:'また あいにいく'}).click();
+ await expect(card).toHaveAttribute('data-friend-visit-play',host.id);
+ await expect(card.getByRole('button',{name:'となりに すわる'})).toBeVisible();
+ expect((await record(page)).journal).toEqual(after.journal);
+});
