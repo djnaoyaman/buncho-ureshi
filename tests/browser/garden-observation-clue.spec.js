@@ -252,3 +252,109 @@ test('visiting another garden clears the earlier water invitation before coming 
  await page.locator('#game-open-bird').tap();
  await expect(page.locator('[data-water-return]')).toHaveCount(0);
 });
+
+async function setupWaterPair(page){
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.pairSaveWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.pairSaveWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ await setup(page,'mizukagami',320,false,false,{nativeSource:true,quietPredators:true,height:501,prepareWorld:w=>{
+  w.paused=true;
+  const first=w.birds[0];
+  first.preference='探検';
+  const second=createBird(w,{home:'resident',stage:'adult',name:first.name,color:first.color});
+  second.preference='静かな枝';
+  w.encounters.gardenFriends.companions=[first.id,second.id];
+  w.encounters.gardenFriends.attendees=[first.id,second.id];
+ }});
+ const before=await current(page);
+ expect(before.encounters.gardenFriends.attendees).toEqual(before.birds.map(bird=>bird.id));
+ expect(before.birds[1].name).toBe(before.birds[0].name);
+ expect(before.birds[1].color).toBe(before.birds[0].color);
+ await showMenu(page);
+ return before;
+}
+
+async function returnWaterPair(page,before){
+ const destination=structuredClone(before);
+ travelTo(destination,'home');
+ expect(encounterSystem.leaveGarden(destination,{worldId:destination.worldId,revision:destination.revision}).changed).toBe(true);
+ syncCollectionEndings(destination);validateWorld(destination);
+ await page.locator('[data-game-close-panel][data-home-icon]').tap();
+ await expect(page.locator('.game-main .game-room[data-field=home]')).toBeVisible();
+ await expect.poll(async()=>(await current(page)).revision).toBe(destination.revision);
+ expect(await current(page)).toEqual(destination);
+ await page.locator('#game-open-bird').tap();
+ return destination;
+}
+
+test('two companions see one water scene and the chosen same-named bird plays at home',async({page},info)=>{
+ const before=await setupWaterPair(page),[first,second]=before.birds;
+ const writes=()=>page.evaluate(()=>window.pairSaveWrites),initialWrites=await writes();
+ const card=menu(page).locator('[data-companion-water]'),art=card.locator('[data-companion-water-art]');
+ const surface=choice=>card.locator(`[data-companion-observe=${choice}]`);
+ const birds=art.locator('[data-companion-water-bird]');
+ const left=art.getByRole('button',{name:`左の ${first.name}と おうちで`,exact:true});
+ const right=art.getByRole('button',{name:`右の ${second.name}と おうちで`,exact:true});
+ await surface('ripple').tap();
+ await expect(birds).toHaveCount(2);
+ await expect(birds.nth(0)).toHaveAttribute('data-companion-water-bird',first.id);
+ await expect(birds.nth(1)).toHaveAttribute('data-companion-water-bird',second.id);
+ await expect(birds.nth(0).locator('.garden-bird-sprite')).toHaveAttribute('data-pose','right');
+ await expect(birds.nth(1).locator('.garden-bird-sprite')).toHaveAttribute('data-pose','rest');
+ await expect(art.locator('[data-companion-water-rings]')).toHaveCount(1);
+ await expect(art).toContainText('目で 追いかけた');
+ await expect(art).toContainText('岸で とまって');
+ for(const control of [left,right]){
+  const box=await control.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x+box.width).toBeLessThanOrEqual(320);
+ }
+ await left.tap();
+ await expect(left).toHaveAttribute('aria-pressed','true');
+ await surface('mirror').tap();
+ await expect(left).toHaveAttribute('aria-pressed','false');
+ await expect(art.locator('[data-companion-water-reflection]')).toHaveCount(2);
+ await expect(birds.nth(0).locator('.garden-bird-sprite')).toHaveAttribute('data-pose','tilt');
+ await expect(birds.nth(1).locator('.garden-bird-sprite')).toHaveAttribute('data-pose','left');
+ await right.focus();
+ await right.tap();
+ await expect(right).toBeFocused();
+ await expect(right).toHaveAttribute('aria-pressed','true');
+ await expect(left).toHaveAttribute('aria-pressed','false');
+ expect(await current(page)).toEqual(before);
+ expect(await writes()).toBe(initialWrites);
+ await page.screenshot({path:info.outputPath('water-pair.png')});
+ const destination=await returnWaterPair(page,before),homeWrites=await writes();
+ const sheet=page.locator('.game-bird-sheet'),play=sheet.locator('[data-water-return]');
+ await expect(sheet).toHaveAttribute('data-bird-id',second.id);
+ await expect(play).toHaveAttribute('data-water-return',second.id);
+ await expect(play).toHaveAttribute('data-water-choice','mirror');
+ await expect(play.locator('.game-sprite')).toHaveAttribute('data-pose','left');
+ await play.locator('[data-water-return-answer=copy]').tap();
+ await expect(play.locator('[data-water-return-result=copy] .game-sprite')).toHaveAttribute('data-pose','left');
+ expect(await current(page)).toEqual(destination);
+ expect(await writes()).toBe(homeWrites);
+});
+
+test('looking with two companions can end with an ordinary return and no invitation',async({page})=>{
+ const before=await setupWaterPair(page),card=menu(page).locator('[data-companion-water]');
+ await card.locator('[data-companion-observe=ripple]').tap();
+ const button=card.locator(`[data-companion-water-follow=${before.birds[1].id}]`);
+ await button.tap();
+ await expect(button).toHaveAttribute('aria-pressed','true');
+ await button.tap();
+ await expect(button).toHaveAttribute('aria-pressed','false');
+ expect(await current(page)).toEqual(before);
+ const destination=await returnWaterPair(page,before);
+ await expect(page.locator('.game-bird-sheet')).toHaveAttribute('data-bird-id',before.birds[0].id);
+ await expect(page.locator('[data-water-return]')).toHaveCount(0);
+ expect(await current(page)).toEqual(destination);
+});

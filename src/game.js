@@ -240,8 +240,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       firstGuide.step&&firstGuide.step!=='done'||welcomeViewKey())return null;
     return moment;
   }
-  function waterReturnLine(choice){
-    return choice==='ripple'?'水の わを 追った しぐさだよ。':'水に うつる かおを のぞいた しぐさだよ。';
+  function waterReturnLine({choice,pairKey}){
+    if(choice==='mirror')return '水に うつる かおを のぞいた しぐさだよ。';
+    return pairKey?'水の わを 見ていた ときの しぐさだよ。':'水の わを 追った しぐさだよ。';
   }
   function renderWaterReturn(bird,moment){
     const mirror=moment.choice==='mirror',answer=moment.answer;
@@ -250,7 +251,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const reply=answer==='copy'?mirror?'こんどは きみが 水の かがみ。おなじ しぐさを かえしたよ。':'まねに きづいて、きみの ほうを むいたよ。'
       :answer==='watch'?mirror?'そばで ゆっくり、羽を ととのえたよ。':'わが しずまる みたいに、そばで ひとやすみ。':'';
     const option=(id,label)=>`<button type="button" data-water-return-answer="${id}" style="min-height:44px">${label}</button>`;
-    return `<section class="game-reply" aria-label="おにわの つづき" data-water-return="${escape(bird.id)}" data-water-view="${fieldViewRequest}" data-water-choice="${moment.choice}"><p ${answer?'tabindex="-1" role="status" data-water-return-result="'+answer+'"':''}><span class="game-mini-bird" aria-hidden="true" style="width:48px">${birdSvg(bird.color,bird.stage,pose)}</span> ${reply||waterReturnLine(moment.choice)}</p>${answer?'':`<div class="game-talk-choices">${option('copy','まねする')}${option('watch','そっと見る')}</div>`}</section>`;
+    return `<section class="game-reply" aria-label="おにわの つづき" data-water-return="${escape(bird.id)}" data-water-view="${fieldViewRequest}" data-water-choice="${moment.choice}"><p ${answer?'tabindex="-1" role="status" data-water-return-result="'+answer+'"':''}><span class="game-mini-bird" aria-hidden="true" style="width:48px">${birdSvg(bird.color,bird.stage,pose)}</span> ${reply||waterReturnLine(moment)}</p>${answer?'':`<div class="game-talk-choices">${option('copy','まねする')}${option('watch','そっと見る')}</div>`}</section>`;
   }
   let toyLooks={worldId:null,itemId:null,birds:new Map()};
   let carePracticeStep=null;
@@ -525,7 +526,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       signalLead.worldId===world.worldId&&signalLead.revision===world.revision&&
       !playedMemorySignals.has(signalLead.memoryId)&&canObserveRoom(node?.closest('.game-room'),node);
     const water=waterReturnFor(bird);
-    const line=(water?waterReturnLine(water.choice):null)||node?.dataset.homeSignal||(remembered?signalLead.line:null)|| (art?'えを 見てるよ':toy==='approach'?'おもちゃが きになるみたい':toy==='watch'?'おもちゃを そっと見てるよ':null);
+    const line=(water?waterReturnLine(water):null)||node?.dataset.homeSignal||(remembered?signalLead.line:null)|| (art?'えを 見てるよ':toy==='approach'?'おもちゃが きになるみたい':toy==='watch'?'おもちゃを そっと見てるよ':null);
     if(!line&&!caption.dataset.roomInterest)return;
     if(caption.textContent!==(line||ACTIONS.rest))caption.textContent=line||ACTIONS.rest;
     if(line)caption.dataset.roomInterest='true';else delete caption.dataset.roomInterest;
@@ -1854,7 +1855,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const related=current&&world.events.slice(-8).reverse().find(e=>e.ids.includes(current.id)&&world.tick-e.tick<2&&['play','bath','declined','pair','reconcile'].includes(e.kind));
     const water=waterReturnFor(current);
     const selectedSpeech=related?(related.kind==='declined'?'またあとでね':related.kind==='pair'?'これからも一緒':'いっしょに♪'):'';
-    return `${current?`<div class="game-scene-caption" aria-hidden="true"><strong>${escape(current.name)}</strong><span>${water?waterReturnLine(water.choice):current.stage==='egg'?'巣で育っているよ':ACTIONS[current.action.kind]}</span>${selectedSpeech?`<span class="game-bubble">${selectedSpeech}</span>`:''}</div>`:''}`;
+    return `${current?`<div class="game-scene-caption" aria-hidden="true"><strong>${escape(current.name)}</strong><span>${water?waterReturnLine(water):current.stage==='egg'?'巣で育っているよ':ACTIONS[current.action.kind]}</span>${selectedSpeech?`<span class="game-bubble">${selectedSpeech}</span>`:''}</div>`:''}`;
   }
   function garden(preserveSelection=false) {
     const active=fieldBirds(world);
