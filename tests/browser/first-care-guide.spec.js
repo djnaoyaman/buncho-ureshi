@@ -440,7 +440,9 @@ test('first care leads to two ways to notice the garden with the same bird',asyn
  expect(encounterSystem.enterGarden(expected,expeditionToken(expected)).changed).toBe(true);
  expect(expected.encounters.gardenFriends.attendees).toEqual([]);
  expected.encounters.gardenFriends.attendees=['b1'];
+ await expect(page.locator('body')).toHaveAttribute('data-scene-controls','closed');
  await invitation.click();
+ await expect(page.locator('body')).toHaveAttribute('data-scene-controls','open');
  await expect(page.locator('[data-garden-household=b1]')).toHaveCount(1);
  const observation=page.locator('details[data-garden-details=observe][open] [data-companion-observation-key]');
  await expect(observation).toContainText('エドと 木の そばで');

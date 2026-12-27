@@ -2822,6 +2822,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         fieldViewRequest++;cancelCareEffects();sheetOpen=false;panel='outdoors';encounterMode='outdoors';setMessage('');
         root.querySelector('.game-bird-sheet[open]')?.close();
         render();
+        document.dispatchEvent(new document.defaultView.CustomEvent('buncho-show-play-choices'));
         document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:world.encounters.garden.id,worldId:world.worldId}}));
         const observation=encounterRoot?.querySelector('[data-companion-observation-key]');
         if(observation){
