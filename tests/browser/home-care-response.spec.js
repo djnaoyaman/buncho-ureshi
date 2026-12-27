@@ -2161,7 +2161,94 @@ test('a waterside diary reunites the exact friends for the chosen garden in one 
   await expect(result).toHaveAttribute('data-friend-garden-result',next);
   expect(await record(page)).toEqual(expected);
   expect(await writes()).toBe(count+1);
-  await page.locator('[data-game-close-panel][data-home-icon]').click();
+  const atWater=place==='mizukagami';
+  const expectedPose=atWater?await result.locator(`[data-companion-water-bird="${guest.id}"]`).getAttribute('data-water-pose'):null;
+  travelTo(expected,'home');
+  expect(encounterSystem.leaveGarden(expected,economyToken(expected)).changed).toBe(true);
+  syncCollectionEndings(expected);validateWorld(expected);
+  await page.locator('[data-game-close-panel][data-home-icon]').evaluate(el=>{el.click();el.click();});
   await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
+  await page.locator('#game-open-bird').click();
+  const sheet=page.locator('.game-bird-sheet'),homePlay=sheet.locator('[data-water-return]');
+  if(atWater){
+   await expect(homePlay).toHaveAttribute('data-water-return',guest.id);
+   await expect(homePlay).toHaveAttribute('data-water-choice','ripple');
+   await expect(homePlay.locator('.game-sprite')).toHaveAttribute('data-pose',expectedPose);
+   await expect(homePlay).toContainText('ともだちと 水の わ');
+   await homePlay.getByRole('button',{name:'そっと見る'}).click();
+   const reply=homePlay.locator('[data-water-return-result=watch]');
+   await expect(reply).toContainText('そばで ひとやすみ');
+   await expect(reply).toBeFocused();
+  }else await expect(homePlay).toHaveCount(0);
+  await sheet.locator('#game-sheet-close').click();
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(count+2);
  }
+});
+
+test('a friend waterside gesture comes home only with the resident after a successful return',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.friendReturnWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current'){
+    if(window.refuseFriendReturn&&value.field.place==='home'){
+     window.refuseFriendReturn=false;
+     throw new DOMException('Synthetic return write failed','QuotaExceededError');
+    }
+    window.friendReturnWrites++;
+   }
+   return put.apply(this,arguments);
+  };
+ });
+ const w=colorPlayWorld(),guest=w.birds[0];
+ const sibling=createBird(w,{name:guest.name,stage:'adult',home:'resident'});
+ const host=createBird(w,{name:guest.name,stage:'adult',home:'visitor'});
+ guest.preference='探検';host.preference='静かな枝';w.paused=true;w.settings.motion=false;
+ await start(page,w,320,NOW,501);
+ await page.locator('.game-field-nav [data-game-panel=friends]').click();
+ await page.locator(`[data-field-travel=friend][data-field-host="${host.id}"]`).click();
+ const visit=page.locator('[data-friend-visit-play]');
+ await visit.getByRole('button',{name:'そっと みる'}).click();
+ await visit.locator('[data-friend-garden-go=mizukagami]').click();
+ const result=page.locator(`[data-friend-garden-host="${host.id}"] [data-friend-garden-result]`);
+ await result.locator('[data-friend-garden-choice=mirror]').click();
+ const pose=await result.locator(`[data-companion-water-bird="${guest.id}"]`).getAttribute('data-water-pose');
+ const before=await record(page),writes=()=>page.evaluate(()=>window.friendReturnWrites),count=await writes();
+ const goHome=page.locator('[data-game-close-panel][data-home-icon]');
+ await page.evaluate(()=>{window.refuseFriendReturn=true;});
+ await goHome.click();
+ await expect(page.locator('.game-overlay-message')).toContainText('保存');
+ await expect(result).toHaveAttribute('data-friend-garden-result','mirror');
+ expect(await record(page)).toEqual(before);
+ expect(await writes()).toBe(count);
+ const expected=structuredClone(before);
+ travelTo(expected,'home');expect(encounterSystem.leaveGarden(expected,economyToken(expected)).changed).toBe(true);
+ syncCollectionEndings(expected);validateWorld(expected);
+ await goHome.click();
+ await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
+ await expect(page.locator('.game-scene-caption')).toContainText('ともだちと 水かがみ');
+ const open=page.locator('#game-open-bird'),sheet=page.locator('.game-bird-sheet'),play=sheet.locator('[data-water-return]');
+ await open.click();
+ await expect(play).toHaveAttribute('data-water-return',guest.id);
+ await expect(play).toHaveAttribute('data-water-choice','mirror');
+ await expect(play.locator('.game-sprite')).toHaveAttribute('data-pose',pose);
+ await sheet.locator('[data-bird-step="1"]').click();
+ await expect(sheet).toHaveAttribute('data-bird-id',sibling.id);
+ await expect(play).toHaveCount(0);
+ await sheet.locator('[data-bird-step="-1"]').click();
+ await expect(play).toHaveAttribute('data-water-return',guest.id);
+ const copy=play.getByRole('button',{name:'まねする'});
+ expect((await copy.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await copy.click();
+ const reply=play.locator('[data-water-return-result=copy]');
+ await expect(reply).toContainText('おなじ しぐさを かえした');
+ await expect(reply.locator('.game-sprite')).toHaveAttribute('data-pose',pose);
+ await expect(reply).toBeFocused();
+ await sheet.locator('#game-sheet-close').click();
+ await open.click();
+ await expect(play).toHaveCount(0);
+ expect(await record(page)).toEqual(expected);
+ expect(await writes()).toBe(count+1);
 });
