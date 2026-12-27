@@ -154,6 +154,67 @@ test('a quiet child invites the same water discovery with another pose and two d
  await page.evaluate(()=>window.eventPanel.destroy());
 });
 
+test('two siblings notice different details by taking turns leading the same garden discovery',async({page,baseURL})=>{
+ const fixture=familyGuideWorld('listen',{both:true,siblingPreference:'静かな枝'}),{world,child,sibling}=fixture;
+ // Only the other child knows the sound. The regular guide starts from the child's sight memory.
+ world.journal=world.journal.filter(e=>!(e.kind==='family-garden-memory'&&e.ids[1]===child.id&&e.condition.endsWith(':listen')));
+ const {before}=await openFamilyGuide(page,baseURL,fixture);
+ const card=page.locator('[data-garden-details=expedition]'),summary=card.locator(':scope > summary');
+ await summary.click();
+ const group=card.locator('[data-family-exchange-key]'),choice=order=>group.locator(`[data-family-exchange-order="${order}"]`);
+ const result=group.locator('[data-family-exchange-result]');
+ await group.locator('summary').click();
+ await expect(choice('listen')).toContainText(`そら（番号 ${sibling.id.slice(1)}）と きく`);
+ await expect(choice('look')).toContainText(`そら（番号 ${child.id.slice(1)}）と みる`);
+ for(const [order,first,second,lastClue] of [['listen',sibling,child,'そらを うつす 小さな わ'],['look',child,sibling,'「ころん」と きこえた']]){
+  expect((await choice(order).boundingBox()).height).toBeGreaterThanOrEqual(48);
+  await choice(order).click();
+  await expect(choice(order)).toBeFocused();
+  await expect(choice(order)).toHaveAttribute('aria-pressed','true');
+  await expect(result).toHaveAttribute('data-family-exchange-result',order);
+  await expect(result.locator('[data-expedition-observation]')).toHaveAttribute('data-expedition-observation',order);
+  await expect(result.locator('[data-family-exchange-bird]').first()).toHaveAttribute('data-family-exchange-bird',first.id);
+  await expect(result.locator('[data-family-exchange-bird]').last()).toHaveAttribute('data-family-exchange-bird',second.id);
+  await expect(result).toContainText(lastClue);
+  await expect(result).toBeInViewport({ratio:.95});
+ }
+ await page.evaluate(()=>window.eventPanel.refresh());
+ await expect(choice('look')).toBeFocused();
+ await expect(result).toHaveAttribute('data-family-exchange-result','look');
+ await card.locator('[data-garden-story-close]').click();
+ await expect(card).not.toHaveAttribute('open','');
+ await expect(group).not.toHaveAttribute('open','');
+ await summary.click();
+ await group.locator('summary').click();
+ await expect(result).toHaveAttribute('data-family-exchange-result','look');
+ expect(await page.evaluate(()=>[JSON.stringify(window.eventWorld),window.guideTransactions])).toEqual([before,0]);
+ const previousVisit=await group.getAttribute('data-family-exchange-key');
+ const oldVisitIgnored=await page.evaluate(()=>{
+  const garden=window.eventWorld.encounters.garden;
+  garden.visits[garden.id]++;
+  document.querySelector('[data-family-exchange-order="listen"]').click();
+  const ignored=document.querySelector('[data-family-exchange-result]')?.dataset.familyExchangeResult==='look';
+  window.eventPanel.refresh();
+  return ignored;
+ });
+ expect(oldVisitIgnored).toBe(true);
+ await expect(group).not.toHaveAttribute('data-family-exchange-key',previousVisit);
+ await expect(result).toHaveCount(0);
+ await choice('look').click();
+ const rejected=await page.evaluate(id=>{
+  const w=window.eventWorld,friends=w.encounters.gardenFriends;
+  friends.attendees=friends.attendees.filter(birdId=>birdId!==id);
+  document.querySelector('[data-family-exchange-order="listen"]').click();
+  const unchanged=document.querySelector('[data-family-exchange-result]')?.dataset.familyExchangeResult==='look';
+  window.eventPanel.refresh();
+  return unchanged&&window.guideTransactions===0;
+ },sibling.id);
+ expect(rejected).toBe(true);
+ await expect(group).toHaveCount(0);
+ await expect(card.locator('[data-family-guide-key] h4')).toBeFocused();
+ await page.evaluate(()=>window.eventPanel.destroy());
+});
+
 test('same-named siblings can guide the same discovery in their own way without changing the save',async({page,baseURL})=>{
  const fixture=familyGuideWorld('listen',{both:true,siblingPreference:'静かな枝'}),{child,sibling}=fixture;
  const {before}=await openFamilyGuide(page,baseURL,fixture);

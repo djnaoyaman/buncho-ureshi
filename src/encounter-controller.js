@@ -60,13 +60,17 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const crow=crowScene(w);
     return gardenFamilyGuide(w,{blocked:!!crowClock.warning||crowFlight||crow?.retreat||crow?.phase==='visiting',selection:guideSelection});
   };
-  const guideButton=({memory,child,choice})=>{
+  const guideButton=({memory,child,choice,exchangeOrder})=>{
+    if(exchangeOrder)return [...root.querySelectorAll('[data-family-exchange-order]')].find(button=>button.dataset.familyExchangeOrder===exchangeOrder);
     if(memory)return [...root.querySelectorAll('[data-family-guide-memory]')].find(button=>button.dataset.familyGuideMemory===memory);
     if(child)return [...root.querySelectorAll('[data-family-guide-child]')].find(button=>button.dataset.familyGuideChild===child);
     return ['follow','stay'].includes(choice)?root.querySelector(`[data-family-guide-choice="${choice}"]`):null;
   };
   const focusedGuide=()=> {
     const button=doc.activeElement,card=button?.closest?.('[data-family-guide-key]');
+    const exchange=button?.closest?.('[data-family-exchange-key]');
+    if(exchange&&root.contains(exchange))return {exchangeKey:exchange.dataset.familyExchangeKey,
+      exchangeOrder:button.dataset.familyExchangeOrder};
     return card&&root.contains(card)?{key:card.dataset.familyGuideKey,actor:card.dataset.familyGuideSelectedChild,
       memory:button.dataset.familyGuideMemory,child:button.dataset.familyGuideChild,choice:button.dataset.familyGuideChoice}:null;
   };
@@ -153,11 +157,13 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const familyGuide=currentFamilyGuide(w);
     if(!familyGuide||guideSelection?.key!==familyGuide.key||guideSelection.memoryKey!==familyGuide.memoryKey)guideSelection=null;
     else if(guideSelection.childId!==familyGuide.child.id)guideSelection={...guideSelection,childId:familyGuide.child.id,choice:null};
+    if(guideSelection?.exchange&&guideSelection.exchange.key!==familyGuide?.exchange?.key)delete guideSelection.exchange;
     const guideFocus=focusedGuide()||savedGarden?.guideFocus;
     const guideWasOpen=savedGarden?.familyGuideOpen||oldGarden?.querySelector('details[data-garden-details=expedition][open] [data-family-guide-key]');
     const guideInterrupted=guideWasOpen&&!familyGuide&&
       (crowClock.warning||w.encounters.raptor?.active||crowScene(w)?.retreat);
     if(guideInterrupted)oldDetails.delete('expedition');
+    if(!oldDetails.has('expedition'))oldDetails.delete('family-exchange');
     const showcaseSelection=sameBooklet?(savedGarden?.showcaseSelection||[...root.querySelectorAll('[data-showcase-actor],[data-showcase-item]')].map(n=>n.value)):[];
     const showcaseFocus=focused?.hasAttribute?.('data-showcase-item')?'item':focused?.dataset?.showcaseActor;
     onCrowWarning(!!crowClock.warning);
@@ -251,7 +257,9 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(focus)root.querySelector('h3')?.focus({preventScroll:true});
     else if(guideInterrupted&&guideFocus)root.querySelector('.finch-crow-notice [data-finch-go-home]')?.focus({preventScroll:true});
     else if(familyGuide&&guideFocus&&(doc.activeElement===doc.body||doc.activeElement===doc.documentElement)){
-      const target=guideFocus.key===familyGuide.key&&(!guideFocus.choice||guideFocus.actor===familyGuide.child.id)?guideButton(guideFocus):null;
+      const target=guideFocus.exchangeKey
+        ?(guideFocus.exchangeKey===familyGuide.exchange?.key?guideButton(guideFocus)||root.querySelector('[data-family-exchange-key] > summary'):null)
+        :guideFocus.key===familyGuide.key&&(!guideFocus.choice||guideFocus.actor===familyGuide.child.id)?guideButton(guideFocus):null;
       (target||root.querySelector('[data-family-guide-key] h4'))?.focus({preventScroll:true});
     }
     else if(jogFocus)root.querySelector('[data-jog-center]')?.focus({preventScroll:true});
@@ -315,6 +323,18 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(summary?.parentElement?.matches('.finch-companion-settings')&&busy){event.preventDefault();return;}
     const button=event.target.closest('button');if(!button||!root.contains(button)||busy)return;
     if(button.hasAttribute('data-garden-story-close')){const card=button.closest('details[name=garden-story]');if(card){card.open=false;card.querySelector('summary')?.focus({preventScroll:true});}return;}
+    if(button.hasAttribute('data-family-exchange-order')){
+      const card=button.closest('[data-family-exchange-key][open]'),guide=currentFamilyGuide(getWorld());
+      const order=button.dataset.familyExchangeOrder;
+      if(!card?.closest('details[data-garden-details=expedition][open]')||!guide?.exchange||
+        card.dataset.familyExchangeKey!==guide.exchange.key||!['listen','look'].includes(order))return;
+      guideSelection={key:guide.key,memoryKey:guide.memoryKey,childId:guide.child.id,choice:guideSelection?.choice,
+        exchange:{key:guide.exchange.key,order}};
+      render();
+      guideButton({exchangeOrder:order})?.focus({preventScroll:true});
+      root.querySelector('[data-family-exchange-result]')?.scrollIntoView({block:'nearest',behavior:'instant'});
+      return;
+    }
     if(button.matches('[data-family-guide-choice],[data-family-guide-memory],[data-family-guide-child]')){
       const card=button.closest('[data-family-guide-key]'),guide=currentFamilyGuide(getWorld());
       const {familyGuideChoice:choice,familyGuideMemory:memory,familyGuideChild:child}=button.dataset;
@@ -526,7 +546,16 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(!detail.open){const restoreFocus=detail.contains(doc.activeElement);discardCompanions();render({closedCompanion:detail});if(restoreFocus)root.querySelector('[data-companion-summary]')?.focus({preventScroll:true});return;}
     if(!companionDraft){companionDraft=createCompanionDraft(getWorld());companionMessage='';}
   };
-  const storyToggle=event=>{const d=event.target;if(d.matches?.('details[name=garden-story]')&&d.open&&root.contains(d)&&d.querySelector('summary')===doc.activeElement)d.querySelector('[data-garden-story-close]')?.focus({preventScroll:true});};
+  const storyToggle=event=>{
+    const d=event.target;
+    if(!d.matches?.('details[name=garden-story]')||!root.contains(d))return;
+    if(!d.open){
+      const exchange=d.querySelector('[data-family-exchange-key][open]');
+      if(exchange)exchange.open=false;
+      return;
+    }
+    if(d.querySelector('summary')===doc.activeElement)d.querySelector('[data-garden-story-close]')?.focus({preventScroll:true});
+  };
   root.addEventListener('toggle',storyToggle,true);
   root.addEventListener('toggle',companionToggle,true);
   const crowInterrupted=()=>{stopCrow();if(alive&&mode==='garden')render();};

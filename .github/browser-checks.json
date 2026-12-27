@@ -1,10 +1,10 @@
 {
-  "base": "edb738e5d912242d1f2e063ccfe27e946549ff8d",
+  "base": "362adde883b0e3ec69b9b9d6bf0fbe5a5f863cae",
   "tests": [
     "tests/browser/home-care-response.spec.js",
     "tests/browser/welcome-away-presentation.spec.js",
     "tests/browser/first-care-guide.spec.js",
     "tests/browser/garden-story-controls.spec.js"
   ],
-  "reason": "幅320px・無音・動き軽減で巣立った子を招き、当時の親子の反応と子から返す合図を選ぶ。全セーブ一致と書き込みゼロ、既存のお世話・庭・退避をChromeとWebKitで確認。"
+  "reason": "幅320px・無音・動き軽減で別々の発見を覚えた同名きょうだいの案内順切替、離脱した旧操作の拒否、保存取引と全セーブ、既存の庭・退避・再会をChromeとWebKitで確認。"
 }
