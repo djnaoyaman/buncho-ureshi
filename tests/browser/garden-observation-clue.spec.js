@@ -116,7 +116,7 @@ for(const [preference,ripplePose,mirrorPose,fromOtherGarden] of [
    return put.apply(this,arguments);
   };
  });
- await setup(page,fromOtherGarden?'komorebi':'mizukagami',320,false,false,
+ await setup(page,fromOtherGarden?'bird-diamond-firetail':'mizukagami',320,false,false,
   {nativeSource:true,quietPredators:true,height:501,prepareWorld:w=>{w.paused=true;w.birds[0].preference=preference;}});
  const select=async(direction,id)=>{
   await page.locator(`[data-garden-scroll=${direction}]`).tap();
@@ -160,7 +160,7 @@ for(const [preference,ripplePose,mirrorPose,fromOtherGarden] of [
  await menu(page).locator(':scope>summary').tap();
  await expect(menu(page)).toHaveJSProperty('open',false);
  if(fromOtherGarden){
-  await select('previous','komorebi');
+  await select('previous','bird-diamond-firetail');
   await select('next','mizukagami');
   await showMenu(page);
   await expect(card).toBeVisible();
