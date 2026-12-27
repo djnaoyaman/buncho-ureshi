@@ -2,7 +2,8 @@ import {test,expect} from '@playwright/test';
 import {setup} from '../fixtures/garden-terrain-browser.js';
 import {encounterSystem,getGardenEncounterAvailability} from '../../src/encounters.js';
 import {syncCollectionEndings} from '../../src/collection-endings.js';
-import {travelTo,validateWorld} from '../../src/engine.js';
+import {createBird,travelTo,validateWorld} from '../../src/engine.js';
+import {companionWaterReply} from '../../src/garden-companion-memory.js';
 test.use({hasTouch:true});
 const current=page=>page.evaluate(()=>new Promise((resolve,reject)=>{
  const q=indexedDB.open('buncho-ureshi-garden-v1',1);
@@ -166,4 +167,88 @@ for(const [preference,ripplePose,mirrorPose,fromOtherGarden] of [
   await expect(card).toBeVisible();
   await expect(art).toHaveCount(0);
  }
+});
+
+for(const [water,answer,expectedPose,expectedReply] of [
+ ['ripple','copy','left','きみの ほうを むいた'],
+ ['ripple','watch','rest','そばで ひとやすみ'],
+ ['mirror','copy','tilt','おなじ しぐさを かえした'],
+ ['mirror','watch','preen','羽を ととのえた']
+])test(`the same bird invites one water game after an ordinary return: ${water} and ${answer}`,async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.homeWaterWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.homeWaterWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ await setup(page,'mizukagami',320,false,false,{nativeSource:true,quietPredators:true,height:501,prepareWorld:w=>{
+  w.paused=true;w.birds[0].preference='探検';
+  if(water==='mirror'&&answer==='watch')createBird(w,{home:'resident',stage:'adult',name:w.birds[0].name});
+ }});
+ await showMenu(page);
+ const card=menu(page).locator('[data-companion-water]');
+ // Selecting the other surface first proves that only the last choice makes it home.
+ await card.locator(`[data-companion-observe=${water==='ripple'?'mirror':'ripple'}]`).tap();
+ await card.locator(`[data-companion-observe=${water}]`).tap();
+ await expect(card.locator('[data-companion-water-art]')).toHaveAttribute('data-companion-water-art',water);
+ const departure=await current(page),bird=departure.birds[0],destination=structuredClone(departure);
+ travelTo(destination,'home');
+ encounterSystem.leaveGarden(destination,{worldId:destination.worldId,revision:destination.revision});
+ syncCollectionEndings(destination);validateWorld(destination);
+ await page.locator('[data-game-close-panel][data-home-icon]').tap();
+ await expect(page.locator('.game-main .game-room[data-field=home]')).toBeVisible();
+ await expect.poll(async()=>(await current(page)).revision).toBe(destination.revision);
+ expect(await current(page)).toEqual(destination);
+ await expect(page.locator('.game-scene-caption')).toContainText(water==='ripple'?'水の わを 追った':'水に うつる かお');
+ const writes=()=>page.evaluate(()=>window.homeWaterWrites),initialWrites=await writes();
+ const open=page.locator('#game-open-bird'),sheet=page.locator('.game-bird-sheet');
+ await open.tap();
+ const game=sheet.locator('[data-water-return]');
+ await expect(game).toHaveAttribute('data-water-return',bird.id);
+ await expect(game).toHaveAttribute('data-water-choice',water);
+ await expect(game.locator('.game-sprite')).toHaveAttribute('data-pose',companionWaterReply(bird,water)[0]);
+ if(destination.birds.length===2){
+  await sheet.locator('[data-bird-step="1"]').tap();
+  await expect(sheet).toHaveAttribute('data-bird-id',destination.birds[1].id);
+  await expect(game).toHaveCount(0);
+  await sheet.locator('[data-bird-step="-1"]').tap();
+  await expect(game).toHaveAttribute('data-water-return',bird.id);
+ }
+ for(const button of await game.getByRole('button').all()){
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await expect(button).toBeInViewport({ratio:.9});
+ }
+ await game.locator(`[data-water-return-answer=${answer}]`).tap();
+ const result=game.locator('[data-water-return-result]');
+ await expect(result).toHaveAttribute('data-water-return-result',answer);
+ await expect(result).toContainText(expectedReply);
+ await expect(result.locator('.game-sprite')).toHaveAttribute('data-pose',expectedPose);
+ await expect(result).toBeFocused();
+ await expect(result).toBeInViewport({ratio:.9});
+ expect(await current(page)).toEqual(destination);
+ expect(await writes()).toBe(initialWrites);
+ await sheet.locator('#game-sheet-close').tap();
+ await open.tap();
+ await expect(game).toHaveCount(0);
+ expect(await current(page)).toEqual(destination);
+ expect(await writes()).toBe(initialWrites);
+});
+
+test('visiting another garden clears the earlier water invitation before coming home',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await setup(page,'mizukagami',320,false,false,{nativeSource:true,quietPredators:true,height:501,prepareWorld:w=>{w.paused=true;}});
+ await showMenu(page);
+ const card=menu(page).locator('[data-companion-water]');
+ await card.locator('[data-companion-observe=mirror]').tap();
+ await expect(card.locator('[data-companion-water-art]')).toBeVisible();
+ await menu(page).locator(':scope>summary').tap();
+ await page.locator('[data-garden-scroll=next]').tap();
+ await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-garden-id','bird-white-headed-munia');
+ await page.locator('[data-game-close-panel][data-home-icon]').tap();
+ await expect(page.locator('.game-main .game-room[data-field=home]')).toBeVisible();
+ await page.locator('#game-open-bird').tap();
+ await expect(page.locator('[data-water-return]')).toHaveCount(0);
 });
