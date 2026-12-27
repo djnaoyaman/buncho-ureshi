@@ -1,3 +1,5 @@
+import {companionGardenObservation,storedCompanionMemory} from './garden-companion-memory.js';
+import {rememberCompanionGarden} from './engine.js';
 import {createEncounterPetResponse} from './encounter-pet-response.js';
 import {syncStoryFriendPortraits} from './garden-story-art-ui.js';
 import {startShowcase,completeShowcase,buyShowcaseItem} from './garden-showcase.js';
@@ -18,7 +20,7 @@ import {mountEncounterMedia} from './encounter-media.js';
 import {mountGardenBirdMotion} from './garden-bird-motion.js';
 import {hasSharedStageLease} from './garden-actor-motion.js';
 import {encounterSystem} from './encounters.js';
-import {renderEncounterNotebook,renderEncounterPage,renderEncounterScene,renderFinchGarden,renderEncounterFriendship,companionGardenObservation} from './encounter-ui.js';
+import {renderEncounterNotebook,renderEncounterPage,renderEncounterScene,renderFinchGarden,renderEncounterFriendship} from './encounter-ui.js';
 // Narrow presentation proof. Compare authoritative parsed markup before any
 // actor style, shadow, flight renderer or media-ready attribute can mutate it.
 export function retainReadyGardenStage(old,next,prior){
@@ -329,9 +331,9 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(petFlight||rub||!petClock.input(key))return;
     rub={id:target.dataset.encounterRub,worldId:w.worldId,petKey:key,generation,pending:1,active:false,keyboard:true};flushPet();
   }
-  async function mutate(operation,token){
+  async function mutate(operation,token,options){
     busy=true;render();let feedback;
-    try{await transact(w=>{if(!alive||token!==generation)return w;feedback=operation(w);return w;});if(!alive||token!==generation)return null;return feedback;}
+    try{await transact(w=>{if(!alive||token!==generation)return w;feedback=operation(w);return w;},options);if(!alive||token!==generation)return null;return feedback;}
     catch{if(alive&&token===generation)notice='記録できなかったよ。今の保存はそのままです。もう一度試してね。';return null;}
     finally{if(alive&&token===generation){busy=false;render();}}
   }
@@ -487,6 +489,27 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
         }
       }return;
     }
+    if(button.matches('[data-companion-memory-save],[data-companion-memory-diary]')){
+      const w=getWorld(),observation=currentCompanionObservation(w),state=companionObservation;
+      const card=button.closest('[data-companion-observation-key]');
+      if(!observation||!state||!card?.closest('details[data-garden-details=observe][open]')||
+        card.dataset.companionObservationKey!==observation.key||state.key!==observation.key)return;
+      const id=observation.bird.id,existing=storedCompanionMemory(w,id,state.choice);
+      if(button.hasAttribute('data-companion-memory-diary')){
+        if(existing)onDiary({companionMemoryId:existing.id});
+        return;
+      }
+      const expected={worldId:w.worldId,revision:w.revision},token=++generation;
+      const entry=await mutate(latest=>rememberCompanionGarden(latest,id,state.choice,state.key,expected),token,{recognizeEndings:false});
+      if(!alive||token!==generation||currentCompanionObservation(getWorld())?.key!==state.key)return;
+      companionObservation=state;
+      if(entry)notice='にっきに のこしたよ。';
+      render();
+      const action=root.querySelector('[data-companion-observation-memory] button');
+      action?.focus({preventScroll:true});
+      root.querySelector('[data-companion-observation-memory]')?.scrollIntoView({block:'nearest',behavior:'instant'});
+      return;
+    }
     if(button.hasAttribute('data-companion-observe')){
       const observation=currentCompanionObservation(getWorld()),choice=button.dataset.companionObserve;
       const card=button.closest('[data-companion-observation-key]');
@@ -494,7 +517,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
         card.dataset.companionObservationKey!==observation.key||!['listen','look'].includes(choice))return;
       companionObservation={key:observation.key,choice};render();
       root.querySelector(`[data-companion-observe="${choice}"]`)?.focus({preventScroll:true});
-      root.querySelector('[data-companion-observation-result]')?.scrollIntoView({block:'nearest',behavior:'instant'});
+      root.querySelector('[data-companion-observation-memory]')?.scrollIntoView({block:'nearest',behavior:'instant'});
       return;
     }
     if(button.hasAttribute('data-encounter-open')){await open(button.dataset.encounterOpen);return;}

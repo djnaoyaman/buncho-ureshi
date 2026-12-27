@@ -469,3 +469,94 @@ test('first care leads to two ways to notice the garden with the same bird',asyn
  expect(await page.evaluate(()=>window.gardenObservationWrites)).toBe(writes);
  await expect(page.locator('details[data-garden-details=observe] [data-garden-observe]').first()).toBeVisible();
 });
+
+test('a chosen garden memory persists and replays with the same bird in the room',async({page})=>{
+ await setup(page,320,501);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.memoryWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.memoryWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ await page.goto('game/');await ready(page);
+ await page.locator('[data-first-care=begin]').click();
+ await page.locator('button[data-game-scene-select][data-bird-id=b1]').click();
+ await page.locator('#game-care-feed').click();
+ await page.locator('[data-first-care-choice=copy]').click();
+ await page.locator('[data-first-garden-bird=b1]').click();
+ const observation=page.locator('details[data-garden-details=observe][open] [data-companion-observation-key]');
+ await expect(observation).toBeVisible();
+ const before=await saveWorld(page);
+ const writes=()=>page.evaluate(()=>window.memoryWrites);
+ const initialWrites=await writes();
+ await observation.locator('[data-companion-observe=look]').click();
+ const save=observation.locator('[data-companion-memory-save]');
+ await expect(save).toBeInViewport({ratio:.9});
+ expect(await saveWorld(page)).toEqual(before);
+ expect(await writes()).toBe(initialWrites);
+ // Dispatch a second click in the same turn before the first commit returns.
+ await save.evaluate(button=>{button.click();button.click();});
+ const diary=observation.locator('[data-companion-memory-diary]');
+ await expect(diary).toBeInViewport({ratio:.9});
+ const saved=await saveWorld(page),entry=saved.journal.at(-1);
+ expect(entry).toMatchObject({kind:'companion-garden-memory',ids:['b1'],data:{choice:'look'},tick:before.tick,at:before.lifecycle.seenAt});
+ expect(saved).toEqual({...before,journal:[...before.journal,entry],nextEvent:before.nextEvent+1,revision:before.revision+1});
+ expect(await writes()).toBe(initialWrites+1);
+ await diary.click();
+ const card=page.locator('#game-companion-diary-'+entry.id);
+ await expect(card).toBeFocused();
+ await expect(card).toContainText('エド');
+ await expect(card).toContainText(entry.result);
+ await card.locator('[data-companion-diary-play]').click();
+ const replay=page.getByRole('button',{name:'いっしょに むく',exact:true});
+ await expect(replay).toBeFocused();
+ const room=await saveWorld(page),returnWrites=await writes();
+ await replay.click();
+ const answer=page.locator('[data-companion-memory-answer=b1]');
+ await expect(answer).toContainText('おうちで');
+ await expect(answer).toBeInViewport({ratio:.9});
+ await replay.click();
+ expect(await saveWorld(page)).toEqual(room);
+ expect(await writes()).toBe(returnWrites);
+ await page.locator('#game-sheet-close').click();
+ await expect(card).toBeFocused();
+ await page.reload();await ready(page);
+ const controls=page.locator('.game-scene-controls-toggle');
+ if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+ await page.locator('[data-game-open-menu]').click();
+ await page.locator('.game-secondary-menu [data-game-panel=diary]').click();
+ await expect(card).toBeVisible();
+ await card.locator('[data-companion-diary-play]').click();
+ await expect(page.locator('#game-sheet-title')).toHaveText('エド');
+ await expect(replay).toBeVisible();
+ expect(await saveWorld(page)).toEqual(room);
+});
+
+test('opening a synthetic v22 world preserves the original backup for the diary update',async({page})=>{
+ await setup(page);
+ await page.goto('');
+ const old=colorPlayWorld();
+ const younger=createBird(old,{home:'resident',stage:'adult',name:'同じなまえ'});
+ renameBird(old,'b1',younger.name);
+ old.paused=true;
+ validateWorld(old);
+ old.version=22;
+ await saveWorld(page,old);
+ await page.goto('game/');await ready(page);
+ const backup=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
+  const q=indexedDB.open('buncho-ureshi-garden-v1',1);
+  q.onerror=()=>reject(q.error);
+  q.onsuccess=()=>{
+   const db=q.result,tx=db.transaction('world','readonly'),row=tx.objectStore('world').get('migration-backup-v22');
+   tx.oncomplete=()=>{db.close();resolve(row.result);};tx.onerror=()=>reject(tx.error);
+  };
+ }));
+ await expect.poll(backup).toEqual(old);
+ const current=await saveWorld(page);
+ expect(current.version).toBe(23);
+ expect(current).toEqual({...old,version:23});
+ await expect(page.locator('[data-companion-diary]')).toHaveCount(0);
+});
