@@ -7,8 +7,8 @@ import {encounterSystem} from '../../src/encounters.js';
 import {advanceObservedWorld} from '../../src/away-session.js';
 import {inviteHomePlay,homeToyChoice,inviteHomeArt} from '../../src/home-care-response.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
-async function start(page,w,width=375){
- validateWorld(w);await page.setViewportSize({width,height:width===402?874:667});await page.addInitScript(now=>{Date.now=()=>now;Math.random=()=>.99;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},NOW);
+async function start(page,w,width=375,now=NOW){
+ validateWorld(w);await page.setViewportSize({width,height:width===402?874:667});await page.addInitScript(at=>{Date.now=()=>at;Math.random=()=>.99;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},now);
  await page.goto('');await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await page.locator('.game-scene-controls-toggle').click();
 }
 for(const width of [320,375,402])test(`care responds after commit and settles with exact ordinary rewards at ${width}`,async({page})=>{
@@ -640,6 +640,82 @@ test('a visiting grown child can return either remembered discovery to the paren
  await sheet.locator('[data-home-goodbye]').click();
  await expect(sheet).not.toBeVisible();
  await expect(page.locator('.game-bird-carousel-face')).toHaveAttribute('data-bird-id',parent.id);
+});
+
+test('the garden passes the exact two birds to a diary game with two kinds of imitation at home',async({page})=>{
+ const {world,child,sibling}=familyGuideWorld('listen',{both:true,siblingPreference:'静かな枝'});
+ world.journal=world.journal.filter(e=>!(e.kind==='family-garden-memory'&&e.ids[1]===child.id&&e.condition.endsWith(':listen')));
+ expect(encounterSystem.leaveGarden(world,expeditionToken(world)).changed).toBe(true);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.homeExchangeWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.homeExchangeWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ await start(page,world,320,NOW+1000000);
+ await page.locator('.game-field-nav [data-game-panel="outdoors"]').click();
+ const card=page.locator('[data-garden-details=expedition]'),exchange=card.locator('[data-family-exchange-key]');
+ await card.locator(':scope > summary').click();
+ await exchange.locator(':scope > summary').click();
+ await exchange.locator('[data-family-exchange-order="listen"]').click();
+ await exchange.locator('[data-family-exchange-diary]').click();
+ const select=page.locator('[data-diary-exchange="expedition-brook"] [data-diary-exchange-pair]');
+ await expect(select).toHaveCount(1);
+ await expect(select).toBeFocused();
+ await expect(select).toContainText(`そら（番号 ${sibling.id.slice(1)}）と そら（番号 ${child.id.slice(1)}）`);
+ await expect(select).toContainText('おうちへ かえる');
+ const laterVisit=await record(page),oldVisit=laterVisit.encounters.garden.visits.komorebi;
+ expect(encounterSystem.leaveGarden(laterVisit,expeditionToken(laterVisit)).changed).toBe(true);
+ expect(encounterSystem.selectGarden(laterVisit,'komorebi',expeditionToken(laterVisit)).changed).toBe(true);
+ expect(laterVisit.encounters.garden.visits.komorebi).toBe(oldVisit+1);
+ await select.evaluate((button,w)=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open('buncho-ureshi-garden-v1',1);
+  request.onerror=()=>reject(request.error);
+  request.onsuccess=()=>{
+   const db=request.result,t=db.transaction('world','readwrite');
+   t.objectStore('world').put(w,'current');
+   t.onerror=()=>reject(t.error);
+   t.oncomplete=()=>{
+    db.close();
+    const observer=new MutationObserver(()=>{if(!button.isConnected){observer.disconnect();resolve();}});
+    observer.observe(document.body,{childList:true,subtree:true});
+    button.click();
+   };
+  };
+ }),laterVisit);
+ expect(await record(page)).toEqual(laterVisit);
+ await expect(select).toContainText('おうちへ かえる');
+ await select.click();
+ await expect(select).toContainText('まねっこで あそぶ');
+ await expect(select).toBeFocused();
+ const before=await record(page),writes=await page.evaluate(()=>window.homeExchangeWrites);
+ expect(before.encounters.garden.open).toBe(false);
+ const scene=page.locator('[data-home-exchange]'),result=scene.locator('[data-home-exchange-result]');
+ await select.click();
+ await expect(scene).toContainText('みずの リズム');
+ await expect(scene).toContainText('そらの うつった なみ');
+ for(const [mode,first,second,line] of [['rhythm',sibling,child,'ふたりの リズム'],['pose',child,sibling,'おなじ むき']]){
+  const choice=scene.locator(`[data-home-exchange-choice="${mode}"]`);
+  expect((await choice.boundingBox()).height).toBeGreaterThanOrEqual(48);
+  await choice.click();
+  await expect(choice).toHaveAttribute('aria-pressed','true');
+  await expect(result).toHaveAttribute('data-home-exchange-result',mode);
+  await expect(result).toBeInViewport({ratio:.95});
+  await expect(result.locator('[data-home-exchange-bird]').first()).toHaveAttribute('data-home-exchange-bird',first.id);
+  await expect(result.locator('[data-home-exchange-bird]').last()).toHaveAttribute('data-home-exchange-bird',second.id);
+  await expect(result).toContainText(line);
+ }
+ await page.locator('#game-sheet-close').click();
+ await expect(select).toBeFocused();
+ await select.click();
+ await expect(result).toHaveCount(0);
+ await page.keyboard.press('Escape');
+ await expect(select).toBeFocused();
+ expect(await record(page)).toEqual(before);
+ expect(await page.evaluate(()=>window.homeExchangeWrites)).toBe(writes);
 });
 
 test('a garden discovery becomes a different home activity for each bird and an editable remembered card',async({page})=>{

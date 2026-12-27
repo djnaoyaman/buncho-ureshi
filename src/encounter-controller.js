@@ -323,11 +323,17 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(summary?.parentElement?.matches('.finch-companion-settings')&&busy){event.preventDefault();return;}
     const button=event.target.closest('button');if(!button||!root.contains(button)||busy)return;
     if(button.hasAttribute('data-garden-story-close')){const card=button.closest('details[name=garden-story]');if(card){card.open=false;card.querySelector('summary')?.focus({preventScroll:true});}return;}
-    if(button.hasAttribute('data-family-exchange-order')){
+    if(button.matches('[data-family-exchange-order],[data-family-exchange-diary]')){
       const card=button.closest('[data-family-exchange-key][open]'),guide=currentFamilyGuide(getWorld());
       const order=button.dataset.familyExchangeOrder;
       if(!card?.closest('details[data-garden-details=expedition][open]')||!guide?.exchange||
-        card.dataset.familyExchangeKey!==guide.exchange.key||!['listen','look'].includes(order))return;
+        card.dataset.familyExchangeKey!==guide.exchange.key)return;
+      if(button.hasAttribute('data-family-exchange-diary')){
+        const {sound,sight}=guide.exchange;
+        if(guide.exchange.order)onDiary({exchangeKey:[sound.eventId,sound.child.id,sight.eventId,sight.child.id].join('-')});
+        return;
+      }
+      if(!['listen','look'].includes(order))return;
       guideSelection={key:guide.key,memoryKey:guide.memoryKey,childId:guide.child.id,choice:guideSelection?.choice,
         exchange:{key:guide.exchange.key,order}};
       render();
