@@ -30,9 +30,28 @@ test('same-run post-deploy verifier adds no write permissions or bypass of gates
  assert.match(s,/verify:\n    if: \$\{\{ !cancelled\(\) \}\}/);
  assert.doesNotMatch(s.split('  deploy:\n')[1].split('  verify_live:\n')[0],/if: always\(\)/);
 });
-test('ordinary PR build includes the verifier tests in the mandatory Node command',()=>{
- const pkg=JSON.parse(readFileSync('package.json','utf8'));assert.match(pkg.scripts.test,/tests\/\*\.test\.js/);
- const s=readFileSync('.github/workflows/pages.yml','utf8').split('  focused_browser:')[0];assert.match(s,/pull_request:/);assert.match(s,/- run: npm test/);
+test('PR and main run the complete Node suite in mandatory partitions on the sealed build',()=>{
+ const pkg=JSON.parse(readFileSync('package.json','utf8'));
+ const checks='tests/*.test.js';
+ assert.ok(pkg.scripts.test.endsWith(' '+checks));
+ const expected=pkg.scripts.test.replace(' '+checks,' --test-shard="$NODE_TEST_SHARD" '+checks);
+ const s=readFileSync('.github/workflows/pages.yml','utf8');
+ const [build,node]=s.split('  focused_browser:\n')[0].split('  node_checks:\n');
+ const gate=s.split('  verify:\n')[1].split('  deploy:\n')[0];
+ assert.match(build,/pull_request:/);
+ assert.match(build,/- run: npm run check[\s\S]*- run: npm run build/);
+ assert.match(node,/needs: build/);
+ assert.match(node,/fail-fast: false/);
+ assert.match(node,/shard: \[1, 2, 3, 4, 5, 6\]/);
+ assert.ok(node.includes('NODE_TEST_SHARD: ${{ matrix.shard }}/6'));
+ assert.ok(node.includes('run: '+expected+'\n'));
+ assert.ok(node.includes('name: verified-build-${{ github.sha }}'));
+ assert.ok(node.includes('sha256sum --check SHA256SUMS'));
+ assert.ok(node.includes('test "$(cat SOURCE_SHA)" = "$GITHUB_SHA"'));
+ assert.doesNotMatch(node,/continue-on-error|test-name-pattern/);
+ assert.match(gate,/needs: \[build, node_checks, focused_browser, browser\]/);
+ assert.ok(gate.includes('NODE_RESULT: ${{ needs.node_checks.result }}'));
+ assert.ok(gate.includes('test "$NODE_RESULT" = success'));
 });
 test('restoration shell rejects another source SHA and a modified sealed tar',t=>{
  const dir=mkdtempSync(join(tmpdir(),'release-seal-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));mkdirSync(join(dir,'dist'));mkdirSync(join(dir,'.verified-build'));writeFileSync(join(dir,'dist/.nojekyll'),'');

@@ -39,7 +39,6 @@ jobs:
         run: node scripts/browser-scope.mjs
       - run: npm ci
       - run: npm run check
-      - run: npm test
       - run: npm run build
       - name: Verify that all selected browser tests partition exactly
         id: browser_matrix
@@ -60,6 +59,41 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+  node_checks:
+    name: all-node-tests (${{ matrix.shard }}-of-6)
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-build-${{ github.sha }}
+          path: .verified-build
+      - name: Restore the exact tested build
+        run: |
+          cd .verified-build
+          sha256sum --check SHA256SUMS
+          test "$(cat SOURCE_SHA)" = "$GITHUB_SHA"
+          tar -xf dist.tar -C ..
+          test -f ../dist/.nojekyll
+      # Use the same complete test glob and concurrency as npm test.
+      # The build's existing checks and pretest build run before these shards.
+      - name: Run this partition of the full Node suite
+        env:
+          NODE_TEST_SHARD: ${{ matrix.shard }}/6
+        run: node --test --test-concurrency=2 --test-shard="$NODE_TEST_SHARD" tests/*.test.js
   focused_browser:
     name: reviewed-chrome-and-webkit (${{ matrix.project }}, ${{ matrix.lane }})
     needs: build
@@ -442,18 +476,20 @@ jobs:
           retention-days: 14
   verify:
     if: ${{ !cancelled() }}
-    needs: [build, focused_browser, browser]
+    needs: [build, node_checks, focused_browser, browser]
     runs-on: ubuntu-24.04
     steps:
-      - name: Require every build and browser gate to succeed
+      - name: Require the build, all Node partitions and browser gates to succeed
         env:
           BUILD_RESULT: ${{ needs.build.result }}
+          NODE_RESULT: ${{ needs.node_checks.result }}
           FOCUSED_RESULT: ${{ needs.focused_browser.result }}
           BROWSER_TESTS: ${{ needs.build.outputs.browser_tests }}
           FULL_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.full_browser }}
           BROWSER_RESULT: ${{ needs.browser.result }}
         run: |
           test "$BUILD_RESULT" = success
+          test "$NODE_RESULT" = success
           if [ "$BROWSER_TESTS" = '[]' ]; then
             test "$FOCUSED_RESULT" = skipped
           else
