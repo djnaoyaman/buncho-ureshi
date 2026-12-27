@@ -1,8 +1,35 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const readReleaseSource=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const readWaterDiaryRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const companionWaterDiary=JSON.parse(readWaterDiaryRelease('docs/qa/companion-water-diary-scope.json'));
+assert.equal(companionWaterDiary.baseCommit,'89520dbd722f1b0183b74b89d13b15900402ad70');
+assert.deepEqual(Object.keys(companionWaterDiary.changedSource),['src/engine.js', 'src/game.js', 'src/encounter-controller.js', 'src/encounter-ui.js', 'src/garden-companion-memory.js']);
+assert.deepEqual(Object.keys(companionWaterDiary.sourceEdits),Object.keys(companionWaterDiary.changedSource));
+const beforeCompanionWaterDiary=new Map();
+for(const [file,edge] of Object.entries(companionWaterDiary.changedSource)){
+ let source=readWaterDiaryRelease(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=companionWaterDiary.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeCompanionWaterDiary.set(file,Buffer.from(source));
+}
+const readBeforeCompanionWaterDiary=file=>beforeCompanionWaterDiary.get(file)??readWaterDiaryRelease(file);
+function afterCompanionWaterDiary(file,prior){
+ const edge=companionWaterDiary.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readWaterDiaryRelease(file)),edge.after,file);
+ return edge.after;
+}
+const readReleaseSource=readBeforeCompanionWaterDiary;
 const companionDuoWater=JSON.parse(readReleaseSource('docs/qa/companion-duo-water-scope.json'));
 assert.equal(companionDuoWater.baseCommit,'fea65eb814c886a5df81f5b7f0c8eceb9c7ee767');
 assert.deepEqual(Object.keys(companionDuoWater.changedSource),['src/game.js', 'src/encounter-controller.js', 'src/encounter-ui.js', 'src/garden-companion-memory.js']);
@@ -2567,7 +2594,7 @@ export function afterMobileCare(file,prior){
  const edge=scope.changedSource[file];
  if(edge)assert.equal(edge.before,prior,file);
  const latest=afterLetter(file,edge?.after??prior);
- if(file!==homeSelectionFile)return afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest))));
+ if(file!==homeSelectionFile)return afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest)))));
  assert.equal(latest,homeSelectionEdge.before,file);
  assert.equal(sha(readBeforeGardenReturn(file)),homeSelectionEdge.after,file);
  assert.equal(homeSelectionEdge.after,gardenReturnEdge.before,file);
