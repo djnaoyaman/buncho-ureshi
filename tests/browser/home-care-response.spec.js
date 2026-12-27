@@ -2255,7 +2255,7 @@ test('a friend waterside gesture comes home only with the resident after a succe
  expect(await writes()).toBe(count+1);
 });
 
-test('a waterside diary brings the exact parent and child to the garden and lets either go first',async({page})=>{
+test('a waterside diary brings the exact parent and child to the garden to answer each other',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(()=>{
   window.parentWaterWrites=0;
@@ -2330,12 +2330,47 @@ test('a waterside diary brings the exact parent and child to the garden and lets
    const pose=result.locator(`[data-companion-water-bird="${pairRole[role].id}"]`);
    await expect(pose).toHaveAttribute('data-water-pose',shape[role]);
    if(role==='child')await expect(pose.locator('img')).toHaveAttribute('src',/juvenile-/);
+   await expect(result).not.toHaveAttribute('data-family-water-response');
+   const partner=role==='parent'?'child':'parent';
+   for(const [answer,label,leadText] of [['join','いっしょに のぞく','おなじ 水べを 見た'],['wait','そっと まつ','となりで ゆっくり']]){
+    const play=garden.getByRole('button',{name:label});
+    await play.scrollIntoViewIfNeeded();
+    const bounds=await play.boundingBox();
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x+bounds.width).toBeLessThanOrEqual(320);
+    await play.evaluate(button=>{button.click();button.click();});
+    await expect(result).toBeFocused();
+    await expect(result).toHaveAttribute('data-family-water-response',answer);
+    await expect(result).toContainText(leadText);
+    const poses=await result.locator('[data-companion-water-bird]').evaluateAll(birds=>birds.map(bird=>[bird.dataset.companionWaterBird,bird.dataset.waterPose]));
+    const replyPose=answer==='join'?shape[partner]:partner==='parent'?'right':'rest';
+    expect(poses).toEqual([[pairRole[role].id,shape[role]],[pairRole[partner].id,replyPose]]);
+    await expect(result.locator(`[data-companion-water-reply="${pairRole[partner].id}"]`)).toContainText(answer==='join'?'水の中':partner==='parent'?'ふりむいた':'ひとやすみ');
+    expect(await record(page)).toEqual(expected);
+    expect(await writes()).toBe(count+1);
+   }
   }
   const old=garden.locator('[data-garden-details=family-water-past]');
   await old.locator('summary').click();
   await expect(old).toContainText(memory.data.replies[1][1]);
   expect(await record(page)).toEqual(expected);
   expect(await writes()).toBe(count+1);
+  if(first==='child'){
+   const resting=structuredClone(expected);
+   resting.revision++;
+   resting.birds.find(bird=>bird.id===child.id).needs.energy=20;
+   validateWorld(resting);
+   await record(page,resting);
+   await page.evaluate(revision=>{
+    const channel=new BroadcastChannel('buncho-garden-updates');
+    channel.postMessage({revision});channel.close();
+   },resting.revision);
+   await expect(garden).toHaveCount(0);
+   await expect(page.locator('[data-companion-water]')).toHaveCount(0);
+   expect(await record(page)).toEqual(resting);
+   expect(await writes()).toBe(count+2);
+  }
   await page.locator('[data-game-close-panel][data-home-icon]').click();
   await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
   await expect(garden).toHaveCount(0);
