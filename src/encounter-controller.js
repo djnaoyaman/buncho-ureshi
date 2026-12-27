@@ -1,6 +1,5 @@
-import {companionReady,companionGardenObservation,companionWaterObservation,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
-import {findBird,friendHomeHost,friendVisitBirds,rememberCompanionGarden,rememberCompanionWater} from './engine.js';
-import {lifeStatus} from './life-care.js';
+import {companionGardenObservation,companionWaterObservation,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
+import {friendGardenBirds,friendGardenVisitCurrent,friendVisitBirds,rememberCompanionGarden,rememberCompanionWater,rememberFriendGardenWater} from './engine.js';
 import {createEncounterPetResponse} from './encounter-pet-response.js';
 import {syncStoryFriendPortraits} from './garden-story-art-ui.js';
 import {startShowcase,completeShowcase,buyShowcaseItem} from './garden-showcase.js';
@@ -69,15 +68,15 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       w.field.enteredTick===trip.enteredTick;
   }
   function currentFriendObservation(w){
-    const trip=friendTrip,{garden,active,queue}=w.encounters;
+    const trip=friendTrip;
     if(!trip)return null;
-    if(mode!=='garden'||!isFriendTripSource(w,trip)||!garden.open||garden.id!==trip.place||
-       garden.visits[garden.id]!==trip.visits){friendTrip=null;return null;}
-    if(gardenInterfaceBlocked()||gardenWarning(w)||active||queue.length)return null;
-    const host=friendHomeHost(w,trip.hostId),guest=findBird(w,trip.guestId);
-    const ready=b=>b&&b.needs.energy>=40&&b.needs.food>=40&&b.action.kind!=='nest';
-    return ready(host)&&!lifeStatus(w,host)?.condition&&ready(guest)&&companionReady(w,guest)
-      ?{birds:[host,guest],place:trip.place,choice:trip.choice}:null;
+    if(mode!=='garden'||!friendGardenVisitCurrent(w,trip)){friendTrip=null;return null;}
+    if(gardenInterfaceBlocked()||gardenWarning(w))return null;
+    const birds=friendGardenBirds(w,trip);
+    if(!birds)return null;
+    const {place,choice}=trip;
+    const saved=place==='mizukagami'?storedCompanionWaterMemory(w,birds.map(bird=>bird.id),choice):null;
+    return {birds,place,choice,saved};
   }
   function focusFriendObservation(open=false){
     const item=root.querySelector('[data-friend-garden-result]');
@@ -389,6 +388,28 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       if(!current||!button.closest('details[data-garden-details=observe][open] [data-friend-garden-host]')||
          !Object.hasOwn(friendGardenOptions[current.place].choices,choice))return;
       friendTrip.choice=choice;render();focusFriendObservation();return;
+    }
+    if(button.matches('[data-friend-water-save],[data-friend-water-diary]')){
+      const w=getWorld(),current=currentFriendObservation(w);
+      const card=button.closest('details[data-garden-details=observe][open] [data-friend-garden-host]');
+      const view=card?.closest('.finch-garden');
+      if(current?.place!=='mizukagami'||card?.dataset.friendGardenHost!==current.birds[0].id||
+        button.dataset.friendWaterChoice!==current.choice||view?.dataset.gardenWorld!==w.worldId||
+        Number(view.dataset.gardenRevision)!==w.revision)return;
+      if(button.hasAttribute('data-friend-water-diary')){
+        if(current.saved)onDiary({companionWaterMemoryId:current.saved.id});
+        return;
+      }
+      if(current.saved)return;
+      const expected={worldId:w.worldId,revision:w.revision},trip=friendTrip,token=++generation;
+      const entry=await mutate(latest=>gardenWarning(latest)?null:
+        rememberFriendGardenWater(latest,trip,current.choice,expected),token,{recognizeEndings:false});
+      if(!alive||token!==generation||friendTrip!==trip)return;
+      if(entry)notice='にっきに のこしたよ。';
+      const action=root.querySelector('[data-friend-water-save],[data-friend-water-diary]');
+      action?.focus({preventScroll:true});action?.scrollIntoView({block:'nearest',behavior:'instant'});
+      if(entry)root.querySelector('.finch-notice').textContent=notice;
+      return;
     }
     if(button.hasAttribute('data-garden-story-close')){const card=button.closest('details[name=garden-story]');if(card){card.open=false;card.querySelector('summary')?.focus({preventScroll:true});}return;}
     if(button.matches('[data-family-exchange-order],[data-family-exchange-diary]')){
