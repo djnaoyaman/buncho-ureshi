@@ -2520,6 +2520,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const label=({parent,child})=>`親の ${diaryDiscoveryBirdLabel(parent,w.birds)} と 子の ${diaryDiscoveryBirdLabel(child,w.birds)}`;
     const options=pairs.length>1||!pair?`<div class="game-talk-choices">${pairs.map(candidate=>`<button type="button" data-water-family-pair="${candidate.key}" aria-pressed="${pair===candidate}" style="min-height:44px;overflow-wrap:anywhere">${label(candidate)}</button>`).join('')}</div>`:'';
     const surface=(value,text)=>`<button type="button" data-water-family-play="${value}" data-water-family-key="${pair.key}" aria-pressed="${choice===value}" style="min-height:44px;white-space:normal">${text}</button>`;
+    const garden=w.encounters;
+    const outing=pair&&!garden.active&&!garden.queue.length?`<fieldset style="min-width:0;margin:.55rem 0"><legend>水べで どっちを 先に見る？</legend><div class="game-talk-choices">${[['parent','親を 先に'],['child','子を 先に']].map(([first,text])=>`<button type="button" data-water-family-outing="${first}" data-water-family-key="${pair.key}" data-outing-world="${escape(w.worldId)}" data-outing-revision="${w.revision}" style="min-height:44px;white-space:normal">${text}</button>`).join('')}</div></fieldset>`:'';
     let now='';
     if(choice){
       const birds=[pair.parent,pair.child],replies=birds.map(bird=>companionWaterReply(bird,choice));
@@ -2527,7 +2529,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const compared=choice===entry.data.choice?`<p data-water-family-match="${same}">子の しぐさは、あの日の 親と ${same?'おなじだね。':'ちがうね。'}</p>`:'';
       now=`<div data-water-family-now tabindex="-1"><p class="game-small"><strong>いまの ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(birds,choice,{base,replies,roles:['親','子']})}${compared}</div>`;
     }
-    return `<details data-game-details="water-family-${escape(entry.id)}" data-water-family><summary style="min-height:44px">親子で 水べを のぞく</summary>${options}${pair?`<div data-water-family-current><p class="game-small" style="overflow-wrap:anywhere">${label(pair)}</p><div class="game-talk-choices">${surface('ripple','水の わを つくる')}${surface('mirror','水を そっと のぞく')}</div></div>`:''}${now}</details>`;
+    return `<details data-game-details="water-family-${escape(entry.id)}" data-water-family><summary style="min-height:44px">親子で 水べを のぞく</summary>${options}${pair?`<div data-water-family-current><p class="game-small" style="overflow-wrap:anywhere">${label(pair)}</p><div class="game-talk-choices">${surface('ripple','水の わを つくる')}${surface('mirror','水を そっと のぞく')}</div></div>`:''}${now}${outing}</details>`;
   }
   function playWaterFamily(button){
     const book=button.closest('details[data-water-diary-card][open]'),section=button.closest('details[data-water-family][open]');
@@ -2558,8 +2560,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       return `<li><details id="game-water-diary-${id}" data-water-diary-card="${id}" data-game-details="water-diary-${id}"><summary style="min-height:44px;overflow-wrap:anywhere">${birds.map(bird=>diaryDiscoveryBirdLabel(bird,all)).join('と')}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class="game-small"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${outing||controls}${replay?`<div data-water-diary-now tabindex="-1"><p class="game-small"><strong>いまの ${companionWaterScenes[replay]}</strong></p>${renderWaterComparison(birds,replay,{base})}</div>`:''}${waterDiaryFamily(w,entry,base)}</details></li>`;
     }).join('')}</ol></section>`;
   }
-  async function revisitFriendWater(button){
-    const card=button.closest('details[data-water-diary-card][open]'),place=button.dataset.waterDiaryOuting;
+  async function revisitDiaryWater(button){
+    const card=button.closest('details[data-water-diary-card][open]');
+    const first=button.dataset.waterFamilyOuting,place=first?'mizukagami':button.dataset.waterDiaryOuting;
+    if(first&&(!['parent','child'].includes(first)||!button.closest('details[data-water-family][open]')))return;
     const expected={worldId:button.dataset.outingWorld,revision:Number(button.dataset.outingRevision)};
     if(!card||panel!=='diary'||sheetOpen||fieldPending||document.hidden||document.body.dataset.gameViewBlocked||
       endingPlayer?.active()||!Object.hasOwn(friendGardenOptions,place))return;
@@ -2575,11 +2579,22 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const committed=await mutate(w=>{
         if(w.worldId!==expected.worldId||w.revision!==expected.revision)return w;
         const entry=w.journal.find(e=>e.id===card.dataset.waterDiaryCard);
-        const pair=friendWaterReunion(w,entry);
-        if(!pair)return w;
-        // The existing travel operations only write field, revision and encounters.
+        if(entry?.kind!==COMPANION_WATER_MEMORY)return w;
         // Keep an incomplete outing out of the saved world.
         const next={...w,encounters:structuredClone(w.encounters)};
+        if(first){
+          const pair=waterDiaryFamilies(w,entry).find(candidate=>candidate.key===button.dataset.waterFamilyKey);
+          if(!pair||w.encounters.active||w.encounters.queue.length||encounterController?.hasCrowPending())return w;
+          if(!encounterSystem.selectGarden(next,place,economyToken(next)).changed||next.encounters.active||next.encounters.queue.length)return w;
+          const {parent,child,index}=pair;
+          // Attendees belong to this outing; the regular companion preferences stay in place.
+          next.encounters.gardenFriends.attendees=[parent.id,child.id];
+          trip={worldId:next.worldId,visits:next.encounters.garden.visits[place],parentId:parent.id,childId:child.id,
+            choice:entry.data.choice,past:entry.data.replies[index][1],first};
+          return next;
+        }
+        const pair=friendWaterReunion(w,entry);
+        if(!pair)return w;
         if(next.encounters.garden.open)encounterSystem.leaveGarden(next,economyToken(next));
         travelTo(next,'friend',pair[0].id);
         if(!encounterSystem.selectGarden(next,place,economyToken(next)).changed||!friendWaterReunion(next,entry))return w;
@@ -2598,7 +2613,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         return;
       }
       fieldViewRequest++;cancelCareEffects();panel='outdoors';encounterMode='outdoors';setMessage('');render();
-      encounterController?.showFriendGarden(trip);
+      if(first)encounterController?.showFamilyWater(trip);
+      else encounterController?.showFriendGarden(trip);
     }finally{fieldPending=false;if(button.isConnected)button.disabled=false;}
   }
   function playWaterDiary(button){
@@ -3157,7 +3173,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       return;
     }
     if(button.matches('[data-water-family-pair],[data-water-family-play]')){playWaterFamily(button);return;}
-    if(button.hasAttribute('data-water-diary-outing')){await revisitFriendWater(button);return;}
+    if(button.matches('[data-water-diary-outing],[data-water-family-outing]')){await revisitDiaryWater(button);return;}
     if(button.hasAttribute('data-water-diary-play')){playWaterDiary(button);return;}
     if(button.matches('[data-companion-diary-play],[data-companion-diary-child]')){await openCompanionMemory(button);return;}
     if(button.matches('[data-companion-family-choice],[data-companion-family-save]')){

@@ -1,8 +1,8 @@
 {
-  "base": "58d13e991b8647f6f7f321fbe12764235a3b5c57",
+  "base": "7f50c84225623b4b83de3466ec8f4b2fc8a4b960",
   "tests": [
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "合成セーブで友だちとの水べと帰宅後の同じ子のしぐさを照合し、二択、同名の別個体、枝、帰宅の保存失敗と再試行、連打、保存の完全一致をChromeとWebKitで確認。既存の水べ観察・帰宅と、通知を保留した状態での動き軽減も回帰確認。"
+  "reason": "水べ日記から同名の親子だけを庭に連れて行き、親と子どちらから見るか、個体差と年齢、過去の記録、連打時の1回保存、観察・切替時0回保存、既存の同行設定とセーブ全体の一致を合成データでChromeとWebKitで確認。友だち・通常の水べと動き軽減も回帰確認。"
 }
