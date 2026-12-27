@@ -1901,6 +1901,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(alive&&root.contains(ev.target)&&ev.target.matches?.('.game-away-fold')&&ev.target.closest('.game-welcome'))placeSceneCaption();
   }
   function sceneCaption(){
+    if(!sheetOpen&&friendVisitPair())return '';
     const active=fieldBirds(world),current=active.find(b=>b.id===selected)||active[0];
     const related=current&&world.events.slice(-8).reverse().find(e=>e.ids.includes(current.id)&&world.tick-e.tick<2&&['play','bath','declined','pair','reconcile'].includes(e.kind));
     const water=waterReturnFor(current);
@@ -1914,6 +1915,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // in the picker, scene caption and compact profile.
     if(!preserveSelection&&!active.some(b=>b.id===selected)&&active.length){cancelCareEffects();selected=active[0].id;}
     const current=active.find(b=>b.id===selected)||active[0];
+    const friendPlay=renderFriendVisitPlay();
     const atmosphere=homeAtmosphere(world,{selectedId:selected,panel,error:!!error,memory:store.mode==='memory',ending:!!endingPlayer?.active(),hidden:document.hidden,motion:poseEnabled()});
     const cage=world.field.place==='friend'?friendCage(world,world.field.hostId):null,scene=cameraScene(cage);
     const camera=roomGeometry((root.ownerDocument.defaultView.innerWidth||390)<=600?'tall':'wide',!!scene);
@@ -2156,8 +2158,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
 
     </div>
     ${scene? `<button type="button" class="game-home-camera-reset" data-home-camera-reset ${homePan==null?'hidden':''}>${hasNestlings?'巣へ戻る':'元の位置へ'}</button>`:''}
-    ${renderFriendVisitPlay()}
-    <div class="game-scene-toolbar"><div class="game-scene-picker game-bird-carousel" aria-label="スワイプで文鳥を選ぶ">${birdSwitchControls()}<div class="game-bird-carousel-face" data-bird-id="${current?.id||''}">${current?smallBird(current):''}<div><strong>${current?escape(current.name):''}</strong><small>${current?colorName[current.color]+'・'+STAGES[current.stage]:''}</small></div></div></div>${world.field.place==='home'?gardenCare():''}</div>${secondaryMenu(tightFamily)}${bottomDock()}`;
+    ${friendPlay}
+    <div class="game-scene-toolbar"${friendPlay?' style="visibility:hidden"':''}><div class="game-scene-picker game-bird-carousel" aria-label="スワイプで文鳥を選ぶ">${birdSwitchControls()}<div class="game-bird-carousel-face" data-bird-id="${current?.id||''}">${current?smallBird(current):''}<div><strong>${current?escape(current.name):''}</strong><small>${current?colorName[current.color]+'・'+STAGES[current.stage]:''}</small></div></div></div>${world.field.place==='home'?gardenCare():''}</div>${secondaryMenu(tightFamily)}${bottomDock()}`;
   }
   function profile() {
     const b=chosen(),nameSuggestion=suggestLegacyNumberedNames(world).find(item=>item.birdId===b.id),parentNames=b.parents.map(id=>birdName(world,id)),last=world.events.slice().reverse().find(e=>e.ids.includes(b.id));

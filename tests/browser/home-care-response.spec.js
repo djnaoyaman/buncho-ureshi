@@ -1763,6 +1763,8 @@ test('same-named hosts play their own welcome at home without writing the save',
  ]){
   await travel(host);
   await expect(scene).toHaveAttribute('data-friend-visit-play',host.id);
+  await expect(page.locator('.game-scene-caption')).toHaveCount(0);
+  await expect(page.locator('.game-scene-toolbar')).toBeHidden();
   await expect(scene.locator('[data-friend-visit-result]')).toHaveCount(0);
   expect(await poses()).toEqual([[host.id,lead],[guest.id,'rest']]);
   expect(await scene.locator('p').evaluate(line=>{
@@ -1805,6 +1807,7 @@ test('same-named hosts play their own welcome at home without writing the save',
  const beforeClose=await record(page),writeCount=await writes();
  await scene.getByRole('button',{name:'あそびを とじる'}).click();
  await expect(scene).toHaveCount(0);
+ await expect(page.locator('.game-scene-toolbar')).toBeVisible();
  expect(await record(page)).toEqual(beforeClose);
  expect(await writes()).toBe(writeCount);
  await travel(tired);
