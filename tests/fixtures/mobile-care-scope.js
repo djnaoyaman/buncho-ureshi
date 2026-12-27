@@ -1,8 +1,35 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const readFriendWelcomeRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const readFriendVisitDiaryRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const friendVisitDiary=JSON.parse(readFriendVisitDiaryRelease('docs/qa/friend-visit-diary-scope.json'));
+assert.equal(friendVisitDiary.baseCommit,'984252ada90ce3265ea493694a274ba9c8e343f7');
+assert.deepEqual(Object.keys(friendVisitDiary.changedSource),['src/engine.js','src/game.js']);
+assert.deepEqual(Object.keys(friendVisitDiary.sourceEdits),Object.keys(friendVisitDiary.changedSource));
+const beforeFriendVisitDiary=new Map();
+for(const [file,edge] of Object.entries(friendVisitDiary.changedSource)){
+ let source=readFriendVisitDiaryRelease(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=friendVisitDiary.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeFriendVisitDiary.set(file,Buffer.from(source));
+}
+const readBeforeFriendVisitDiary=file=>beforeFriendVisitDiary.get(file)??readFriendVisitDiaryRelease(file);
+function afterFriendVisitDiary(file,prior){
+ const edge=friendVisitDiary.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readFriendVisitDiaryRelease(file)),edge.after,file);
+ return edge.after;
+}
+const readFriendWelcomeRelease=readBeforeFriendVisitDiary;
 const friendHomeWelcome=JSON.parse(readFriendWelcomeRelease('docs/qa/friend-home-welcome-scope.json'));
 assert.equal(friendHomeWelcome.baseCommit,'c458bf983d9aa614a7a2f90b6938ac1bce274917');
 assert.deepEqual(Object.keys(friendHomeWelcome.changedSource),['src/game.js']);
@@ -2675,7 +2702,7 @@ export function afterMobileCare(file,prior){
  const edge=scope.changedSource[file];
  if(edge)assert.equal(edge.before,prior,file);
  const latest=afterLetter(file,edge?.after??prior);
- if(file!==homeSelectionFile)return afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest))))))));
+ if(file!==homeSelectionFile)return afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest)))))))));
  assert.equal(latest,homeSelectionEdge.before,file);
  assert.equal(sha(readBeforeGardenReturn(file)),homeSelectionEdge.after,file);
  assert.equal(homeSelectionEdge.after,gardenReturnEdge.before,file);

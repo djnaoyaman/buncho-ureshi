@@ -22,7 +22,7 @@ test('v22 advances only the version and a water diary writes only the intended j
   const old={...waterWorld(),version:22},raw=structuredClone(old);
   const w=readCompatibleWorld(old,at+90*86400000);
   assert.deepEqual(old,raw);
-  assert.deepEqual(w,{...raw,version:23});
+  assert.deepEqual(w,{...raw,version:24});
   const ids=w.birds.map(bird=>bird.id),observed=companionWaterObservation(w,{selectedBirdId:ids[1]});
   const reversed=[ids[1],ids[0]],before=structuredClone(w);
   assert.equal(rememberCompanionWater(w,ids,'ripple',observed.key,token(w)),null);
@@ -87,7 +87,7 @@ test('both save backends keep a raw v22 copy while an exported card keeps both i
     const store=await openGameStore(platform);
     try{
       assert.deepEqual(JSON.parse(await store.exportSnapshot()),old);
-      assert.deepEqual(await store.transact(w=>w),{...old,version:23});
+      assert.deepEqual(await store.transact(w=>w),{...old,version:24});
       assert.deepEqual(await store.migrationBackup(22),old);
       let entry;
       await store.transact(w=>{
