@@ -18,6 +18,7 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['companion family diary history','docs/qa/companion-family-diary-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-companion-memory.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['companion garden diary history','docs/qa/companion-garden-diary-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/encounter-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['companion garden diary added source','src/garden-companion-memory.js',text=>text+'\n/* synthetic tamper */'],
  ['first garden companion history','docs/qa/first-garden-companion-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/encounter-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

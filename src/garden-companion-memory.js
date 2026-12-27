@@ -1,6 +1,7 @@
 import {isAlive,lifeStatus} from './life-care.js';
 
 export const COMPANION_GARDEN_MEMORY='companion-garden-memory';
+export const COMPANION_FAMILY_MEMORY='companion-family-memory';
 export const companionClues={
  listen:'風に ゆれる 葉の「さら、かさ」。',
  look:'えだの すきまに 細い ひかり。'
@@ -47,4 +48,50 @@ export function companionHomeReply(bird,choice){
  if(choice==='listen')
   return bird.preference==='おしゃべり'?['left','「ピッ、ピピッ」と リズムを かえした。']:['tilt','トン、トトンに あわせて、首を かしげた。'];
  return bird.preference==='探検'?['right','先に くるっと むいて、こっちだよ と見あげた。']:['left','となりで おなじ ほうを むいた。'];
+}
+
+export function companionFamilyChildren(w,parent){
+ const ready=bird=>companionReady(w,bird)&&bird.needs.energy>=40&&bird.action.kind!=='nest';
+ if(w.field.place!=='home'||w.encounters.garden.open||w.encounters.raptor.active||!ready(parent))return [];
+ return w.birds.filter(bird=>bird.parents.includes(parent.id)&&ready(bird));
+}
+
+const familyCopy={
+ listen:'葉の おとの しぐさを まねした。',
+ look:'ひかりを 見つけた ときの しぐさを まねした。'
+};
+const familyOwn={
+ listen:{
+  '水浴び':['preen','羽を ふわっと ゆらして、じぶんの リズムを つくった。'],
+  '探検':['peck','とまり木を つついて、トトン、トン。'],
+  'おしゃべり':['right','「ピピッ、ピッ」と ちがう リズムを かえした。'],
+  '静かな枝':['rest','じっと 耳を すまして、さいごの おとまで きいた。']
+ },
+ look:{
+  '水浴び':['preen','羽に うつった ひかりを のぞきこんだ。'],
+  '探検':['peck','足もとで ゆれる べつの ひかりを 見つけた。'],
+  'おしゃべり':['right','べつの ひかりを 見つけて「ピッ」と よんだ。'],
+  '静かな枝':['rest','近くの ひかりが ゆれるのを、じっと 見た。']
+ }
+};
+
+export function companionFamilyReply(source,child,approach){
+ const choice=source.data.choice;
+ const parentPose=Object.values(gardenReplies).find(reply=>reply[choice][1]===source.result)[choice][0];
+ if(approach==='copy')return {parentPose,childPose:parentPose,line:familyCopy[choice]};
+ const [pose,line]=familyOwn[choice][child.preference]||familyOwn[choice]['静かな枝'];
+ return {parentPose,childPose:pose===parentPose?(pose==='right'?'left':'back'):pose,line};
+}
+
+export function storedCompanionFamilyMemory(w,source,childId){
+ return w.journal.find(e=>e.kind===COMPANION_FAMILY_MEMORY&&e.ids[0]===source.ids[0]&&
+  e.ids[1]===childId&&e.data.gardenChoice===source.data.choice);
+}
+
+export function validCompanionFamilyMemory(entry,source){
+ const {gardenChoice,approach}=entry.data;
+ if(!source||source.ids[0]!==entry.ids[0]||source.data.choice!==gardenChoice||
+  source.tick>entry.tick||source.at>entry.at||entry.condition!==companionClues[gardenChoice])return false;
+ if(approach==='copy')return entry.result===familyCopy[gardenChoice];
+ return approach==='own'&&Object.values(familyOwn[gardenChoice]).some(([,line])=>line===entry.result);
 }
