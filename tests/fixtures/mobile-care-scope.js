@@ -5,7 +5,7 @@ const readCurrent=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
 const companionGardenDiary=JSON.parse(readCurrent('docs/qa/companion-garden-diary-scope.json'));
 assert.equal(companionGardenDiary.baseCommit,'f468dec0b4f4b0d4ce7b651aa742f0a761d1267f');
-assert.deepEqual(Object.keys(companionGardenDiary.changedSource),['src/diary-paper.js', 'src/encounter-controller.js', 'src/encounter-ui.js', 'src/engine.js', 'src/game.js']);
+assert.deepEqual(Object.keys(companionGardenDiary.changedSource),['scripts/build.mjs', 'src/diary-paper.js', 'src/encounter-controller.js', 'src/encounter-ui.js', 'src/engine.js', 'src/game.js']);
 assert.deepEqual(Object.keys(companionGardenDiary.sourceEdits),Object.keys(companionGardenDiary.changedSource));
 assert.deepEqual(Object.keys(companionGardenDiary.addedSource),['src/garden-companion-memory.js']);
 assert.equal(sha(readCurrent('src/garden-companion-memory.js')),companionGardenDiary.addedSource['src/garden-companion-memory.js']);
