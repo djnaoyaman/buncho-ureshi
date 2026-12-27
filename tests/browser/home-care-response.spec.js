@@ -2095,3 +2095,73 @@ test('a chosen friend waterside scene stays in the existing diary with the same 
  await expect(old.locator(`[data-companion-water-reply="${host.id}"]`)).toContainText(entry.data.replies[0][1]);
  expect(await record(page)).toEqual(after);
 });
+
+test('a waterside diary reunites the exact friends for the chosen garden in one save',async({page})=>{
+ const {rememberFriendGardenWater}=await import('../../src/engine.js');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.waterReunionWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.waterReunionWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ const w=colorPlayWorld(),guest=w.birds[0];
+ const friend=createBird(w,{name:guest.name,home:'visitor',stage:'adult'}),tired=createBird(w,{name:guest.name,home:'visitor',stage:'adult'});
+ friend.preference='静かな枝';guest.preference='水浴び';
+ const remember=host=>{
+  travelTo(w,'friend',host.id);
+  expect(encounterSystem.selectGarden(w,'mizukagami',economyToken(w)).changed).toBe(true);
+  return rememberFriendGardenWater(w,{worldId:w.worldId,hostId:host.id,guestId:guest.id,enteredTick:w.field.enteredTick,
+   place:'mizukagami',visits:w.encounters.garden.visits.mizukagami},'mirror',economyToken(w));
+ };
+ const unavailable=remember(tired);
+ encounterSystem.leaveGarden(w,economyToken(w));
+ const memory=remember(friend);
+ tired.needs.energy=20;
+ await start(page,w,320,NOW,501);
+ const controls=page.locator('.game-scene-controls-toggle'),writes=()=>page.evaluate(()=>window.waterReunionWrites);
+ const old=page.locator(`[data-water-diary-card="${memory.id}"]`);
+ const tiredCard=page.locator(`[data-water-diary-card="${unavailable.id}"]`);
+ for(const [place,initial,next] of [['mizukagami','mirror','ripple'],['komorebi','listen','look']]){
+  const before=await record(page),count=await writes();
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+  await page.locator('[data-game-open-menu]').click();
+  await page.locator('.game-secondary-menu [data-game-panel=diary]').click();
+  await tiredCard.locator('summary').click();
+  await expect(tiredCard.locator('[data-water-diary-past]')).toBeVisible();
+  await expect(tiredCard.locator('[data-water-diary-outing]')).toHaveCount(0);
+  if(await old.getAttribute('open')===null)await old.locator('summary').click();
+  const pick=old.locator(`[data-water-diary-outing="${place}"]`);
+  await expect(pick).toBeVisible();
+  await pick.scrollIntoViewIfNeeded();
+  const box=await pick.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x+box.width).toBeLessThanOrEqual(320);
+  expect(await writes()).toBe(count);
+  expect(await record(page)).toEqual(before);
+  const expected=structuredClone(before);
+  if(expected.encounters.garden.open)encounterSystem.leaveGarden(expected,economyToken(expected));
+  travelTo(expected,'friend',friend.id);
+  expect(encounterSystem.selectGarden(expected,place,economyToken(expected)).changed).toBe(true);
+  await pick.evaluate(el=>{el.click();el.click();});
+  await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-garden-id',place);
+  const observation=page.locator(`[data-friend-garden-host="${friend.id}"]`);
+  const result=observation.locator('[data-friend-garden-result]');
+  await expect(result).toHaveAttribute('data-friend-garden-result',initial);
+  await expect(result).toBeFocused();
+  const portrait=place==='mizukagami'?'data-companion-water-bird':'data-friend-garden-bird';
+  await expect(observation.locator(`[${portrait}="${guest.id}"]`)).toBeVisible();
+  await expect(observation.locator(`[${portrait}="${tired.id}"]`)).toHaveCount(0);
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(count+1);
+  await result.locator(`[data-friend-garden-choice="${next}"]`).click();
+  await expect(result).toHaveAttribute('data-friend-garden-result',next);
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(count+1);
+  await page.locator('[data-game-close-panel][data-home-icon]').click();
+  await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
+ }
+});
