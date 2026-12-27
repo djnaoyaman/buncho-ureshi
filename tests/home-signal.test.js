@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createBird,economyToken,inviteHomeCompanion,inviteHomeDiscovery,validateWorld} from '../src/engine.js';
+import {createBird,economyToken,inviteHomeCompanion,inviteHomeDiscovery,rememberCompanionFamily,validateWorld} from '../src/engine.js';
 import {colorPlayWorld} from './fixtures/color-play.js';
+import {companionFamilyWorld} from './fixtures/companion-family-memory.js';
+import {companionFamilyReply} from '../src/garden-companion-memory.js';
 import {homeSignal,firstCarePlaySignal,homeFamilySignal,homeMemorySignal,homeMemoryGarden} from '../src/home-care-response.js';
 import {encounterSystem} from '../src/encounters.js';
 import {startExpedition,chooseExpedition,completeExpedition,revisitExpedition,expeditionToken} from '../src/garden-expedition.js';
@@ -13,6 +15,40 @@ function pair(){
  validateWorld(world);
  return {world,a,b};
 }
+
+test('only the recorded child leads with the diary gesture, and its recorded parent copies or watches without saving',()=>{
+ for(const cue of ['listen','look'])for(const approach of ['copy','own']){
+  const {world,parent,child,stranger,memories}=companionFamilyWorld();
+  assert.equal(homeMemorySignal(world,child),null);
+  const original=companionFamilyReply(memories[cue],child,approach);
+  const event=rememberCompanionFamily(world,memories[cue].id,child.id,approach,economyToken(world));
+  assert.ok(event);
+  child.preference='水浴び';
+  const before=structuredClone(world),lead=homeMemorySignal(world,child);
+  assert.equal(lead.memoryId,event.id);
+  assert.equal(lead.pose,original.childPose);
+  assert.equal(homeMemorySignal(world,stranger),null);
+  assert.equal(homeMemorySignal(world,parent),null);
+  assert.equal(homeMemoryGarden(world,child,lead),null);
+  assert.equal(homeMemorySignal(world,child,'copy',{...lead,revision:world.revision+1}),null);
+  assert.equal(homeMemorySignal(world,child,'copy',{...lead,parentId:stranger.id}),null);
+  assert.equal(homeMemorySignal(world,child,null,null,new Set([lead.memoryId])),null);
+  const join=homeMemorySignal(world,child,'copy',lead);
+  const watch=homeMemorySignal(world,child,'stay',join);
+  assert.equal(join.pose,lead.pose);
+  assert.notEqual(watch.pose,join.pose);
+  assert.equal(homeFamilySignal(world,child,join).peer,parent);
+  assert.equal(homeFamilySignal(world,child,join).pose,join.pose);
+  assert.match(homeFamilySignal(world,child,watch).line,/そっと 見ていた/);
+  assert.deepEqual(world,before);
+  const restored=structuredClone(before),c=restored.birds.find(b=>b.id===child.id),p=restored.birds.find(b=>b.id===parent.id);
+  restored.lifecycle.seenAt+=30*86400000;
+  assert.equal(homeMemorySignal(restored,c).memoryId,event.id);
+  p.needs.energy=30;
+  assert.equal(homeMemorySignal(restored,c),null);
+  assert.equal(homeMemorySignal(restored,c,'copy',lead),null);
+ }
+});
 
 function discovered(){
  const {world,a,b}=pair();

@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {COLOR_PLAY_NOW as NOW} from '../fixtures/color-play.js';
 import {companionFamilyWorld} from '../fixtures/companion-family-memory.js';
+import {economyToken,rememberCompanionFamily} from '../../src/engine.js';
 
 function record(page,world){
  return page.evaluate(value=>new Promise((resolve,reject)=>{
@@ -89,4 +90,64 @@ test('both parent cues support role reversal without a write and save exactly on
  await expect(page.locator('[data-companion-family-record]')).toHaveCount(1);
  await expect(page.locator('[data-companion-family-record]')).toContainText(parent.name+'も その しぐさを まねした');
  expect(await record(page)).toEqual(saved);
+});
+
+test('the child initiates a recorded gesture in the room and the recorded parent echoes or watches',async({page})=>{
+ const {world,parent,child,stranger,memories}=companionFamilyWorld();
+ const note=rememberCompanionFamily(world,memories.listen.id,child.id,'own',economyToken(world));
+ await page.setViewportSize({width:320,height:501});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(now=>{
+  Date.now=()=>now;Math.random=()=>.99;
+  localStorage.setItem('buncho.music.v1','{"enabled":false}');
+  localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');
+  window.familyWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.familyWrites++;
+   return put.apply(this,arguments);
+  };
+ },NOW);
+ await page.goto('');await record(page,world);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ const controls=page.locator('.game-scene-controls-toggle');
+ if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+ const initial=await record(page),writes=()=>page.evaluate(()=>window.familyWrites),initialWrites=await writes();
+ const open=page.locator('#game-open-bird'),sheet=page.locator('.game-bird-sheet');
+ const offer=sheet.getByRole('region',{name:'親子の しぐさ'});
+ await open.click();
+ await sheet.locator('[data-bird-step="1"]').click();
+ await sheet.locator('[data-bird-step="1"]').click();
+ await expect(sheet).toHaveAttribute('data-bird-id',child.id);
+ await sheet.locator('#game-sheet-close').click();
+ await expect(page.locator('.game-room-bird[data-bird-id="'+child.id+'"]')).toHaveAttribute('data-home-signal',/葉の おと/);
+ await open.click();
+ await expect(offer).toHaveAttribute('data-companion-signal',note.id);
+ await expect(offer).toContainText(parent.name);
+ await expect(offer.locator('[data-game-memory-outing]')).toHaveCount(0);
+ const pose=sheet.locator('#game-care-pet .game-sprite'),firstPose=await pose.getAttribute('data-pose');
+ const reply=offer.locator('[data-home-family-signal]'),parentPose=reply.locator('.game-sprite');
+ const join=offer.getByRole('button',{name:'いっしょに やる'});
+ const watch=offer.getByRole('button',{name:'そっと みる'});
+ for(const button of [join,watch]){
+  await expect(button).toBeInViewport({ratio:.9});
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ await join.click();
+ await expect(reply).toHaveAttribute('data-home-family-signal',parent.id);
+ await expect(parentPose).toHaveAttribute('data-pose',firstPose);
+ await expect(pose).toHaveAttribute('data-pose',firstPose);
+ await watch.click();
+ await expect(pose).not.toHaveAttribute('data-pose',firstPose);
+ await expect(reply).toContainText('となりで そっと 見ていた');
+ await expect(watch).toBeFocused();
+ await expect(reply).toBeInViewport({ratio:.8});
+ await sheet.locator('[data-bird-step="1"]').click();
+ await expect(sheet).toHaveAttribute('data-bird-id',stranger.id);
+ await expect(offer).toHaveCount(0);
+ expect(await record(page)).toEqual(initial);
+ expect(await writes()).toBe(initialWrites);
+ await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ expect(await record(page)).toEqual(initial);
 });
