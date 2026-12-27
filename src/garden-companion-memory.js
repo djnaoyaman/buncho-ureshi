@@ -26,8 +26,7 @@ export function companionGardenObservation(w,{selectedBirdId=null,blocked=false}
 }
 
 export function companionWaterObservation(w,{selectedBirdId=null,blocked=false}={}){
- const observation=gardenObservation(w,'mizukagami',selectedBirdId,blocked);
- return observation?{...observation,surface:'water'}:null;
+ return gardenObservation(w,'mizukagami',selectedBirdId,blocked);
 }
 
 function gardenObservation(w,gardenId,selectedBirdId,blocked){
@@ -35,7 +34,12 @@ function gardenObservation(w,gardenId,selectedBirdId,blocked){
  if(blocked||!garden.open||garden.id!==gardenId||raptor?.active||active||queue.length)return null;
  const birds=gardenFriends.attendees.map(id=>w.birds.find(b=>b.id===id)).filter(b=>companionReady(w,b));
  const bird=birds.find(b=>b.id===selectedBirdId)||birds[0];
- return bird?{bird,key:JSON.stringify([w.worldId,garden.id,garden.visits[garden.id],bird.id])}:null;
+ if(!bird)return null;
+ const key=JSON.stringify([w.worldId,garden.id,garden.visits[garden.id],bird.id]);
+ if(gardenId!=='mizukagami')return {bird,key};
+ const other=birds.find(candidate=>candidate.id!==bird.id);
+ const pair=other?[bird,other]:[bird];
+ return {bird,key,surface:'water',birds:pair,pairKey:JSON.stringify(pair.map(candidate=>candidate.id))};
 }
 
 const waterReplies={

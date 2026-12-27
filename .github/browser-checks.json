@@ -1,8 +1,8 @@
 {
-  "base": "6fa416517a7bc853ea05e8bc29fd4d57eac35afb",
+  "base": "fea65eb814c886a5df81f5b7f0c8eceb9c7ee767",
   "tests": [
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "水辺で最後に見た物を実際の同行鳥が通常帰宅後にしぐさで誘い、まねる・そっと見るで結果が分かれる。幅320px・無音・動き軽減・同名個体と実ID、離脱と庭移動、遊び中の保存不変をChromeとWebKitで確認。既存の庭観察、帰宅、鳥のふれあい、同名の日記選択も確認。"
+  "reason": "水べの一つの景色を二羽が見て、好みごとのしぐさを比べる。同名・同色でも実IDで次に遊ぶ相手を選び、通常帰宅後のふれあいでその子が誘う。選び直し、選ばず帰る、幅320px・無音・動き軽減・合成セーブと書込不変をChromeとWebKitで確認。既存の一羽の観察と帰宅、庭の記録とふれあいも対象。"
 }

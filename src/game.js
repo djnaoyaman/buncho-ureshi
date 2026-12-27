@@ -1215,10 +1215,25 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     travelTo(w,'home');
     return w.encounters.garden.open&&encounterSystem.leaveGarden(w,{worldId:w.worldId,revision:w.revision}).changed;
   }
+  function canFollowWaterHome(w,bird){
+    return companionReady(w,bird)&&bird.needs.energy>=40&&bird.action.kind!=='nest';
+  }
+  function showWaterReturn(moment){
+    if(!moment||world.worldId!==moment.worldId||world.field.place!=='home'||world.encounters.garden.open)return;
+    if(moment.pairKey){
+      if(!canFollowWaterHome(world,findBird(world,moment.birdId)))return;
+      selected=moment.birdId;
+    }
+    waterReturn=moment;
+  }
   function waterCarry(w,departure){
     if(!departure||w.worldId!==departure.worldId||encounterController?.hasCrowPending()||crowScene(w)?.retreat||crowScene(w)?.phase==='visiting')return null;
     const view=companionWaterObservation(w,{selectedBirdId:departure.birdId});
     if(view?.key!==departure.key||view.bird.id!==departure.birdId)return null;
+    if(departure.pairKey){
+      const comparison=companionWaterObservation(w,{selectedBirdId:departure.firstBirdId});
+      if(comparison?.pairKey!==departure.pairKey||!canFollowWaterHome(w,view.bird))return null;
+    }
     return {...departure,pose:companionWaterReply(view.bird,departure.choice)[0],answer:null};
   }
   async function closePanel({returnHome=false}={}){
@@ -1238,7 +1253,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       },'',valid,{bump:false,advanceCurrent:false,renderAfter:false});
       if(!valid())return;
       if(!committed){render();return;}
-      if(carried&&world.worldId===carried.worldId)waterReturn=carried;
+      showWaterReturn(carried);
       homePan=null;
     }else if(['outdoors','notebook'].includes(from)&&world.encounters.garden.open){
       const expected={worldId:world.worldId,revision:world.revision};
@@ -1407,7 +1422,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         else feedback=equipDecoration(w,button.dataset.decorEquip);
       },'',()=>alive&&world.worldId===expectedWorld,{bump:false,advanceCurrent:!button.dataset.decorDraw});
       if(committed&&feedback?.changed){trackEvent(button.dataset.decorDraw?'game_gacha':button.hasAttribute('data-field-travel')?'game_travel':button.dataset.fieldInvite?'game_friend_invite':'game_decorate',{site_area:'game',action:button.dataset.decorDraw?'draw':button.hasAttribute('data-field-travel')?'travel':'equip',machine:button.dataset.decorDraw?drawMachine:undefined,tier:feedback.item?.tier});}
-      if(committed&&feedback&&request===fieldViewRequest){setMessage(button.hasAttribute('data-field-travel')?'':feedback.message);if(button.hasAttribute('data-field-travel')){cancelCareEffects();panel='garden';previewItem=null;drawResult=null;if(carried&&world.worldId===carried.worldId)waterReturn=carried;}if(button.dataset.decorDraw&&feedback.changed){drawResult=feedback;decorTier=feedback.item?.tier||decorTier;previewItem=feedback.item.id;}if(button.dataset.decorEquip)previewItem=null;}
+      if(committed&&feedback&&request===fieldViewRequest){setMessage(button.hasAttribute('data-field-travel')?'':feedback.message);if(button.hasAttribute('data-field-travel')){cancelCareEffects();panel='garden';previewItem=null;drawResult=null;showWaterReturn(carried);}if(button.dataset.decorDraw&&feedback.changed){drawResult=feedback;decorTier=feedback.item?.tier||decorTier;previewItem=feedback.item.id;}if(button.dataset.decorEquip)previewItem=null;}
     }finally{if(!drawResult&&pendingGachaAudio){pendingGachaAudio.close()?.catch(()=>{});pendingGachaAudio=null;}fieldPending=false;if(alive){render();if(button.hasAttribute('data-field-travel')&&request===fieldViewRequest)focusPanel();}}
   }
 
