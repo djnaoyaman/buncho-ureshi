@@ -18,6 +18,7 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['first care favorite history','docs/qa/first-care-favorite-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/first-care-guide.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['home family exchange history','docs/qa/home-family-exchange-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['garden family exchange history','docs/qa/garden-family-exchange-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/garden-expedition-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['reunion family memory history','docs/qa/reunion-family-memory-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

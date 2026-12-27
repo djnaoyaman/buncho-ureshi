@@ -368,7 +368,16 @@ test('guide respects additional landscape screen safe-area reservations',async({
 });
 
 for(const kind of ['feed','pet','name'])test(`first ${kind} can lead straight to the same bird’s signal with no new save`,async({page},info)=>{
- await setup(page,320,568);await page.emulateMedia({reducedMotion:'reduce'});await page.goto('game/');await ready(page);
+ await setup(page,320,kind==='feed'?501:568);
+ await page.addInitScript(()=>{
+  window.firstPlayWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.firstPlayWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ await page.emulateMedia({reducedMotion:'reduce'});await page.goto('game/');await ready(page);
  const sheet=page.locator('.game-bird-sheet'),offer=sheet.locator('[data-home-signal-offer]');
  await page.locator('[data-first-care=begin]').click();
  await page.locator('button[data-game-scene-select][data-bird-id=b1]').click();
@@ -376,25 +385,29 @@ for(const kind of ['feed','pet','name'])test(`first ${kind} can lead straight to
  await expect(sheet.locator('[data-first-care=signal]')).toHaveCount(0);
  const action=sheet.locator({feed:'#game-care-feed',pet:'#game-care-pet',name:'#game-talk-call'}[kind]);
  if(kind==='pet')await action.press('Enter');else await action.click();
- const enter=sheet.locator('[data-first-care=signal]');
- await expect(enter).toBeVisible();
+ const tryCopy=sheet.locator('[data-first-care-choice=copy]'),tryStay=sheet.locator('[data-first-care-choice=stay]');
+ await expect(sheet.locator('[data-first-care-cue]')).toBeVisible();
+ await expect(tryCopy).toBeVisible();
+ await expect(tryStay).toBeVisible();
  await expect(sheet.locator('#game-care-pet[data-home-response]:not([data-home-response=""])')).toHaveCount(1);
  expect((await state(page)).step).toBe('done');
- const cared=await saveWorld(page);
- await enter.click();
+ const cared=await saveWorld(page),writes=await page.evaluate(()=>window.firstPlayWrites);
+ for(const button of [tryCopy,tryStay])expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await (kind==='name'?tryStay:tryCopy).click();
  await expect(sheet.locator('.game-sheet-heading p').first()).toContainText('ふれあい');
  const copy=offer.getByRole('button',{name:'まねする',exact:true}),stay=offer.getByRole('button',{name:'そばにいる',exact:true});
  const sprite=sheet.locator('#game-care-pet .game-sprite');
- await expect(copy).toBeFocused();
+ await expect(kind==='name'?stay:copy).toBeFocused();
  for(const button of [copy,stay]){
   await expect(button).toBeInViewport({ratio:.95});
   expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
  }
- await copy.click();const pose=await sprite.getAttribute('data-pose');
- await stay.click();await expect(sprite).not.toHaveAttribute('data-pose',pose);
+ const pose=await sprite.getAttribute('data-pose');
+ await (kind==='name'?copy:stay).click();await expect(sprite).not.toHaveAttribute('data-pose',pose);
  await expect(sprite).toHaveCSS('animation-name','none');
  if(kind==='feed')await page.screenshot({path:info.outputPath('first-care-signal.png')});
  expect(await saveWorld(page)).toEqual(cared);
+ expect(await page.evaluate(()=>window.firstPlayWrites)).toBe(writes);
  await sheet.locator('#game-sheet-close').click();
  await page.reload();await ready(page);
  await expect(page.locator('[data-first-care-step], [data-first-care=signal]')).toHaveCount(0);

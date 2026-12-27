@@ -291,6 +291,31 @@ export function homeToyDirection(plan,birdBox,toyBox,action){
  return Math.abs(delta)>12?delta<0:null;
 }
 const favorites=Object.freeze({'水浴び':'bath','探検':'explore','おしゃべり':'talk','静かな枝':'rest'});
+const firstPlayGestures={
+ bath:{cue:'「ぱしゃっ」と 水浴びの まね。',pose:'preen',copy:'羽を ふるっ。水浴びの まねを かえした。',stay:'羽を すいっ。そばで 羽を ととのえた。',stayPose:'rest'},
+ explore:{cue:'きょろっ。むこうが 気になるみたい。',pose:'right',copy:'くるっ。いっしょの ほうを むいた。',stay:'むこうと きみを、かわるがわる 見た。',stayPose:'left'},
+ talk:{cue:'「ピッ、ピピッ」と こえを かけた。',pose:'left',copy:'「ピピッ」と、まねした あいずに こたえた。',stay:'こっちを 見てから、小さく「ピッ」。',stayPose:'right'},
+ rest:{cue:'えだで ふわっ。のんびり すごしたいみたい。',pose:'rest',copy:'ふわっ。まねっこを 見て まるくなった。',stay:'羽を ゆるめて、そばで 目を とじた。',stayPose:'preen'}
+};
+/** Only the UI's completed first-care receipt can open this conversation. */
+export function firstCarePlaySignal(world,bird,receipt,choice=null){
+ if(!bird||receipt?.worldId!==world.worldId||receipt.birdId!==bird.id||
+  !['feed','pet','name'].includes(receipt.kind)||![null,'copy','stay'].includes(choice)||
+  !eligible(world,bird)||world.encounters.garden.open||bird.home!=='resident'||!world.birds.includes(bird)||
+  bird.action.target!==null||bird.needs.food<60)return null;
+ const careAction={feed:'eat',pet:'talk',name:'rest'}[receipt.kind];
+ if(!['rest',careAction].includes(bird.action.kind))return null;
+ const show=(pose,line,perched=false)=>({worldId:world.worldId,revision:world.revision,birdId:bird.id,choice,pose,line,perched,firstCare:true});
+ if(bird.needs.energy<60)return choice==='stay'?show('preen','そっと 羽を ゆるめた。')
+  :show('rest',choice==='copy'?'ふわっ。まねっこを 見て、そっと まるくなった。':'ふわっ。いまは ひとやすみ。');
+ const gesture=firstPlayGestures[favorites[bird.preference]||'talk'];
+ if(choice===null)return show(gesture.pose,gesture.cue);
+ const {curiosity,sociability,caution}=bird.personality;
+ const quiet=caution>Math.max(curiosity,sociability),copy=choice==='copy';
+ const perched=copy?!quiet&&bird.preference!=='静かな枝':quiet||bird.preference==='静かな枝';
+ const distance=perched?' ゆびに ぴとっ。':'';
+ return show(copy?gesture.pose:gesture.stayPose,gesture[choice]+distance,perched);
+}
 // Existing memories record conversation topics, not guaranteed completed
 // activities. Recall only this bird's most recent play topic, ignoring
 // greetings and unrelated events. No new clock, counter or save fields.
