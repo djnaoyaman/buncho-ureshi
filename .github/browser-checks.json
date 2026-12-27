@@ -4,5 +4,5 @@
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "巣立ち前の水辺日記と現在の再会を実親子IDで照合。合成セーブで逆順の同名親子、若鳥と成鳥、二水面の反応、日記と全保存の不変を検査。既存の再会と水辺の検査もChrome・WebKitで実施。"
+  "reason": "巣立ち前の水辺日記と現在の再会を実親子IDで照合。合成セーブで逆順の同名親子、若鳥と成鳥、二水面の反応、日記と全保存の不変を検査。別タブを模した水辺の日記検査は時刻をそろえ、全セーブの一致と書き込み回数も確認。Chrome・WebKitで実施。"
 }
