@@ -1,8 +1,8 @@
 {
-  "base": "984252ada90ce3265ea493694a274ba9c8e343f7",
+  "base": "316445091a2aee1e664dc7107374fbd8f151bfe7",
   "tests": [
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "合成セーブで友だち宅の二択・明示保存・連打・再読込・同名の家主への再訪・保存せず帰る場合を確認。旧版の水べの日記の保護と再現もChrome・WebKitで確認。"
+  "reason": "合成セーブで友だち宅から水べ・静かな枝へ移動し、同名の家主の個体差、二羽の反応、観察の切り替え、通常の庭と帰宅、観察前後の保存内容の一致を確認する。ChromeとWebKitで既存の日記・庭の回帰を確認する。"
 }
