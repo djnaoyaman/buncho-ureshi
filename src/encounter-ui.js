@@ -167,7 +167,7 @@ export function renderGardenEncounterNotice(w,{now=Date.now(),system=encounterSy
  return `<p class="finch-garden-empty" data-garden-encounter-notice="ready">${esc(clues[scene]||clues.quiet)}</p>`;
 }
 
-export function renderWaterComparison(birds,choice,{base,followBird,replies}={}){
+export function renderWaterComparison(birds,choice,{base,followBird,replies,roles}={}){
  const paired=birds.map((bird,index)=>{
   const [pose,reply]=replies?.[index]||companionWaterReply(bird,choice);
   const portrait=renderGardenBirdSprite(bird.color,bird.id,{base,stage:bird.stage,pose})
@@ -176,7 +176,7 @@ export function renderWaterComparison(birds,choice,{base,followBird,replies}={})
   const position=`position:absolute;width:42px;left:calc(${left} - 21px)`;
   const figure=`<span data-companion-water-bird="${esc(bird.id)}" data-water-pose="${pose}" style="${position};bottom:51%">${portrait}</span>`;
   const reflection=`<span data-companion-water-reflection style="${position};top:49%;transform:scaleY(-1);opacity:.64">${portrait}</span>`;
-  const name=`${index===0?'左':'右'}の ${esc(bird.name)}`;
+  const name=`${esc(roles?.[index]??(index===0?'左':'右'))}の ${esc(bird.name)}`;
   const pressed=followBird===bird.id;
   const follow=followBird===undefined?'':`<div class="finch-garden-actions" style="display:block;overflow:visible"><button type="button" data-companion-water-follow="${esc(bird.id)}" aria-label="${name}と おうちで" aria-pressed="${pressed}" style="width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere">${pressed?'この子に きめた':'この子と おうちで'}</button></div>`;
   const response=`<div data-companion-water-reply="${esc(bird.id)}" style="min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:.35rem"><p class="finch-garden-empty" style="margin:0;text-align:left;overflow-wrap:anywhere"><strong>${name}</strong><br>${esc(reply)}</p>${follow}</div>`;
