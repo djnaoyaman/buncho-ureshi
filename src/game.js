@@ -227,7 +227,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let roomArt=readRoomArt(guideStorage);
   let artLooks={worldId:null,frameId:null,birds:new Map()};
   let signalReply=null,signalLead=null,firstCareExchange=null,memoryGarden=null;
-  let waterReturn=null,waterDiaryPlay=null,familyWaterPlay=null;
+  let waterReturn=null,waterDiaryPlay=null,familyWaterPlay=null,friendVisit=null;
   const playedMemorySignals=new Set();
   function roomSignal(bird){
     return homeMemorySignal(world,bird,null,null,playedMemorySignals)||homeSignal(world,bird);
@@ -1379,6 +1379,32 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       return `<span class="game-furnishing furnishing-${slot.id}" data-equipped-slot="${slot.id}" data-equipped-item="${item.id}" data-furniture-form="${furnitureFormIndex(itemColor(item).hex)}">${furnitureSceneSvg(slot.id,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1,atmosphere)}</span>`;
     }).join('')}</div>`;
   }
+  const friendVisitGames={
+    '探検':{cue:'すみっこを のぞいた。',join:'いっしょに のぞく',lead:'tilt',together:['right','right','ふたりで 同じ すみっこを のぞいたよ。'],watch:['left','rest','すみっこを 見てから、きみの ほうを むいたよ。']},
+    '静かな枝':{cue:'えだで ふわっと まるくなった。',join:'となりに すわる',lead:'rest',together:['rest','rest','えだに ならんで、ふたりで ひとやすみ。'],watch:['preen','rest','そばで ゆっくり 羽を ととのえたよ。']},
+    '水浴び':{cue:'羽を ふるっと ふった。',join:'羽の まねっこ',lead:'preen',together:['preen','preen','ふたりで 羽を ふるふる。水浴びの まねっこだよ。'],watch:['tilt','rest','羽を ととのえてから、首を かしげたよ。']},
+    'おしゃべり':{cue:'「ピッ、ピピッ」と あいずした。',join:'あいずを かえす',lead:'left',together:['left','right','「ピッ」「ピピッ」。むきあって あいずを かえしたよ。'],watch:['right','rest','ちらっと ふりむいて、小さく「ピッ」と いったよ。']}
+  };
+  function friendVisitPair(){
+    const visit=friendVisit;
+    if(!visit||panel!=='garden'||visit.view!==fieldViewRequest||visit.worldId!==world.worldId||
+       world.field.place!=='friend'||world.field.hostId!==visit.hostId||world.field.enteredTick!==visit.enteredTick||
+       world.encounters.garden.open||world.encounters.raptor?.active)return null;
+    const birds=fieldBirds(world),host=birds.find(b=>b.id===visit.hostId),guest=birds.find(b=>b.id===visit.guestId);
+    const ready=bird=>bird&&isAlive(world,bird)&&!lifeStatus(world,bird)?.condition&&
+      bird.needs.food>=40&&bird.needs.energy>=40&&bird.action.kind!=='nest';
+    return ready(host)&&ready(guest)&&host.stage==='adult'&&host.home!=='resident'&&guest.home==='resident'?{host,guest}:null;
+  }
+  function renderFriendVisitPlay(){
+    const pair=friendVisitPair();
+    if(!pair||sheetOpen)return '';
+    const {host,guest}=pair,{answer}=friendVisit;
+    const play=friendVisitGames[host.preference]||friendVisitGames['おしゃべり'];
+    const [hostPose,guestPose,line]=answer?play[answer]:[play.lead,'rest',null];
+    const actor=(bird,role,pose)=>`<span data-friend-visit-role="${role}" data-bird-id="${escape(bird.id)}" data-visit-pose="${pose}" style="display:grid;justify-items:center;text-align:center;min-width:0"><span class="game-mini-bird" aria-hidden="true" style="width:54px">${birdSvg(bird.color,bird.stage,pose)}</span><small>${role==='host'?'おうちの子':'いっしょに来た子'}</small></span>`;
+    const choice=(id,label)=>`<button type="button" data-friend-visit-answer="${id}" aria-pressed="${answer===id}" style="min-height:44px;white-space:normal">${label}</button>`;
+    return `<section class="game-reply" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:24;width:min(340px,calc(100% - 24px));max-height:62%;overflow:auto;margin:0;padding:9px 12px" data-friend-visit-play="${escape(host.id)}" data-visit-view="${friendVisit.view}" data-visit-revision="${world.revision}" aria-label="おともだちの あそび"><p class="game-small" style="margin:0" ${answer?'data-friend-visit-result tabindex="-1"':''}>${line||escape(host.name)+'が '+play.cue}</p><div style="display:flex;justify-content:center;gap:${answer==='together'?'.5rem':'1.5rem'}">${actor(host,'host',hostPose)}${actor(guest,'guest',guestPose)}</div><div class="game-talk-choices">${choice('together',play.join)}${choice('watch','そっと みる')}<button type="button" data-friend-visit-answer="close" style="min-height:44px;min-width:44px" aria-label="あそびを とじる">とじる</button></div></section>`;
+  }
   function friendRooms(){
     const friends=allBirds(world).filter(b=>b.home!=='resident'&&b.stage==='adult'&&isAlive(world,b));
     const metFriends=allBirds(world).length>1||world.events.some(e=>['visit','revisit','adopt','movein'].includes(e.kind));
@@ -1424,6 +1450,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const departure=button.dataset.fieldTravel==='home'&&panel==='outdoors'?encounterController?.waterDeparture():null;
     fieldPending=true;button.disabled=true;if(button.dataset.decorDraw)pendingGachaAudio=primeGachaAudio(root.ownerDocument.defaultView,careSoundEnabled()&&world.settings.motion&&!reducedMotion?.matches);
     const expectedWorld=world.worldId,request=++fieldViewRequest,drawMachine=button.dataset.drawMachine,choice=machineChoice;
+    const guest=fieldBirds(world).find(b=>b.id===selected&&b.home==='resident'&&['adult','juvenile'].includes(b.stage))||getProtagonistBird(world);
     let feedback,carried=null;
     try{
       const committed=await mutate(w=>{
@@ -1443,7 +1470,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         else feedback=equipDecoration(w,button.dataset.decorEquip);
       },'',()=>alive&&world.worldId===expectedWorld,{bump:false,advanceCurrent:!button.dataset.decorDraw});
       if(committed&&feedback?.changed){trackEvent(button.dataset.decorDraw?'game_gacha':button.hasAttribute('data-field-travel')?'game_travel':button.dataset.fieldInvite?'game_friend_invite':'game_decorate',{site_area:'game',action:button.dataset.decorDraw?'draw':button.hasAttribute('data-field-travel')?'travel':'equip',machine:button.dataset.decorDraw?drawMachine:undefined,tier:feedback.item?.tier});}
-      if(committed&&feedback&&request===fieldViewRequest){setMessage(button.hasAttribute('data-field-travel')?'':feedback.message);if(button.hasAttribute('data-field-travel')){cancelCareEffects();panel='garden';previewItem=null;drawResult=null;showWaterReturn(carried);}if(button.dataset.decorDraw&&feedback.changed){drawResult=feedback;decorTier=feedback.item?.tier||decorTier;previewItem=feedback.item.id;}if(button.dataset.decorEquip)previewItem=null;}
+      if(committed&&feedback&&request===fieldViewRequest){setMessage(button.hasAttribute('data-field-travel')?'':feedback.message);if(button.hasAttribute('data-field-travel')){cancelCareEffects();panel='garden';previewItem=null;drawResult=null;showWaterReturn(carried);
+          friendVisit=feedback.changed&&world.field.place==='friend'&&guest
+            ?{worldId:world.worldId,hostId:world.field.hostId,enteredTick:world.field.enteredTick,view:request,guestId:guest.id,answer:null}
+            :null;}if(button.dataset.decorDraw&&feedback.changed){drawResult=feedback;decorTier=feedback.item?.tier||decorTier;previewItem=feedback.item.id;}if(button.dataset.decorEquip)previewItem=null;}
     }finally{if(!drawResult&&pendingGachaAudio){pendingGachaAudio.close()?.catch(()=>{});pendingGachaAudio=null;}fieldPending=false;if(alive){render();if(button.hasAttribute('data-field-travel')&&request===fieldViewRequest)focusPanel();}}
   }
 
@@ -2126,6 +2156,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
 
     </div>
     ${scene? `<button type="button" class="game-home-camera-reset" data-home-camera-reset ${homePan==null?'hidden':''}>${hasNestlings?'巣へ戻る':'元の位置へ'}</button>`:''}
+    ${renderFriendVisitPlay()}
     <div class="game-scene-toolbar"><div class="game-scene-picker game-bird-carousel" aria-label="スワイプで文鳥を選ぶ">${birdSwitchControls()}<div class="game-bird-carousel-face" data-bird-id="${current?.id||''}">${current?smallBird(current):''}<div><strong>${current?escape(current.name):''}</strong><small>${current?colorName[current.color]+'・'+STAGES[current.stage]:''}</small></div></div></div>${world.field.place==='home'?gardenCare():''}</div>${secondaryMenu(tightFamily)}${bottomDock()}`;
   }
   function profile() {
@@ -2921,6 +2952,18 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       rosterQuery='';const input=root.querySelector('#game-roster-search');if(input){input.value='';applyRosterFilter();input.focus();}return;
     }
     if(button.hasAttribute('data-game-raptor-home')){await returnRaptorHome();return;}
+    if(button.hasAttribute('data-friend-visit-answer')){
+      const card=button.closest('[data-friend-visit-play]'),answer=button.dataset.friendVisitAnswer,pair=friendVisitPair();
+      if(!card||!pair||sheetOpen||document.hidden||document.body.dataset.gameViewBlocked||
+         busy||fieldPending||endingPlayer?.active()||card.dataset.friendVisitPlay!==pair.host.id||
+         Number(card.dataset.visitView)!==fieldViewRequest||Number(card.dataset.visitRevision)!==world.revision||
+         !['together','watch','close'].includes(answer))return;
+      if(answer==='close'){friendVisit=null;render();focusPanel();return;}
+      friendVisit.answer=answer;
+      render();
+      root.querySelector('[data-friend-visit-result]')?.focus({preventScroll:true});
+      return;
+    }
     if(button.hasAttribute('data-water-return-answer')){
       const scene=button.closest('.game-bird-sheet[open] [data-water-return]'),moment=waterReturnFor(chosen());
       const view=fieldViewRequest,answer=button.dataset.waterReturnAnswer;
