@@ -71,12 +71,13 @@ test('individual memories use retained participant IDs, never identical names, a
  w.archive=[{id:'b3',name:'Ed',color:'sakura',stage:'adult',home:'departed'},{id:'b4',name:'Ed',color:'white',stage:'adult',home:'departed'}];
  w.events[0].ids=['b2'];w.events[1].ids=['b3','b1'];w.events[2].ids=['b1'];w.events[3].ids=['b3'];w.events[4].ids=['b2'];
  w.journal=[{...w.events[1]}, {...w.events[0],id:'e0',ids:['b1','b3'],tick:0}];
- const before=JSON.stringify(w),win=dom(render(w,{birdId:'b3',portrait,deferFull:true,otherMemories:'<aside data-global-memory>全体</aside>'})),d=win.document;
+ const before=JSON.stringify(w),win=dom(render(w,{birdId:'b3',portrait,deferFull:true,otherMemories:'<aside data-global-memory>全体</aside>',individualMemories:'<aside data-individual-memory>この子</aside>'})),d=win.document;
  assert.equal(d.querySelector('.diary-paper').dataset.diaryFocus,'b3');
  assert.equal(d.querySelector('h3').textContent,'Edの思い出');
  assert.equal(d.querySelector('.diary-paper-focus-nav [data-game-select]').dataset.gameSelect,'b3');
  assert.equal(d.querySelector('.diary-paper-focus-nav [data-game-panel]').dataset.gamePanel,'diary');
- assert.equal(d.querySelector('[data-global-memory]'),null);
+ assert.equal(d.querySelector('[data-global-memory]')?.textContent,undefined);
+ assert.equal(d.querySelector('[data-individual-memory]')?.textContent,'この子');
  assert.equal(d.querySelector('.game-full-diary summary').textContent,'この子の日記 · 3件');
  assert.equal(d.querySelectorAll('.diary-paper-all>li').length,0);
  const full=d.querySelector('.game-full-diary');full.open=true;assert.equal(populateFullDiary(full,w),true);
