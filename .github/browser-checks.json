@@ -2,7 +2,8 @@
   "base": "e93d8b9e7d6b6adcdeac549eef37733d14daa87f",
   "tests": [
     "tests/browser/companion-family-memory.spec.js",
-    "tests/browser/garden-observation-clue.spec.js"
+    "tests/browser/garden-observation-clue.spec.js",
+    "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "一羽を連れてみずかがみの庭に着き、水の輪と映り込みの二択、好みによるしぐさ、幅320px・無音・動き軽減、選択前後の保存一致と書き込みゼロを確認。庭の観察5択と野鳥の出会い、木陰の観察と日記への往復をChromeとWebKitで回帰確認。"
+  "reason": "一羽を連れてみずかがみの庭に着き、水の輪と映り込みの二択、好みによるしぐさ、幅320px・無音・動き軽減、選択前後の保存一致と書き込みゼロを確認。庭の観察5択と野鳥の出会い、木陰の観察と日記への往復、保存確認と重なった親子の選択および同名の子の日記への手渡しをChromeとWebKitで回帰確認。"
 }
