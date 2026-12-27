@@ -1,3 +1,4 @@
+import {clickWhileWorldIsBeingChecked} from '../fixtures/diary-poll-browser.js';
 import {test,expect} from '@playwright/test';
 import {feedBird,petBird,talkToBird,economyToken,createBird,collectDropping,cleanGarden,validateWorld,inviteHomeCompanion,equipDecoration,acceptIndependence,familyReunionOffer,inviteIndependentFamily,dismissHomeFriend,inviteHomeDiscovery,travelTo} from '../../src/engine.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
@@ -1536,8 +1537,9 @@ test('diary discovery chooses a same-named bird, waits for confirmation and reus
  await page.keyboard.press('Escape');
  await expect(summary).toBeFocused();
  expect(await record(page)).toEqual(before);
- for(const bird of [child,sibling,sibling]){
-  await open(bird).click();
+ for(const [index,bird] of [child,sibling,sibling].entries()){
+  if(index===2)await clickWhileWorldIsBeingChecked(page,open(bird));
+  else await open(bird).click();
   await expect(page.locator('[data-diary-discovery-scene] strong')).toHaveText('そらの うつった なみ');
   expect((await confirm.boundingBox()).height).toBeGreaterThanOrEqual(44);
   const reaction=inviteHomeDiscovery(expected,bird.id,'discovery:expedition-brook:look',economyToken(expected));
