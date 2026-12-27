@@ -474,16 +474,17 @@ test('both visible birds settle when the reduced-motion event is delayed',async(
  w.decor.inventory.push({id:'toy-sky-cozy',slot:'toy',color:'sky',tier:'cozy'});
  equipDecoration(w,'toy-sky-cozy');
  w.paused=false;w.settings.motion=true;
- // Hold the change notification. The media match and CSS stay native.
+ // Withhold app listeners so this test covers the period before notification.
+ // The media match and CSS stay native, even when the browser delays the event.
  await page.addInitScript(()=>{
   const match=window.matchMedia.bind(window);
-  window.motionNotificationsHeld=0;
+  window.motionListenersHeld=0;
   window.matchMedia=value=>{
    const media=match(value);
    if(value==='(prefers-reduced-motion: reduce)'){
     const add=media.addEventListener.bind(media);
     media.addEventListener=(type,listener,options)=>{
-     if(type==='change')add(type,()=>{window.motionNotificationsHeld++;},options);
+     if(type==='change')window.motionListenersHeld++;
      else add(type,listener,options);
     };
    }
@@ -497,8 +498,9 @@ test('both visible birds settle when the reduced-motion event is delayed',async(
  for(const bird of [a,b])await expect(node(bird.id)).toBeInViewport();
  await expect(node(a.id)).toHaveAttribute('data-home-toy-interest','approach');
  await expect(node(a.id)).toHaveAttribute('data-home-autonomy',/gaze|hop/);
+ await expect.poll(()=>page.evaluate(()=>window.motionListenersHeld)).toBeGreaterThan(0);
  await page.emulateMedia({reducedMotion:'reduce'});
- await expect.poll(()=>page.evaluate(()=>window.motionNotificationsHeld)).toBeGreaterThan(0);
+ await expect.poll(()=>page.evaluate(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
  await expect(node(a.id)).toHaveAttribute('data-home-toy-look','approach');
  await expect(node(b.id)).toHaveAttribute('data-home-toy-look','watch');
  await expect(page.locator('[data-home-autonomy]')).toHaveCount(0);

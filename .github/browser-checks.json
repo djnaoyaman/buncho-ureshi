@@ -4,5 +4,5 @@
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "合成セーブで友だちとの水べと帰宅後の同じ子のしぐさを照合し、二択、同名の別個体、枝、帰宅の保存失敗と再試行、連打、保存の完全一致をChromeとWebKitで確認。既存の水べ観察と帰宅も回帰確認。"
+  "reason": "合成セーブで友だちとの水べと帰宅後の同じ子のしぐさを照合し、二択、同名の別個体、枝、帰宅の保存失敗と再試行、連打、保存の完全一致をChromeとWebKitで確認。既存の水べ観察・帰宅と、通知を保留した状態での動き軽減も回帰確認。"
 }
