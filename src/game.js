@@ -2536,7 +2536,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function waterDiary(w,birdId){
     const entries=w.journal.filter(entry=>entry.kind===COMPANION_WATER_MEMORY&&(!birdId||entry.ids.includes(birdId)));
     if(!entries.length)return '';
-    const roster=new Map(allBirds(w).map(bird=>[bird.id,bird])),base=new URL('../',GAME_ART).href;
+    const all=allBirds(w),roster=new Map(all.map(bird=>[bird.id,bird])),base=new URL('../',GAME_ART).href;
     return `<section class="leaf-gift leaf-gift-diary" aria-label="ふたりの 水べ"><h4>ふたりの 水べ</h4><ol class="game-diary">${entries.reverse().map(entry=>{
       const birds=entry.ids.map(id=>roster.get(id)),id=escape(entry.id),{choice,replies,stages}=entry.data;
       const past=birds.map((bird,index)=>({...bird,stage:stages[index]}));
@@ -2544,7 +2544,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const replay=ready&&waterDiaryPlay?.worldId===w.worldId&&waterDiaryPlay.entryId===entry.id?waterDiaryPlay.choice:null;
       const button=(value,label)=>`<button type="button" data-water-diary-play="${value}" aria-pressed="${replay===value}" style="min-height:44px;white-space:normal">${label}</button>`;
       const controls=ready?`<p class="game-small"><strong>ふたりで もういちど</strong></p><div class="game-talk-choices">${button('ripple','水の わを つくる')}${button('mirror','水を そっと のぞく')}</div>`:'<p class="game-small">この日の しぐさを ここで 見られるよ。</p>';
-      return `<li><details id="game-water-diary-${id}" data-water-diary-card="${id}" data-game-details="water-diary-${id}"><summary style="min-height:44px;overflow-wrap:anywhere">${escape(birds.map(bird=>bird.name).join('と'))}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class="game-small"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${controls}${replay?`<div data-water-diary-now tabindex="-1"><p class="game-small"><strong>いまの ${companionWaterScenes[replay]}</strong></p>${renderWaterComparison(birds,replay,{base})}</div>`:''}${waterDiaryFamily(w,entry,base)}</details></li>`;
+      return `<li><details id="game-water-diary-${id}" data-water-diary-card="${id}" data-game-details="water-diary-${id}"><summary style="min-height:44px;overflow-wrap:anywhere">${birds.map(bird=>diaryDiscoveryBirdLabel(bird,all)).join('と')}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class="game-small"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${controls}${replay?`<div data-water-diary-now tabindex="-1"><p class="game-small"><strong>いまの ${companionWaterScenes[replay]}</strong></p>${renderWaterComparison(birds,replay,{base})}</div>`:''}${waterDiaryFamily(w,entry,base)}</details></li>`;
     }).join('')}</ol></section>`;
   }
   function playWaterDiary(button){

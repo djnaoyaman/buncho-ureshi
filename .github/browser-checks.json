@@ -1,7 +1,8 @@
 {
-  "base": "53674fc662753dcab7aad0518d657ee5d5b6b5c2",
+  "base": "62efe928e195d594e548b2320657fff197b67a38",
   "tests": [
+    "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "合成セーブの個体日記で、同名の親子と二羽の成長記録を区別し、320pxでの二択、音なし・動き控えめでの反応、書き込みゼロをChromeとWebKitで確認。既存の日記・ふれあい・友だち宅から庭への回帰も同ファイルで確認する。"
+  "reason": "合成セーブで友だちの家から水べへ移動し、選んだ場面だけを一度保存して同名の二羽の反応を既存の日記で再読込する。保存の完全差分と閉じる操作、既存の庭・水べの日記をChromeとWebKitで確認。"
 }

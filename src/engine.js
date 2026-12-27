@@ -1,4 +1,4 @@
-import {COMPANION_WATER_MEMORY,companionWaterScenes,companionWaterObservation,companionWaterReply,companionWaterMemoryKey,storedCompanionWaterMemory,validCompanionWaterMemory,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionFamilyChildren,companionFamilyReply,companionGardenObservation,companionGardenReply,storedCompanionMemory,storedCompanionFamilyMemory,validCompanionMemory,validCompanionFamilyMemory} from './garden-companion-memory.js';
+import {companionReady,COMPANION_WATER_MEMORY,companionWaterScenes,companionWaterObservation,companionWaterReply,companionWaterMemoryKey,storedCompanionWaterMemory,validCompanionWaterMemory,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionFamilyChildren,companionFamilyReply,companionGardenObservation,companionGardenReply,storedCompanionMemory,storedCompanionFamilyMemory,validCompanionMemory,validCompanionFamilyMemory} from './garden-companion-memory.js';
 import {crowScene} from './garden-crows.js';
 import {furnitureFormName} from './furniture-forms.js';
 import {FOOD_CATALOG,initialFoodGrowth,foodDefinition,validateFoodGrowth,applyFoodGrowth,rebaseFoodGrowth,reconcileFoodGrowth} from './food-growth.js';
@@ -141,6 +141,19 @@ export function friendVisitBirds(w,hostId,guestId){
   const ready=bird=>bird&&isAlive(w,bird)&&!lifeStatus(w,bird)?.condition&&
     bird.needs.food>=40&&bird.needs.energy>=40&&bird.action.kind!=='nest';
   return ready(host)&&ready(guest)&&host.stage==='adult'&&host.home!=='resident'&&guest.home==='resident'?{host,guest}:null;
+}
+export function friendGardenVisitCurrent(w,trip){
+  const {garden}=w.encounters;
+  return trip?.worldId===w.worldId&&w.field.place==='friend'&&w.field.hostId===trip.hostId&&
+    w.field.enteredTick===trip.enteredTick&&garden.open&&garden.id===trip.place&&garden.visits[garden.id]===trip.visits;
+}
+export function friendGardenBirds(w,trip){
+  if(!friendGardenVisitCurrent(w,trip))return null;
+  const {active,queue,raptor}=w.encounters;
+  if(active||queue.length||raptor?.active)return null;
+  const host=friendHomeHost(w,trip.hostId),guest=findBird(w,trip.guestId);
+  const ready=bird=>bird&&bird.needs.energy>=40&&bird.needs.food>=40&&bird.action.kind!=='nest';
+  return ready(host)&&!lifeStatus(w,host)?.condition&&ready(guest)&&companionReady(w,guest)?[host,guest]:null;
 }
 const friendVisitKey=(hostId,guestId,enteredTick,visitRevision)=>[hostId,guestId,enteredTick,visitRevision].join(':');
 export function savedFriendVisit(w,visit){
@@ -654,12 +667,22 @@ export function rememberCompanionWater(w,ids,choice,key,token){
   const crow=crowScene(w);
   const observation=companionWaterObservation(w,{selectedBirdId:ids[0],blocked:!!(crow?.retreat||crow?.phase==='visiting')});
   if(observation?.key!==key||observation?.birds.length!==2||!observation.birds.every((bird,i)=>bird.id===ids[i]))return null;
+  return recordWaterMemory(w,observation.birds,choice);
+}
+export function rememberFriendGardenWater(w,trip,choice,token){
+  if(!currentToken(w,token)||trip?.place!=='mizukagami'||!Object.hasOwn(companionWaterScenes,choice))return null;
+  const birds=friendGardenBirds(w,trip),crow=crowScene(w);
+  if(!birds||crow?.retreat||crow?.phase==='visiting')return null;
+  return recordWaterMemory(w,birds,choice);
+}
+function recordWaterMemory(w,birds,choice){
+  const ids=birds.map(bird=>bird.id);
   const known=storedCompanionWaterMemory(w,ids,choice);
   if(known)return known;
   if(w.nextEvent>=Number.MAX_SAFE_INTEGER||w.journal.length>=100000)return null;
-  const entry={id:'e'+w.nextEvent,kind:COMPANION_WATER_MEMORY,ids:[...ids],condition:companionWaterScenes[choice],
-    result:'ふたりで 水べを 見た',data:{choice,stages:observation.birds.map(bird=>bird.stage),
-      replies:observation.birds.map(bird=>[...companionWaterReply(bird,choice)])},
+  const entry={id:'e'+w.nextEvent,kind:COMPANION_WATER_MEMORY,ids,condition:companionWaterScenes[choice],
+    result:'ふたりで 水べを 見た',data:{choice,stages:birds.map(bird=>bird.stage),
+      replies:birds.map(bird=>[...companionWaterReply(bird,choice)])},
     tick:w.tick,at:w.lifecycle.seenAt};
   w.journal.push(entry);w.nextEvent++;bumpRevision(w);
   return entry;
