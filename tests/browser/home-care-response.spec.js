@@ -1,3 +1,4 @@
+import {syncCollectionEndings} from '../../src/collection-endings.js';
 import {clickWhileWorldIsBeingChecked} from '../fixtures/diary-poll-browser.js';
 import {test,expect} from '@playwright/test';
 import {feedBird,petBird,talkToBird,economyToken,createBird,collectDropping,cleanGarden,validateWorld,inviteHomeCompanion,equipDecoration,acceptIndependence,familyReunionOffer,inviteIndependentFamily,dismissHomeFriend,inviteHomeDiscovery,travelTo,rememberCompanionWater} from '../../src/engine.js';
@@ -1878,4 +1879,68 @@ test('the chosen visit scene survives reload and leads to the same-named host in
  await expect(card).toHaveAttribute('data-friend-visit-play',host.id);
  await expect(card.getByRole('button',{name:'となりに すわる'})).toBeVisible();
  expect((await record(page)).journal).toEqual(after.journal);
+});
+
+test('friend home invitations reach the real garden and reveal two individual views without extra saves',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.friendGardenWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.friendGardenWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ const writes=()=>page.evaluate(()=>window.friendGardenWrites);
+ const w=colorPlayWorld(),guest=w.birds[0];
+ const createHost=preference=>{
+  const host=createBird(w,{name:guest.name,home:'visitor',stage:'adult'});
+  host.preference=preference;
+  return host;
+ };
+ const explorer=createHost('探検'),quiet=createHost('静かな枝');
+ w.paused=true;w.settings.motion=false;
+ await start(page,w,320,NOW,501);
+ const stage=page.locator('.finch-garden-stage'),visit=page.locator('[data-friend-visit-play]');
+ const controls=page.locator('.game-scene-controls-toggle');
+ for(const [host,place,initial,pose,other] of [
+  [explorer,'mizukagami','ripple','right','mirror'],
+  [quiet,'mizukagami','ripple','rest','mirror'],
+  [quiet,'komorebi','listen','rest','look']
+ ]){
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+  await page.locator('.game-field-nav [data-game-panel=friends]').click();
+  await page.locator(`[data-field-travel=friend][data-field-host="${host.id}"]`).click();
+  await expect(visit).toHaveAttribute('data-friend-visit-play',host.id);
+  await visit.getByRole('button',{name:'そっと みる'}).click();
+  const expected=structuredClone(await record(page));
+  const beforeMoveWrites=await writes();
+  expect(encounterSystem.selectGarden(expected,place,economyToken(expected)).changed).toBe(true);
+  syncCollectionEndings(expected);
+  await visit.locator(`[data-friend-garden-go="${place}"]`).click();
+  await expect(stage).toHaveAttribute('data-garden-id',place);
+  const card=page.locator(`[data-friend-garden-host="${host.id}"]`);
+  const result=card.locator('[data-friend-garden-result]');
+  await expect(result).toBeVisible();
+  await expect(result).toBeFocused();
+  await expect(result).toHaveAttribute('data-friend-garden-result',initial);
+  const actors=place==='mizukagami'?'data-companion-water-bird':'data-friend-garden-bird';
+  await expect(card.locator(`[${actors}="${host.id}"]`)).toHaveAttribute(place==='mizukagami'?'data-water-pose':'data-friend-garden-pose',pose);
+  await expect(card.locator(`[${actors}="${guest.id}"]`)).toBeVisible();
+  const second=card.locator(`[data-friend-garden-choice="${other}"]`);
+  const box=await second.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x+box.width).toBeLessThanOrEqual(320);
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(beforeMoveWrites+1);
+  await second.click();
+  await expect(result).toHaveAttribute('data-friend-garden-result',other);
+  await expect(result).toBeFocused();
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(beforeMoveWrites+1);
+  await page.locator('[data-game-close-panel][data-home-icon]').click();
+  await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
+  await expect(card).toHaveCount(0);
+ }
 });
