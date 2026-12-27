@@ -413,7 +413,8 @@ test('the shared scene survives v22 migration and a second visit to its diary ca
  await page.screenshot({path:info.outputPath('water-diary.png')});
  await page.reload();await page.clock.runFor(2500);
  await page.locator('.game-scene-controls-toggle').click();
- await page.locator('[data-game-panel=diary]').filter({visible:true}).first().click();
+ await page.locator('#game-open-menu').tap();
+ await page.locator('#game-menu-diary').tap();
  await card.locator('summary').tap();
  await expect(past).toContainText('あの日の 水の わ');
  expect(await appearances(past)).toEqual(saved);
@@ -435,7 +436,8 @@ test('the shared scene survives v22 migration and a second visit to its diary ca
  }),{...reloaded,revision:reloaded.revision+1,birds:reloaded.birds.map(bird=>bird.id===right.id?{...bird,needs:{...bird.needs,energy:20}}:bird)});
  await page.reload();await page.clock.runFor(2500);
  await page.locator('.game-scene-controls-toggle').click();
- await page.locator('[data-game-panel=diary]').filter({visible:true}).first().click();
+ await page.locator('#game-open-menu').tap();
+ await page.locator('#game-menu-diary').tap();
  await card.locator('summary').tap();
  expect(await appearances(past)).toEqual(saved);
  await expect(card.locator('[data-water-diary-play]')).toHaveCount(0);
