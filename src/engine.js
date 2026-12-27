@@ -20,7 +20,7 @@ import {initialEconomy,validateEconomy,syncEconomy,reserveAutomaticGems,awardHou
 /** A deterministic, offline story simulation with fictional lifecycle rules. No real husbandry advice. */
 import { initializeCareSchedule, validateCareSchedule, syncCareSchedule, applyScheduledCare, reconcileImportedCare as reconcileScheduledCare, careWindow, careDay } from './care-schedule.js';
 import { directLineNameFields, newDefaultNameFields, automaticNaming, manualNaming, legacyNaming, isValidNaming } from './bird-names.js';
-export const SAVE_VERSION = 23;
+export const SAVE_VERSION = 22;
 const careTime = now => Math.max(0, Math.min(253402268399999, now));
 export { careWindow };
 export function reconcileImportedCare(incoming,current,now){const result=reconcileScheduledCare(incoming,current,now);reconcileFoodGrowth(incoming,current);
@@ -1157,7 +1157,7 @@ function validateVersion(input, version) {
     for(const e of w.journal){
       const legacy=typeof e?.id==='string'&&/^legacy-pair-b[1-9]\d*$/.test(e.id),number=Number(e?.id?.slice(1));
       const gesture=version>=22&&e?.kind==='room-art-gesture';
-      const companion=version>=23&&e?.kind===COMPANION_GARDEN_MEMORY;
+      const companion=version>=22&&e?.kind===COMPANION_GARDEN_MEMORY;
       const family=version>=22?familyDiscoveryMemory(e):null,discovery=family||(version>=22?homeDiscoveryMemory(e):null);
       if(discovery&&!(Array.isArray(w.expedition?.entries)&&w.expedition.entries.some(entry=>entry.path===discovery.path&&expeditionObservations(entry).some(o=>o.approach===discovery.approach)&&Number.isSafeInteger(entry.completedTick)&&entry.completedTick<=e.tick)))fail('庭の思い出の観察が不正です。');
 
@@ -1275,8 +1275,7 @@ export function migrateV19ToV20(input,now=Date.now()){
 }
 /** Format boundary only; achievements are recognized by a successful fresh transaction. */
 export function migrateV20ToV21(input,now=Date.now()){const w=validateVersion(input,20);w.version=21;return migrateV21ToV22(w,now);}
-export function migrateV21ToV22(input,now=Date.now()){const w=validateVersion(input,21);w.version=22;for(const b of allBirds(w))b.foodGrowth=initialFoodGrowth();return migrateV22ToV23(w);}
-export function migrateV22ToV23(input){const w=validateVersion(input,22);w.version=23;return validateWorld(w);}
+export function migrateV21ToV22(input,now=Date.now()){const w=validateVersion(input,21);w.version=22;for(const b of allBirds(w))b.foodGrowth=initialFoodGrowth();return validateWorld(w);}
 export function readCompatibleWorld(input, now=Date.now()) {
   // Do not execute an accessor even to discover the version of an untrusted object.
   const descriptor = input && typeof input === 'object' ? Object.getOwnPropertyDescriptor(input, 'version') : null;
@@ -1302,7 +1301,6 @@ export function readCompatibleWorld(input, now=Date.now()) {
   if (descriptor.value === 19) return migrateV19ToV20(input,now);
   if (descriptor.value === 20) return migrateV20ToV21(input,now);
   if (descriptor.value === 21) return migrateV21ToV22(input,now);
-  if (descriptor.value === 22) return migrateV22ToV23(input);
   if (descriptor.value === SAVE_VERSION) return validateWorld(input);
   throw new Error('保存データを読み込めません：対応していない版です。元の保存はそのままです。');
 }

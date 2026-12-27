@@ -12,9 +12,8 @@ const create=()=>{
 };
 
 test('each explicitly saved companion observation adds only one journal entry',()=>{
- const w=create(),before=structuredClone(w),old={...structuredClone(w),version:22};
- assert.deepEqual(readCompatibleWorld(old),before);
- assert.equal(old.version,22);
+ const w=create(),before=structuredClone(w);
+ assert.deepEqual(readCompatibleWorld(before),before);
  const {key}=companionGardenObservation(w);
  const heard=rememberCompanionGarden(w,'b1','listen',key,token(w));
  assert.equal(heard.at,before.lifecycle.seenAt);
@@ -41,7 +40,7 @@ test('invalid kind payloads, duplicate keys and false observations cannot enter 
  const {key}=companionGardenObservation(w);
  const e=rememberCompanionGarden(w,'b1','listen',key,token(w));
  for(const change of [
-  v=>{v.version=22;},
+  v=>{v.journal.at(-1).kind='unknown-companion-memory';},
   v=>{v.journal.at(-1).data.choice=['listen'];},
   v=>{v.journal.at(-1).result='別のしぐさ';},
   v=>{v.journal.push({...e,id:'e'+v.nextEvent++});}

@@ -535,7 +535,7 @@ test('a chosen garden memory persists and replays with the same bird in the room
  expect(await saveWorld(page)).toEqual(room);
 });
 
-test('opening a synthetic v22 world preserves the original backup for the diary update',async({page})=>{
+test('opening an existing synthetic save needs no diary migration or storage write',async({page})=>{
  await setup(page);
  await page.goto('');
  const old=colorPlayWorld();
@@ -543,20 +543,17 @@ test('opening a synthetic v22 world preserves the original backup for the diary 
  renameBird(old,'b1',younger.name);
  old.paused=true;
  validateWorld(old);
- old.version=22;
  await saveWorld(page,old);
- await page.goto('game/');await ready(page);
- const backup=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
-  const q=indexedDB.open('buncho-ureshi-garden-v1',1);
-  q.onerror=()=>reject(q.error);
-  q.onsuccess=()=>{
-   const db=q.result,tx=db.transaction('world','readonly'),row=tx.objectStore('world').get('migration-backup-v22');
-   tx.oncomplete=()=>{db.close();resolve(row.result);};tx.onerror=()=>reject(tx.error);
+ await page.addInitScript(()=>{
+  window.existingDiaryWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world')window.existingDiaryWrites++;
+   return put.apply(this,arguments);
   };
- }));
- await expect.poll(backup).toEqual(old);
- const current=await saveWorld(page);
- expect(current.version).toBe(23);
- expect(current).toEqual({...old,version:23});
+ });
+ await page.goto('game/');await ready(page);
+ expect(await saveWorld(page)).toEqual(old);
+ expect(await page.evaluate(()=>window.existingDiaryWrites)).toBe(0);
  await expect(page.locator('[data-companion-diary]')).toHaveCount(0);
 });
