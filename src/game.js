@@ -2117,9 +2117,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const rhythm=choice==='rhythm';
       const still=item=>item.memory.actions[1]==='rest';
       const action=(item,text,pose)=>`<p data-home-exchange-bird="${escape(item.child.id)}" data-home-exchange-pose="${pose}"><span class="game-mini-bird" aria-hidden="true">${birdSvg(item.child.color,item.child.stage,pose)}</span> <strong>${name(item)}</strong><br>${text}</p>`;
-      const first=rhythm?action(sound,still(sound)?'そっと うなずいて、ひとつ 目の はく。':'ぴっ。おとを まねて、ひとつ 目の はく。',still(sound)?'rest':'left')
+      const first=rhythm?action(sound,still(sound)?'そっと うなずいて、トン。':'ぴっ。おとを まねて、トン。',still(sound)?'rest':'left')
         :action(sight,still(sight)?'しずかに 首を かしげた。':'見つけた けしきを 思いうかべて、くるっ。',still(sight)?'left':'right');
-      const next=rhythm?action(sight,'けしきが ゆれた ときみたいに、つづけて ふたつ うなずいた。','right')
+      const next=rhythm?action(sight,'けしきが ゆれた ときみたいに、トン、トン。','right')
         :action(sound,'おとが した ほうを 思い出して、となりで 同じ ほうを むいた。',still(sight)?'left':'right');
       result=`<div class="game-reply" role="status" data-home-exchange-result="${choice}">${first}${next}<strong>${rhythm?'●　●●　 ふたりの リズム':'ふたりで おなじ むきに ならんだよ。'}</strong></div>`;
     }
@@ -2171,7 +2171,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const committed=await mutate(w=>{
       const latestGarden=w.encounters.garden;
       if(!w.encounters.raptor.active&&w.field.place===field.place&&w.field.hostId===field.hostId&&
-        latestGarden.id===garden.id&&latestGarden.open===garden.open&&available(w))leaveForHome(w);
+        w.field.enteredTick===field.enteredTick&&latestGarden.id===garden.id&&latestGarden.open===garden.open&&
+        latestGarden.visits[garden.id]===garden.visits[garden.id]&&available(w))leaveForHome(w);
     },'',current,{bump:false,advanceCurrent:false});
     if(committed&&current()&&diaryDiscoveryAtHome(world)){homePan=null;focus();}
   }
