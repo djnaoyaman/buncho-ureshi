@@ -1,8 +1,8 @@
 {
-  "base": "89520dbd722f1b0183b74b89d13b15900402ad70",
+  "base": "aa0aec05a7d14d343360c8cc9d070ef770b0f8e8",
   "tests": [
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "二羽の水べを任意で日記に記録し、同名の実IDと左右を保って後から水面を選び直す。観察・再遊びは書き込みなし。合成v22を起点に移行バックアップ、明示保存、再読込、旧日記と選んだ子の帰宅後の遊びをChrome・WebKitで確認。"
+  "reason": "水辺日記の元の実親と在宅の実子の反応を、同じ水面では過去、違う水面では現在から比較。合成セーブで同名の実ID、日記と全保存の不変、同席不能、既存の再遊びと帰宅後の反応をChromeとWebKitで確認。"
 }

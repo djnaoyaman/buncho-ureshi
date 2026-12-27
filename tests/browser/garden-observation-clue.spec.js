@@ -442,3 +442,99 @@ test('the shared scene survives v22 migration and a second visit to its diary ca
  expect(await appearances(past)).toEqual(saved);
  await expect(card.locator('[data-water-diary-play]')).toHaveCount(0);
 });
+
+test('a water diary lets a remembered parent and a real child make a new comparison',async({page},info)=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.familyWaterWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.familyWaterWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ let original,first,second;
+ await setup(page,'mizukagami',320,false,false,{nativeSource:true,quietPredators:true,height:501,prepareWorld:w=>{
+  w.paused=true;
+  const parent=w.birds[0];
+  parent.sex='female';parent.preference='探検';
+  const twin={home:'resident',stage:'adult',name:parent.name,color:parent.color};
+  const guest=createBird(w,twin);guest.preference='水浴び';
+  const father=createBird(w,twin);father.sex='male';
+  const child={...twin,stage:'juvenile',parents:[parent.id,father.id],generation:1};
+  first=createBird(w,child);first.preference='探検';
+  second=createBird(w,child);second.preference='静かな枝';
+  const others=[parent.id,guest.id];
+  Object.assign(w.encounters.gardenFriends,{companions:others,attendees:others});
+  const scene=companionWaterObservation(w);
+  original=rememberCompanionWater(w,others,'ripple',scene.key,{worldId:w.worldId,revision:w.revision});
+  validateWorld(w);
+ }});
+ await page.locator('[data-game-close-panel][data-home-icon]').tap();
+ await expect(page.locator('.game-main .game-room[data-field=home]')).toBeVisible();
+ await page.locator('#game-nav-open').tap();
+ await page.locator('#game-menu-diary').tap();
+ const home=await current(page),writes=()=>page.evaluate(()=>window.familyWaterWrites),start=await writes();
+ const book=page.locator(`[data-water-diary-card=${original.id}]`),past=book.locator('[data-water-diary-past]');
+ await book.locator(':scope > summary').tap();
+ const family=book.locator('[data-water-family]');
+ await family.locator(':scope > summary').tap();
+ const parentId=original.ids[0],choices=family.locator('[data-water-family-pair]');
+ expect(await choices.evaluateAll(nodes=>nodes.map(n=>n.dataset.waterFamilyPair))).toEqual([first,second].map(bird=>parentId+':'+bird.id));
+ const shape=where=>where.locator('[data-companion-water-bird]').evaluateAll(nodes=>nodes.map(node=>[node.dataset.companionWaterBird,node.dataset.waterPose]));
+ const pastPoses=await shape(past);
+ const scene=family.locator('[data-water-family-now]');
+ for(const [index,bird] of [first,second].entries()){
+  await choices.nth(index).tap();
+  const action=family.locator('[data-water-family-play=ripple]');
+  const rect=await action.boundingBox();
+  expect(rect.height).toBeGreaterThanOrEqual(44);
+  expect(rect.x).toBeGreaterThanOrEqual(0);
+  expect(rect.x+rect.width).toBeLessThanOrEqual(320);
+  await action.tap();
+  await expect(scene).toBeFocused();
+  await expect(scene.locator('[data-water-family-match]')).toHaveAttribute('data-water-family-match',String(index===0));
+  expect(await shape(scene)).toEqual([[parentId,'right'],[bird.id,index===0?'right':'rest']]);
+  await expect(scene).toContainText('親の '+home.birds[0].name);
+  await expect(scene).toContainText('子の '+bird.name);
+ }
+ await family.locator('[data-water-family-play=mirror]').tap();
+ await expect(scene).toContainText('いまの 水かがみ');
+ expect(await shape(scene)).toEqual([[parentId,'tilt'],[second.id,'left']]);
+ await expect(scene.locator('[data-water-family-match]')).toHaveCount(0);
+ expect(await shape(past)).toEqual(pastPoses);
+ await expect(book.locator('[data-water-diary-play]')).toHaveCount(2);
+ expect(await current(page)).toEqual(home);
+ expect(await writes()).toBe(start);
+ await page.screenshot({path:info.outputPath('family-water-diary.png')});
+
+ // Simulate another tab changing the eligible children, without refreshing the card.
+ // Keep the ordinary background clock at the last saved time.
+ await page.clock.setSystemTime(home.lastUpdated);
+ const resting=structuredClone(home);
+ resting.revision++;
+ resting.birds.find(bird=>bird.id===second.id).needs.energy=20;
+ resting.careRules.birds.find(bird=>bird.birdId===second.id).energyRemainder=0;
+ validateWorld(resting);
+ await page.evaluate(w=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open('buncho-ureshi-garden-v1',1);
+  request.onerror=()=>reject(request.error);
+  request.onsuccess=()=>{
+   const db=request.result,tx=db.transaction('world','readwrite');
+   tx.objectStore('world').put(w,'current');
+   tx.oncomplete=()=>{
+    db.close();
+    const peer=new BroadcastChannel('buncho-garden-updates');
+    peer.postMessage({revision:w.revision});peer.close();resolve();
+   };
+   tx.onabort=()=>{db.close();reject(tx.error);};
+  };
+ }),resting);
+ await expect(choices).toHaveCount(1);
+ await expect(choices.first()).toHaveAttribute('aria-pressed','false');
+ await expect(family.locator('[data-water-family-play]')).toHaveCount(0);
+ await expect(scene).toHaveCount(0);
+ expect(await shape(past)).toEqual(pastPoses);
+ expect(await current(page)).toEqual(resting);
+ expect(await writes()).toBe(start+1); // the simulated other tab only
+});
