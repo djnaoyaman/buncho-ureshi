@@ -1,8 +1,7 @@
 {
-  "base": "d62e7f680831e8e805df248593662d4b5591cca6",
+  "base": "a8963f4cc5b39263087271745fca62cf62706dda",
   "tests": [
-    "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "親子水べの任意保存、連打と保存失敗、元カードの保護、再読込後の当時の姿、旧版の水べ日記、320pxの操作とフォーカスを合成データでChromeとWebKitで確認。選択と観察だけでは保存が発生しないことも回帰確認。"
+  "reason": "水べの日記で保存時と同じ親子の昔と今を比べ、今だけ返事を切り替える。320pxの無音・動き抑制、同名個体、休息、フォーカス、保存ゼロと過去の場面保護を合成データでChromeとWebKitで確認。"
 }
