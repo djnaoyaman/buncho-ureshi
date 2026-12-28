@@ -12,6 +12,57 @@ def api(path):
         return json.load(response)
 def rev(ref):
     return subprocess.check_output(['git','rev-parse',ref],text=True).strip()
+def checked_recovery(parent, pending, live, jobs):
+    # A failed push still advances main. For an explicitly reviewed retry
+    # require an unbroken chain of skipped deployments, not just an ancestor.
+    review_path='.github/browser-checks.json'
+    review=json.loads(Path(review_path).read_text())
+    if (not pending or review.get('base')!=parent or review.get('productionBase')!=live or
+            not review.get('tests') or not review.get('reason')):
+        raise SystemExit('Missing recovery review or production pin')
+    if not any(j['name']=='verify-published-bytes' and j['conclusion']=='success'
+               and j['head_sha']==live for j in jobs):
+        raise SystemExit('Production byte verification required')
+    def git(*args):
+        return subprocess.check_output(['git',*args],text=True).strip()
+    if git('show','-s','--format=%P',head)!=parent:
+        raise SystemExit('Recovery must directly follow the last push')
+    if review.get('unpublished')!=[r['head_sha'] for r,_ in reversed(pending)]:
+        raise SystemExit('Unreviewed unpublished history')
+    # Require the same pipeline and the original tests. A repair may add
+    # coverage but cannot replace or remove a reviewed browser case.
+    if git('diff','--name-only',parent,head,'--','.github/workflows','scripts/browser-scope.mjs',
+           'scripts/run-reviewed-browsers.mjs','.github/mina/release.py',
+           '.github/mina/publish_guard.py','.github/mina/risk.py','.github/mina/publication.json'):
+        raise SystemExit('Recovery must preserve the publication pipeline')
+    cursor=parent
+    for run, evidence in pending:
+        sha=run['head_sha']
+        if (run['event']!='push' or run['conclusion']!='failure' or sha!=cursor or
+                [j['conclusion'] for j in evidence if j['name']=='deploy']!=['skipped'] or
+                any(j['head_sha']!=sha for j in evidence)):
+            raise SystemExit('Unproven skipped deployment')
+        passed={j['name'] for j in evidence if j['conclusion']=='success'}
+        if 'build' not in passed or not all('all-node-tests (%d-of-6)'%i in passed for i in range(1,7)):
+            raise SystemExit('Require the completed build and Node checks for each skipped push')
+        parents=git('show','-s','--format=%P',sha).split()
+        if len(parents)!=1:
+            raise SystemExit('Nonlinear unpublished history')
+        cursor=parents[0]
+        prior=json.loads(git('show',sha+':'+review_path))
+        if prior['base']!=cursor or not set(prior['tests'])<=set(review['tests']):
+            raise SystemExit('Uncovered browser review')
+        for path in prior['tests']:
+            if not Path(path).read_bytes().startswith(subprocess.check_output(['git','show',sha+':'+path])):
+                raise SystemExit('Earlier browser checks must be retained')
+        if git('diff','--name-only',cursor,sha,'--','.github/workflows','.github/mina',
+               'scripts/browser-scope.mjs','scripts/run-reviewed-browsers.mjs'):
+            raise SystemExit('Unpublished workflow or contract change')
+    if cursor!=live:
+        raise SystemExit('Unpublished history does not reach production')
+    print('Verified skipped pushes:',[r['id'] for r,_ in pending])
+    return cursor
+
 head=rev('HEAD')
 assert head==env['GITHUB_SHA']
 tip=api('branches/main')['commit']['sha']
@@ -33,6 +84,7 @@ elif kind in ('schedule','workflow_dispatch'):
 else:
     raise SystemExit('Unrecognized publication event')
 runs=api('actions/workflows/pages.yml/runs?branch=main&per_page=100')['workflow_runs']
+pending=[]
 for run in runs:
     if str(run['id'])==env['GITHUB_RUN_ID'] or run['event'] not in ('push','schedule','workflow_dispatch'):
         continue
@@ -45,6 +97,7 @@ for run in runs:
         raise SystemExit('Incomplete Pages jobs')
     deployed=[j for j in result['jobs'] if j['name']=='deploy' and j['conclusion']=='success']
     if not deployed:
+        pending.append((run,result['jobs']))
         continue
     if len(deployed)!=1 or run['conclusion']!='success' or deployed[0]['head_sha']!=run['head_sha']:
         raise SystemExit('Unverified last deployment: '+run['html_url'])
@@ -52,6 +105,8 @@ for run in runs:
         raise SystemExit('Missing native verification of the previous release')
     if base is None:
         base=run['head_sha']
+    if kind=='push' and base!=run['head_sha']:
+        base=checked_recovery(base,pending,run['head_sha'],result['jobs'])
     if base!=run['head_sha'] or rev(base)!=base:
         raise SystemExit('Production differs from the expected base')
     print('Production base:',base,run['html_url'],'candidate:',head)

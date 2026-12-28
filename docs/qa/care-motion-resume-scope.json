@@ -1,0 +1,22 @@
+{
+  "baseCommit": "2ca9abb80c27ce55db8123c3c91c32c292fe0334",
+  "reason": "Restore portrait motion state on the existing pose pass even when the reduced motion event is delayed.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "4066360b51e779fb35e995d7b473e8a69a8a73d91e429a3c43362584bab1835f",
+      "after": "cf75ad5566d85bc07b95d1712fec3ed059e1da6054c922a61b1f3501271891c4"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "  function syncCareLife(){\n    const portrait=sheetOpen&&root.querySelector('[data-care-life]');\n    if(portrait)portrait.dataset.careLife=careLife();\n  }\n  const suspendAtmosphere=()=>{pagePresent=false;syncCareLife();poseClock.hold();const room=root.querySelector('.game-room');if(room)room.dataset.atmosphereMotion='false';};\n",
+        "after": "  function syncCareLife(){\n    const portrait=sheetOpen&&root.querySelector('[data-care-life]');\n    if(!portrait)return;\n    const state=careLife();\n    if(portrait.dataset.careLife!==state)portrait.dataset.careLife=state;\n  }\n  const suspendAtmosphere=()=>{pagePresent=false;syncCareLife();poseClock.hold();const room=root.querySelector('.game-room');if(room)room.dataset.atmosphereMotion='false';};\n"
+      },
+      {
+        "before": "    if(!force||motion)previousPoseMotion=motion;\n    syncAtmosphereMotion();poseClock.advance(motion);\n    if(stopped){homeAutonomy.resetActive();syncCareLife();}\n    // A moving bird can stop itself before the media change is delivered.\n    // The existing pose pass must still settle the other birds once.\n",
+        "after": "    if(!force||motion)previousPoseMotion=motion;\n    syncAtmosphereMotion();poseClock.advance(motion);\n    if(stopped)homeAutonomy.resetActive();\n    // Media events may be coalesced. Reconcile the open portrait on the\n    // existing pose pass, including both the first stop and the restart.\n    if(sheetOpen)syncCareLife();\n    // A moving bird can stop itself before the media change is delivered.\n    // The existing pose pass must still settle the other birds once.\n"
+      }
+    ]
+  }
+}

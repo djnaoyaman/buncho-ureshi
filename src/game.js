@@ -535,7 +535,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const careLife=()=>poseEnabled()&&world.field.place==='home'&&!error?'on':'off';
   function syncCareLife(){
     const portrait=sheetOpen&&root.querySelector('[data-care-life]');
-    if(portrait)portrait.dataset.careLife=careLife();
+    if(!portrait)return;
+    const state=careLife();
+    if(portrait.dataset.careLife!==state)portrait.dataset.careLife=state;
   }
   const suspendAtmosphere=()=>{pagePresent=false;syncCareLife();poseClock.hold();const room=root.querySelector('.game-room');if(room)room.dataset.atmosphereMotion='false';};
   const holdPoses=()=>{poseClock.hold();syncAtmosphereMotion();syncCareLife();if(document.hidden||document.body.dataset.gameViewBlocked)cancelCareEffects();};
@@ -712,7 +714,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     // pass also see that stop, when layout has settled.
     if(!force||motion)previousPoseMotion=motion;
     syncAtmosphereMotion();poseClock.advance(motion);
-    if(stopped){homeAutonomy.resetActive();syncCareLife();}
+    if(stopped)homeAutonomy.resetActive();
+    // Media events may be coalesced. Reconcile the open portrait on the
+    // existing pose pass, including both the first stop and the restart.
+    if(sheetOpen)syncCareLife();
     // A moving bird can stop itself before the media change is delivered.
     // The existing pose pass must still settle the other birds once.
     if((!force&&!motion&&!stopped)||!alive||!root.isConnected||panel!=='garden')return;

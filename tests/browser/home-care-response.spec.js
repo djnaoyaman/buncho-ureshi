@@ -3601,3 +3601,30 @@ test('two chosen birds follow either guide to its first garden discovery',async(
   await expect(open).toHaveText('ふれあう');
  }
 });
+
+test('an open portrait resumes even when motion notifications are delayed',async({page})=>{
+ const w=colorPlayWorld();w.paused=false;w.settings.motion=true;
+ await page.addInitScript(()=>{
+  const match=window.matchMedia.bind(window);
+  window.matchMedia=value=>{
+   const media=match(value);
+   if(value==='(prefers-reduced-motion: reduce)'){
+    const add=media.addEventListener.bind(media);
+    media.addEventListener=(type,...args)=>{if(type!=='change')add(type,...args);};
+   }
+   return media;
+  };
+ });
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await start(page,w,320);await page.locator('#game-open-bird').click();
+ const pet=page.locator('#game-care-pet'),plumage=pet.locator('.game-care-plumage');
+ await expect(plumage).toBeVisible();
+ const before=await record(page);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect(pet).toHaveAttribute('data-care-life','off');
+ await expect(plumage).toBeHidden();
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await expect(pet).toHaveAttribute('data-care-life','on');
+ await expect(plumage).toBeVisible();
+ expect(await record(page)).toEqual(before);
+});
