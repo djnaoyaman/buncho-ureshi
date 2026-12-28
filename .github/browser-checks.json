@@ -1,7 +1,7 @@
 {
-  "base": "71ad188d790c3b6147eb9101c7cca214f09df9ca",
+  "base": "507c5ca89fe72b87e6d9ca716a72167506e0d6df",
   "tests": [
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "一羽の好みによる庭のしぐさ、未選択の帰宅、最後に選んだ観察と同一個体、合成保存の一致をChromeとWebKitで確認。"
+  "reason": "親子の水べの日記を別日と比較。同じ個体の記録当時の姿・返事、候補の選び直しと合成セーブ一致をChromeとWebKitで確認。"
 }
