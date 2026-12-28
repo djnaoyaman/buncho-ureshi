@@ -1,5 +1,8 @@
 {
   "base": "7bf0f76a30b76c8c3d2576ca021d51503bf151d5",
-  "tests": [],
-  "reason": "GitHub Pages配信ファイルの差分計測専用。計測後に停止するため公開候補に含めない。"
+  "tests": [
+    "tests/browser/garden-observation-clue.spec.js",
+    "tests/browser/home-care-response.spec.js"
+  ],
+  "reason": "一羽の水べの任意保存と再読込、同じ個体への家での合図、日記の重複防止と旧版の互換性、二羽・親子の遊びを合成データでChromeとWebKitで確認。"
 }
