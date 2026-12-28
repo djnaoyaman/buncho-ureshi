@@ -1,18 +1,12 @@
 {
-  "base": "10564afe66be8db18e9ef837ffb56a309319d689",
-  "productionBase": "671b729646bf3d320a3d92d1c142ce9ef2357353",
-  "unpublished": [
-    "10564afe66be8db18e9ef837ffb56a309319d689"
-  ],
+  "base": "fd4c096d02a80aa2c049109d051051b06dd85257",
   "tests": [
     "tests/browser/room-companion.spec.js",
-    "tests/browser/bird-diary-focus.spec.js",
-    "tests/browser/diary-deferred.spec.js",
-    "tests/browser/diary-paper.spec.js",
     "tests/browser/decor-owned-first.spec.js",
     "tests/browser/decor-selection.spec.js",
+    "tests/browser/furniture-styles.spec.js",
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "成長比較のボタンが一部隠れたため、写真の入口を比較欄の下へ移動。両方の選択肢が全体表示されることと未公開分を再検査。ChromeとWebKitで実際の成長前後の枝と家具、任意撮影・連打・再読込み・保存拒否、個体別の思い出と日記、模様替え、手持ち選択、庭から帰った床遊びとふれあいを確認。合成セーブ全体の不変性を照合する。"
+  "reason": "白い小舟の試し置きと装備後の往復、個体別の返し方と休息、試着の分離、競合、写真と合成保存全体を検査。手持ち・お店・家具描画、庭から戻った水の床と家のふれあいをChromeとWebKitで確認。"
 }

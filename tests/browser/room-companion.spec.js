@@ -340,3 +340,81 @@ test('branch album is isolated by world and keeps only one portrait per stage ev
  await expect(page.locator('[data-photo-view]')).toHaveAttribute('data-photo-view','now');
  await expect(page.locator('[data-branch-photo=adult]')).toHaveCount(0);
 });
+
+test('boat bath lets a bird return the same boat in the trial and at home, equipping only the bath',async({page},info)=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const before=await openRoom(page,320,568);
+ const pick=k=>page.locator('[data-room-try='+k+']').tap();
+ const play=page.locator('[data-boat-play]'),button=k=>page.locator('[data-boat-action='+k+']');
+ const act=k=>button(k).tap(),shore=play.locator('[data-boat-shore]');
+ await pick('berry');await pick('sun');await pick('boat');
+ await expect(play.locator('[data-room-scene=boat]')).toHaveAttribute('data-boat-surface','plain');
+ for(const k of ['wait','push']){
+  await expect(button(k)).toBeInViewport({ratio:1});
+  expect((await button(k).boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ await act('wait');await expect(play.locator('[data-room-pose=tilt]')).toHaveCount(1);
+ await act('push');await act('push');await expect(shore).toHaveAttribute('data-boat-shore','bird');
+ await page.screenshot({path:info.outputPath('boat-send.png')});
+ await act('wait');await expect(shore).toHaveAttribute('data-boat-shore','child');
+ await expect(play.locator('[data-boat-reply=tap]')).toHaveCount(1);
+ await page.screenshot({path:info.outputPath('boat-return.png')});
+ await pick('dusk');await expect(play).toHaveCount(0);
+ await page.locator('[data-room-undo]').tap();
+ expect(await record(page)).toEqual(before);
+ await pick('berry');await pick('ripple');await pick('boat');
+ const expected=furnished(before,'bath-cream-cozy');
+ await page.locator('[data-room-place]').evaluate(el=>{el.click();el.click();});
+ await expect(page.locator('[data-room-place]')).toHaveCount(0);
+ expect(await record(page)).toEqual(expected);
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await expect(page.locator('.game-room .furnishing-bath [data-room-motif=boat]')).toHaveCount(1);
+ await page.locator('.game-room-bird').tap();
+ await page.locator('.game-sheet-talk>summary').tap();
+ await act('open');await expect(play).toHaveAttribute('data-boat-turn','start');
+ await act('push');await act('wait');
+ await expect(play.locator('[data-boat-reply=tap]')).toHaveCount(1);
+ await page.screenshot({path:info.outputPath('boat-home.png')});
+ await act('close');await expect(play).toHaveCount(0);
+ await expect(page.locator('[data-home-play=bath]')).toBeVisible();
+ expect(await record(page)).toEqual(expected);expect(errors).toEqual([]);
+});
+
+test('boat bath respects a tired bird and a concurrent choice of a different bath',async({page})=>{
+ const before=await openRoom(page,390,700,false,45);
+ await page.locator('[data-room-try=boat]').tap();
+ await page.locator('[data-boat-action=push]').tap();
+ await expect(page.locator('[data-boat-shore=bird]')).toHaveCount(1);
+ await page.locator('[data-boat-action=wait]').tap();
+ await expect(page.locator('[data-boat-shore=child]')).toHaveCount(1);
+ await expect(page.locator('[data-boat-play] [data-room-pose=rest]')).toHaveCount(1);
+ await expect(page.locator('[data-boat-reply]')).toHaveCount(0);
+ expect(await record(page)).toEqual(before);
+ const other=furnished(before,'bath-rose-cozy');await record(page,other);
+ await page.locator('[data-room-place]').tap();
+ await expect(page.locator('.game-overlay-message')).toContainText('もう一度');
+ expect(await record(page)).toEqual(other);
+});
+
+for(const [preference,mark,floor] of [['水浴び','splash','ripple'],['静かな枝','soft','mirror'],['おしゃべり','song','ripple']])test('boat bath returns with '+mark+' on '+floor+' without altering the save',async({page},info)=>{
+  const seed=await openRoom(page,320,568);
+  const w=furnished(seed,floor==='mirror'?'paper-sky-cozy':'paper-aqua-cozy');
+  w.birds[0].preference=preference;w.birds[0].stage='juvenile';w.decor.points=0;validateWorld(w);
+  await page.goto('');await record(page,w);await page.goto('game/');
+  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+  const toggle=page.locator('.game-scene-controls-toggle');
+  if(await toggle.getAttribute('aria-expanded')==='false')await toggle.tap();
+  await page.locator('.game-bottom-dock [data-game-panel=decorate]').tap();
+  const before=await record(page);
+  await page.locator('[data-room-try=boat]').tap();
+  const play=page.locator('[data-boat-play]');
+  await expect(play.locator('[data-room-scene=boat]')).toHaveAttribute('data-boat-surface',floor);
+  await expect(play.locator('[data-boat-reflection]')).toHaveCount(floor==='mirror'?1:0);
+  await page.locator('[data-boat-action=push]').tap();
+  await page.locator('[data-boat-action=wait]').tap();
+  await expect(play.locator('[data-boat-reply='+mark+']')).toHaveCount(1);
+  await play.locator('img').evaluate(img=>img.decode());
+  await page.screenshot({path:info.outputPath('boat-'+mark+'.png')});
+  await page.locator('[data-room-undo]').tap();
+  expect(await record(page)).toEqual(before);
+});
