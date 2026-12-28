@@ -1,5 +1,7 @@
 {
   "base": "2d0d550817b57a67aa9441b6a1a8993f7b3b4c2c",
-  "tests": [],
-  "reason": "Draft only: measure corrected solo woodland homecoming build."
+  "tests": [
+    "tests/browser/home-care-response.spec.js"
+  ],
+  "reason": "一羽の木かげで最後に見た葉・光、同じ個体、読み取り中の操作と追加保存ゼロ、既存の帰宅をChromeとWebKitで確認。"
 }
