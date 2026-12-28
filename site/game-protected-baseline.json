@@ -479,6 +479,7 @@
     "game-endings/raptors-v5-credits.txt": "ea533ac3a24729cd196d39b40018c62556215c65ad7c90865c7d952de615c29e",
     "game-endings/raptors-v5.mp4": "6dfec74cf2396262a08daddcef163425b2818695822c35898fea2cc3818b6d1b",
     "game-fast/src/app.js": "fd735c4156e48cce3217caaffbc6ab15af5e27d3ca93caf2c15d6189cab73827",
+    "game-fast/src/chunk-LLOL3L7E.js": "1a6b1a5a80900e7b08ea64cf7703ac1c81520ac109022b105c8bb7c3e2893c24",
     "game-fast/src/chunk-Q24YWGIC.js": "065e464bccd3e639ab553abc2f0a26b438394eebcb9c6744e769afab119fde17",
     "game-fast/src/chunk-QCQTIQIV.js": "d67c752f14216fcfd42192cf8318adc30bff61e04a46d68358ce07f34b5d45ac",
     "game-fast/src/encounter-ui.js": "ce52d1a043248cedb47c60ceab7232faba9d5eb6dee69acb2e90f4da9eab7aec",
@@ -34597,13 +34598,11 @@
         "src/relationship-map.js": "fe2ed9754840767a91ec183f2507cdac76c0ee1ca78fe8832e23da86eb828c48",
         "src/studio.js": "1e89e35e2e24a50a9cd384791e5fee434c4eb20e5c971c4db31ce755f2d85ea2"
       },
-      "removed": {
-        "game-fast/src/chunk-LLOL3L7E.js": "1a6b1a5a80900e7b08ea64cf7703ac1c81520ac109022b105c8bb7c3e2893c24"
-      },
+      "removed": {},
       "added": {
         "game-fast/src/chunk-QCQTIQIV.js": "d67c752f14216fcfd42192cf8318adc30bff61e04a46d68358ce07f34b5d45ac"
       },
-      "reason": "Offer independent parent replies to the same remembered young bird and waterside pose upon returning home."
+      "reason": "Offer independent parent replies to the same remembered young bird and waterside pose upon returning home. Keep the previous content-addressed chunk byte-for-byte at its published URL for cached pages."
     }
   ]
 }
