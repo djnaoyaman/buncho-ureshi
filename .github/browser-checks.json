@@ -1,8 +1,7 @@
 {
-  "base": "933e3421bb3e0a3fa3867a0577c50fbeb4b72814",
+  "base": "dd19ef47607f57a5486450978db1707a5616fd14",
   "tests": [
-    "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "保存した親子の日記から同じ二羽で木もれびへ出かけ、葉音と光を選ぶ。320pxの無音・動き抑制、同名個体、休息、保存失敗・連打、観察書込ゼロ、既存の庭と日記を合成データでChromeとWebKitで確認。"
+  "reason": "木もれびで選んだ葉音と光を同じ親子で帰宅後に遊ぶ。両帰宅経路、失敗と連打、未選択の帰宅、同名個体、通常の帰宅だけ1件保存、家の観察ゼロ、320pxの無音と動き抑制を合成データでChromeとWebKitで確認。"
 }

@@ -7,7 +7,7 @@ import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 import {familyGuideWorld} from '../fixtures/family-garden-guide.js';
 import {expeditionToken,revisitExpedition} from '../../src/garden-expedition.js';
 import {encounterSystem} from '../../src/encounters.js';
-import {companionFamilyRecall,companionGardenObservation,companionGardenReply,companionWaterObservation,companionWaterReply,companionWaterScenes} from '../../src/garden-companion-memory.js';
+import {companionFamilyRecall,companionGardenObservation,companionGardenReply,companionHomeReply,companionWaterObservation,companionWaterReply,companionWaterScenes} from '../../src/garden-companion-memory.js';
 import {advanceObservedWorld} from '../../src/away-session.js';
 import {inviteHomePlay,homeToyChoice,inviteHomeArt} from '../../src/home-care-response.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
@@ -2597,4 +2597,100 @@ test('the remembered child leads its own parent through leaf sounds and light',a
   await expect(go).toHaveCount(0);
   expect(await record(page)).toEqual(unavailable);
  }
+});
+
+test('a glade discovery comes home to the same parent and child after a committed return',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.gladeHomeWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current'){
+    if(window.refuseGladeHome&&!value.encounters?.garden?.open){
+     window.refuseGladeHome=false;
+     throw new DOMException('Synthetic home return write failed','QuotaExceededError');
+    }
+    window.gladeHomeWrites++;
+   }
+   return put.apply(this,arguments);
+  };
+ });
+ const w=colorPlayWorld(),parent=w.birds[0],same={name:parent.name,home:'resident'};
+ parent.sex='female';parent.preference='探検';
+ const other=createBird(w,{...same,stage:'adult',sex:'male'});
+ const child=createBird(w,{...same,stage:'juvenile',parents:[parent.id,other.id],generation:1});
+ child.preference='水浴び';w.encounters.crow.lastArrivalAt=NOW-60000;
+ encounterSystem.selectGarden(w,'komorebi',economyToken(w));
+ w.encounters.gardenFriends.attendees=[parent.id];
+ const observation=companionGardenObservation(w,{selectedBirdId:parent.id});
+ const source=rememberCompanionGarden(w,parent.id,'listen',observation.key,economyToken(w));
+ encounterSystem.leaveGarden(w,economyToken(w));
+ const memory=rememberCompanionFamily(w,source.id,child.id,'own',economyToken(w));
+ expect(memory?.ids).toEqual([parent.id,child.id]);
+ await start(page,w,320,NOW,501);
+ const card=page.locator(`[data-companion-family-record="${memory.id}"]`);
+ const garden=page.locator('[data-family-glade]');
+ const open=page.locator('#game-open-bird'),home=page.locator('[data-glade-home]'),writes=()=>page.evaluate(()=>window.gladeHomeWrites);
+ const outing=async()=>{
+  const controls=page.locator('.game-scene-controls-toggle');
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+  await page.locator('[data-game-open-menu]').click();
+  await page.locator('.game-secondary-menu [data-game-panel=diary]').click();
+  await card.locator('[data-family-glade-outing]').click();
+  await expect(garden.locator('[data-family-glade-choice=listen]')).toBeFocused();
+ };
+ for(const choice of ['listen','look']){
+  await outing();
+  await garden.locator(`[data-family-glade-choice="${choice}"]`).click();
+  const result=garden.locator('[data-family-glade-result]');
+  const lastPose=await result.locator(`[data-family-glade-bird="${child.id}"]`).getAttribute('data-family-glade-pose');
+  const before=await record(page),count=await writes(),expected=structuredClone(before);
+  const close=page.locator('[data-game-close-panel][data-home-icon]');
+  if(choice==='listen'){
+   await page.evaluate(()=>{window.refuseGladeHome=true;});
+   await close.click();
+   await expect(page.locator('.game-overlay-message')).toContainText('保存');
+   await expect(result).toHaveAttribute('data-family-glade-result',choice);
+   expect(await record(page)).toEqual(before);
+   expect(await writes()).toBe(count);
+   travelTo(expected,'home');
+   expect(encounterSystem.leaveGarden(expected,economyToken(expected)).changed).toBe(true);
+   await close.evaluate(button=>{button.click();button.click();});
+  }else{
+   advanceObservedWorld(expected,NOW);
+   expect(encounterSystem.leaveGarden(expected,economyToken(expected)).changed).toBe(true);
+   travelTo(expected,'home');
+   await page.locator('.game-field-nav [data-field-travel=home]').evaluate(button=>button.click());
+  }
+  syncCollectionEndings(expected);validateWorld(expected);
+  await expect(open).toHaveAccessibleName('おにわの つづき');
+  await expect(open).toBeFocused();
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(count+1);
+  await open.click();
+  await expect(home).toHaveAttribute('data-glade-home',child.id);
+  await expect(home).toHaveAttribute('data-glade-choice',choice);
+  await expect(home.locator(`[data-glade-home-bird="${child.id}"]`)).toHaveAttribute('data-glade-home-pose',lastPose);
+  const answer=home.locator('[data-glade-home-result]'),copy=home.locator('[data-glade-home-answer=copy]'),own=home.locator('[data-glade-home-answer=own]');
+  for(const option of [copy,own])expect((await option.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await copy.click();
+  await expect(answer).toBeFocused();
+  await expect(answer.locator('[data-glade-home-bird]')).toHaveAttribute('data-glade-home-bird',parent.id);
+  await expect(answer.locator('[data-glade-home-bird]')).toHaveAttribute('data-glade-home-pose',lastPose);
+  await own.click();
+  await expect(answer).toHaveAttribute('data-glade-home-result','own');
+  await expect(answer).toContainText(companionHomeReply(parent,choice)[1]);
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(count+1);
+  await page.locator('#game-sheet-close').click();
+  await expect(open).toHaveAccessibleName('ふれあう');
+  await open.click();
+  await expect(home).toHaveCount(0);
+  await page.locator('#game-sheet-close').click();
+ }
+ await outing();
+ await page.locator('[data-game-close-panel][data-home-icon]').click();
+ await expect(open).toHaveAccessibleName('ふれあう');
+ await open.click();
+ await expect(home).toHaveCount(0);
 });
