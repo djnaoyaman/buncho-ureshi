@@ -1,5 +1,5 @@
 {
-  "base": "910e6d86b6ff6d337eeb632eb48a8c752fcdbce8",
+  "base": "da6e95fd0c5366bc91b4793538408ae8cee93968",
   "tests": [
     "tests/browser/room-companion.spec.js",
     "tests/browser/decor-owned-first.spec.js",
@@ -8,5 +8,5 @@
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "丸窓の両方のしずく、見る順と見比べ、休息と視線、試着取消・装備競合・再訪、舟の連打を合成保存で確認。手持ち・店と家具の絵、庭の観察と家でのふれあいをChromeとWebKitで検査。"
+  "reason": "睡蓮・水差し・貝がらの7通り、水滴の大きさと行き先、休息、他の試着との分離、同時変更・取消・再訪を合成保存で検査。手持ち、店、家具の絵、庭の水面と家でのふれあいをChromeとWebKitで確認。"
 }

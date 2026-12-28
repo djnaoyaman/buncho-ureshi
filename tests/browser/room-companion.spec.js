@@ -485,3 +485,87 @@ test('dew window leaves resting bird and concurrent swing choice alone',async({p
  await expect(page.locator('.game-overlay-message')).toContainText('もう一度');
  expect(await record(page)).toEqual(other);
 });
+
+const rainIds={pitcher:'water-aqua-cozy',lily:'bath-lemon-cozy',shell:'greens-cream-cozy'};
+const rainPick=(page,k)=>page.locator('[data-room-try='+k+']').tap();
+const rainTap=(page,k)=>page.locator('[data-rain-action='+k+']').tap();
+for(const combo of [['lily'],['pitcher'],['shell'],['lily','pitcher'],['shell','pitcher'],['shell','lily'],['pitcher','lily','shell']]){
+ test('rain play with '+combo.join('+'),async({page},info)=>{
+  const before=await openRoom(page,320,568);
+  const play=page.locator('[data-rain-play]'),act=k=>rainTap(page,k);
+  for(const k of combo)await rainPick(page,k);
+  await expect(play).toHaveAttribute('data-rain-result','start');
+  for(const k of combo){
+   const target=play.locator('[data-rain-action='+k+']');
+   await expect(target).toBeInViewport({ratio:1});
+   const box=await target.boundingBox();expect(Math.min(box.width,box.height)).toBeGreaterThanOrEqual(44);
+  }
+  if(combo.includes('shell')){
+   await act('shell');await expect(play).toHaveAttribute('data-rain-leaf','up');
+  }
+  if(combo.includes('pitcher')){
+   await act('pitcher');await expect(play).toHaveAttribute('data-rain-size','big');
+  }
+  const launch=combo.includes('lily')?'lily':combo.includes('pitcher')?'pitcher':'shell';
+  await act(launch);
+  const result=launch==='shell'?'lower':combo.includes('shell')?'catch':'splash';
+  await expect(play).toHaveAttribute('data-rain-result',result);
+  await page.screenshot({path:info.outputPath('result.png')});
+  await act(launch);
+  await expect(play).not.toHaveAttribute('data-rain-result',result);
+  await page.locator('[data-room-undo]').tap();
+  expect(await record(page)).toEqual(before);
+ });
+}
+test('rain choices keep the drop, change its destination and reopen at home',async({page})=>{
+ const before=await openRoom(page,320,568);
+ const play=page.locator('[data-rain-play]'),act=k=>rainTap(page,k);
+ for(const key of ['leaf','sun','pitcher'])await rainPick(page,key);
+ await act('pitcher');
+ for(const key of ['lily','shell'])await rainPick(page,key);
+ await expect(play).toHaveAttribute('data-rain-size','big');
+ await act('lily');await expect(play).toHaveAttribute('data-rain-result','splash');
+ await expect(play).toContainText('ざぶん');
+ await act('lily');await act('shell');await act('pitcher');await act('lily');
+ await expect(play).toHaveAttribute('data-rain-result','catch');
+ await expect(play).toContainText('大つぶを キャッチ');
+ expect(await record(page)).toEqual(before);
+ const expected=furnished(before,...Object.values(rainIds));
+ await page.locator('[data-room-place]').evaluate(el=>{el.click();el.click();});
+ await expect.poll(()=>record(page)).toEqual(expected);
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await page.locator('.game-room-bird').tap();await page.locator('.game-sheet-talk>summary').tap();
+ await act('open');await expect(play).toHaveAttribute('data-rain-play','home');
+ await act('shell');await act('lily');await expect(play).toHaveAttribute('data-rain-result','catch');
+ await expect(play).toHaveAttribute('data-rain-size','small');
+ await act('close');await expect(play).toHaveCount(0);
+ expect(await record(page)).toEqual(expected);
+});
+test('rain choices respect rest and a concurrent bath change',async({page})=>{
+ const before=await openRoom(page,320,568,false,44);
+ for(const key of ['lily','pitcher','shell','pitcher'])await rainPick(page,key);
+ await expect(page.locator('[data-rain-action=pitcher]')).toHaveCount(0);
+ await rainTap(page,'lily');
+ await expect(page.locator('[data-rain-play] [data-room-pose=rest]')).toHaveCount(1);
+ expect(await record(page)).toEqual(before);
+ const other=furnished(before,'bath-cream-cozy');await record(page,other);
+ await page.locator('[data-room-place]').tap();
+ await expect(page.locator('.game-overlay-message')).toContainText('もう一度');
+ expect(await record(page)).toEqual(other);
+});
+test('rain choices return the boat to inventory and keep equipped pieces',async({page})=>{
+ const before=await openRoom(page,390,844,true);
+ const start=furnished(before,'bath-cream-cozy',rainIds.shell,rainIds.pitcher);
+ await record(page,start);await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ const toggle=page.locator('.game-scene-controls-toggle');
+ if(await toggle.getAttribute('aria-expanded')==='false')await toggle.tap();
+ await page.locator('.game-bottom-dock [data-game-panel=decorate]').tap();
+ await rainPick(page,'lily');
+ await expect(page.locator('[data-room-play]')).toContainText('こぶねは 手もちに もどるよ');
+ await expect(page.locator('[data-room-place]')).toHaveText('1つ かざる');
+ await rainTap(page,'shell');await rainTap(page,'lily');
+ await expect(page.locator('[data-rain-play] [data-room-pose=tilt]')).toHaveCount(1);
+ await page.locator('[data-room-place]').tap();
+ await expect.poll(()=>record(page)).toEqual(furnished(start,rainIds.lily));
+});
