@@ -2947,3 +2947,118 @@ test('a solo waterside memory lets the chosen child answer like its parent or in
  await expect(card.locator('[data-water-diary-past]')).toContainText(memory.data.replies[0][1]);
  expect(await record(page)).toEqual(resting);
 });
+
+test('the waterside choice comes home with the same parent and child after a committed return',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.familyWaterHomeWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current'){
+    if(window.refuseFamilyWaterHome&&!value.encounters?.garden?.open){
+     window.refuseFamilyWaterHome=false;
+     throw new DOMException('Synthetic family water return failed','QuotaExceededError');
+    }
+    window.familyWaterHomeWrites++;
+   }
+   return put.apply(this,arguments);
+  };
+ });
+ const w=colorPlayWorld(),parent=w.birds[0],name={name:parent.name,home:'resident'};
+ parent.sex='female';parent.preference='水浴び';
+ const other=createBird(w,{...name,stage:'adult',sex:'male'});
+ const children={...name,stage:'juvenile',parents:[parent.id,other.id],generation:1};
+ const child=createBird(w,children),sibling=createBird(w,children);
+ child.preference='探検';
+ w.encounters.crow.lastArrivalAt=NOW-60000;
+ encounterSystem.selectGarden(w,'mizukagami',economyToken(w));
+ w.encounters.gardenFriends.attendees=[parent.id];
+ const memory=rememberCompanionWater(w,[parent.id],'mirror',companionWaterObservation(w).key,economyToken(w));
+ encounterSystem.leaveGarden(w,economyToken(w));
+ await start(page,w,320,NOW,501);
+ const card=page.locator(`[data-water-diary-card="${memory.id}"]`);
+ const family=card.locator('[data-water-family]'),garden=page.locator('[data-family-water-garden]');
+ const home=page.locator('.game-bird-sheet [data-family-water-home]'),open=page.locator('#game-open-bird');
+ const close=page.locator('[data-game-close-panel][data-home-icon]');
+ const writes=()=>page.evaluate(()=>window.familyWaterHomeWrites);
+ const outing=async(first)=>{
+  const controls=page.locator('.game-scene-controls-toggle');
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+  await page.locator('[data-game-open-menu]').click();
+  await page.locator('.game-secondary-menu [data-game-panel=diary]').click();
+  if(await card.getAttribute('open')===null)await card.locator(':scope>summary').click();
+  if(await family.getAttribute('open')===null)await family.locator(':scope>summary').click();
+  const find=family.locator(`[data-water-family-pair="${parent.id}:${child.id}"]`);
+  if(await find.getAttribute('aria-pressed')!=='true')await find.click();
+  await family.locator(`[data-water-family-outing="${first}"]`).click();
+  await expect(garden.locator('[data-family-water-result]')).toBeFocused();
+ };
+ for(const [choice,first,action,parentPose,label] of [
+  ['join','parent','copy','tilt','まねしてみる'],['wait','child','watch','preen','となりに すわる']
+ ]){
+  await outing(first);
+  await garden.locator(`[data-family-water-answer="${choice}"]`).click();
+  const childPose=await garden.locator(`[data-companion-water-bird="${child.id}"]`).getAttribute('data-water-pose');
+  const before=await record(page),count=await writes(),expected=structuredClone(before);
+  if(choice==='join'){
+   await page.evaluate(()=>{window.refuseFamilyWaterHome=true;});
+   await close.click();
+   await expect(page.locator('.game-overlay-message')).toContainText('保存');
+   await expect(garden.locator('[data-family-water-result]')).toHaveAttribute('data-family-water-response','join');
+   await expect(home).toHaveCount(0);
+   expect(await record(page)).toEqual(before);
+   expect(await writes()).toBe(count);
+   travelTo(expected,'home');
+   expect(encounterSystem.leaveGarden(expected,economyToken(expected)).changed).toBe(true);
+   await close.evaluate(button=>{button.click();button.click();});
+  }else{
+   advanceObservedWorld(expected,NOW);
+   expect(encounterSystem.leaveGarden(expected,economyToken(expected)).changed).toBe(true);
+   travelTo(expected,'home');
+   await page.locator('.game-field-nav [data-field-travel=home]').evaluate(button=>button.click());
+  }
+  syncCollectionEndings(expected);validateWorld(expected);
+  await expect(open).toHaveAccessibleName('おにわの つづき');
+  await expect(open).toBeFocused();
+  await expect(home).toHaveCount(0);
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(count+1);
+  await open.click();
+  await expect(home).toHaveAttribute('data-water-return',child.id);
+  await expect(home).toHaveAttribute('data-family-water-home',choice);
+  await expect(home.locator(`[data-family-water-home-bird="${child.id}"]`)).toHaveAttribute('data-family-water-home-pose',childPose);
+  const button=home.locator('[data-water-return-answer]');
+  await expect(button).toHaveText(label);
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await button.evaluate(el=>{el.click();el.click();});
+  const result=home.locator('[data-water-return-result]');
+  await expect(result).toBeFocused();
+  await expect(result).toHaveAttribute('data-water-return-result',action);
+  await expect(result.locator(`[data-family-water-home-bird="${parent.id}"]`)).toHaveAttribute('data-family-water-home-pose',parentPose);
+  await expect(home.locator(`[data-family-water-home-bird="${sibling.id}"]`)).toHaveCount(0);
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(count+1);
+  await page.locator('#game-sheet-close').click();
+  await expect(open).toHaveAccessibleName('ふれあう');
+ }
+ await outing('parent');
+ await close.click();
+ await expect(open).toHaveAccessibleName('ふれあう');
+ await open.click();await expect(home).toHaveCount(0);
+ await page.locator('#game-sheet-close').click();
+ await outing('parent');
+ await garden.locator('[data-family-water-answer=join]').click();
+ await close.click();
+ await expect(open).toHaveAccessibleName('おにわの つづき');
+ const tired=await record(page);
+ tired.revision++;
+ tired.birds.find(bird=>bird.id===child.id).needs.energy=20;
+ await record(page,tired);
+ await page.evaluate(revision=>{
+  const channel=new BroadcastChannel('buncho-garden-updates');
+  channel.postMessage({revision});channel.close();
+ },tired.revision);
+ await expect(open).toHaveAccessibleName('ふれあう');
+ await open.click();await expect(home).toHaveCount(0);
+ expect(await record(page)).toEqual(tired);
+});

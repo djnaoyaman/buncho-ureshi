@@ -1,4 +1,4 @@
-import {COMPANION_WATER_MEMORY,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionFamilyRecall,companionReady,companionGardenReply,companionGardenObservation,companionWaterObservation,companionWaterReply,parentWaterPair,storedParentWaterMemory,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
+import {COMPANION_WATER_MEMORY,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionFamilyRecall,companionReady,companionGardenReply,companionGardenObservation,companionWaterObservation,companionWaterReply,parentWaterPair,parentWaterReplies,storedParentWaterMemory,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
 import {friendGardenBirds,friendGardenVisitCurrent,friendVisitBirds,rememberCompanionGarden,rememberCompanionWater,rememberFriendGardenWater,rememberParentWater} from './engine.js';
 import {createEncounterPetResponse} from './encounter-pet-response.js';
 import {syncStoryFriendPortraits} from './garden-story-art-ui.js';
@@ -155,9 +155,16 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   };
   const canChooseObservation=(observation,choice)=>!!observation&&
     (observation.surface==='water'?['ripple','mirror']:['listen','look']).includes(choice);
-  function waterDeparture(){
-    if(familyWaterTrip)return null;
-    const world=getWorld(),trip=friendTrip;
+  function waterDeparture(world=getWorld()){
+    if(familyWaterTrip){
+      const scene=currentFamilyWater(world);
+      if(!scene?.answer)return null;
+      const {worldId,visits,sourceId,choice,watching,answer,parent,child}=scene;
+      const [[parentPose],[pose]]=parentWaterReplies([parent,child],choice,watching,answer);
+      const key=JSON.stringify([worldId,visits,sourceId,parent.id,child.id,choice,watching,answer,parentPose,pose]);
+      return {key,worldId,sourceId,parentId:parent.id,birdId:child.id,choice,pose,gardenAnswer:answer,familyWater:true};
+    }
+    const trip=friendTrip;
     if(trip){
       const observation=currentFriendObservation(world);
       if(observation?.place!=='mizukagami')return null;
