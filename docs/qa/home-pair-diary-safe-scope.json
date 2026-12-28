@@ -1,0 +1,18 @@
+{
+  "baseCommit": "3bdf2f3b82f91b98932246a574614fca6bbacff6",
+  "reason": "Keep the growth diary selection while a save read is in progress.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "d9210ef75144c46fea02d650e5fdff936c9bf9acaacad9c33a777e940ba1a117",
+      "after": "36d3c63894bb66384dd2b13fb69fd2b3e2631360a1c2407476d70b7e5c9eb7da"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "    if(button.hasAttribute('data-diary-growth-choice')){\n      const card=button.closest('[data-diary-growth-key][open]'),choice=button.dataset.diaryGrowthChoice;\n      if(panel!=='diary'||sheetOpen||busy||document.hidden||document.body.dataset.gameViewBlocked||\n        !card||!root.contains(card)||!Object.hasOwn(growthChoices,choice))return;\n      const record=diaryGrowthRecord(diaryBirdId());\n      if(!record)return;\n      const key=diaryGrowthKey(record);\n      if(card.dataset.diaryGrowthKey!==key)return;\n      diaryGrowthChoice={key,choice};render();\n      const result=root.querySelector('[data-diary-growth-result]');\n",
+        "after": "    if(button.hasAttribute('data-diary-growth-choice')){\n      const card=button.closest('[data-diary-growth-key][open]'),choice=button.dataset.diaryGrowthChoice;\n      if(!card||!root.contains(card)||!Object.hasOwn(growthChoices,choice))return;\n      const key=card.dataset.diaryGrowthKey,before=diaryGrowthChoice;\n      const current=()=>{\n        if(!alive||panel!=='diary'||sheetOpen||fieldPending||document.hidden||document.body.dataset.gameViewBlocked||\n          before!==diaryGrowthChoice||root.querySelector('[data-diary-growth-key][open]')?.dataset.diaryGrowthKey!==key)return false;\n        const record=diaryGrowthRecord(diaryBirdId());\n        return record&&diaryGrowthKey(record)===key;\n      };\n      if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;\n      diaryGrowthChoice={key,choice};render();\n      const result=root.querySelector('[data-diary-growth-result]');\n"
+      }
+    ]
+  }
+}

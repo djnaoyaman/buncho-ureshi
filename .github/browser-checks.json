@@ -1,5 +1,7 @@
 {
   "base": "3bdf2f3b82f91b98932246a574614fca6bbacff6",
-  "tests": [],
-  "reason": "Draft: measure the protected build with the diary input fix while a save check is running."
+  "tests": [
+    "tests/browser/home-care-response.spec.js"
+  ],
+  "reason": "2羽の見くらべに加え、成長日記の選択はセーブ読み取り中も同じカードなら入力が届き、追加保存なしをChromeとWebKitで確認。"
 }

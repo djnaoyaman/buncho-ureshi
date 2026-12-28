@@ -2048,7 +2048,8 @@ test('a bird diary compares its recorded childhood with its own present without 
   expect(await record(page)).toEqual(before);
   expect(await writes()).toBe(initialWrites);
   await playAtHome(bird,'call','こえを かける',bird.id===explorer.id?'tilt':'left',reply);
-  await wait.click();
+  await clickWhileWorldIsBeingChecked(page,wait);
+  await expect(result).toHaveAttribute('data-diary-growth-result','wait');
   await playAtHome(bird,'wait','そっと まつ',bird.id===explorer.id?'peck':'rest',
    bird.id===explorer.id?'えだの さきを のぞく。':'えだで ふわっと まるくなる。');
   expect(await record(page)).toEqual(before);
