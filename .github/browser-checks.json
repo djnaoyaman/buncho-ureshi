@@ -1,8 +1,5 @@
 {
-  "base": "d62e7f680831e8e805df248593662d4b5591cca6",
-  "tests": [
-    "tests/browser/garden-observation-clue.spec.js",
-    "tests/browser/home-care-response.spec.js"
-  ],
-  "reason": "親子水べの任意保存、連打と保存失敗、元カードの保護、再読込後の当時の姿、旧版の水べ日記、320pxの操作とフォーカスを合成データでChromeとWebKitで確認。選択と観察だけでは保存が発生しないことも回帰確認。"
+  "base": "a8963f4cc5b39263087271745fca62cf62706dda",
+  "tests": [],
+  "reason": "配信対象バイトを測る草稿。公開前にChromeとWebKitを実行。"
 }
