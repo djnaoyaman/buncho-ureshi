@@ -6,7 +6,6 @@ from publish_guard import compare
 root=Path.cwd()
 temp=Path(os.environ['RUNNER_TEMP'])
 cfg=json.loads(Path(__file__).with_name('publication.json').read_text())
-base=os.environ['BASE_SHA']
 head=os.environ['GITHUB_SHA']
 def snapshot(directory,parent=None):
     env=dict(os.environ,GIT_INDEX_FILE=str(temp/('mina-head' if parent else 'mina-base')),
@@ -25,6 +24,7 @@ def intact(a,b):
     bad=sorted(p for p in a.keys()|b.keys() if a.get(p)!=b.get(p))
     assert not bad,('dist mismatch',len(bad),bad[:10])
 def check():
+    base=os.environ['BASE_SHA']
     tests()
     old=snapshot(temp/'old')
     new=snapshot(root,old)
