@@ -156,3 +156,62 @@ test('four hanging designs, feeding during a trial, cancel and keep one swing at
  await expect.poll(()=>record(page)).toEqual(furnished(fed,'perch-sky-cozy','swing-peach-cozy'));
  await page.reload();await expect(page.locator('.game-room .furnishing-swing [data-room-motif=berry]')).toHaveCount(1);
 });
+
+for(const [kind,id,count,quiet] of [['twig','toy-sky-cozy',2,false],['rings','toy-rose-cozy',3,true],['bell','toy-mint-cozy',2,false]]){
+ test('a bird leads a silent turn with '+kind+' and only the previous answer leaves a trace',async({page},info)=>{
+  const before=await openRoom(page,quiet?390:320,quiet?844:568,quiet);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const expected=kind==='bell'?before:furnished(before,id);
+  if(kind!=='bell'){
+   await page.locator('[data-room-try='+kind+']').tap();
+   await expect(page.locator('[data-room-scene] [data-room-motif='+kind+']')).toHaveCount(1);
+   await page.locator('[data-room-place]').tap();
+   await expect(page.locator('[data-room-place]')).toHaveCount(0);
+  }
+  await page.locator('[data-game-close-panel]').tap();
+  const bird=page.locator('.game-room-bird'),game=page.locator('[data-tap-toy]'),spot=n=>game.locator('[data-tap-spot="'+n+'"]');
+  const key='buncho.toy-seat.v1.'+before.worldId+'.'+before.birds[0].id;
+  const mark=()=>page.evaluate(k=>localStorage.getItem(k),key);
+  const first=quiet?count-1:0,other=quiet?0:1,seat=quiet?first:other;
+  await expect(bird).toHaveAttribute('data-home-toy-look',/watch|approach/);await bird.tap();
+  await expect(game).toHaveAttribute('data-tap-toy',id);
+  await expect(game.locator('button')).toHaveCount(count);
+  await expect(spot(first)).toHaveAccessibleName(/コツン/);
+  for(let i=0;i<count;i++){
+   await expect(spot(i)).toBeInViewport({ratio:.95});
+   const box=await spot(i).boundingBox();expect(Math.min(box.width,box.height)).toBeGreaterThanOrEqual(44);
+  }
+  await info.attach('call-'+kind,{body:await page.screenshot(),contentType:'image/png'});
+  expect(await mark()).toBeNull();await spot(other).tap();
+  await expect(game).toHaveAttribute('data-tap-seat',String(seat));
+  await expect(game.locator('[data-tap-pose]')).toHaveAttribute('data-tap-pose',quiet?'tilt':'right');
+  await expect(game).toContainText(quiet?'こてん':'ぴょん');
+  expect(await mark()).toBe(id+'.'+seat);
+  await spot('again').tap();await expect(spot(seat)).toHaveAccessibleName(/コツン/);
+  await expect(game.locator('[data-last-seat]')).toHaveCount(0);
+  await spot(seat).evaluate(el=>{el.click();el.click();});
+  await expect(game).toContainText('もういちど');
+  await expect(game.locator('[data-last-seat]')).toHaveCount(1);
+  await info.attach('reply-'+kind,{body:await page.screenshot(),contentType:'image/png'});
+  expect(await record(page)).toEqual(expected);
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+  await expect(bird).toHaveAttribute('data-home-toy-look',/watch|approach/);await bird.tap();
+  await expect(game).toHaveAttribute('data-tap-phase','call');
+  await expect(game.locator('[data-last-seat]')).toHaveCount(0);
+  await spot(first).tap();await expect(game.locator('[data-last-seat]')).toHaveCount(1);
+  await page.locator('[data-game-toy-invitation=watch]').tap();
+  await expect(game).toHaveCount(0);
+  await page.locator('#game-sheet-close').tap();
+  const bounds=await bird.boundingBox(),width=page.viewportSize().width;
+  const center=(bounds.x+bounds.width/2)/width;
+  expect(quiet?center>.47:center<.4).toBe(true);
+  expect(await record(page)).toEqual(expected);expect(errors).toEqual([]);
+ });
+}
+test('a tired resident has no toy turn',async({page})=>{
+ const before=await openRoom(page,320,568,false,45);
+ await page.locator('[data-game-close-panel]').tap();await page.locator('.game-room-bird').tap();
+ await expect(page.locator('.game-bird-sheet')).toBeVisible();
+ await expect(page.locator('[data-tap-toy]')).toHaveCount(0);
+ expect(await record(page)).toEqual(before);
+});

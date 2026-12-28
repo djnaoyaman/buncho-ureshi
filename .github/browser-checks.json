@@ -1,5 +1,5 @@
 {
-  "base": "95d212bec4a8e1d129d564dab200acd6f226fb06",
+  "base": "32fe3e94dba033289f7c174870b4848389f48a25",
   "tests": [
     "tests/browser/room-companion.spec.js",
     "tests/browser/decor-owned-first.spec.js",
@@ -8,5 +8,5 @@
     "tests/browser/gacha-home-layout.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "ChromeとWebKitで木のはの距離・文鳥の居場所・おもちゃの誘い、ブランコ4種、取り消しと再読込、別タブ競合、既存の手持ち・購入画面・家具の表示と操作を合成データで検査。"
+  "reason": "ChromeとWebKitで文鳥の合図に同じ場所・別の場所で応答、見守り、個性と前回の席、無料の小枝とリング、合成セーブ全体の一致、既存のふれあい・お世話・家具と購入操作を合成データで検査。"
 }
