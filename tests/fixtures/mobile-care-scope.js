@@ -1,8 +1,35 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const readHomePairDiarySafeRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const readHomePairGardenGuideRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const homePairGardenGuide=JSON.parse(readHomePairGardenGuideRelease('docs/qa/home-pair-garden-guide-scope.json'));
+assert.equal(homePairGardenGuide.baseCommit,'22eb0048626b80cf5a9aeedc386b961f3e15a9ef');
+assert.deepEqual(Object.keys(homePairGardenGuide.changedSource),['src/encounter-controller.js', 'src/encounter-ui.js', 'src/game.js']);
+assert.deepEqual(Object.keys(homePairGardenGuide.sourceEdits),Object.keys(homePairGardenGuide.changedSource));
+const beforeHomePairGardenGuide=new Map();
+for(const [file,edge] of Object.entries(homePairGardenGuide.changedSource)){
+ let source=readHomePairGardenGuideRelease(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=homePairGardenGuide.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeHomePairGardenGuide.set(file,Buffer.from(source));
+}
+const readBeforeHomePairGardenGuide=file=>beforeHomePairGardenGuide.get(file)??readHomePairGardenGuideRelease(file);
+function afterHomePairGardenGuide(file,prior){
+ const edge=homePairGardenGuide.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readHomePairGardenGuideRelease(file)),edge.after,file);
+ return edge.after;
+}
+const readHomePairDiarySafeRelease=readBeforeHomePairGardenGuide;
 const homePairDiarySafe=JSON.parse(readHomePairDiarySafeRelease('docs/qa/home-pair-diary-safe-scope.json'));
 assert.equal(homePairDiarySafe.baseCommit,'3bdf2f3b82f91b98932246a574614fca6bbacff6');
 assert.deepEqual(Object.keys(homePairDiarySafe.changedSource),['src/game.js']);
@@ -3188,7 +3215,7 @@ export function afterMobileCare(file,prior){
  const edge=scope.changedSource[file];
  if(edge)assert.equal(edge.before,prior,file);
  const latest=afterLetter(file,edge?.after??prior);
- if(file!==homeSelectionFile)return afterHomePairDiarySafe(file,afterHomePairCues(file,afterGrowthDiaryHome(file,afterFamilyWatersideHome(file,afterSoloParentWater(file,afterSoloWatersideRecall(file,afterSoloSignalOuting(file,afterGladeReturn(file,afterFamilyGlade(file,afterParentWaterCompare(file,afterParentWaterMemory(file,afterParentWaterReply(file,afterParentWaterOuting(file,afterFriendWaterHome(file,afterWaterDiaryReunion(file,afterFriendWaterDiary(file,afterDiaryGrowthPlay(file,afterFriendGardenObservation(file,afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest)))))))))))))))))))))))))));
+ if(file!==homeSelectionFile)return afterHomePairGardenGuide(file,afterHomePairDiarySafe(file,afterHomePairCues(file,afterGrowthDiaryHome(file,afterFamilyWatersideHome(file,afterSoloParentWater(file,afterSoloWatersideRecall(file,afterSoloSignalOuting(file,afterGladeReturn(file,afterFamilyGlade(file,afterParentWaterCompare(file,afterParentWaterMemory(file,afterParentWaterReply(file,afterParentWaterOuting(file,afterFriendWaterHome(file,afterWaterDiaryReunion(file,afterFriendWaterDiary(file,afterDiaryGrowthPlay(file,afterFriendGardenObservation(file,afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest))))))))))))))))))))))))))));
  assert.equal(latest,homeSelectionEdge.before,file);
  assert.equal(sha(readBeforeGardenReturn(file)),homeSelectionEdge.after,file);
  assert.equal(homeSelectionEdge.after,gardenReturnEdge.before,file);

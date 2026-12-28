@@ -1,5 +1,7 @@
 {
   "base": "22eb0048626b80cf5a9aeedc386b961f3e15a9ef",
-  "tests": [],
-  "reason": "Draft only: measure protected build for a guided outing with the pair chosen at home."
+  "tests": [
+    "tests/browser/home-care-response.spec.js"
+  ],
+  "reason": "家の2羽から選んだ案内役で庭・最初の観察が変わること、同名の同行、入園失敗と再試行、通常の同行設定と日記、無保存の観察をChromeとWebKitで確認。"
 }
