@@ -3507,7 +3507,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(button.hasAttribute('data-game-close-bird')){closeBirdSheet();return;}
     if(button.hasAttribute('data-game-open-bird')){openBirdSheet(selected);return;}
     if(button.hasAttribute('data-game-close-menu')){closeGameMenu();return;}
-    if(button.dataset.gamePanel==='garden'&&world.field.place==='home'){fieldViewRequest++;cancelCareEffects();panel='garden';render();}
+    if(button.dataset.gamePanel==='garden'&&world.field.place==='home'&&
+      !(panel==='outdoors'&&button.dataset.fieldTravel==='home')){fieldViewRequest++;cancelCareEffects();panel='garden';render();}
     if(button.hasAttribute('data-field-travel')||button.dataset.fieldInvite||button.dataset.decorDraw||button.dataset.decorEquip){await fieldAction(button);return;}
     if(button.dataset.decorFilter){
       if(!['owned','all'].includes(button.dataset.decorFilter)||fieldPending||economyPending)return;
