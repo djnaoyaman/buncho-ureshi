@@ -1,7 +1,7 @@
 import {readFileSync,appendFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-export const RELEASE='solo-garden-arrival-20261228';
+export const RELEASE='parent-water-days-20261228';
 export function shouldVerifyLive({eventName,ref,current,previous}){
  return eventName==='push'&&ref==='refs/heads/main'&&current===RELEASE&&previous!==RELEASE;
 }

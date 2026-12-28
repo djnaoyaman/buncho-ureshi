@@ -1,0 +1,42 @@
+{
+  "baseCommit": "507c5ca89fe72b87e6d9ca716a72167506e0d6df",
+  "reason": "Compare two recorded waterside days for the same parent and child without saving.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "8b4ca204f02a4a44cf96207947118aa7074b440eadfb4dd6030aec1f769502f7",
+      "after": "9e4c633b1c23003291873f45c0d0657afeccaee52d955a8b58d17bb679cee135"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "parentWaterDiaryPlay=null,friendVisit=null;",
+        "after": "parentWaterDiaryPlay=null,parentWaterDays=null,friendVisit=null;"
+      },
+      {
+        "before": "  function parentWaterDiaryScenes(w,entries,roster,base){",
+        "after": "  const parentWaterPairKey=entry=>entry.ids.join(':');\n  function otherParentWaterDay(first,second){\n    return second?.kind===PARENT_WATER_MEMORY&&parentWaterPairKey(first)===parentWaterPairKey(second)&&\n      Math.floor(first.tick/24)!==Math.floor(second.tick/24);\n  }\n  function parentWaterDayTitle(entry){\n    const {choice,lead}=entry.data;\n    return day(entry.tick)+' · '+companionWaterScenes[choice]+' · '+(lead==='parent'?'親':'子')+'が 先';\n  }\n  function parentWaterDiaryDays(entry,scenes,roster,base){\n    if(!scenes.some(candidate=>otherParentWaterDay(entry,candidate)))return '';\n    const state=parentWaterDays?.worldId===world.worldId&&parentWaterDays.anchorId===entry.id?parentWaterDays:null;\n    if(!state)return '<button type=\"button\" data-parent-water-days=\"open\" style=\"min-height:44px\">この日と くらべる</button>';\n    const candidates=scenes.filter(candidate=>otherParentWaterDay(entry,candidate)).sort((a,b)=>b.tick-a.tick);\n    const selected=candidates.find(candidate=>candidate.id===state.pickId);\n    const options=candidates.map(candidate=>`<button type=\"button\" data-parent-water-day-id=\"${escape(candidate.id)}\" aria-pressed=\"${candidate===selected}\" style=\"min-height:44px;white-space:normal;overflow-wrap:anywhere\">${parentWaterDayTitle(candidate)} · ${escape(candidate.result)}</button>`).join('');\n    const panels=selected?[entry,selected].sort((a,b)=>a.tick-b.tick).map(scene=>{\n      const {choice,stages,replies}=scene.data;\n      const birds=scene.ids.map((id,index)=>({...roster.get(id),stage:stages[index]}));\n      return `<section data-parent-water-saved-day=\"${escape(scene.id)}\"><h5 class=\"game-small\" style=\"margin:.6rem 0 .25rem;overflow-wrap:anywhere\">${parentWaterDayTitle(scene)} · ${escape(scene.result)}</h5>${renderWaterComparison(birds,choice,{base,replies,roles:['親','子']})}</section>`;\n    }).join(''):'';\n    return `<section data-parent-water-days-picker aria-label=\"べつの日と くらべる\"><p class=\"game-small\">べつの日を えらぼう</p><div class=\"game-talk-choices\" role=\"group\" aria-label=\"同じ親子の べつの日\" style=\"grid-template-columns:minmax(0,1fr)\">${options}</div>${panels?`<div tabindex=\"-1\" data-parent-water-days-result>${panels}</div>`:''}<button type=\"button\" data-parent-water-days=\"close\" style=\"min-height:44px\">くらべるのを とじる</button></section>`;\n  }\n  function chooseParentWaterDay(button){\n    const scene=button.closest('details[data-parent-water-memory][open]');\n    const action=button.dataset.parentWaterDays,id=button.dataset.parentWaterDayId;\n    if(panel!=='diary'||sheetOpen||document.hidden||document.body.dataset.gameViewBlocked||!scene||\n      !scene.closest('details[data-water-diary-card][open]'))return;\n    const anchor=world.journal.find(row=>row.kind===PARENT_WATER_MEMORY&&row.id===scene.dataset.parentWaterMemory);\n    if(!anchor)return;\n    const state=parentWaterDays?.worldId===world.worldId&&parentWaterDays.anchorId===anchor.id?parentWaterDays:null;\n    if(action==='open'){\n      if(!world.journal.some(row=>otherParentWaterDay(anchor,row)))return;\n      parentWaterDays={worldId:world.worldId,anchorId:anchor.id};\n    }else{\n      if(!state||!button.closest('[data-parent-water-days-picker]'))return;\n      if(action==='close')parentWaterDays=null;\n      else{\n        if(!world.journal.some(row=>row.id===id&&otherParentWaterDay(anchor,row)))return;\n        parentWaterDays={...state,pickId:id};\n      }\n    }\n    render();\n    const selector=action==='close'?'[data-parent-water-days=\"open\"]':action==='open'?'[data-parent-water-day-id]':'[data-parent-water-days-result]';\n    const target=root.querySelector(`#game-parent-water-${anchor.id} ${selector}`);\n    target?.focus({preventScroll:true});\n    target?.scrollIntoView({block:'nearest',behavior:'instant'});\n  }\n  function parentWaterDiaryScenes(w,entries,roster,base,scenesByPair){"
+      },
+      {
+        "before": "${now}${button}</details>`;\n    }).join('');\n  }\n  function playParentWaterDiary",
+        "after": "${now}${button}${parentWaterDiaryDays(entry,scenesByPair.get(parentWaterPairKey(entry)),roster,base)}</details>`;\n    }).join('');\n  }\n  function playParentWaterDiary"
+      },
+      {
+        "before": "    const scenesBySource=new Map();\n    for(const entry of w.journal){\n      if(entry.kind!==PARENT_WATER_MEMORY)continue;",
+        "after": "    const scenesBySource=new Map(),scenesByPair=new Map();\n    for(const entry of w.journal){\n      if(entry.kind!==PARENT_WATER_MEMORY)continue;\n      const pairKey=parentWaterPairKey(entry),pairScenes=scenesByPair.get(pairKey)||[];\n      pairScenes.push(entry);scenesByPair.set(pairKey,pairScenes);"
+      },
+      {
+        "before": "scene.ids.includes(birdId)),roster,base);",
+        "after": "scene.ids.includes(birdId)),roster,base,scenesByPair);"
+      },
+      {
+        "before": "familyWaterPlay=null;parentWaterDiaryPlay=null;}",
+        "after": "familyWaterPlay=null;parentWaterDiaryPlay=null;parentWaterDays=null;}"
+      },
+      {
+        "before": "    if(button.hasAttribute('data-parent-water-diary-play')){playParentWaterDiary(button);return;}",
+        "after": "    if(button.matches('[data-parent-water-days],[data-parent-water-day-id]')){chooseParentWaterDay(button);return;}\n    if(button.hasAttribute('data-parent-water-diary-play')){playParentWaterDiary(button);return;}"
+      }
+    ]
+  }
+}

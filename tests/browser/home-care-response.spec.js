@@ -2563,6 +2563,86 @@ test('a chosen parent water reply is written once and read in its original diary
  expect(await record(page)).toEqual(tired);
 });
 
+test('a child can compare two saved days for the exact same parent and child',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.parentDaysWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.parentDaysWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ const w=colorPlayWorld(),parent=w.birds[0];
+ parent.sex='female';parent.preference='探検';
+ const peer=createBird(w,{name:parent.name,home:'resident',stage:'adult',sex:'male'});
+ const child=createBird(w,{name:parent.name,home:'resident',stage:'juvenile',parents:[parent.id,peer.id],generation:1});
+ const sibling=createBird(w,{name:child.name,home:'resident',stage:'adult',parents:[parent.id,peer.id],generation:1});
+ child.preference='静かな枝';
+ expect(encounterSystem.selectGarden(w,'mizukagami',economyToken(w)).changed).toBe(true);
+ w.encounters.gardenFriends.attendees=[peer.id,parent.id];
+ const view=companionWaterObservation(w,{selectedBirdId:peer.id});
+ const origin=rememberCompanionWater(w,[peer.id,parent.id],'mirror',view.key,economyToken(w));
+ expect(rememberCompanionWater(w,[peer.id,parent.id],'ripple',view.key,economyToken(w))).toBeTruthy();
+ const save=(bird,choice,watching,answer)=>{
+  w.encounters.gardenFriends.attendees=[parent.id,bird.id];
+  const entry=rememberParentWater(w,{worldId:w.worldId,parentId:parent.id,childId:bird.id,peerId:peer.id,
+   choice,visits:w.encounters.garden.visits.mizukagami,watching,answer},economyToken(w));
+  expect(entry).toBeTruthy();
+  return entry;
+ };
+ const first=save(child,'mirror','child','wait');
+ const sameDay=save(child,'mirror','parent','join');
+ w.tick=24;child.stage='adult';
+ const second=save(child,'ripple','parent','join');
+ w.tick=48;
+ const third=save(child,'ripple','child','wait');
+ const other=save(sibling,'mirror','child','wait');
+ child.needs.energy=20;
+ expect(encounterSystem.leaveGarden(w,economyToken(w)).changed).toBe(true);
+ await start(page,w,320,NOW,501);
+ await page.locator('[data-game-open-menu]').click();
+ await page.locator('.game-secondary-menu [data-game-panel=diary]').click();
+ const card=page.locator(`[data-water-diary-card="${origin.id}"]`);
+ await card.locator(':scope > summary').click();
+ const scene=card.locator(`[data-parent-water-memory="${first.id}"]`);
+ const otherScene=card.locator(`[data-parent-water-memory="${other.id}"]`);
+ await expect(otherScene.locator('[data-parent-water-days]')).toHaveCount(0);
+ await scene.locator(':scope > summary').click();
+ const before=await record(page),count=await page.evaluate(()=>window.parentDaysWrites);
+ const open=scene.getByRole('button',{name:'この日と くらべる'});
+ const days=scene.locator('[data-parent-water-days-picker]'),result=days.locator('[data-parent-water-days-result]');
+ await open.click();
+ const options=days.locator('[data-parent-water-day-id]');
+ await expect(options).toHaveCount(2);
+ await expect(options.first()).toBeFocused();
+ await expect(days.locator(`[data-parent-water-day-id="${sameDay.id}"],[data-parent-water-day-id="${other.id}"]`)).toHaveCount(0);
+ await expect(result).toHaveCount(0);
+ const pick=entry=>days.locator(`[data-parent-water-day-id="${entry.id}"]`);
+ const row=entry=>result.locator(`[data-parent-water-saved-day="${entry.id}"]`);
+ await expect(pick(second)).toContainText('2日目');
+ await expect(pick(second)).toContainText('親が 先');
+ await clickWhileWorldIsBeingChecked(page,pick(second));
+ await expect(result).toBeFocused();
+ await expect(result.locator('[data-parent-water-saved-day]').first()).toHaveAttribute('data-parent-water-saved-day',first.id);
+ for(const entry of [first,second]){
+  await expect(row(entry).locator('[data-companion-water-bird]').first()).toHaveAttribute('data-companion-water-bird',parent.id);
+  await expect(row(entry).locator(`[data-companion-water-reply="${child.id}"]`)).toContainText(entry.data.replies[1][1]);
+ }
+ await expect(row(first).locator(`[data-companion-water-bird="${child.id}"] img`)).toHaveAttribute('src',/juvenile-/);
+ await expect(row(second).locator(`[data-companion-water-bird="${child.id}"] img`)).not.toHaveAttribute('src',/juvenile-/);
+ await pick(third).click();
+ await expect(row(second)).toHaveCount(0);
+ await expect(row(third)).toContainText('子が 先');
+ await expect(row(third).locator(`[data-companion-water-reply="${child.id}"]`)).toContainText(third.data.replies[1][1]);
+ expect(await result.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await days.getByRole('button',{name:'くらべるのを とじる'}).click();
+ await expect(open).toBeFocused();
+ await expect(result).toHaveCount(0);
+ expect(await record(page)).toEqual(before);
+ expect(await page.evaluate(()=>window.parentDaysWrites)).toBe(count);
+});
+
 test('the remembered child leads its own parent through leaf sounds and light',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(()=>{
