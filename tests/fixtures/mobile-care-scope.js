@@ -1,8 +1,35 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const readSoloParentWaterRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const readFamilyWatersideHomeRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const familyWatersideHome=JSON.parse(readFamilyWatersideHomeRelease('docs/qa/family-waterside-home-scope.json'));
+assert.equal(familyWatersideHome.baseCommit,'e3b68e386074174fd8d261034fc61e4b6ebf5fd9');
+assert.deepEqual(Object.keys(familyWatersideHome.changedSource),['src/encounter-controller.js', 'src/game.js']);
+assert.deepEqual(Object.keys(familyWatersideHome.sourceEdits),Object.keys(familyWatersideHome.changedSource));
+const beforeFamilyWatersideHome=new Map();
+for(const [file,edge] of Object.entries(familyWatersideHome.changedSource)){
+ let source=readFamilyWatersideHomeRelease(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=familyWatersideHome.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeFamilyWatersideHome.set(file,Buffer.from(source));
+}
+const readBeforeFamilyWatersideHome=file=>beforeFamilyWatersideHome.get(file)??readFamilyWatersideHomeRelease(file);
+function afterFamilyWatersideHome(file,prior){
+ const edge=familyWatersideHome.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readFamilyWatersideHomeRelease(file)),edge.after,file);
+ return edge.after;
+}
+const readSoloParentWaterRelease=readBeforeFamilyWatersideHome;
 const soloParentWater=JSON.parse(readSoloParentWaterRelease('docs/qa/solo-parent-water-scope.json'));
 assert.equal(soloParentWater.baseCommit,'cd3b5cc0095dc53f4d4f4058f2b9161d1b9ed06f');
 assert.deepEqual(Object.keys(soloParentWater.changedSource),['src/encounter-controller.js', 'src/encounter-ui.js', 'src/game.js']);
@@ -3080,7 +3107,7 @@ export function afterMobileCare(file,prior){
  const edge=scope.changedSource[file];
  if(edge)assert.equal(edge.before,prior,file);
  const latest=afterLetter(file,edge?.after??prior);
- if(file!==homeSelectionFile)return afterSoloParentWater(file,afterSoloWatersideRecall(file,afterSoloSignalOuting(file,afterGladeReturn(file,afterFamilyGlade(file,afterParentWaterCompare(file,afterParentWaterMemory(file,afterParentWaterReply(file,afterParentWaterOuting(file,afterFriendWaterHome(file,afterWaterDiaryReunion(file,afterFriendWaterDiary(file,afterDiaryGrowthPlay(file,afterFriendGardenObservation(file,afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest)))))))))))))))))))))));
+ if(file!==homeSelectionFile)return afterFamilyWatersideHome(file,afterSoloParentWater(file,afterSoloWatersideRecall(file,afterSoloSignalOuting(file,afterGladeReturn(file,afterFamilyGlade(file,afterParentWaterCompare(file,afterParentWaterMemory(file,afterParentWaterReply(file,afterParentWaterOuting(file,afterFriendWaterHome(file,afterWaterDiaryReunion(file,afterFriendWaterDiary(file,afterDiaryGrowthPlay(file,afterFriendGardenObservation(file,afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest))))))))))))))))))))))));
  assert.equal(latest,homeSelectionEdge.before,file);
  assert.equal(sha(readBeforeGardenReturn(file)),homeSelectionEdge.after,file);
  assert.equal(homeSelectionEdge.after,gardenReturnEdge.before,file);
