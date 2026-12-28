@@ -2807,6 +2807,7 @@ test('one finch can answer at home or lead to the garden it likes',async({page})
    await go.click();
    await expect(sheet.locator('.game-sheet-message')).toContainText('保存');
    await expect(go).toBeEnabled();
+   await expect(page.locator('[data-solo-garden-arrival]')).toHaveCount(0);
    expect(await record(page)).toEqual(before);
    expect(await writes()).toBe(count);
   }
@@ -2816,8 +2817,18 @@ test('one finch can answer at home or lead to the garden it likes',async({page})
   await go.evaluate(button=>{button.click();button.click();});
   const observation=page.locator('details[data-garden-details=observe][open] [data-companion-observation-key]');
   const look=observation.locator(`[data-companion-observe="${choice}"]`);
-  await expect(observation.locator(`[data-companion-observe="${place==='komorebi'?'listen':'ripple'}"]`)).toBeFocused();
+  const cue=observation.locator('[data-solo-garden-arrival]');
+  await expect(cue).toBeFocused();
+  await expect(cue).toBeInViewport();
+  await expect(cue).toHaveAttribute('data-solo-garden-arrival',place==='komorebi'?'look':'ripple');
+  await expect(cue).toHaveAttribute('data-solo-arrival-bird',bird.id);
+  await expect(cue.locator('[data-companion-observation-portrait]')).toHaveAttribute('data-pose',place==='komorebi'?'left':'preen');
+  await expect(observation.locator('[data-companion-observe][aria-pressed=false]')).toHaveCount(2);
+  await expect(observation.locator('[data-companion-memory-save],[data-companion-water-save]')).toHaveCount(0);
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(count+1);
   await look.click();
+  await expect(cue).toHaveCount(0);
   if(place==='mizukagami'){
    await expect(observation.locator('[data-companion-water-bird]')).toHaveAttribute('data-companion-water-bird',bird.id);
    await expect(observation).toContainText(companionWaterReply(expected.birds[0],choice)[1]);
@@ -2864,6 +2875,31 @@ test('one finch can answer at home or lead to the garden it likes',async({page})
    expect(await writes()).toBe(count+2);
   }
  }
+ const quiet=structuredClone(w);
+ quiet.birds[0].preference='静かな枝';
+ await record(page,quiet);await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await reveal();
+ const quietExpected=await record(page),quietCount=await writes();
+ expect(encounterSystem.selectGarden(quietExpected,'komorebi',economyToken(quietExpected)).changed).toBe(true);
+ quietExpected.encounters.gardenFriends.attendees=[bird.id];
+ await go.click();
+ const quietCue=page.locator('[data-solo-garden-arrival=listen]');
+ await expect(quietCue).toBeFocused();
+ await expect(quietCue).toContainText('耳を すました');
+ await expect(quietCue.locator('[data-companion-observation-portrait]')).toHaveAttribute('data-pose','rest');
+ await expect(page.locator('[data-companion-observation-result]')).toHaveCount(0);
+ expect(await record(page)).toEqual(quietExpected);
+ expect(await writes()).toBe(quietCount+1);
+ travelTo(quietExpected,'home');
+ expect(encounterSystem.leaveGarden(quietExpected,economyToken(quietExpected)).changed).toBe(true);
+ await page.locator('[data-game-close-panel][data-home-icon]').click();
+ await expect(page.locator('#game-open-bird')).not.toHaveText('つづき');
+ expect(await record(page)).toEqual(quietExpected);
+ expect(await writes()).toBe(quietCount+2);
+ await page.locator('.game-field-nav [data-game-panel=outdoors]').click();
+ await expect(page.locator('.finch-garden')).toBeVisible();
+ await expect(page.locator('[data-solo-garden-arrival]')).toHaveCount(0);
  const resting=structuredClone(w);
  resting.birds[0].needs.energy=45;
  await record(page,resting);await page.reload();
