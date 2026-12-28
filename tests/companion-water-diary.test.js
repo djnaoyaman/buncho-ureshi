@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {IDBFactory} from 'fake-indexeddb';
 import {DB_NAME,STORAGE_KEY,openGameStore} from '../src/game-store.js';
-import {createBird,createWorld,friendWaterReunion,parseSave,readCompatibleWorld,rememberCompanionWater,rememberFriendGardenWater,travelTo,serializeWorld,validateWorld} from '../src/engine.js';
+import {createBird,createWorld,friendWaterReunion,parseSave,readCompatibleWorld,rememberCompanionWater,rememberFriendGardenWater,rememberParentWater,travelTo,serializeWorld,validateWorld} from '../src/engine.js';
 import {encounterSystem} from '../src/encounters.js';
 import {companionWaterObservation,COMPANION_WATER_MEMORY} from '../src/garden-companion-memory.js';
 
@@ -23,7 +23,7 @@ test('v22 advances only the version and a water diary writes only the intended j
   const old={...waterWorld(),version:22},raw=structuredClone(old);
   const w=readCompatibleWorld(old,at+90*86400000);
   assert.deepEqual(old,raw);
-  assert.deepEqual(w,{...raw,version:24});
+  assert.deepEqual(w,{...raw,version:25});
   const ids=w.birds.map(bird=>bird.id),observed=companionWaterObservation(w,{selectedBirdId:ids[1]});
   const reversed=[ids[1],ids[0]],before=structuredClone(w);
   assert.equal(rememberCompanionWater(w,ids,'ripple',observed.key,token(w)),null);
@@ -70,8 +70,13 @@ test('only an exact live pair can be recorded, and ambiguous or forged cards fai
 });
 
 
-test('both save backends keep a raw v22 copy while an exported card keeps both identities',async()=>{
-  const old={...waterWorld(),version:22},raw=JSON.stringify(old,null,2);
+for(const version of [22,24])test(`both save backends keep a raw v${version} copy while an exported card keeps both identities`,async()=>{
+  const old={...waterWorld(),version};
+  if(version===24){
+    const previous=companionWaterObservation(old);
+    assert.ok(rememberCompanionWater(old,previous.birds.map(bird=>bird.id),'ripple',previous.key,token(old)));
+  }
+  const raw=JSON.stringify(old,null,2);
   const indexedDB=new IDBFactory(),data=new Map([[STORAGE_KEY,raw]]);
   await new Promise((resolve,reject)=>{
     const request=indexedDB.open(DB_NAME,1);
@@ -88,8 +93,8 @@ test('both save backends keep a raw v22 copy while an exported card keeps both i
     const store=await openGameStore(platform);
     try{
       assert.deepEqual(JSON.parse(await store.exportSnapshot()),old);
-      assert.deepEqual(await store.transact(w=>w),{...old,version:24});
-      assert.deepEqual(await store.migrationBackup(22),old);
+      assert.deepEqual(await store.transact(w=>w),{...old,version:25});
+      assert.deepEqual(await store.migrationBackup(version),old);
       let entry;
       await store.transact(w=>{
         const scene=companionWaterObservation(w);
@@ -99,10 +104,10 @@ test('both save backends keep a raw v22 copy while an exported card keeps both i
       assert.ok(entry);
       const exported=parseSave(await store.exportSnapshot());
       assert.deepEqual(exported.journal.at(-1),entry);
-      assert.deepEqual(await store.migrationBackup(22),old);
+      assert.deepEqual(await store.migrationBackup(version),old);
     }finally{store.close();}
   }
-  assert.equal(data.get(STORAGE_KEY+'-migration-v22'),raw);
+  assert.equal(data.get(STORAGE_KEY+'-migration-v'+version),raw);
 });
 
 test('a friend waterside memory uses the existing save format and requires the exact visit',()=>{
@@ -153,4 +158,51 @@ test('a waterside memory supports a reunion only for the same active participant
   guest.home='departed';
   assert.equal(friendWaterReunion(w,row),null);
   assert.deepEqual(w.journal.at(-1),row);
+});
+
+test('an optional parent water reply keeps its exact source, actors and saved poses',()=>{
+ const w=waterWorld(),parent=w.birds[0],other=w.birds[1];
+ parent.sex='female';other.sex='male';other.stage='adult';
+ const child=createBird(w,{home:'resident',stage:'juvenile',parents:[parent.id,other.id],generation:1});
+ child.preference='静かな枝';parent.preference='探検';
+ const observation=companionWaterObservation(w,{selectedBirdId:other.id});
+ const source=rememberCompanionWater(w,[other.id,parent.id],'mirror',observation.key,token(w));
+ assert.ok(source);
+ travelTo(w,'home');
+ w.encounters.gardenFriends.attendees=[parent.id,child.id];
+ const trip={worldId:w.worldId,visits:w.encounters.garden.visits.mizukagami,parentId:parent.id,childId:child.id,
+  peerId:other.id,choice:'mirror',watching:'child',answer:'wait'};
+ const legacy={...structuredClone(w),version:24};
+ const legacyCopy=structuredClone(legacy);
+ assert.deepEqual(readCompatibleWorld(legacy),w);
+ assert.deepEqual(legacy,legacyCopy);
+ const before=structuredClone(w);
+ const first=rememberParentWater(w,trip,token(w));
+ assert.equal(first?.kind,'parent-water-memory');
+ assert.deepEqual(first.ids,[parent.id,child.id]);
+ assert.deepEqual(first.data.stages,['adult','juvenile']);
+ assert.deepEqual(first.data.replies.map(reply=>reply[0]),['right','left']);
+ assert.deepEqual(w,{...before,revision:before.revision+1,nextEvent:before.nextEvent+1,journal:[...before.journal,first]});
+ for(const wrong of [{peerId:child.id},{visits:trip.visits+1},{worldId:'elsewhere'},{watching:'other'}])
+  assert.equal(rememberParentWater(w,{...trip,...wrong},token(w)),null);
+ assert.equal(rememberParentWater(w,trip,token(before)),null);
+ assert.equal(rememberParentWater(w,trip,token(w)),first);
+ const same=structuredClone(w);child.needs.energy=20;
+ assert.equal(rememberParentWater(w,{...trip,answer:'join'},token(w)),null);
+ child.needs.energy=same.birds.find(b=>b.id===child.id).needs.energy;
+ const second=rememberParentWater(w,{...trip,watching:'parent',answer:'join'},token(w));
+ assert.ok(second);
+ assert.deepEqual(w.journal.find(entry=>entry.id===source.id),source);
+ child.stage='adult';child.preference='おしゃべり';
+ assert.deepEqual(parseSave(serializeWorld(w)).journal.slice(-2),[first,second]);
+ for(const tamper of [
+  e=>{e.data.peerId=child.id;},
+  e=>{e.data.replies[0]=['right','知らない反応'];},
+  e=>{e.ids.reverse();},
+  e=>{e.data.stages[1]='egg';},
+  e=>{e.data.lead=first.data.lead;e.data.answer=first.data.answer;e.data.replies=first.data.replies;e.result=first.result;}
+ ]){
+  const bad=structuredClone(w);tamper(bad.journal.at(-1));assert.throws(()=>validateWorld(bad));
+ }
+ assert.throws(()=>readCompatibleWorld({...w,version:24}));
 });

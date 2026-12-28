@@ -366,7 +366,7 @@ test('the shared scene survives v22 migration and a second visit to its diary ca
   if(location.pathname.endsWith('/game/'))return;
   const put=IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put=function(value,key){
-   if(this.name==='world'&&key==='current'&&value?.version===24)return put.call(this,{...value,version:22},key);
+   if(this.name==='world'&&key==='current'&&value?.version===25)return put.call(this,{...value,version:22},key);
    return put.apply(this,arguments);
   };
  });
