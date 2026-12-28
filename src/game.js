@@ -1,5 +1,5 @@
 import {FRIEND_VISIT_MEMORY,friendGardenBirds,friendWaterReunion,friendHomeHost,friendVisitBirds,friendVisitGame,rememberFriendVisit,savedFriendVisit} from './engine.js';
-import {COMPANION_WATER_MEMORY,PARENT_WATER_MEMORY,companionWaterMemoryKey,parentWaterSourceKey,parentWaterAnswers,parentWaterReplies,companionWaterScenes,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionHomeReply,companionReady,companionFamilyChildren,companionFamilyReply,companionFamilyRecall,storedCompanionFamilyMemory,companionWaterObservation,companionWaterReply} from './garden-companion-memory.js';
+import {COMPANION_WATER_MEMORY,PARENT_WATER_MEMORY,companionWaterMemoryKey,parentWaterSourceKey,parentWaterAnswers,parentWaterReplies,companionWaterScenes,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionHomeReply,companionReady,companionFamilyChildren,companionFamilyReply,companionFamilyRecall,storedCompanionFamilyMemory,companionWaterObservation,companionWaterReply} from './garden-companion-memory.js';
 import {ROOM_ART_KEY,readRoomArt} from './room-art.js';
 import {renderShowcaseDiary} from './garden-showcase-ui.js';
 import {renderExpeditionDiary,expeditionStudioSeed,renderMemoryGarden,diaryDiscovery} from './garden-expedition-ui.js';
@@ -240,7 +240,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let roomArt=readRoomArt(guideStorage);
   let artLooks={worldId:null,frameId:null,birds:new Map()};
   let signalReply=null,signalLead=null,firstCareExchange=null,memoryGarden=null;
-  let waterReturn=null,waterDiaryPlay=null,familyWaterPlay=null,parentWaterDiaryPlay=null,friendVisit=null;
+  let waterReturn=null,gladeReturn=null,waterDiaryPlay=null,familyWaterPlay=null,parentWaterDiaryPlay=null,friendVisit=null;
   const playedMemorySignals=new Set();
   function roomSignal(bird){
     return homeMemorySignal(world,bird,null,null,playedMemorySignals)||homeSignal(world,bird);
@@ -266,6 +266,24 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       :answer==='watch'?mirror?'そばで ゆっくり、羽を ととのえたよ。':'わが しずまる みたいに、そばで ひとやすみ。':'';
     const option=(id,label)=>`<button type="button" data-water-return-answer="${id}" style="min-height:44px">${label}</button>`;
     return `<section class="game-reply" aria-label="おにわの つづき" data-water-return="${escape(bird.id)}" data-water-view="${fieldViewRequest}" data-water-choice="${moment.choice}"><p ${answer?'tabindex="-1" role="status" data-water-return-result="'+answer+'"':''}><span class="game-mini-bird" aria-hidden="true" style="width:48px">${birdSvg(bird.color,bird.stage,pose)}</span> ${reply||waterReturnLine(moment)}</p>${answer?'':`<div class="game-talk-choices">${option('copy','まねする')}${option('watch','そっと見る')}</div>`}</section>`;
+  }
+  function gladeHomeParent(w,moment){
+    if(!moment||moment.worldId!==w.worldId)return null;
+    const parent=findBird(w,moment.parentId);
+    return companionFamilyChildren(w,parent).some(child=>child.id===moment.birdId)?parent:null;
+  }
+  function gladeReturnFor(bird){
+    if(!gladeReturn||gladeReturn.birdId!==bird?.id||panel!=='garden')return null;
+    return gladeHomeParent(world,gladeReturn)?gladeReturn:null;
+  }
+  function renderGladeReturn(child,moment){
+    const parent=gladeHomeParent(world,moment),{choice,pose,answer}=moment;
+    const portrait=(bird,gesture)=>`<span data-glade-home-bird="${escape(bird.id)}" data-glade-home-pose="${gesture}" class="game-mini-bird" aria-hidden="true" style="width:48px">${birdSvg(bird.color,bird.stage,gesture)}</span>`;
+    const [ownPose,ownLine]=companionHomeReply(parent,choice);
+    const reply=answer?portrait(parent,answer==='copy'?pose:ownPose)+
+      ` 親の ${escape(parent.name)}は、${answer==='copy'?'おなじ しぐさを かえした。':escape(ownLine)}`:'';
+    const option=(id,label)=>`<button type="button" data-glade-home-answer="${id}" aria-pressed="${answer===id}" style="min-height:44px;white-space:normal">${label}</button>`;
+    return `<section class="game-reply" aria-label="おにわの つづき" data-glade-home="${escape(child.id)}" data-glade-view="${fieldViewRequest}" data-glade-choice="${choice}" style="overflow-wrap:anywhere"><p><strong>${choice==='listen'?'葉の おと':'えだの ひかり'}</strong><br>${companionClues[choice]}</p><p>${portrait(child,pose)} 子の ${escape(child.name)}が、にわの しぐさを 見せたよ。</p><div class="game-talk-choices" role="group" aria-label="親は どう こたえる？">${option('copy','おなじ しぐさ')}${option('own','親の しぐさ')}</div>${reply?`<p data-glade-home-result="${answer}" tabindex="-1" role="status">${reply}</p>`:''}</section>`;
   }
   let toyLooks={worldId:null,itemId:null,birds:new Map()};
   let carePracticeStep=null;
@@ -1210,7 +1228,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const leadWithReunion=reunionChoices.some(choice=>choice.pose||choice.water);
     const fromDiary=sheetReturn?.discovery||sheetReturn?.homeExchange||sheetReturn?.companionMemory,back=fromDiary?'日記へ もどる':'とじる';
     const water=!sharing&&!fromDiary&&!sheetReturn?.welcome?waterReturnFor(b):null;
-    return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${fromDiary?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${sharing}${water?renderWaterReturn(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
+    const glade=!sharing&&!fromDiary&&!sheetReturn?.welcome?gladeReturnFor(b):null;
+    return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${fromDiary?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${sharing}${glade?renderGladeReturn(b,glade):water?renderWaterReturn(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
   }
   function openBirdSheet(birdId,welcomeKey=null,discovery=null,homeExchange=null,companionMemory=null){
     if(!welcomeKey&&!discovery&&!homeExchange&&!companionMemory&&panel==='garden'&&world.field.place==='home'&&birdId===getProtagonistId(world))firstGuide.observe();
@@ -1221,6 +1240,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   }
   function closeBirdSheet(restore=true){
     if(sheetOpen&&root.querySelector('.game-bird-sheet [data-water-return]'))waterReturn=null;
+    if(sheetOpen&&root.querySelector('.game-bird-sheet [data-glade-home]'))gladeReturn=null;
     const back=sheetReturn;sheetOpen=false;cancelCareEffects();root.querySelector('.game-panel-overlay')?.close();root.querySelector('.game-bird-sheet')?.close();
     const diaryOrigin=back?.discovery||back?.homeExchange||back?.companionMemory;
     if(diaryOrigin&&back.worldId===world.worldId&&panel==='garden'){
@@ -1253,6 +1273,19 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function canFollowWaterHome(w,bird){
     return companionReady(w,bird)&&bird.needs.energy>=40&&bird.action.kind!=='nest';
   }
+  function gardenDeparture(){
+    return encounterController?.gladeDeparture()||encounterController?.waterDeparture();
+  }
+  function gardenCarry(w,departure){
+    if(!departure?.glade)return waterCarry(w,departure);
+    const current=encounterController?.gladeDeparture(w);
+    return current?.key===departure.key?{...current,answer:null}:null;
+  }
+  function showGardenReturn(moment){
+    if(!moment?.glade){showWaterReturn(moment);return;}
+    if(!gladeHomeParent(world,moment))return;
+    gladeReturn=moment;selected=moment.birdId;
+  }
   function showWaterReturn(moment){
     if(!moment||world.worldId!==moment.worldId||world.field.place!=='home'||world.encounters.garden.open)return;
     if(moment.friend||moment.pairKey){
@@ -1283,26 +1316,26 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const from=panel,view=++fieldViewRequest;
     if(from==='help')carePracticeStep=null;
     if(returnHome){
-      const departure=from==='outdoors'?encounterController?.waterDeparture():null;
+      const departure=from==='outdoors'?gardenDeparture():null;
       let carried=null,committed;
       const valid=()=>alive&&panel===from&&fieldViewRequest===view;
       fieldPending=true;
       try{
         committed=await mutate(w=>{
-          const moment=waterCarry(w,departure);
+          const moment=gardenCarry(w,departure);
           if(w.encounters.raptor?.active)escapeGardenRaptor(w,raptorToken(w));
           if(leaveForHome(w))carried=moment;
         },'',valid,{bump:false,advanceCurrent:false,renderAfter:false});
       }finally{fieldPending=false;}
       if(!valid())return;
       if(!committed){render();return;}
-      showWaterReturn(carried);
+      showGardenReturn(carried);
       homePan=null;
     }else if(['outdoors','notebook'].includes(from)&&world.encounters.garden.open){
       const expected={worldId:world.worldId,revision:world.revision};
       await mutate(w=>{encounterSystem.leaveGarden(w,expected);},'',()=>alive,{bump:false,advanceCurrent:false});
     }
-    sheetOpen=false;cancelCareEffects();panel='garden';render();root.querySelector('[data-game-open-menu]')?.focus({preventScroll:true});
+    sheetOpen=false;cancelCareEffects();panel='garden';render();root.querySelector(gladeReturnFor(chosen())?'#game-open-bird':'[data-game-open-menu]')?.focus({preventScroll:true});
   }
   // Match the existing close handler: dismiss an overlay or name its actual destination.
   function panelCloseText(){
@@ -1467,7 +1500,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(fieldPending||button.disabled||(button.dataset.decorDraw&&drawResult))return;
     const memoryId=button.dataset.friendDiaryVisit;
     if(memoryId&&panel!=='diary')return;
-    const departure=button.dataset.fieldTravel==='home'&&panel==='outdoors'?encounterController?.waterDeparture():null;
+    const departure=button.dataset.fieldTravel==='home'&&panel==='outdoors'?gardenDeparture():null;
     fieldPending=true;button.disabled=true;if(button.dataset.decorDraw)pendingGachaAudio=primeGachaAudio(root.ownerDocument.defaultView,careSoundEnabled()&&world.settings.motion&&!reducedMotion?.matches);
     const expectedWorld=world.worldId,request=++fieldViewRequest,drawMachine=button.dataset.drawMachine,choice=machineChoice;
     const guest=fieldBirds(world).find(b=>b.id===selected&&b.home==='resident'&&['adult','juvenile'].includes(b.stage))||getProtagonistBird(world);
@@ -1477,7 +1510,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         if(button.hasAttribute('data-field-travel')){
           const memory=memoryId&&w.journal.find(e=>e.id===memoryId&&e.kind===FRIEND_VISIT_MEMORY);
           if(memoryId&&(!memory||!friendHomeHost(w,memory.ids[0])||w.encounters.raptor.active))return;
-          const moment=waterCarry(w,departure);
+          const moment=gardenCarry(w,departure);
           if(button.dataset.fieldTravel==='home'&&w.encounters.raptor?.active)escapeGardenRaptor(w,raptorToken(w));
           if(w.encounters.garden.open&&encounterSystem.leaveGarden(w,{worldId:w.worldId,revision:w.revision}).changed)carried=moment;
           feedback=travelTo(w,button.dataset.fieldTravel,memory?memory.ids[0]:button.dataset.fieldHost||null);
@@ -1492,11 +1525,11 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         else feedback=equipDecoration(w,button.dataset.decorEquip);
       },'',()=>alive&&world.worldId===expectedWorld,{bump:false,advanceCurrent:!button.dataset.decorDraw&&!memoryId,recognizeEndings:!memoryId});
       if(committed&&feedback?.changed){trackEvent(button.dataset.decorDraw?'game_gacha':button.hasAttribute('data-field-travel')?'game_travel':button.dataset.fieldInvite?'game_friend_invite':'game_decorate',{site_area:'game',action:button.dataset.decorDraw?'draw':button.hasAttribute('data-field-travel')?'travel':'equip',machine:button.dataset.decorDraw?drawMachine:undefined,tier:feedback.item?.tier});}
-      if(committed&&feedback&&request===fieldViewRequest){setMessage(button.hasAttribute('data-field-travel')?'':feedback.message);if(button.hasAttribute('data-field-travel')){cancelCareEffects();panel='garden';previewItem=null;drawResult=null;showWaterReturn(carried);
+      if(committed&&feedback&&request===fieldViewRequest){setMessage(button.hasAttribute('data-field-travel')?'':feedback.message);if(button.hasAttribute('data-field-travel')){cancelCareEffects();panel='garden';previewItem=null;drawResult=null;showGardenReturn(carried);
           friendVisit=feedback.changed&&world.field.place==='friend'&&guest
             ?{worldId:world.worldId,hostId:world.field.hostId,enteredTick:world.field.enteredTick,view:request,guestId:guest.id,visitRevision:world.revision,answer:null}
             :null;}if(button.dataset.decorDraw&&feedback.changed){drawResult=feedback;decorTier=feedback.item?.tier||decorTier;previewItem=feedback.item.id;}if(button.dataset.decorEquip)previewItem=null;}
-    }finally{if(!drawResult&&pendingGachaAudio){pendingGachaAudio.close()?.catch(()=>{});pendingGachaAudio=null;}fieldPending=false;if(alive){render();if(button.hasAttribute('data-field-travel')&&request===fieldViewRequest)focusPanel();}}
+    }finally{if(!drawResult&&pendingGachaAudio){pendingGachaAudio.close()?.catch(()=>{});pendingGachaAudio=null;}fieldPending=false;if(alive){render();if(button.hasAttribute('data-field-travel')&&request===fieldViewRequest){if(gladeReturnFor(chosen()))root.querySelector('#game-open-bird')?.focus({preventScroll:true});else focusPanel();}}}
   }
 
   let economyPending=false;
@@ -1614,7 +1647,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function bottomDock(){
     const home=world.field.place==='home';
     const icon=path=>`<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
-    return `<nav class="game-bottom-dock" data-home-dock="${home}" aria-label="庭のあそび"><button data-game-panel="decorate" aria-pressed="${panel==='decorate'}">${icon('<path d="M5 12h22v15H5zM3 12l13-8 13 8M11 27v-9h10v9"/>')}<span>おかざり</span></button><button id="game-open-bird" data-game-open-bird>${icon('<path d="M24 10c-.2-3.3-2.5-5-5.5-5-3.7 0-6 3-6 6.5C9.5 13 7 16 6 19l-3 5 6-2c2 3 7 4 11 1 3-2 4.5-6 4-9m0-4 5 2-5 2zM12 24v4h-2m7-3v3h2"/><path d="M11 15c4-2 8 0 7 4-2 2-6 3-9 1"/><circle cx="20.5" cy="10" r="1" fill="currentColor" stroke="none"/>')}<span>ふれあう</span></button><button data-game-panel="family" aria-pressed="${panel==='family'}">${icon('<circle cx="10" cy="9" r="4"/><circle cx="23" cy="9" r="4"/><path d="M10 13v5h13v-5M16 18v5"/><circle cx="16" cy="27" r="3"/>')}<span>家族</span></button><button id="game-nav-open" data-game-open-menu>${icon('<circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="24" cy="8" r="2"/><circle cx="8" cy="16" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="24" cy="16" r="2"/><circle cx="8" cy="24" r="2"/><circle cx="16" cy="24" r="2"/><circle cx="24" cy="24" r="2"/>')}<span>メニュー</span></button></nav>`;
+    return `<nav class="game-bottom-dock" data-home-dock="${home}" aria-label="庭のあそび"><button data-game-panel="decorate" aria-pressed="${panel==='decorate'}">${icon('<path d="M5 12h22v15H5zM3 12l13-8 13 8M11 27v-9h10v9"/>')}<span>おかざり</span></button><button id="game-open-bird" data-game-open-bird${gladeReturnFor(chosen())?' aria-label="おにわの つづき"':''}>${icon('<path d="M24 10c-.2-3.3-2.5-5-5.5-5-3.7 0-6 3-6 6.5C9.5 13 7 16 6 19l-3 5 6-2c2 3 7 4 11 1 3-2 4.5-6 4-9m0-4 5 2-5 2zM12 24v4h-2m7-3v3h2"/><path d="M11 15c4-2 8 0 7 4-2 2-6 3-9 1"/><circle cx="20.5" cy="10" r="1" fill="currentColor" stroke="none"/>')}<span>${gladeReturnFor(chosen())?'つづき':'ふれあう'}</span></button><button data-game-panel="family" aria-pressed="${panel==='family'}">${icon('<circle cx="10" cy="9" r="4"/><circle cx="23" cy="9" r="4"/><path d="M10 13v5h13v-5M16 18v5"/><circle cx="16" cy="27" r="3"/>')}<span>家族</span></button><button id="game-nav-open" data-game-open-menu>${icon('<circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="24" cy="8" r="2"/><circle cx="8" cy="16" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="24" cy="16" r="2"/><circle cx="8" cy="24" r="2"/><circle cx="16" cy="24" r="2"/><circle cx="24" cy="24" r="2"/>')}<span>メニュー</span></button></nav>`;
   }
   function roomGeometry(kind,forCamera=false){
     const win=root.ownerDocument.defaultView,width=win.innerWidth||390,ratio=kind==='tall'?.75:1.6;
@@ -2803,6 +2836,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function render() {
     if(!alive||!root.isConnected)return;
     if(waterReturn&&(waterReturn.worldId!==world.worldId||world.field.place!=='home'||world.encounters.garden.open))waterReturn=null;
+    if(gladeReturn&&!gladeHomeParent(world,gladeReturn))gladeReturn=null;
     if(panel!=='roster')rosterQuery='';
     if(guideWorldId!==world.worldId){guideReading=false;guideWorldId=world.worldId;firstGuide=createFirstCareGuide({storage:guideStorage,worldId:guideWorldId});}
     if(panel!=='family'&&independenceDialogToken)closeIndependenceDialog(false);
@@ -3206,6 +3240,18 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       friendVisit.answer=answer;
       render();
       root.querySelector('[data-friend-visit-result]')?.focus({preventScroll:true});
+      return;
+    }
+    if(button.hasAttribute('data-glade-home-answer')){
+      const scene=button.closest('.game-bird-sheet[open] [data-glade-home]'),moment=gladeReturnFor(chosen());
+      const answer=button.dataset.gladeHomeAnswer;
+      if(!scene||!moment||scene.dataset.gladeHome!==moment.birdId||Number(scene.dataset.gladeView)!==fieldViewRequest||
+        !['copy','own'].includes(answer)||fieldPending||document.hidden||document.body.dataset.gameViewBlocked)return;
+      moment.answer=answer;
+      render();
+      const reply=root.querySelector('[data-glade-home-result]');
+      reply?.focus({preventScroll:true});
+      reply?.scrollIntoView({block:'nearest',behavior:'instant'});
       return;
     }
     if(button.hasAttribute('data-water-return-answer')){
