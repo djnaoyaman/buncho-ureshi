@@ -541,3 +541,64 @@ test('a water diary lets a remembered parent and a real child make a new compari
  expect(await current(page)).toEqual(resting);
  expect(await writes()).toBe(start+1); // the simulated other tab only
 });
+
+for(const [choice,index,color,answer] of [['ripple',0,'aqua','copy'],['mirror',1,'sky','watch']]){
+ test('water floor from the garden follows the chosen bird and waits for consent '+choice,async({page},info)=>{
+  const before=await setupWaterPair(page),bird=before.birds[index];
+  const card=menu(page).locator('[data-companion-water]');
+  await card.locator('[data-companion-observe='+choice+']').tap();
+  await card.locator('[data-companion-water-follow="'+bird.id+'"]').tap();
+  const home=await returnWaterPair(page,before),writes=()=>page.evaluate(()=>window.pairSaveWrites),initial=await writes();
+  const print=page.locator('.game-room [data-equipped-slot=paper]');
+  await expect(print).toHaveAttribute('data-water-visit',choice);
+  await expect(print).toHaveAttribute('data-equipped-item',home.decor.equipped.paper);
+  await expect(page.locator('[data-water-paper]')).toHaveCount(0);
+  await page.locator('[data-water-return-answer='+answer+']').tap();
+  const offer=page.locator('[data-water-paper='+choice+']');
+  await expect(offer).toHaveAttribute('data-water-owner',bird.id);
+  await offer.tap();
+  const pond=page.locator('[data-pond='+choice+']'),spots=pond.locator('[data-pond-spot]');
+  await expect(pond).toBeVisible();
+  await expect(spots).toHaveCount(3);
+  for(const spot of await spots.all()){
+   const box=await spot.boundingBox();
+   expect(Math.min(box.width,box.height)).toBeGreaterThanOrEqual(44);
+  }
+  await spots.first().tap();
+  const pos=async()=> (await pond.locator('[data-room-pose]').boundingBox()).x;
+  const left=await pos();
+  await spots.last().tap();
+  if(index===0){
+   expect(await pos()).toBeGreaterThan(left);
+   await expect(pond.locator('[data-pond-ring]')).toHaveCount(2);
+  }else{
+   expect(await pos()).toBeCloseTo(left,1);
+   await expect(pond.locator('[data-pond-reflection]')).toBeVisible();
+  }
+  await page.screenshot({path:info.outputPath('pond-'+choice+'.png')});
+  await spots.last().tap();
+  await expect(pond.locator('[data-room-pose]')).toHaveAttribute('data-room-pose',index===0?'right':'left');
+  await page.locator('[data-room-undo]').tap();
+  await expect(pond).toHaveCount(0);
+  await page.locator('[data-room-try='+choice+']').tap();
+  await expect(pond.locator('[data-pond-ring]')).toHaveCount(0);
+  expect(await current(page)).toEqual(home);
+  expect(await writes()).toBe(initial);
+  const expected=structuredClone(home),id='paper-'+color+'-cozy';
+  if(!expected.decor.inventory.some(item=>item.id===id))expected.decor.inventory.push({id,slot:'paper',color,tier:'cozy'});
+  expected.decor.equipped.paper=id;
+  const {bumpRevision}=await import('../../src/engine.js');
+  bumpRevision(expected);validateWorld(expected);
+  await page.locator('[data-room-place]').tap();
+  await expect.poll(async()=>(await current(page)).revision).toBe(expected.revision);
+  expect(await current(page)).toEqual(expected);
+  expect(await writes()).toBe(initial+1);
+  advanceObservedWorld(expected,await page.evaluate(()=>Date.now()),{returning:true});
+  syncCollectionEndings(expected);validateWorld(expected);
+  await page.reload();
+  await expect(print).toHaveAttribute('data-equipped-item',id);
+  await expect(print.locator('[data-room-print='+choice+']')).toHaveCount(1);
+  await page.screenshot({path:info.outputPath("room-"+choice+".png")});
+  expect(await current(page)).toEqual(expected);
+ });
+}

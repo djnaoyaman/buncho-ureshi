@@ -1448,7 +1448,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const pair=canContinue?pairGuideReturnFor(b):null;
     const water=canContinue&&!pair?waterReturnFor(b):null;
     const glade=canContinue&&!pair?gladeReturnFor(b):null;
-    return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${fromDiary?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${sharing}${pair?renderPairGuideReturn(pair):glade?renderGladeReturn(b,glade):water?renderWaterReturn(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
+    return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${fromDiary?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${sharing}${pair?renderPairGuideReturn(pair):glade?renderGladeReturn(b,glade):water?renderWaterReturn(b,water)+waterPaperOffer(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
   }
   function openBirdSheet(birdId,welcomeKey=null,discovery=null,homeExchange=null,companionMemory=null,growth=null){
     if(!welcomeKey&&!discovery&&!homeExchange&&!companionMemory&&!growth&&panel==='garden'&&world.field.place==='home'&&birdId===getProtagonistId(world))firstGuide.observe();
@@ -1548,7 +1548,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
     return {...departure,pose:companionWaterReply(view.bird,departure.choice)[0],answer:null};
   }
-  const hasHomeOuting=()=>pairGuideReturnFor(chosen())||gladeReturnFor(chosen())||waterReturnFor(chosen())?.familyWater;
+  const hasHomeOuting=()=>pairGuideReturnFor(chosen())||gladeReturnFor(chosen())||waterReturnFor(chosen());
   async function closePanel({returnHome=false}={}){
     if(independenceBusy||successorBusy||returnHome&&fieldPending)return;
     closeIndependenceDialog(false);closeSuccessorDialog(false);
@@ -1586,7 +1586,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const itemColor=item=>DECOR_COLORS.find(c=>c.id===item?.color)||DECOR_COLORS[0];
   const itemTier=item=>DECOR_TIERS.find(t=>t.id===item?.tier)||DECOR_TIERS[0];
   const itemArt=item=>roomPrint(item,furnitureSvg(item.slot,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1));
-  const itemName=item=>roomMotifs[item.id]&&item.slot==='swing'?roomPicks.get(roomKey(item.id))[1]+'のブランコ':`${itemColor(item).label}の${furnitureFormName(item.slot,itemColor(item).hex)}・${itemTier(item).label}`;
+  const itemName=item=>item.id==='paper-aqua-cozy'||item.id==='paper-sky-cozy'?roomPicks.get(roomKey(item.id))[1]+'の ゆか':
+    roomMotifs[item.id]&&item.slot==='swing'?roomPicks.get(roomKey(item.id))[1]+'のブランコ':`${itemColor(item).label}の${furnitureFormName(item.slot,itemColor(item).hex)}・${itemTier(item).label}`;
   function fieldTitle(){return world.field.place==='park'?'みんなの文鳥公園':world.field.place==='friend'?`${birdName(world,world.field.hostId)}のおうち`:`${birdName(world,getProtagonistId(world))}たちのおうち`;}
   function fieldControls(){return `<nav class="game-field-nav" aria-label="文鳥のおでかけ"><button data-field-travel="home" data-game-panel="garden" aria-label="おうちへ" aria-pressed="${panel==='garden'&&world.field.place==='home'}"><img class="game-nav-miniature" src="${GAME_ART}nav-mini/nav-mini-home.svg" width="26" height="26" alt="" aria-hidden="true" draggable="false"><span class="game-nav-miniature-label">おうち</span></button><button data-game-panel="outdoors" aria-label="おにわへ遊びに行く" aria-pressed="${panel==='outdoors'}"><img class="game-nav-miniature" src="${GAME_ART}nav-mini/nav-mini-garden.svg" width="26" height="26" alt="" aria-hidden="true" draggable="false"><span class="game-nav-miniature-label">おにわ</span></button><button data-game-panel="friends" aria-label="友だちのおうちへ" aria-pressed="${panel==='friends'||panel==='garden'&&world.field.place==='friend'}"><img class="game-nav-miniature" src="${GAME_ART}nav-mini/nav-mini-friends.svg" width="26" height="26" alt="" aria-hidden="true" draggable="false"><span class="game-nav-miniature-label">友だち</span></button></nav><div class="game-play-actions"><button data-game-panel="decorate" aria-label="おうちを飾る" aria-pressed="${panel==='decorate'}"><span aria-hidden="true">✧</span> おうちをかざる</button></div>`;}
   function homeCloseControl(){
@@ -1668,6 +1669,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     return `<div class="game-field-bar"><div><p class="game-eyebrow">${world.field.place==='park'?'BUNCHO PARK':'LITTLE HOME'}</p><h3 title="${escape(fieldTitle())}">${escape(fieldTitle())}</h3></div>${wallet()}</div>${fieldControls()}`;
   }
   function sceneFurniture(override=null,ownRoom=false,atmosphere=null){
+    const visit=!override&&ownRoom&&waterReturnFor(chosen());
+    const print=visit&&roomPiece(visit.choice);
     return `<div class="game-furnishings" aria-hidden="true">${DECOR_SLOTS.map(slot=>{
       const own=world.decor.inventory.find(i=>i.id===world.decor.equipped[slot.id]);
       const item=override?.slot===slot.id?override:world.field.place==='friend'&&!ownRoom?friendFurnishing(findBird(world,world.field.hostId),slot.id,DECOR_COLORS,DECOR_TIERS):own;
@@ -1677,7 +1680,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const placement=gap?` data-leaf-placement="${gap}" style="--furniture-x:${gap==='near'?41:61}%;top:57%;--furniture-width:10%;--roof-fraction:.57"`:
         tapping?' style="--roof-y:24%;--roof-fraction:.24"':
         hanging?' style="--roof-y:24%;--roof-fraction:.24;--furniture-width:16%"':'';
-      return `<span class="game-furnishing furnishing-${slot.id}"${placement} data-equipped-slot="${slot.id}" data-equipped-item="${item.id}" data-furniture-form="${furnitureFormIndex(itemColor(item).hex)}">${roomPrint(item,furnitureSceneSvg(slot.id,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1,atmosphere))}</span>`;
+      return `<span class="game-furnishing furnishing-${slot.id}"${placement}${slot.id==='paper'&&print?' data-water-visit="'+visit.choice+'"':''} data-equipped-slot="${slot.id}" data-equipped-item="${item.id}" data-furniture-form="${furnitureFormIndex(itemColor(item).hex)}">${roomPrint(slot.id==='paper'&&print?print:item,furnitureSceneSvg(slot.id,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1,atmosphere))}</span>`;
     }).join('')}</div>`;
   }
   function friendVisitPair(){
@@ -1732,6 +1735,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     ['twig',['toy-sky-cozy','ことこと小枝']],['rings',['toy-rose-cozy','三つのリング']],
     ['berry',['swing-peach-cozy','赤い実']],['lamp',['swing-rose-cozy','小さな灯り']],
     ['weave',['swing-lavender-cozy','かごの影']],['cloth',['swing-lemon-cozy','夕やけの布']],
+    ['ripple',['paper-aqua-cozy','水の わ']],['mirror',['paper-sky-cozy','水かがみ']],
     ['sun',['paper-peach-cozy','木もれ日']],['dusk',['paper-lavender-cozy','夕やけ']]
   ]);
   const roomKey=id=>[...roomPicks].find(([,entry])=>entry[0]===id)?.[0];
@@ -1758,7 +1762,42 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     'toy-peach-cozy':[[67,94,1,'#87aa49'],[133,114,-1,'#4b884d'],[100,157,1,'#dc9336']].map(([x,y,d,c])=>
       `<g transform="translate(${x} ${y}) scale(${d} 1)"><path fill="${c}" stroke="#6d693e" stroke-width="2" d="M0 0Q-38-19-19-48Q20-43 0 0Z"/><path d="M0 0L-15-39M-6-16l-12-6m9-1 5-9" stroke="#ffefad" stroke-width="3" fill="none"/></g>`).join('')
   };
+  // A visit casts a temporary print on the floor. Only the existing
+  // "これにする" transaction may acquire or equip a sheet of paper.
+  function waterPrint(surface){
+    const design=surface==='ripple'?
+      '<path fill="#6ccac2" d="M39 47H161L183 141H17Z"/><path fill="#378e99" d="M24 111Q70 85 115 113T175 103L183 141H17Z"/><g stroke="#e7fff3" fill="none" stroke-width="4"><ellipse cx="81" cy="96" rx="49" ry="27"/><ellipse cx="81" cy="96" rx="30" ry="16"/><ellipse cx="81" cy="96" rx="10" ry="5"/><ellipse cx="143" cy="74" rx="17" ry="10"/></g><path fill="#fae791" d="M121 128q13-26 37-16-8 22-37 16"/>' :
+      '<path fill="#92d9ed" d="M39 47H161L183 141H17Z"/><path fill="#577cb4" d="M26 103L58 73 86 99 128 62 174 101 183 141H17Z"/><circle cx="69" cy="74" r="17" fill="#fff4cb"/><path fill="#9aadd9" d="M26 101H174L183 141H17Z"/><path fill="#5e86b3" d="M26 101H174L130 134 87 103 59 126Z"/><path stroke="#fff8da" stroke-width="4" stroke-linecap="round" d="M34 102H166M51 112H87M61 121H76M123 90H147M115 83H127"/>';
+    return '<g data-room-print="'+surface+'">'+design+'</g>';
+  }
+  function waterPaperOffer(b,moment){
+    if(!moment.answer||roomModel(world)?.id!==b.id)return '';
+    return `<button data-water-paper="${moment.choice}" data-water-owner="${escape(b.id)}" style="display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;gap:6px"><span aria-hidden="true" style="display:grid;width:44px">${itemArt(roomPiece(moment.choice))}</span>${roomPicks.get(moment.choice)[1]}の ゆかを ためす</button>`;
+  }
+  // The three stepping stones are large, discrete targets. No timing,
+  // dragging, extra save state or sampling of the simulation's RNG.
+  function pondPlay(b,trial){
+    const mirror=trial.paper==='mirror',spot=trial.spot??1;
+    const [natural,reply]=companionWaterReply(b,trial.paper);
+    const quiet=b.preference==='静かな枝';
+    const seat=quiet?1:spot;
+    const pose=trial.spot==null||trial.echo||quiet?natural:mirror?'peck':spot===0?'left':spot===2?'right':natural;
+    const x=i=>[19,50,81][i];
+    const sprite=birdSvg(b.color,b.stage,pose);
+    const ring=(i,faint)=>`<span aria-hidden="true" data-pond-ring="${i}" style="position:absolute;left:${x(i)}%;top:72%;width:34%;height:28%;transform:translate(-50%,-50%);border:2px solid white;border-radius:50%;box-shadow:0 0 0 5px #e6ffff88,inset 0 0 0 5px #378c9b66;opacity:${faint ? .5 : 1}"></span>`;
+    const here=`position:absolute;width:26%;left:${x(seat)-13}%;display:grid`;
+    const line=trial.spot==null?'水を さわってみて':trial.echo||quiet?reply:
+      mirror?'のぞくと、もう１わ！':trial.previous!=null?'ふたつの わが ひろがった！':'わを 追って ぴょん！';
+    return `<div data-room-scene="floor" data-pond="${trial.paper}" style="margin:auto;position:relative;width:100%;max-width:335px;aspect-ratio:2;overflow:hidden;border-radius:14px;background:linear-gradient(#ffedc8 0 46%,${mirror?'#96d8e8 46%,#8194c1':'#74cdc3 46%,#338f9e'})">
+      <svg aria-hidden="true" style="position:absolute;left:0;width:100%;bottom:-4%;height:58%;opacity:.62" viewBox="18 47 164 94" preserveAspectRatio="none">${waterPrint(trial.paper)}</svg>
+      ${mirror?`<span data-pond-reflection aria-hidden="true" style="${here};top:51%;opacity:.51;transform:scaleY(-.78)">${sprite}</span>`:trial.previous==null?'':ring(trial.previous,true)}
+      ${trial.spot==null?'':ring(spot,false)}
+      <span data-room-pose="${pose}" style="${here};bottom:42%">${sprite}</span>
+      <div style="position:absolute;inset:48% 3% 3%;display:grid;grid-template-columns:repeat(3,1fr);gap:4px">${['左','まんなか','右'].map((side,i)=>`<button type="button" data-pond-spot="${i}" aria-label="${side}の 水に さわる" style="background:transparent;box-shadow:none;border:0;min-height:44px;padding:0;color:white;font-size:22px;text-shadow:0 1px 3px #245577">${trial.spot===i?'●':'○'}</button>`).join('')}</div>
+    </div><div role="status" style="text-align:center;font-size:max(15px,.95rem);line-height:1.45;font-weight:bold">${line}</div>`;
+  }
   function roomPrint(item,svg){
+    if(item.id==='paper-aqua-cozy'||item.id==='paper-sky-cozy')return svg.replace('</svg>',waterPrint(roomKey(item.id))+'</svg>');
     const motif=roomMotifs[item.id];
     if(motif)return svg.replace('</svg>','<g data-room-motif="'+roomKey(item.id)+'">'+motif+'</g></svg>');
     const sun=item.id==='paper-peach-cozy';
@@ -1819,7 +1858,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const heading=`<div style="font-weight:700;font-size:max(15px,.95rem);line-height:1.5;overflow-wrap:anywhere">${escape(b.name)}と おためし <span style="font-size:.86em;color:#496742">・むりょう</span></div>`;
     const swings=`<div role="group" aria-label="ぶらんこ" style="${row}">${pick('berry')}${pick('lamp')}${pick('weave')}${pick('cloth')}</div>`;
     const toys=`<div style="${row}">${pick('twig')}${pick('rings')}</div>`;
-    let scene=toys+swings;
+    const papers=`<div style="${row}">${pick('ripple')}${pick('mirror')}</div>`;
+    let scene=toys+swings+papers;
     if(trial){
       const items=trialItems(trial);
       const slot=s=>items.find(i=>i.slot===s)||world.decor.inventory.find(i=>i.id===world.decor.equipped[s]);
@@ -1828,28 +1868,31 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const distance=(value,label)=>`<button data-leaf-gap="${value}" aria-pressed="${gap===value}" style="min-height:44px;padding:2px;font-size:max(14px,.9rem);${gap===value?'background:#dcebc8;border-color:#628759':''}" ${fieldPending?'disabled':''}>${label}</button>`;
       const art=(s,style)=>`<span style="position:absolute;display:grid;${style}">${itemArt(slot(s))}</span>`;
       const changed=(gap&&gap!==trial.initialGap)||items.some(i=>world.decor.equipped[i.slot]!==i.id);
-      scene=`<div data-room-scene="${trial.kind}" style="margin:0 auto;max-width:335px;width:100%;aspect-ratio:2;position:relative;overflow:hidden;border-radius:14px;background:#fff6dc url('${GAME_ART}field-home-tall.webp') 50% 20%/100% auto">
+      const pond=trial.kind==='floor'&&['mirror','ripple'].includes(trial.paper)&&!lifeStatus(world,b)?.condition&&b.needs.energy>=60&&b.needs.food>=60;
+      const view=pond?pondPlay(b,trial):`<div data-room-scene="${trial.kind}" style="margin:0 auto;max-width:335px;width:100%;aspect-ratio:2;position:relative;overflow:hidden;border-radius:14px;background:#fff6dc url('${GAME_ART}field-home-tall.webp') 50% 20%/100% auto">
         ${trial.kind==='swing'?art('swing','width:53%;left:23.5%;top:-8%'):art('perch','width:84%;left:8%;top:-5%')}
         ${trial.swing&&trial.kind!=='swing'?art('swing','width:27%;left:3%;top:-4%'):''}
         ${art('toy',gap?'width:23%;left:'+(gap==='near'?29:64)+'%;top:-5%':'width:27%;left:62%;top:-7%')}
         <span data-room-pose="${pose}" data-room-seat="${x}" style="position:absolute;bottom:30%;width:29%;left:${(x-.155)*100}%">${birdSvg(b.color,b.stage,pose)}</span>
         ${art('paper','width:80%;left:10%;bottom:-56%;transform:scaleY(.20)')}
       </div>
-      <div role="status" style="font-size:max(15px,.95rem);line-height:1.5;text-align:center;font-weight:bold">${line}</div>
+      <div role="status" style="font-size:max(15px,.95rem);line-height:1.5;text-align:center;font-weight:bold">${line}</div>`;
+      scene=`${view}
       ${hasLeaf(trial)?`<div role="group" aria-label="木のはの 場所" style="${row}">${distance('near','すぐ そば')}${distance('far','１わぶん あける')}</div>`:''}
       <div style="${row}"><button data-room-place style="background:#315e4d;color:white" ${!changed||fieldPending?'disabled':''}>${changed?'これにする':'かざってるよ'}</button><button data-room-undo>もどす</button></div>
       <div style="${row}">${pick('shelf')}${pick('bell')}</div>
       ${pick('both','棚と 木のは、どっちが すき？')}
       <div style="${row}">${pick('sun')}${pick('dusk')}</div>
-      ${toys}${swings}`;
+      ${toys}${swings}${papers}`;
     }
     return `<div data-room-play style="display:grid;gap:6px;flex:1 0 100%;min-width:0;background:#f5f3e6;border-radius:15px;padding:8px;color:#354839">${heading}<div style="${row}">${pick('branch')}${pick('leaf')}</div>${scene}</div>`;
   }
   function tryRoom(key){
     const b=roomModel(world);
     if(!b||panel!=='decorate'||fieldPending||economyPending||(!roomPicks.has(key)&&key!=='both'))return;
-    const prior=roomTrial?.worldId===world.worldId&&roomTrial.bird===b.id?roomTrial:null;
-    const paper=key==='sun'||key==='dusk',swing=roomPicks.get(key)?.[0].startsWith('swing-');
+    const pond=key==='ripple'||key==='mirror';
+    const prior=!pond&&roomTrial?.worldId===world.worldId&&roomTrial.bird===b.id?roomTrial:null;
+    const paper=pond||key==='sun'||key==='dusk',swing=roomPicks.get(key)?.[0].startsWith('swing-');
     const kind=paper?(prior?.kind||'floor'):swing?(prior&&prior.kind!=='floor'?prior.kind:'swing'):key;
     const fromShop=decorFilter==='all';
     const initialGap=prior?prior.initialGap:readLeafGap(world);
@@ -1859,6 +1902,12 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     fieldViewRequest++;previewItem=null;decorFilter='owned';showRoomPicks=true;keepOwnedDecorSelection();setMessage('');render();
     const scroll=root.querySelector('.game-panel-overlay > .game-panel');
     if(scroll&&(fromShop||swing||paper||key==='both'||key==='twig'||key==='rings'))scroll.scrollTop=0;
+    const water=root.querySelector('[data-pond]');
+    if(water){
+      water.querySelector('[data-pond-spot="1"]').focus({preventScroll:true});
+      water.scrollIntoView({block:'nearest',behavior:'instant'});
+      return;
+    }
     root.querySelector(`[data-room-try="${key}"]`)?.focus({preventScroll:true});
   }
   async function placeRoom(){
@@ -4304,6 +4353,25 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         roomTrial={...roomTrial,gap};render();
         root.querySelector(`[data-leaf-gap="${gap}"]`)?.focus({preventScroll:true});
       }
+      return;
+    }
+    if(button.dataset.waterPaper){
+      const b=chosen(),moment=waterReturnFor(b);
+      if(!alive||!sheetOpen||!moment?.answer||!root.contains(button)||document.hidden||fieldPending||economyPending||
+        document.body.dataset.gameViewBlocked||moment.choice!==button.dataset.waterPaper||
+        roomModel(world)?.id!==b.id||button.dataset.waterOwner!==b.id)return;
+      waterReturn=null;roomTrial=null;sheetOpen=false;sheetReturn=null;cancelCareEffects();panel='decorate';decorSlot='paper';
+      tryRoom(moment.choice);
+      return;
+    }
+    if(button.hasAttribute('data-pond-spot')){
+      const spot=Number(button.dataset.pondSpot),trial=roomTrial;
+      if(!alive||panel!=='decorate'||fieldPending||economyPending||document.hidden||!root.contains(button)||
+        ![0,1,2].includes(spot)||trial?.worldId!==world.worldId||roomModel(world)?.id!==trial.bird||
+        button.closest('[data-pond]')?.dataset.pond!==trial.paper)return;
+      roomTrial={...trial,spot,previous:trial.spot===spot?null:trial.spot,echo:trial.spot===spot};
+      render();
+      root.querySelector(`[data-pond-spot="${spot}"]`)?.focus({preventScroll:true});
       return;
     }
     if(button.dataset.roomTry){tryRoom(button.dataset.roomTry);return;}

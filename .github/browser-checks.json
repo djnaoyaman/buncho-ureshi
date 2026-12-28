@@ -1,17 +1,13 @@
 {
-  "base": "2ca9abb80c27ce55db8123c3c91c32c292fe0334",
+  "base": "e223484e36fc5f9188123653ffd9759277c4784d",
   "tests": [
+    "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/room-companion.spec.js",
+    "tests/browser/home-care-response.spec.js",
     "tests/browser/decor-owned-first.spec.js",
     "tests/browser/decor-selection.spec.js",
     "tests/browser/furniture-styles.spec.js",
-    "tests/browser/gacha-home-layout.spec.js",
-    "tests/browser/home-care-response.spec.js"
+    "tests/browser/gacha-home-layout.spec.js"
   ],
-  "reason": "ChromeとWebKitで動きの設定通知が遅れたときの羽の停止と再開を追加検査。未配信の２件の履歴と直近の配信成功を照合し、修正版を再検証。ChromeとWebKitでおもちゃ交換、２羽の反応、前回の席、見守り、合成セーブ全体、部屋の家具と購入・お世話を含む両回の全対象を維持。",
-  "productionBase": "32fe3e94dba033289f7c174870b4848389f48a25",
-  "unpublished": [
-    "76ac4cb140121175c9e3b2e017f930c68f0cc79e",
-    "2ca9abb80c27ce55db8123c3c91c32c292fe0334"
-  ]
+  "reason": "ChromeとWebKitで水辺から同名の２羽を選んで帰る経路、床２種のタップと取り消し、確定前後と再読込の合成セーブ、部屋とお世話の操作、手持ち・購入・家具描画と配置を検査する。"
 }
