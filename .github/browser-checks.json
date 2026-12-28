@@ -1,5 +1,7 @@
 {
   "base": "a8963f4cc5b39263087271745fca62cf62706dda",
-  "tests": [],
-  "reason": "配信対象バイトを測る草稿。公開前にChromeとWebKitを実行。"
+  "tests": [
+    "tests/browser/home-care-response.spec.js"
+  ],
+  "reason": "水べの日記で保存時と同じ親子の昔と今を比べ、今だけ返事を切り替える。320pxの無音・動き抑制、同名個体、休息、フォーカス、保存ゼロと過去の場面保護を合成データでChromeとWebKitで確認。"
 }
