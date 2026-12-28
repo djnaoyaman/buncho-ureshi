@@ -695,7 +695,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     if(button.matches('[data-companion-water-save],[data-companion-water-diary]')){
       const w=getWorld(),observation=currentCompanionObservation(w),state=companionObservation;
       const card=button.closest('[data-companion-observation-key]');
-      if(observation?.surface!=='water'||observation.birds.length!==2||!state||
+      if(observation?.surface!=='water'||!state||
         !card?.closest('details[data-garden-details=observe][open]')||card.dataset.companionObservationKey!==observation.key||
         state.key!==observation.key||state.pairKey!==observation.pairKey||!canChooseObservation(observation,state.choice))return;
       const ids=observation.birds.map(bird=>bird.id),saved=storedCompanionWaterMemory(w,ids,state.choice);
@@ -705,7 +705,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       }
       if(saved)return;
       const expected={worldId:w.worldId,revision:w.revision},token=++generation;
-      const entry=await mutate(latest=>rememberCompanionWater(latest,ids,state.choice,state.key,expected),token,{recognizeEndings:false});
+      const entry=await mutate(latest=>rememberCompanionWater(latest,ids,state.choice,state.key,expected),token,{recognizeEndings:false,advanceCurrent:false});
       if(!alive||token!==generation)return;
       const current=currentCompanionObservation(getWorld());
       if(current?.key!==state.key||current.pairKey!==state.pairKey)return;

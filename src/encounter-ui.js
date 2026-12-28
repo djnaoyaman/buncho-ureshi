@@ -177,7 +177,7 @@ export function renderWaterComparison(birds,choice,{base,followBird,replies,role
   const position=`position:absolute;width:${width}px;left:calc(${left} - ${width/2}px)`;
   const figure=`<span data-companion-water-bird="${esc(bird.id)}" data-water-pose="${pose}" style="${position};bottom:51%">${portrait}</span>`;
   const reflection=`<span data-companion-water-reflection style="${position};top:49%;transform:scaleY(-1);opacity:.64">${portrait}</span>`;
-  const name=`${esc(roles?.[index]??(index===0?'左':'右'))}の ${esc(bird.name)}`;
+  const name=birds.length===1?esc(bird.name):`${esc(roles?.[index]??(index===0?'左':'右'))}の ${esc(bird.name)}`;
   const pressed=followBird===bird.id;
   const follow=followBird===undefined?'':`<div class="finch-garden-actions" style="display:block;overflow:visible"><button type="button" data-companion-water-follow="${esc(bird.id)}" aria-label="${name}と おうちで" aria-pressed="${pressed}" style="width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere">${pressed?'この子に きめた':'この子と おうちで'}</button></div>`;
   const response=`<div data-companion-water-reply="${esc(bird.id)}" style="min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:.35rem"><p class="finch-garden-empty" style="margin:0;text-align:left;overflow-wrap:anywhere"><strong>${name}</strong><br>${esc(reply)}</p>${follow}</div>`;
@@ -195,12 +195,7 @@ function renderCompanionWater(w,{bird,key,birds},choice,base,followBird){
  const pair=birds.length===2;
  const title=pair?'ふたりと 水べで':`${esc(bird.name)}と 水べで`;
  let result='';
- if(choice&&pair){
-  const saved=storedCompanionWaterMemory(w,birds.map(bird=>bird.id),choice);
-  const action=saved?'data-companion-water-diary':'data-companion-water-save';
-  const label=saved?'にっきを みる':'にっきに のこす';
-  result=`${renderWaterComparison(birds,choice,{base,followBird:followBird??null})}<div class="finch-garden-actions" data-companion-water-record><button type="button" ${action} style="min-height:44px">${label}</button></div>`;
- }
+ if(choice&&pair)result=renderWaterComparison(birds,choice,{base,followBird:followBird??null});
  else if(choice){
   const [pose,reply]=companionWaterReply(bird,choice);
   const portrait=renderGardenBirdSprite(bird.color,bird.id,{base,stage:bird.stage,pose})
@@ -209,6 +204,12 @@ function renderCompanionWater(w,{bird,key,birds},choice,base,followBird){
   const rings=`<span data-companion-water-rings style="position:absolute;left:54%;right:8%;top:63%;height:24%;border:2px solid #356779;border-radius:50%;display:grid;place-items:center"><span style="width:55%;height:62%;border:2px solid #356779;border-radius:50%"></span></span>`;
   const text=choice==='ripple'?'水の わが ひろがった。':`水に ${esc(bird.name)}の かおが うつった。`;
   result=`<div data-companion-water-art="${choice}" role="status"><div aria-hidden="true" style="${waterSceneStyle}"><span data-companion-water-bird="${esc(bird.id)}" style="position:absolute;width:42px;bottom:51%;left:calc(47% - 21px)">${portrait}</span>${choice==='ripple'?rings:reflection}</div><p class="finch-garden-empty"><strong>${text}</strong><br>${esc(bird.name)}は、${esc(reply)}</p></div>`;
+ }
+ if(choice){
+  const saved=storedCompanionWaterMemory(w,birds.map(bird=>bird.id),choice);
+  const action=saved?'data-companion-water-diary':'data-companion-water-save';
+  const label=saved?'にっきを みる':'にっきに のこす';
+  result+=`<div class="finch-garden-actions" data-companion-water-record><button type="button" ${action} style="min-height:44px">${label}</button></div>`;
  }
  return `<section data-companion-observation-key="${esc(key)}" data-companion-water style="padding-bottom:.65rem"><p class="finch-bookmark-title">${title}</p><div class="finch-garden-actions" role="group" aria-label="${title}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.25rem),1fr));overflow:visible">${button('ripple','水の わを つくる')}${button('mirror','水を そっと のぞく')}</div>${result}</section>`;
 }

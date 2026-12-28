@@ -104,11 +104,13 @@ export function storedCompanionWaterMemory(w,ids,choice){
  return w.journal.find(row=>row.kind===COMPANION_WATER_MEMORY&&companionWaterMemoryKey(row.ids,row.data.choice)===key);
 }
 
+export const waterMemoryResult=count=>count===1?'この子と 水べを 見た':'ふたりで 水べを 見た';
 export function validCompanionWaterMemory(entry){
+ const count=entry.ids.length;
  const {choice,replies,stages}=entry.data;
  if(typeof choice!=='string'||!Object.hasOwn(companionWaterScenes,choice)||entry.condition!==companionWaterScenes[choice]||
-   entry.result!=='ふたりで 水べを 見た'||!Array.isArray(replies)||replies.length!==2||
-   !Array.isArray(stages)||stages.length!==2||!stages.every(stage=>['juvenile','adult'].includes(stage)))return false;
+   ![1,2].includes(count)||entry.result!==waterMemoryResult(count)||!Array.isArray(replies)||replies.length!==count||
+   !Array.isArray(stages)||stages.length!==count||!stages.every(stage=>['juvenile','adult'].includes(stage)))return false;
  return replies.every(reply=>Array.isArray(reply)&&reply.length===2&&
    Object.values(waterReplies).some(variants=>variants[choice][0]===reply[0]&&variants[choice][1]===reply[1]));
 }
