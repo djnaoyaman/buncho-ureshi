@@ -1,0 +1,18 @@
+{
+  "baseCommit": "285a9ec38120e8df78d373945b73e73ae4dcfd12",
+  "reason": "Keep a quiet toy-watch tap when an ordinary save read is in progress.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "9e4c633b1c23003291873f45c0d0657afeccaee52d955a8b58d17bb679cee135",
+      "after": "d8cd5fc280efca0950c5f8fb553ea419ad94ca7e625158f038289885d72c0645"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "    if(button.dataset.gameToyInvitation){\n      if(busy||!sheetOpen||panel!=='garden'||world.field.place!=='home')return;\n      const birdId=selected,states=toyLookStates(),plan=homeToyInterest(world,chosen());\n      if(!plan||states.get(birdId)!=='noticed')return;\n      if(button.dataset.gameToyInvitation==='watch'){\n        states.set(birdId,'done');signalLead=roomSignal(chosen());render();\n        root.querySelector('#game-sheet-close')?.focus({preventScroll:true});\n        return;\n      }\n      if(button.dataset.gameToyInvitation!=='join')return;",
+        "after": "    if(button.dataset.gameToyInvitation){\n      const birdId=selected,view=fieldViewRequest,choice=button.dataset.gameToyInvitation;\n      const current=()=>alive&&sheetOpen&&panel==='garden'&&world.field.place==='home'&&selected===birdId&&\n        view===fieldViewRequest&&!fieldPending&&!document.hidden&&!document.body.dataset.gameViewBlocked&&\n        root.querySelector('.game-bird-sheet[open] [data-home-toy-invitation]');\n      if(!current())return;\n      const states=toyLookStates(),plan=homeToyInterest(world,chosen());\n      if(!plan||states.get(birdId)!=='noticed')return;\n      if(busy){\n        if(choice!=='watch'||!await settlePresentationPoll()||!current()||toyLookStates()!==states||\n          states.get(birdId)!=='noticed'||homeToyInterest(world,chosen())?.choice!==plan.choice)return;\n      }\n      if(choice==='watch'){\n        states.set(birdId,'done');signalLead=roomSignal(chosen());render();\n        root.querySelector('#game-sheet-close')?.focus({preventScroll:true});\n        return;\n      }\n      if(button.dataset.gameToyInvitation!=='join')return;"
+      }
+    ]
+  }
+}

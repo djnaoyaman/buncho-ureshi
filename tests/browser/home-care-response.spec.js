@@ -509,7 +509,7 @@ test('both visible birds settle when the reduced-motion event is delayed',async(
  const close=page.locator('#game-sheet-close');
  await node(b.id).click();
  await expect(offer.getByRole('button',{name:'そばに いる'})).toBeVisible();
- await offer.getByRole('button',{name:'そっと見守る'}).click();
+ await clickWhileWorldIsBeingChecked(page,offer.getByRole('button',{name:'そっと見守る'}));
  await expect(offer).toHaveCount(0);
  await close.click();await node(a.id).click();
  await expect(offer.getByRole('button',{name:'いっしょに あそぶ'})).toBeVisible();
