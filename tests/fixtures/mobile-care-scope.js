@@ -1,8 +1,35 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const readFamilyGladeRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const readGladeReturnRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const gladeReturn=JSON.parse(readGladeReturnRelease('docs/qa/glade-return-scope.json'));
+assert.equal(gladeReturn.baseCommit,'dd19ef47607f57a5486450978db1707a5616fd14');
+assert.deepEqual(Object.keys(gladeReturn.changedSource),['src/encounter-controller.js', 'src/game.js']);
+assert.deepEqual(Object.keys(gladeReturn.sourceEdits),Object.keys(gladeReturn.changedSource));
+const beforeGladeReturn=new Map();
+for(const [file,edge] of Object.entries(gladeReturn.changedSource)){
+ let source=readGladeReturnRelease(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=gladeReturn.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeGladeReturn.set(file,Buffer.from(source));
+}
+const readBeforeGladeReturn=file=>beforeGladeReturn.get(file)??readGladeReturnRelease(file);
+function afterGladeReturn(file,prior){
+ const edge=gladeReturn.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readGladeReturnRelease(file)),edge.after,file);
+ return edge.after;
+}
+const readFamilyGladeRelease=readBeforeGladeReturn;
 const familyGlade=JSON.parse(readFamilyGladeRelease('docs/qa/family-glade-scope.json'));
 assert.equal(familyGlade.baseCommit,'933e3421bb3e0a3fa3867a0577c50fbeb4b72814');
 assert.deepEqual(Object.keys(familyGlade.changedSource),['src/encounter-controller.js', 'src/encounter-ui.js', 'src/game.js']);
@@ -2972,7 +2999,7 @@ export function afterMobileCare(file,prior){
  const edge=scope.changedSource[file];
  if(edge)assert.equal(edge.before,prior,file);
  const latest=afterLetter(file,edge?.after??prior);
- if(file!==homeSelectionFile)return afterFamilyGlade(file,afterParentWaterCompare(file,afterParentWaterMemory(file,afterParentWaterReply(file,afterParentWaterOuting(file,afterFriendWaterHome(file,afterWaterDiaryReunion(file,afterFriendWaterDiary(file,afterDiaryGrowthPlay(file,afterFriendGardenObservation(file,afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest)))))))))))))))))));
+ if(file!==homeSelectionFile)return afterGladeReturn(file,afterFamilyGlade(file,afterParentWaterCompare(file,afterParentWaterMemory(file,afterParentWaterReply(file,afterParentWaterOuting(file,afterFriendWaterHome(file,afterWaterDiaryReunion(file,afterFriendWaterDiary(file,afterDiaryGrowthPlay(file,afterFriendGardenObservation(file,afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest))))))))))))))))))));
  assert.equal(latest,homeSelectionEdge.before,file);
  assert.equal(sha(readBeforeGardenReturn(file)),homeSelectionEdge.after,file);
  assert.equal(homeSelectionEdge.after,gardenReturnEdge.before,file);
