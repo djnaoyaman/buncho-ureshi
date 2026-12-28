@@ -3981,21 +3981,29 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
     if(button.dataset.signalAnswer){
       const offer=button.closest('.game-bird-sheet[open] [data-home-signal-offer]');
-      if(busy||careRub||!offer)return;
-      const bird=chosen(),current=signalFor(bird);
+      if(careRub||!offer)return;
+      const bird=chosen(),view=fieldViewRequest;
+      let current=signalFor(bird);
       if(!current)return;
       const choice=button.dataset.signalAnswer;
       if(!!current.firstCare!==offer.hasAttribute('data-first-play'))return;
       if((current.companion?current.memoryId:null)!==(offer.dataset.companionSignal||null))return;
       if(current.companion&&(Number(offer.dataset.companionView)!==fieldViewRequest||
         Number(offer.dataset.companionRevision)!==world.revision))return;
+      if(busy){
+        const {worldId,memoryId}=current;
+        if(!memoryId||current.companion||!await settlePresentationPoll()||!alive||
+          view!==fieldViewRequest||world.worldId!==worldId||selected!==bird.id||careRub)return;
+        current=signalFor(chosen());
+        if(current?.memoryId!==memoryId||current.companion)return;
+      }
       if(current.firstCare){
         if(!['copy','stay'].includes(choice)||Number(offer.dataset.firstPlay)!==fieldViewRequest||!firstCareLead(bird,choice))return;
         firstCareExchange.choice=choice;render();
         root.querySelector('#'+button.id)?.focus({preventScroll:true});
         return;
       }
-      const next=current.memoryId?homeMemorySignal(world,bird,choice,current)
+      const next=current.memoryId?homeMemorySignal(world,chosen(),choice,current)
         :homeSignal(world,bird,choice,current);
       if(!next)return;
       if(next.memoryId)playedMemorySignals.add(next.memoryId);

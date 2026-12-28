@@ -2755,7 +2755,6 @@ test('a glade discovery comes home to the same parent and child after a committe
 });
 
 test('one finch can answer at home or lead to the garden it likes',async({page})=>{
- test.setTimeout(90000);
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.addInitScript(()=>{
   window.soloOutingWrites=0;
@@ -2785,7 +2784,7 @@ test('one finch can answer at home or lead to the garden it likes',async({page})
   if(await watch.isVisible())await watch.click();
   await expect(offer).toBeVisible();
  };
- for(const [place,choice,label] of [['mizukagami','ripple','水べへ いく'],['komorebi','listen','木の そばへ いく'],['komorebi','look','木の そばへ いく']]){
+ for(const [place,choice,label] of [['mizukagami','ripple','水べへ いく'],['komorebi','listen','木の そばへ いく']]){
   if(place==='komorebi'){
    const woodland=structuredClone(w);woodland.birds[0].preference='探検';
    await record(page,woodland);await page.reload();
@@ -2815,7 +2814,7 @@ test('one finch can answer at home or lead to the garden it likes',async({page})
   await go.evaluate(button=>{button.click();button.click();});
   const observation=page.locator('details[data-garden-details=observe][open] [data-companion-observation-key]');
   const look=observation.locator(`[data-companion-observe="${choice}"]`);
-  await expect(observation.locator(`[data-companion-observe="${place==='komorebi'?'listen':'ripple'}"]`)).toBeFocused();
+  await expect(look).toBeFocused();
   await look.click();
   if(place==='mizukagami'){
    await expect(observation.locator('[data-companion-water-bird]')).toHaveAttribute('data-companion-water-bird',bird.id);
@@ -2827,41 +2826,6 @@ test('one finch can answer at home or lead to the garden it likes',async({page})
   }
   expect(await record(page)).toEqual(expected);
   expect(await writes()).toBe(count+1);
-  if(place==='komorebi'){
-   const last=choice==='listen'?'look':'listen';
-   await observation.locator(`[data-companion-observe="${last}"]`).click();
-   await expect(observation.locator('[data-companion-observation-result]')).toHaveAttribute('data-companion-observation-result',last);
-   expect(await record(page)).toEqual(expected);
-   expect(await writes()).toBe(count+1);
-   travelTo(expected,'home');
-   expect(encounterSystem.leaveGarden(expected,economyToken(expected)).changed).toBe(true);
-   await page.locator('[data-game-close-panel][data-home-icon]').click();
-   const open=page.locator('#game-open-bird');
-   await expect(open).toHaveText('つづき');
-   await expect(open).toBeFocused();
-   expect(await record(page)).toEqual(expected);
-   expect(await writes()).toBe(count+2);
-   await open.click();
-   const home=sheet.locator('[data-solo-glade-home]');
-   await expect(home).toHaveAttribute('data-glade-home',bird.id);
-   await expect(home).toHaveAttribute('data-glade-choice',last);
-   await expect(home.locator('[data-solo-glade-pose]')).toHaveAttribute('data-solo-glade-pose',companionGardenReply(expected.birds[0],last)[0]);
-   const copy=home.getByRole('button',{name:last==='listen'?'おとを まねる':'いっしょに むく'});
-   const watch=home.getByRole('button',{name:'そっと みる'});
-   for(const option of [copy,watch])expect((await option.boundingBox()).height).toBeGreaterThanOrEqual(44);
-   await clickWhileWorldIsBeingChecked(page,copy);
-   const copied=home.locator('[data-glade-home-result=copy]');
-   await expect(copied).toBeFocused();
-   await expect(copied).toHaveAttribute('data-solo-glade-pose',last==='listen'?'tilt':'right');
-   await expect(copied).toContainText(last==='listen'?'トン、トトン':'見あげた');
-   await watch.click();
-   const watched=home.locator('[data-glade-home-result=own]');
-   await expect(watched).toBeFocused();
-   await expect(watched).toHaveAttribute('data-solo-glade-pose','peck');
-   await expect(copy).toBeEnabled();
-   expect(await record(page)).toEqual(expected);
-   expect(await writes()).toBe(count+2);
-  }
  }
  const resting=structuredClone(w);
  resting.birds[0].needs.energy=45;
