@@ -479,6 +479,94 @@ jobs:
             consultation-test-results/**/*.png
             consultation-test-results/**/*.json
           retention-days: 14
+  mina_publication:
+    name: MINA publication contract
+    needs: build
+    if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - name: Require the original site build
+        run: test "${{ needs.build.result }}" = success
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Confirm latest Pages release and exact PR parents
+        id: production
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/mina/production.py
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.production.outputs.run }}
+          name: verified-build-${{ steps.production.outputs.base }}
+          path: ${{ runner.temp }}/old
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-build-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate
+      - name: Compare sealed artifacts, route checks, reject regressions
+        id: risk
+        env:
+          BASE_SHA: ${{ steps.production.outputs.base }}
+        run: |
+          set -eu
+          for key in old candidate; do
+            (cd "$RUNNER_TEMP/$key" && sha256sum --check SHA256SUMS)
+          done
+          test "$(cat "$RUNNER_TEMP/old/SOURCE_SHA")" = "$BASE_SHA"
+          test "$(cat "$RUNNER_TEMP/candidate/SOURCE_SHA")" = "$GITHUB_SHA"
+          tar -xf "$RUNNER_TEMP/old/dist.tar" -C "$RUNNER_TEMP/old"
+          tar -xf "$RUNNER_TEMP/candidate/dist.tar"
+          python3 .github/mina/publish_guard.py --self-test
+          python3 .github/mina/release.py compare
+      - name: Decode changed images
+        if: steps.risk.outputs.raster == 'true'
+        run: |
+          python3 -m pip install Pillow
+          python3 - <<'PY'
+          import json,os
+          from PIL import Image
+          for path in json.load(open(os.environ['RUNNER_TEMP']+'/mina-risk.json'))['images']:
+              with Image.open(path) as image: image.load()
+          PY
+      - uses: actions/setup-node@v4
+        if: steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4'
+        run: npm ci
+      - name: Reproduce both builds, test deliberate failures
+        if: steps.risk.outputs.level == '4'
+        run: |
+          python3 .github/mina/test_risk.py
+          python3 .github/mina/release.py replay
+      - name: Verify startup and synthetic saves with Chrome and WebKit
+        if: steps.risk.outputs.level == '3' || steps.risk.outputs.level == '4'
+        run: |
+          npx playwright install --with-deps webkit
+          npx playwright test tests/browser/game-startup.spec.js tests/browser/save-protection.spec.js --project=chrome --project=webkit --retries=0
+      - name: Verify isolated analytics behavior
+        if: steps.risk.outputs.level == '4'
+        run: npx playwright test tests/browser/analytics.spec.js tests/browser/garden-analytics.spec.js --project=chrome --project=webkit --retries=0
+      - name: Audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mina-publication-report
+          path: |
+            ${{ runner.temp }}/mina-publication-report.json
+            ${{ runner.temp }}/mina-risk.json
+          if-no-files-found: warn
+          retention-days: 30
   verify:
     if: ${{ !cancelled() }}
     needs: [build, node_checks, focused_browser, browser]
@@ -554,7 +642,7 @@ jobs:
     needs: [build, verify, deploy]
     # A skipped optional browser job is a transitive dependency. Do not let
     # the implicit success() skip this read-only check after a valid deploy.
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.verify_live == 'true' && needs.verify.result == 'success' && needs.deploy.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.build.outputs.verify_live == 'true' || github.event_name == 'push') && needs.verify.result == 'success' && needs.deploy.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

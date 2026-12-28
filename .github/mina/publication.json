@@ -1,0 +1,21 @@
+{
+  "site_url": "https://djnaoyaman.github.io/buncho-ureshi/",
+  "public_root": "dist",
+  "source_mode": "generated",
+  "authority": "src/, public/ and scripts/ are authoritative. dist/ is not tracked. Compare the exact two verified-build artifacts sealed by pages.yml, and reproduce the candidate twice using npm run build. Never upload a replacement build.",
+  "source": [
+    "scripts/build.mjs",
+    "scripts/build-site-renewal.mjs"
+  ],
+  "policy": [
+    "src/analytics-loader.js",
+    "src/analytics.js",
+    "src/garden-analytics.js"
+  ],
+  "analytics_mode": "existing",
+  "required_files": [
+    "index.html",
+    "game/index.html",
+    "sitemap.xml"
+  ]
+}
