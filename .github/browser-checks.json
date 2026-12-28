@@ -1,11 +1,12 @@
 {
-  "base": "713ad036e514da3508c941525678ca5407e12a04",
+  "base": "95d212bec4a8e1d129d564dab200acd6f226fb06",
   "tests": [
     "tests/browser/room-companion.spec.js",
     "tests/browser/decor-owned-first.spec.js",
     "tests/browser/decor-selection.spec.js",
     "tests/browser/furniture-styles.spec.js",
-    "tests/browser/gacha-home-layout.spec.js"
+    "tests/browser/gacha-home-layout.spec.js",
+    "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "ChromeとWebKitで無料の試し置き、個性・体調の反応差、取り消しと再読込、別タブ競合、既存の手持ち・購入画面・家具の表示と操作を合成データで検査。"
+  "reason": "ChromeとWebKitで木のはの距離・文鳥の居場所・おもちゃの誘い、ブランコ4種、取り消しと再読込、別タブ競合、既存の手持ち・購入画面・家具の表示と操作を合成データで検査。"
 }

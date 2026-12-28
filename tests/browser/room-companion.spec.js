@@ -80,3 +80,79 @@ test('a sleepy bird rests and a free floor can be chosen on its own from the sho
  await page.locator('[data-room-place]').tap();
  await expect.poll(()=>record(page)).toEqual(furnished(before,'paper-lavender-cozy'));
 });
+
+async function returnToDecor(page){
+ const toggle=page.locator('.game-scene-controls-toggle');
+ if(await toggle.getAttribute('aria-expanded')==='false')await toggle.tap();
+ await page.locator('.game-bottom-dock [data-game-panel=decorate]').tap();
+}
+for(const [width,height,quiet] of [[320,568,true],[390,844,false]])test('leaf distance changes the real seat without rewriting the save at '+width,async({page},info)=>{
+ const before=await openRoom(page,width,height,quiet);
+ const key='buncho.leaf-gap.v1.'+before.worldId,readGap=()=>page.evaluate(k=>localStorage.getItem(k),key);
+ const leaf=page.locator('[data-room-try=leaf]'),near=page.locator('[data-leaf-gap=near]'),far=page.locator('[data-leaf-gap=far]');
+ const place=page.locator('[data-room-place]'),close=page.locator('[data-game-close-panel]');
+ const toy=page.locator('.game-room .furnishing-toy'),bird=page.locator('.game-room-bird');
+ await leaf.tap();await near.tap();
+ await expect(place).toBeInViewport({ratio:.95});
+ await expect(page.locator('[data-room-pose]')).toHaveAttribute('data-room-pose',quiet?'right':'tilt');
+ expect(await readGap()).toBeNull();expect(await record(page)).toEqual(before);
+ await place.tap();await expect(place).toHaveCount(0);
+ const expected=furnished(before,'toy-peach-cozy');
+ await close.tap();await expect(toy).toHaveAttribute('data-leaf-placement','near');
+ await expect(bird).toHaveAttribute('data-home-toy-look','watch');
+ const start=await toy.boundingBox(),seat=await bird.boundingBox();
+ expect(quiet?seat.x+seat.width/2<start.x:start.x+start.width<seat.x+seat.width/2).toBe(true);
+ await info.attach('near',{body:await page.screenshot(),contentType:'image/png'});
+ await bird.tap();
+ const offer=page.locator('[data-home-toy-invitation]');
+ await expect(offer).toContainText(quiet?'ちらっ':'こてん');
+ await offer.locator('[data-game-toy-invitation=watch]').tap();
+ await expect(offer).toHaveCount(0);
+ await page.locator('#game-sheet-close').tap();
+ await returnToDecor(page);await leaf.tap();await expect(near).toHaveAttribute('aria-pressed','true');
+ await expect(place).toBeDisabled();await far.tap();await expect(place).toBeEnabled();
+ expect(await readGap()).toBe('near');expect(await record(page)).toEqual(expected);
+ await place.tap();await expect(place).toHaveCount(0);expect(await readGap()).toBe('far');
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await expect(toy).toHaveAttribute('data-leaf-placement','far');
+ await expect(bird).toHaveAttribute('data-home-toy-look','watch');
+ expect((await toy.boundingBox()).x-start.x).toBeGreaterThan(width*.16);
+ const change=(await bird.boundingBox()).x-seat.x;
+ expect(quiet?change>5:change< -10).toBe(true);
+ expect(await record(page)).toEqual(expected);
+ await info.attach('far',{body:await page.screenshot(),contentType:'image/png'});
+});
+test('a competing layout cancels the leaf and swing together',async({page})=>{
+ const before=await openRoom(page,390,844);
+ await page.locator('[data-room-try=leaf]').tap();
+ await page.locator('[data-leaf-gap=near]').tap();
+ await page.locator('[data-room-try=berry]').tap();
+ const key='buncho.leaf-gap.v1.'+before.worldId;
+ await page.evaluate(k=>localStorage.setItem(k,'far'),key);
+ await page.locator('[data-room-place]').tap();
+ await expect(page.locator('.game-overlay-message')).toContainText('もう一度');
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe('far');
+ expect(await record(page)).toEqual(before);
+});
+test('four hanging designs, feeding during a trial, cancel and keep one swing at large text',async({page})=>{
+ const before=await openRoom(page,320,568,false,45);
+ await page.addStyleTag({content:'html{font-size:200%!important}'});
+ const pick=k=>page.locator('[data-room-try='+k+']').tap();
+ await pick('leaf');await page.locator('[data-leaf-gap=far]').tap();
+ await expect(page.locator('[data-room-pose]')).toHaveAttribute('data-room-pose','rest');
+ for(const key of ['berry','lamp','weave','cloth']){
+  await pick(key);
+  await expect(page.locator('[data-room-scene] [data-room-motif='+key+']')).toHaveCount(1);
+ }
+ expect(await page.locator('[data-room-play]').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+ await page.locator('[data-game-close-panel]').tap();
+ await page.locator('.game-room-bird').tap();await page.locator('#game-care-feed').tap();
+ await expect.poll(async()=>(await record(page)).birds[0].needs.food).toBeGreaterThan(before.birds[0].needs.food);
+ await page.locator('#game-sheet-close').tap();await returnToDecor(page);
+ const fed=await record(page);await page.locator('[data-room-undo]').tap();
+ expect(await record(page)).toEqual(fed);
+ await pick('berry');await expect(page.locator('[data-room-scene=swing]')).toHaveCount(1);await pick('branch');
+ await page.locator('[data-room-place]').tap();
+ await expect.poll(()=>record(page)).toEqual(furnished(fed,'perch-sky-cozy','swing-peach-cozy'));
+ await page.reload();await expect(page.locator('.game-room .furnishing-swing [data-room-motif=berry]')).toHaveCount(1);
+});
