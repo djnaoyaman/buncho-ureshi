@@ -227,7 +227,8 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const button=doc.activeElement,card=button?.closest?.('[data-family-guide-key]');
     const observation=button?.closest?.('[data-companion-observation-key]');
     if(observation&&root.contains(observation))return {companionKey:observation.dataset.companionObservationKey,
-      companionChoice:button.dataset.companionObserve,companionBird:button.dataset.companionWaterFollow};
+      companionChoice:button.dataset.companionObserve,companionBird:button.dataset.companionWaterFollow,
+      soloArrival:button.hasAttribute('data-solo-garden-arrival')};
     const exchange=button?.closest?.('[data-family-exchange-key]');
     if(exchange&&root.contains(exchange))return {exchangeKey:exchange.dataset.familyExchangeKey,
       exchangeOrder:button.dataset.familyExchangeOrder};
@@ -317,8 +318,9 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const familyGuide=currentFamilyGuide(w);
     const familyWater=currentFamilyWater(w),familyGlade=currentFamilyGlade(w);
     const guidePair=currentPairGuide(w),observation=currentCompanionObservation(w);
-    const nearby=observation&&guidePair?{...observation,guidePair}:observation;
-    if(companionObservation?.key!==nearby?.key||companionObservation?.pairKey!==nearby?.pairKey)companionObservation=null;
+    if(companionObservation?.key!==observation?.key||companionObservation?.pairKey!==observation?.pairKey||
+      companionObservation?.arrival&&w.encounters.gardenFriends.attendees.length!==1)companionObservation=null;
+    const nearby=observation?{...observation,guidePair,arrival:companionObservation?.arrival}:null;
     if(!familyGuide||guideSelection?.key!==familyGuide.key||guideSelection.memoryKey!==familyGuide.memoryKey)guideSelection=null;
     else if(guideSelection.childId!==familyGuide.child.id)guideSelection={...guideSelection,childId:familyGuide.child.id,choice:null};
     if(guideSelection?.exchange&&guideSelection.exchange.key!==familyGuide?.exchange?.key)delete guideSelection.exchange;
@@ -428,6 +430,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       if(nearby?.key===guideFocus.companionKey){
         if(guideFocus.companionBird)target=[...root.querySelectorAll('[data-companion-water-follow]')]
           .find(button=>button.dataset.companionWaterFollow===guideFocus.companionBird);
+        else if(guideFocus.soloArrival)target=root.querySelector('[data-solo-garden-arrival]');
         else if(canChooseObservation(nearby,guideFocus.companionChoice))target=root.querySelector(`[data-companion-observe="${guideFocus.companionChoice}"]`);
       }
       (target||root.querySelector('[data-garden-details=observe] > summary'))?.focus({preventScroll:true});
@@ -853,6 +856,23 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     guide?.scrollIntoView({block:'nearest',behavior:'instant'});
     return true;
   }
+  function showSoloArrival(birdId){
+    if(!alive||busy||mode!=='garden'||friendTrip||pairGuideTrip)return false;
+    const world=getWorld(),{attendees}=world.encounters.gardenFriends;
+    const observation=currentCompanionObservation(world);
+    if(!observation||attendees.length!==1||attendees[0]!==birdId||observation.bird.id!==birdId)return false;
+    const {bird,key,pairKey,surface}=observation;
+    const arrival=surface==='water'?'ripple':bird.preference==='探検'?'look':'listen';
+    companionObservation={key,pairKey,arrival};
+    showGarden(world.encounters.garden.id,generation);
+    const cue=root.querySelector('[data-solo-garden-arrival]');
+    if(cue){
+      cue.closest('details[data-garden-details=observe]').open=true;
+      cue.focus({preventScroll:true});
+      cue.scrollIntoView({block:'nearest',behavior:'instant'});
+    }
+    return true;
+  }
   function showFamilyGlade(trip){
     familyGladeTrip={...trip,choice:null};
     if(!currentFamilyGlade(getWorld())){familyGladeTrip=null;return false;}
@@ -946,5 +966,5 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   const storyFriendChange=event=>{if(event.target.matches('.story-friend-picker select'))syncStoryFriendPortraits(root);};
   root.classList.add('finch-overlay-content');root.addEventListener('change',storyFriendChange);root.addEventListener('click',click);root.addEventListener('pointerdown',startRub);root.addEventListener('keydown',keyRub);doc.addEventListener('pointermove',moveRub,{passive:false});doc.addEventListener('pointerup',endRub);doc.addEventListener('pointercancel',endRub);render();
   const motion=mountGardenBirdMotion(root,{enabled:()=>alive&&!getWorld().paused&&getWorld().settings.motion});
-  return {waterDeparture,gladeDeparture,pairGuideDeparture,canStartCrowWarning,startCrowWarning,hasCrowPending:()=>alive&&(!!crowClock.warning||crowFlight),open,garden,showFriendGarden,showFamilyWater,showFamilyGlade,showPairGuide,entry(id){generation++;rub=null;busy=false;mode='entry';pageId=id;showPhoto=false;notice='';render({focus:true});},notebook(){rub=null;generation++;busy=false;mode='notebook';pageId=null;notice='';render({focus:true});},refresh(){render();},destroy(){petResponse.destroy();keepsakeObserver?.disconnect();win.removeEventListener('resize',scheduleKeepsake);root.removeEventListener('load',scheduleKeepsake,true);if(keepsakeFrame!==null)win.cancelAnimationFrame?.(keepsakeFrame);jog.destroy();jogFeedback.close();stopCrow();crowModalObserver?.disconnect();win.clearTimeout(crowTimer);doc.removeEventListener('visibilitychange',crowInterrupted);doc.removeEventListener('buncho-game-view-visibility',viewVisibility);win.removeEventListener('offline',crowInterrupted);win.removeEventListener('pagehide',crowInterrupted);doc.removeEventListener('buncho-game-will-render',rememberCatalog);media.destroy();motion();petClock.reset();alive=false;generation++;rub=null;clearTimeout(petTimer);root.removeEventListener('pointerdown',startRub);root.removeEventListener('keydown',keyRub);doc.removeEventListener('pointermove',moveRub);doc.removeEventListener('pointerup',endRub);doc.removeEventListener('pointercancel',endRub);root.removeEventListener('change',storyFriendChange);root.removeEventListener('click',click);root.removeEventListener('toggle',storyToggle,true);root.removeEventListener('toggle',companionToggle,true);discardCompanions();root.removeAttribute('aria-busy');root.classList.remove('finch-overlay-content');}};
+  return {waterDeparture,gladeDeparture,pairGuideDeparture,canStartCrowWarning,startCrowWarning,hasCrowPending:()=>alive&&(!!crowClock.warning||crowFlight),open,garden,showFriendGarden,showFamilyWater,showFamilyGlade,showPairGuide,showSoloArrival,entry(id){generation++;rub=null;busy=false;mode='entry';pageId=id;showPhoto=false;notice='';render({focus:true});},notebook(){rub=null;generation++;busy=false;mode='notebook';pageId=null;notice='';render({focus:true});},refresh(){render();},destroy(){petResponse.destroy();keepsakeObserver?.disconnect();win.removeEventListener('resize',scheduleKeepsake);root.removeEventListener('load',scheduleKeepsake,true);if(keepsakeFrame!==null)win.cancelAnimationFrame?.(keepsakeFrame);jog.destroy();jogFeedback.close();stopCrow();crowModalObserver?.disconnect();win.clearTimeout(crowTimer);doc.removeEventListener('visibilitychange',crowInterrupted);doc.removeEventListener('buncho-game-view-visibility',viewVisibility);win.removeEventListener('offline',crowInterrupted);win.removeEventListener('pagehide',crowInterrupted);doc.removeEventListener('buncho-game-will-render',rememberCatalog);media.destroy();motion();petClock.reset();alive=false;generation++;rub=null;clearTimeout(petTimer);root.removeEventListener('pointerdown',startRub);root.removeEventListener('keydown',keyRub);doc.removeEventListener('pointermove',moveRub);doc.removeEventListener('pointerup',endRub);doc.removeEventListener('pointercancel',endRub);root.removeEventListener('change',storyFriendChange);root.removeEventListener('click',click);root.removeEventListener('toggle',storyToggle,true);root.removeEventListener('toggle',companionToggle,true);discardCompanions();root.removeAttribute('aria-busy');root.classList.remove('finch-overlay-content');}};
 }

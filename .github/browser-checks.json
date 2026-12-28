@@ -1,7 +1,7 @@
 {
-  "base": "2d0d550817b57a67aa9441b6a1a8993f7b3b4c2c",
+  "base": "71ad188d790c3b6147eb9101c7cca214f09df9ca",
   "tests": [
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "一羽の木かげで最後に見た葉・光、同じ個体、読み取り中の操作と追加保存ゼロ、既存の帰宅、思い出への返事がセーブの読み取りと重なる場合をChromeとWebKitで確認。"
+  "reason": "一羽の好みによる庭のしぐさ、未選択の帰宅、最後に選んだ観察と同一個体、合成保存の一致をChromeとWebKitで確認。"
 }
