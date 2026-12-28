@@ -1,7 +1,5 @@
 {
-  "base": "e3b68e386074174fd8d261034fc61e4b6ebf5fd9",
-  "tests": [
-    "tests/browser/home-care-response.spec.js"
-  ],
-  "reason": "庭でのぞく／まつを選んだ同じ親子が家で別のしぐさを返す。帰宅の両経路・失敗と連打・未選択・別タブでの休息・無保存の返事をChromeとWebKitで確認。"
+  "base": "f405deb141b7bf8ac30e3d679ca0f30e8eae8ef0",
+  "tests": [],
+  "reason": "公開に向けた配信バイト計測専用。計測後に停止します。"
 }
