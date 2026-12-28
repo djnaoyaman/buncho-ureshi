@@ -1,7 +1,7 @@
 {
-  "base": "155daad908c45b4d751037c84e7236c6ef482549",
+  "base": "2d0d550817b57a67aa9441b6a1a8993f7b3b4c2c",
   "tests": [
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "庭の最後の発見と選んだ2羽、帰宅の保存失敗と再試行、水べで明示した一羽の優先、無保存の返事をChromeとWebKitで確認。"
+  "reason": "一羽の木かげで最後に見た葉・光、同じ個体、読み取り中の操作と追加保存ゼロ、既存の帰宅、思い出への返事がセーブの読み取りと重なる場合をChromeとWebKitで確認。"
 }
