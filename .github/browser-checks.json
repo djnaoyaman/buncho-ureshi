@@ -1,5 +1,7 @@
 {
   "base": "cd3b5cc0095dc53f4d4f4058f2b9161d1b9ed06f",
-  "tests": [],
-  "reason": "配信バイト計測専用。計測後に停止し公開候補には含めない。"
+  "tests": [
+    "tests/browser/home-care-response.spec.js"
+  ],
+  "reason": "一羽で記録した水鏡を親子で訪ね、同名の子の選択、今の返事と当時の比較、連打・休息・記録非変更、二羽起点の既存保存をChromeとWebKitで確認。"
 }
