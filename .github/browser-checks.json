@@ -1,7 +1,5 @@
 {
-  "base": "3bdf2f3b82f91b98932246a574614fca6bbacff6",
-  "tests": [
-    "tests/browser/home-care-response.spec.js"
-  ],
-  "reason": "2羽の見くらべに加え、成長日記の選択はセーブ読み取り中も同じカードなら入力が届き、追加保存なしをChromeとWebKitで確認。"
+  "base": "22eb0048626b80cf5a9aeedc386b961f3e15a9ef",
+  "tests": [],
+  "reason": "Draft only: measure protected build for a guided outing with the pair chosen at home."
 }
