@@ -1485,7 +1485,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function focusPanel(){const surface=root.querySelector('.game-panel-overlay[open] .game-panel')||root.querySelector('.game-panel');const heading=surface?.querySelector(panel==='decorate'?'[data-decor-filter][aria-pressed=true]':'h3')||surface;if(heading){if(heading.tagName!=='BUTTON')heading.tabIndex=-1;heading.focus({preventScroll:true});}}
   const itemColor=item=>DECOR_COLORS.find(c=>c.id===item?.color)||DECOR_COLORS[0];
   const itemTier=item=>DECOR_TIERS.find(t=>t.id===item?.tier)||DECOR_TIERS[0];
-  const itemArt=item=>furnitureSvg(item.slot,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1);
+  const itemArt=item=>roomPrint(item,furnitureSvg(item.slot,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1));
   const itemName=item=>`${itemColor(item).label}の${furnitureFormName(item.slot,itemColor(item).hex)}・${itemTier(item).label}`;
   function fieldTitle(){return world.field.place==='park'?'みんなの文鳥公園':world.field.place==='friend'?`${birdName(world,world.field.hostId)}のおうち`:`${birdName(world,getProtagonistId(world))}たちのおうち`;}
   function fieldControls(){return `<nav class="game-field-nav" aria-label="文鳥のおでかけ"><button data-field-travel="home" data-game-panel="garden" aria-label="おうちへ" aria-pressed="${panel==='garden'&&world.field.place==='home'}"><img class="game-nav-miniature" src="${GAME_ART}nav-mini/nav-mini-home.svg" width="26" height="26" alt="" aria-hidden="true" draggable="false"><span class="game-nav-miniature-label">おうち</span></button><button data-game-panel="outdoors" aria-label="おにわへ遊びに行く" aria-pressed="${panel==='outdoors'}"><img class="game-nav-miniature" src="${GAME_ART}nav-mini/nav-mini-garden.svg" width="26" height="26" alt="" aria-hidden="true" draggable="false"><span class="game-nav-miniature-label">おにわ</span></button><button data-game-panel="friends" aria-label="友だちのおうちへ" aria-pressed="${panel==='friends'||panel==='garden'&&world.field.place==='friend'}"><img class="game-nav-miniature" src="${GAME_ART}nav-mini/nav-mini-friends.svg" width="26" height="26" alt="" aria-hidden="true" draggable="false"><span class="game-nav-miniature-label">友だち</span></button></nav><div class="game-play-actions"><button data-game-panel="decorate" aria-label="おうちを飾る" aria-pressed="${panel==='decorate'}"><span aria-hidden="true">✧</span> おうちをかざる</button></div>`;}
@@ -1571,7 +1571,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     return `<div class="game-furnishings" aria-hidden="true">${DECOR_SLOTS.map(slot=>{
       const own=world.decor.inventory.find(i=>i.id===world.decor.equipped[slot.id]);
       const item=override?.slot===slot.id?override:world.field.place==='friend'&&!ownRoom?friendFurnishing(findBird(world,world.field.hostId),slot.id,DECOR_COLORS,DECOR_TIERS):own;
-      return `<span class="game-furnishing furnishing-${slot.id}" data-equipped-slot="${slot.id}" data-equipped-item="${item.id}" data-furniture-form="${furnitureFormIndex(itemColor(item).hex)}">${furnitureSceneSvg(slot.id,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1,atmosphere)}</span>`;
+      return `<span class="game-furnishing furnishing-${slot.id}" data-equipped-slot="${slot.id}" data-equipped-item="${item.id}" data-furniture-form="${furnitureFormIndex(itemColor(item).hex)}">${roomPrint(item,furnitureSceneSvg(slot.id,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1,atmosphere))}</span>`;
     }).join('')}</div>`;
   }
   function friendVisitPair(){
@@ -1618,6 +1618,119 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       decorTier=owned.find(i=>i.id===world.decor.equipped[decorSlot])?.tier||owned[0]?.tier||'cozy';
     }
   }
+  // Free, repeatable pieces. Reuse the original form identities so older
+  // saves and other ways of arranging the same pieces stay interchangeable.
+  const roomPicks=new Map([
+    ['branch',['perch-sky-cozy','だんだん枝']],['leaf',['toy-peach-cozy','木のは']],
+    ['shelf',['perch-lavender-cozy','くつろぎ棚']],['bell',['toy-mint-cozy','ベル']],
+    ['sun',['paper-peach-cozy','木もれ日']],['dusk',['paper-lavender-cozy','夕やけ']]
+  ]);
+  const roomKey=id=>[...roomPicks].find(([,entry])=>entry[0]===id)?.[0];
+  const roomPiece=key=>{
+    const id=roomPicks.get(key)[0], [slot,color,tier]=id.split('-');
+    return {id,slot,color,tier};
+  };
+  let roomTrial=null,showRoomPicks=true;
+  const roomModel=w=>{
+    const available=b=>b?.home==='resident'&&['adult','juvenile'].includes(b.stage)&&isAlive(w,b);
+    return [findBird(w,selected),getProtagonistBird(w),...w.birds].find(available);
+  };
+  // A paper is visible at thumbnail scale and across the floor. Leave other
+  // finishes and the original fold / leaf outline intact.
+  function roomPrint(item,svg){
+    const sun=item.id==='paper-peach-cozy';
+    if(!sun&&item.id!=='paper-lavender-cozy')return svg;
+    const print=sun?
+      '<path fill="#c2d399" d="M40 48H160L184 143H16Z"/><g fill="#fff7ca"><ellipse cx="94" cy="76" rx="31" ry="15"/><ellipse cx="57" cy="109" rx="23" ry="13"/><ellipse cx="138" cy="114" rx="33" ry="18"/></g><path fill="#759964" d="M44 50q30 0 32 22Q50 75 44 50M154 57q-31 5-26 29 24-2 26-29M89 136q-9-32 19-39 7 24-19 39"/><path fill="none" stroke="#fff5ca" d="M51 55l19 13m76-5-15 18m-26 24-13 24"/>':
+      '<path fill="#eda083" d="M40 48H159L179 138H18Z"/><circle cx="122" cy="87" r="27" fill="#fff1b7"/><path fill="#bd858b" d="M26 102q30-21 74-3t69-6l10 44H18Z"/><path fill="#f4b99d" d="M25 109h146l7 27H19Z"/><path stroke="#fff6c7" stroke-width="3" d="M92 115h53m-46 8h36m-22 6h30"/><path fill="#fce0ba" d="M151 116l28 22-25-4Z"/>';
+    return svg.replace('</svg>','<g data-room-print="'+(sun?'sun':'dusk')+'">'+print+'</g></svg>');
+  }
+  function trialResponse(w,b,kind){
+    if(lifeStatus(w,b)?.condition||b.needs.energy<60||b.needs.food<60)
+      return ['rest',.42,'いまは ひとやすみ。'];
+    const {caution,curiosity,sociability}=b.personality;
+    const quiet=caution>Math.max(curiosity,sociability)||b.preference==='静かな枝';
+    if(kind==='floor')return ['rest',.43,'足もとが かわったね。'];
+    if(kind==='both')kind=quiet||curiosity<55&&b.preference!=='探検'?'shelf':'leaf';
+    if(kind==='shelf')return ['rest',.43,'ぺたん。ここで まんまる。'];
+    if(kind==='branch')return quiet?['preen',.37,'すみっこで 羽づくろい。']:['right',.61,'ちょん。えだの さきへ！'];
+    if(quiet)return ['right',.34,'すこし はなれて じーっ。'];
+    if(kind==='bell')return sociability>=55||b.preference==='おしゃべり'?
+      ['right',.61,'ベルと いっしょに ぴぴっ！']:['right',.47,'じっと ベルを 見てるよ。'];
+    return [b.stage==='juvenile'?'right':'tilt',.60,'木のはの そばへ ぴょん！'];
+  }
+  function trialItems(trial){
+    return [...(trial.kind==='both'?['shelf','leaf']:trial.kind==='floor'?[]:[trial.kind]),...(trial.paper?[trial.paper]:[])].map(roomPiece);
+  }
+  function roomChoice(b){
+    const trial=roomTrial?.worldId===world.worldId&&roomTrial.bird===b.id?roomTrial:null;
+    const pick=(key,label=roomPicks.get(key)?.[1])=>{
+      const active=trial?.kind===key||trial?.paper===key;
+      const art=key==='both'?'':`<span style="width:39px;display:grid;flex-shrink:0">${itemArt(roomPiece(key))}</span>`;
+      return `<button data-room-try="${key}" aria-pressed="${active}" style="display:flex;align-items:center;justify-content:center;min-width:0;gap:3px;padding:3px;line-height:1.3;flex-wrap:wrap" ${fieldPending?'disabled':''}>${art}${label}</button>`;
+    };
+    const row='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px';
+    const heading=`<div style="font-weight:700;font-size:max(15px,.95rem);line-height:1.5;overflow-wrap:anywhere">${escape(b.name)}と おためし <span style="font-size:.86em;color:#496742">・むりょう</span></div>`;
+    let scene='';
+    if(trial){
+      const items=trialItems(trial);
+      const slot=s=>items.find(i=>i.slot===s)||world.decor.inventory.find(i=>i.id===world.decor.equipped[s]);
+      const [pose,x,line]=trialResponse(world,b,trial.kind);
+      const art=(s,style)=>`<span style="position:absolute;display:grid;${style}">${itemArt(slot(s))}</span>`;
+      const changed=items.some(i=>world.decor.equipped[i.slot]!==i.id);
+      scene=`<div data-room-scene="${trial.kind}" style="margin:0 auto;max-width:335px;width:100%;aspect-ratio:2;position:relative;overflow:hidden;border-radius:14px;background:#fff6dc url('${GAME_ART}field-home-tall.webp') 50% 20%/100% auto">
+        ${art('perch','width:84%;left:8%;top:-5%')}${art('toy','width:27%;left:62%;top:-7%')}
+        <span data-room-pose="${pose}" data-room-seat="${x}" style="position:absolute;bottom:30%;width:29%;left:${(x-.155)*100}%">${birdSvg(b.color,b.stage,pose)}</span>
+        ${art('paper','width:80%;left:10%;bottom:-56%;transform:scaleY(.20)')}
+      </div>
+      <div role="status" style="font-size:max(15px,.95rem);line-height:1.5;text-align:center;font-weight:bold">${line}</div>
+      <div style="${row}"><button data-room-place style="background:#315e4d;color:white" ${!changed||fieldPending?'disabled':''}>${changed?'これにする':'かざってるよ'}</button><button data-room-undo>もどす</button></div>
+      <div style="${row}">${pick('shelf')}${pick('bell')}</div>
+      ${pick('both','棚と 木のは、どっちが すき？')}
+      <div style="${row}">${pick('sun')}${pick('dusk')}</div>`;
+    }
+    return `<div data-room-play style="display:grid;gap:6px;flex:1 0 100%;min-width:0;background:#f5f3e6;border-radius:15px;padding:8px;color:#354839">${heading}<div style="${row}">${pick('branch')}${pick('leaf')}</div>${scene}</div>`;
+  }
+  function tryRoom(key){
+    const b=roomModel(world);
+    if(!b||panel!=='decorate'||fieldPending||economyPending||(!roomPicks.has(key)&&key!=='both'))return;
+    const prior=roomTrial?.worldId===world.worldId&&roomTrial.bird===b.id?roomTrial:null;
+    const paper=key==='sun'||key==='dusk';
+    const fromShop=decorFilter==='all';
+    roomTrial={worldId:world.worldId,bird:b.id,kind:paper?(prior?.kind||'floor'):key,
+      paper:paper?(prior?.paper===key&&prior.kind!=='floor'?null:key):prior?.paper,equipped:prior?.equipped||{...world.decor.equipped}};
+    fieldViewRequest++;previewItem=null;decorFilter='owned';showRoomPicks=true;keepOwnedDecorSelection();setMessage('');render();
+    const scroll=root.querySelector('.game-panel-overlay > .game-panel');
+    if(fromShop&&scroll)scroll.scrollTop=0;
+    root.querySelector(`[data-room-try="${key}"]`)?.focus({preventScroll:true});
+  }
+  async function placeRoom(){
+    const trial=roomTrial;
+    if(!trial||fieldPending||economyPending||panel!=='decorate')return;
+    const current=()=>alive&&panel==='decorate'&&roomTrial===trial&&world.worldId===trial.worldId;
+    fieldPending=true;
+    let placed=false;
+    try{
+      const committed=await mutate(w=>{
+        const items=trialItems(trial);
+        if(roomModel(w)?.id!==trial.bird||items.some(i=>w.decor.equipped[i.slot]!==trial.equipped[i.slot]))return;
+        let changed=false;
+        for(const item of items){
+          if(w.decor.equipped[item.slot]===item.id)continue;
+          if(!w.decor.inventory.some(i=>i.id===item.id))w.decor.inventory.push(item);
+          w.decor.equipped[item.slot]=item.id;
+          changed=true;
+        }
+        if(changed)bumpRevision(w);
+        placed=true;
+      },'',current,{bump:false,advanceCurrent:false,recognizeEndings:false,renderAfter:false});
+      if(committed&&current()){
+        roomTrial=null;
+        if(placed){decorSlot=trialItems(trial)[0].slot;decorTier='cozy';previewItem=null;}
+        setMessage(placed?'おうちに 飾ったよ。':'おうちが 変わったよ。もう一度 えらんでね。');
+      }
+    }finally{fieldPending=false;if(alive)render();}
+  }
   function decorationRoom(){
     const slot=DECOR_SLOTS.find(s=>s.id===decorSlot)||DECOR_SLOTS[0],owned=world.decor.inventory.filter(i=>i.slot===slot.id);
     const browsing=decorFilter==='all';
@@ -1629,10 +1742,11 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const canDraw=!drawStatus.complete&&!fieldPending&&!drawResult&&world.decor.points>=machine.cost&&decorLevel(world)>=machine.level;
     const drawProgress=lastItem?`つぎは「${itemName(lastItem)}」だよ。${GACHA_MACHINES.some(m=>m.id!==machine.id&&decorLevel(world)>=m.level)?'どの台でも同じ。いちばん安い台でどうぞ。':''}`:drawStatus.complete?(drawStatus.nextTier?`いまの種類はコンプリート！ 次はLv.${drawStatus.nextTier.level}。`:'全24種類コンプリート！'):drawStatus.guaranteed?'次は、まだ持っていないものが出るよ！':`同じものが出た回数 ${drawStatus.duplicateStreak} / 2。2回つづくと、次は持っていないもの！`;
     const drawOdds=drawStatus.guaranteed?`まだ持っていないものが出るとき：${drawStatus.probabilities.map(o=>`${DECOR_TIERS.find(t=>t.id===o.tierId).label} ${Math.round(o.probability*1000)/10}%`).join(' / ')}。いま出会える、まだ持っていないものから選ばれます。ふだん出やすいものほど選ばれやすくなります。色の出やすさも、持ち物によって変わります。`:`ふだんの出やすさ：色は8色。それぞれ12.5%です。仕上げは ${decorOdds(world,machineChoice).map(o=>`${DECOR_TIERS.find(t=>t.id===o.tierId).label} ${Math.round(o.probability*100)}%`).join(' / ')}。色と仕上げは、別々のくじで決まります。`;
-    const modes=`<div class="game-decor-filter" role="group" aria-label="おかざりの遊び方"><button data-decor-filter="owned" aria-pressed="${decorFilter==='owned'}">手持ちでかざる</button><button data-decor-filter="all" aria-pressed="${decorFilter==='all'}">新しいおかざり</button></div>`;
+    const model=showRoomPicks&&!browsing&&!previewItem&&roomModel(world);
+    const modes=`<div class="game-decor-filter" style="flex-wrap:wrap" role="group" aria-label="おかざりの遊び方"><button data-decor-filter="owned" aria-pressed="${decorFilter==='owned'}">手持ちでかざる</button><button data-decor-filter="all" aria-pressed="${decorFilter==='all'}">新しいおかざり</button>${model?roomChoice(model):''}</div>`;
     const shop=browsing?`<div class="game-decor-intro"><p>台とおかざりをえらんでね。</p><ol class="kids-steps"><li>ガチャの台をえらぶ</li><li>ほしい道具をえらぶ</li><li>Gemsでガチャをまわす</li></ol>${wallet()}</div><fieldset class="game-gacha-machines"><legend>ガチャを選ぶ</legend>${GACHA_MACHINES.map(m=>`<button type="button" data-gacha-machine="${m.id}" aria-pressed="${machine.id===m.id}" ${decorLevel(world)<m.level||(lastId&&machine.id!==m.id)?'disabled':''}><img src="${GAME_ART}gacha/${m.image}" alt="" width="1199" height="1312" loading="lazy"><strong>${m.name}</strong><span>${m.cost} Gems${decorLevel(world)<m.level?` · Lv.${m.level}`:''}</span></button>`).join('')}</fieldset><div class="game-gacha-feature" aria-label="えらんだガチャ"><img src="${GAME_ART}gacha/${machine.image}" alt="" width="1199" height="1312"><strong>${escape(machine.name)}</strong><span>1回 ${machine.cost} Gems</span></div>`:'';
     const categories=`<div class="game-decor-slots" aria-label="9種類のお飾り">${DECOR_SLOTS.map(s=>`<button data-decor-slot="${s.id}" aria-pressed="${s.id===slot.id}">${furnitureSvg(s.id,'#b5c8ad')}<span>${s.label}</span></button>`).join('')}</div>`;
-    const roomPreview=`<div class="game-decor-preview" data-preview-item="${preview.id}"><h4>おうちで試す</h4><div class="game-home-preview-viewport" role="img" aria-label="おうちでお飾りを試し置き" style="--home-preview-ratio:${roomGeometry('tall').width/roomGeometry('tall').height}"><div class="game-preview-room" data-field="home">${renderHomeScene({base:GAME_ART,furniture:sceneFurniture(preview,true)})}</div></div><div class="game-item-art">${itemArt(preview)}</div><p>${escape(itemName(preview))}</p><small>${world.decor.equipped[slot.id]===preview.id?'使用中':previewOwned?'試着中':previewUnlocked?'いつか、おうちに':'Lv.'+itemTier(preview).level+'で出会える'}</small>${browsing&&!previewOwned&&shopItem?`<button data-gold-buy="${preview.id}" data-economy-world="${escape(world.worldId)}" data-economy-revision="${world.revision}" ${world.economy.gold<shopItem.gold||economyPending?'disabled':''}>選んで迎える · ${shopItem.gold} Gold</button>`:''}<p class="game-preview-note">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?'まだ保存していないよ。気に入ったら「これでOK」。':previewOwned?'いま使っているおかざりだよ。':'まだ持っていないおかざりだよ。'}</p><div class="game-preview-actions">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?`<button data-decor-equip="${preview.id}">これでOK</button>`:''}<button data-decor-cancel>やめる</button></div></div>`;
+    const roomPreview=`<div class="game-decor-preview" data-preview-item="${preview.id}"><h4>おうちで試す</h4><div class="game-home-preview-viewport" role="img" aria-label="おうちでお飾りを試し置き" style="--home-preview-ratio:${roomGeometry('tall').width/roomGeometry('tall').height}"><div class="game-preview-room" data-field="home">${renderHomeScene({base:GAME_ART,furniture:sceneFurniture(preview,true)})}</div></div><div class="game-item-art">${itemArt(preview)}</div><p>${escape(itemName(preview))}</p><small>${world.decor.equipped[slot.id]===preview.id?'使用中':previewOwned?'試着中':previewUnlocked?'いつか、おうちに':'Lv.'+itemTier(preview).level+'で出会える'}</small>${browsing&&!previewOwned&&shopItem&&roomKey(preview.id)&&roomModel(world)?`<button data-room-try="${roomKey(preview.id)}">むりょうで ためす</button>`:browsing&&!previewOwned&&shopItem?`<button data-gold-buy="${preview.id}" data-economy-world="${escape(world.worldId)}" data-economy-revision="${world.revision}" ${world.economy.gold<shopItem.gold||economyPending?'disabled':''}>選んで迎える · ${shopItem.gold} Gold</button>`:''}<p class="game-preview-note">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?'まだ保存していないよ。気に入ったら「これでOK」。':previewOwned?'いま使っているおかざりだよ。':'まだ持っていないおかざりだよ。'}</p><div class="game-preview-actions">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?`<button data-decor-equip="${preview.id}">これでOK</button>`:''}<button data-decor-cancel>やめる</button></div></div>`;
     const draw=browsing?`<div class="game-decor-draw"><h4>${slot.label}のお飾りガチャ</h4><button class="game-draw-button" data-decor-draw="${slot.id}" data-draw-machine="${machine.id}" data-draw-cost="${machine.cost}" data-draw-last="${lastId}" data-draw-world="${escape(world.worldId)}" data-draw-revision="${world.revision}" ${canDraw?'':'disabled'}><svg class="game-gacha-icon" viewBox="0 0 80 86" aria-hidden="true" fill="none"><path d="M13 45h54l5 35H8z" fill="#fff9ef" stroke="currentColor" stroke-width="3"/><path d="M12 33a28 28 0 1 1 56 0v13H12z" fill="#fffdf7" stroke="currentColor" stroke-width="3"/><circle cx="27" cy="34" r="10" fill="#e2ecdf" stroke="currentColor" stroke-width="2"/><path d="M17 34h20" stroke="currentColor" stroke-width="2"/><circle cx="48" cy="25" r="10" fill="#f7e3b1" stroke="currentColor" stroke-width="2"/><path d="m39 29 18-8" stroke="currentColor" stroke-width="2"/><circle cx="53" cy="42" r="9" fill="#f5c9b8" stroke="currentColor" stroke-width="2"/><path d="M44 42h18" stroke="currentColor" stroke-width="2"/><circle cx="40" cy="59" r="8" fill="#75614f"/><path d="m35 63 10-8" stroke="#fffdf7" stroke-width="3" stroke-linecap="round"/><path d="M26 74h28" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg><span class="game-gacha-label">${drawStatus.complete?'コンプリート！':drawStatus.guaranteed?'新しいお飾りを迎える':'ガチャをまわす'}</span><span class="game-gacha-cost">${drawStatus.complete?'Gemsはへらないよ':'1回 · '+machine.cost+' Gems'}</span></button><p class="game-small" data-decor-guarantee="${drawStatus.complete?'complete':drawStatus.guaranteed?'ready':drawStatus.duplicateStreak}" role="status"><strong>${escape(drawProgress)}</strong>${drawStatus.complete?'':world.decor.points<machine.cost?` ${machine.cost} Gemsを集めよう。`:''}</p><details data-game-details="draw-odds"><summary>出やすさ・Gemsのしくみ</summary><section class="kids-guide"><h4>お金はかからないよ</h4><p>Gems（ジェム）はゲームの中でもらうポイントです。本物のお金は使いません。<ruby>広告<rt aria-hidden="true">こうこく</rt></ruby>を見ることも、Gemsを買うこともありません。</p><p>この台「${escape(machine.name)}」は1回${machine.cost} Gems。同じおかざりが出たら、${machine.refund} Gemsがもどります。</p><h4>同じものがつづいたら？</h4><ol class="kids-steps"><li>同じ道具のガチャで、持っているものが2回つづけて出る</li><li>次は、いま出会える「まだ持っていないもの」が必ず出る</li></ol><p>別の道具をえらんだり、画面を閉じたりしても、回数は残ります。新しいものが出ると、その道具の回数は0にもどります。いま出会えるものを全部持っているときは、Gemsを使いません。</p></section><p>${escape(drawOdds)}</p><p>%（パーセント）は、出やすさを表す数字です。数字が大きいほど出やすいよ。何回まわせば出る、という約束ではありません。</p><section class="kids-guide"><h4>レベルが上がると？</h4><ul><li>レベル1：ほっこり</li><li>レベル3：とっておき</li><li>レベル6：きらめき</li></ul><p>これまでにもらったGemsの合計が80ふえるたびに、レベルが1つ上がります。</p><h4>家族のお祝いでもらえるGems</h4><ul><li>家族になる：10</li><li>つがい（カップル）になる：30</li><li>卵をうむ：25</li><li>卵からひなが生まれる：35</li><li>ひなが育つ：20</li></ul><p>友だちとのふれあいでもらうプレゼントとは、別にもらえます。</p><h4>プレゼントのGems</h4><p>自動でとどくプレゼントは、日本時間で平日は1日30 Gemsまで。土・日・祝日は1日40 Gemsまでです。タップして受け取ってね。まだ受け取っていない分は、40 Gemsまで、いつまでも置いておけます。</p><h4>お世話でもらえるGems</h4><p>家族みんなで、日本時間の1日につき30 Gemsを受け取れます。ごはんやふれあいで本当に回復した分と、落とし物のお礼を合わせて、さらに1日10 Gemsまでもらえます。</p><h4>おこづかい</h4><p>おうちで1日30 Gemsと30 Goldがたまります。お休みした日も、あとから受け取れます。お世話は条件ではありません。ふつうのおかざりは、16 Goldでえらんで買えます。</p><h4>おなかと元気</h4><p>遊んでいる間にゆっくりへります。お休み中はへりません。いっぱいになるまで、お世話できます。</p></section></details></div>`:'';
     return `<section class="game-decoration" data-decor-mode="${decorFilter}"><div class="game-section-title"><div><p class="game-eyebrow">MAKE ROOM FOR JOY</p><h3>${browsing?'お飾りガチャ':'おうちをかざる'}</h3></div></div>${modes}${shop}${categories}<div class="game-decor-workbench">${browsing?draw+roomPreview:roomPreview}</div><div class="game-decor-tiers" aria-label="道具の仕上げ">${DECOR_TIERS.map(t=>`<button data-decor-tier="${t.id}" aria-pressed="${decorTier===t.id}" ${!browsing&&!owned.some(i=>i.tier===t.id)?'disabled':''}>${t.label}<small>Lv.${t.level} · ${owned.filter(i=>i.tier===t.id).length} / ${DECOR_COLORS.length}</small></button>`).join('')}</div><h4 class="game-collection-heading">${slot.label}のコレクション <small>${owned.length} / 24</small></h4><div class="game-collection">${DECOR_TIERS.map(tier=>`<section class="game-collection-tier" ${tier.id===decorTier?'':'hidden'}><h5>${tier.label}<span>${decorLevel(world)>=tier.level?'出会えるお飾り':'Lv.'+tier.level+'のお楽しみ'}</span></h5><div class="game-owned-items">${collection.filter(item=>item.tier===tier.id).map(item=>{const has=owned.some(i=>i.id===item.id),locked=decorLevel(world)<tier.level;return `<button ${decorFilter==='owned'&&!has?'hidden':''} data-decor-preview="${item.id}" data-owned="${has}" data-locked="${locked}" aria-label="${itemName(item)}、${has?'持っている':locked?'Lv.'+tier.level+'で解放':'まだ持っていない'}" aria-pressed="${item.id===preview.id}">${itemArt(item)}<span>${escape(furnitureFormName(item.slot,itemColor(item).hex))}<small>${itemColor(item).label}</small><small>${world.decor.equipped[slot.id]===item.id?'使用中':has?'持っている':locked?'Lv.'+tier.level:'未入手'}</small></span></button>`;}).join('')}</div></section>`).join('')}</div></section>`;
   }
@@ -3998,6 +4112,12 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(button.dataset.gamePanel==='garden'&&world.field.place==='home'&&
       !(panel==='outdoors'&&button.dataset.fieldTravel==='home')){fieldViewRequest++;cancelCareEffects();panel='garden';render();}
     if(button.hasAttribute('data-field-travel')||button.dataset.fieldInvite||button.dataset.decorDraw||button.dataset.decorEquip){await fieldAction(button);return;}
+    if(button.dataset.roomTry){tryRoom(button.dataset.roomTry);return;}
+    if(button.hasAttribute('data-room-place')){await placeRoom();return;}
+    if(button.hasAttribute('data-room-undo')){if(!fieldPending){roomTrial=null;render();}return;}
+    if(button.matches('[data-decor-filter],[data-decor-slot],[data-decor-tier],[data-decor-preview],[data-decor-cancel],[data-decor-equip]'))roomTrial=null;
+    if(button.matches('[data-decor-slot],[data-decor-tier],[data-decor-preview]'))showRoomPicks=false;
+    if(button.dataset.decorFilter)showRoomPicks=true;
     if(button.dataset.decorFilter){
       if(!['owned','all'].includes(button.dataset.decorFilter)||fieldPending||economyPending)return;
       fieldViewRequest++;decorFilter=button.dataset.decorFilter;keepOwnedDecorSelection();render();
@@ -4023,7 +4143,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       if(target){target.open=true;if(story==='shop'){const shop=target.querySelector('[data-garden-details="showcase-shop"]');if(shop)shop.open=true;}target.querySelector('summary')?.focus({preventScroll:true});target.scrollIntoView?.({block:'nearest'});}
       return;
     }
-    if(button.dataset.gamePanel||button.dataset.goalPanel){if(button.dataset.gamePanel==='owner')return;const menu=root.querySelector('.game-secondary-menu');if(menu)menu.open=false;sheetOpen=false;fieldViewRequest++;cancelCareEffects();panel=button.dataset.gamePanel||button.dataset.goalPanel;diaryFocus=panel==='diary'&&button.dataset.diaryBird&&findBird(world,button.dataset.diaryBird)?{worldId:world.worldId,birdId:button.dataset.diaryBird}:null;if(panel==='help')carePracticeStep=null;if(panel==='decorate'){decorFilter='owned';previewItem=null;if(DECOR_SLOTS.some(s=>s.id===button.dataset.goalSlot))decorSlot=button.dataset.goalSlot;keepOwnedDecorSelection();}setMessage('');render();focusPanel();if(panel==='notebook'&&encounterSystem.catalog.some(e=>e.id===button.dataset.goalEncounter))encounterController?.entry(button.dataset.goalEncounter);if(panel==='family')centerFamily();return;}
+    if(button.dataset.gamePanel||button.dataset.goalPanel){if(button.dataset.gamePanel==='owner')return;const menu=root.querySelector('.game-secondary-menu');if(menu)menu.open=false;sheetOpen=false;fieldViewRequest++;cancelCareEffects();panel=button.dataset.gamePanel||button.dataset.goalPanel;diaryFocus=panel==='diary'&&button.dataset.diaryBird&&findBird(world,button.dataset.diaryBird)?{worldId:world.worldId,birdId:button.dataset.diaryBird}:null;if(panel==='help')carePracticeStep=null;if(panel==='decorate'){roomTrial=null;showRoomPicks=true;decorFilter='owned';previewItem=null;if(DECOR_SLOTS.some(s=>s.id===button.dataset.goalSlot))decorSlot=button.dataset.goalSlot;keepOwnedDecorSelection();}setMessage('');render();focusPanel();if(panel==='notebook'&&encounterSystem.catalog.some(e=>e.id===button.dataset.goalEncounter))encounterController?.entry(button.dataset.goalEncounter);if(panel==='family')centerFamily();return;}
     if(button.hasAttribute('data-cage-guest')){const id=button.dataset.cageGuest;panel='notebook';render();encounterController?.entry(id);return;}
     if(button.dataset.gameSelect&&button.hasAttribute('data-game-scene-select')){openBirdSheet(button.dataset.gameSelect);return;}
     if(button.dataset.gameSelect){sheetOpen=false;fieldViewRequest++;cancelCareEffects();selected=button.dataset.gameSelect;panel='profile';diaryFocus=null;lastReply='';render();focusPanel();if(panel==='family')centerFamily();return;}

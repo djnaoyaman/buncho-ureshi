@@ -1,7 +1,11 @@
 {
-  "base": "4f0e44f61acf2819e3d51964af5b9f6929e5a117",
+  "base": "713ad036e514da3508c941525678ca5407e12a04",
   "tests": [
-    "tests/browser/home-care-response.spec.js"
+    "tests/browser/room-companion.spec.js",
+    "tests/browser/decor-owned-first.spec.js",
+    "tests/browser/decor-selection.spec.js",
+    "tests/browser/furniture-styles.spec.js",
+    "tests/browser/gacha-home-layout.spec.js"
   ],
-  "reason": "Verify both family waterside return paths, independent parent replies and unchanged synthetic save across repeated choices in Chrome and WebKit."
+  "reason": "ChromeとWebKitで無料の試し置き、個性・体調の反応差、取り消しと再読込、別タブ競合、既存の手持ち・購入画面・家具の表示と操作を合成データで検査。"
 }
