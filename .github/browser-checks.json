@@ -1,5 +1,8 @@
 {
   "base": "933e3421bb3e0a3fa3867a0577c50fbeb4b72814",
-  "tests": [],
-  "reason": "保護対象バイトを測定する草稿。公開前にChromeとWebKitを実行します。"
+  "tests": [
+    "tests/browser/garden-observation-clue.spec.js",
+    "tests/browser/home-care-response.spec.js"
+  ],
+  "reason": "保存した親子の日記から同じ二羽で木もれびへ出かけ、葉音と光を選ぶ。320pxの無音・動き抑制、同名個体、休息、保存失敗・連打、観察書込ゼロ、既存の庭と日記を合成データでChromeとWebKitで確認。"
 }

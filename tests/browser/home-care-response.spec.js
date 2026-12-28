@@ -1,4 +1,4 @@
-import {rememberParentWater} from '../../src/engine.js';
+import {rememberCompanionFamily,rememberCompanionGarden,rememberParentWater} from '../../src/engine.js';
 import {syncCollectionEndings} from '../../src/collection-endings.js';
 import {clickWhileWorldIsBeingChecked} from '../fixtures/diary-poll-browser.js';
 import {test,expect} from '@playwright/test';
@@ -7,7 +7,7 @@ import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 import {familyGuideWorld} from '../fixtures/family-garden-guide.js';
 import {expeditionToken,revisitExpedition} from '../../src/garden-expedition.js';
 import {encounterSystem} from '../../src/encounters.js';
-import {companionWaterObservation,companionWaterReply,companionWaterScenes} from '../../src/garden-companion-memory.js';
+import {companionFamilyRecall,companionGardenObservation,companionGardenReply,companionWaterObservation,companionWaterReply,companionWaterScenes} from '../../src/garden-companion-memory.js';
 import {advanceObservedWorld} from '../../src/away-session.js';
 import {inviteHomePlay,homeToyChoice,inviteHomeArt} from '../../src/home-care-response.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
@@ -2501,4 +2501,100 @@ test('a chosen parent water reply is written once and read in its original diary
  await expect(past.locator(`[data-companion-water-bird="${child.id}"] img`)).toHaveAttribute('src',/juvenile-/);
  await expect(past).toContainText('ふりむいた');
  expect(await record(page)).toEqual(tired);
+});
+
+test('the remembered child leads its own parent through leaf sounds and light',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.gladeWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current'){
+    if(window.refuseGlade&&value.encounters?.garden?.open){
+     window.refuseGlade=false;
+     throw new DOMException('Synthetic outing write failed','QuotaExceededError');
+    }
+    window.gladeWrites++;
+   }
+   return put.apply(this,arguments);
+  };
+ });
+ const w=colorPlayWorld(),parent=w.birds[0];
+ parent.sex='female';parent.preference='探検';
+ const same={name:parent.name,color:parent.color,home:'resident'};
+ const other=createBird(w,{...same,stage:'adult',sex:'male'});
+ const newChild=()=>createBird(w,{...same,stage:'juvenile',parents:[parent.id,other.id],generation:1});
+ const sibling=newChild(),child=newChild();
+ child.preference='水浴び';w.encounters.crow.lastArrivalAt=NOW-60000;w.paused=true;w.settings.motion=false;
+ Object.assign(w.encounters.gardenFriends,{accompany:true,companions:[sibling.id,other.id]});
+ expect(encounterSystem.selectGarden(w,'komorebi',economyToken(w)).changed).toBe(true);
+ w.encounters.gardenFriends.attendees=[parent.id];
+ const observation=companionGardenObservation(w,{selectedBirdId:parent.id});
+ const source=rememberCompanionGarden(w,parent.id,'listen',observation.key,economyToken(w));
+ expect(source?.id).toBeTruthy();
+ expect(encounterSystem.leaveGarden(w,economyToken(w)).changed).toBe(true);
+ const memory=rememberCompanionFamily(w,source.id,child.id,'own',economyToken(w));
+ expect(memory?.ids).toEqual([parent.id,child.id]);
+ const recalled=companionFamilyRecall(memory,source);
+ child.preference='おしゃべり';w.revision++;validateWorld(w);
+ expect(recalled).not.toBe(companionGardenReply(child,'listen')[0]);
+
+ await start(page,w,320,NOW,501);
+ const card=page.locator(`[data-companion-family-record="${memory.id}"]`);
+ const diary=async()=>{
+  const controls=page.locator('.game-scene-controls-toggle');
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+  await page.locator('[data-game-open-menu]').click();
+  await page.locator('.game-secondary-menu [data-game-panel=diary]').click();
+  await expect(card).toBeVisible();
+ };
+ await diary();
+ const go=card.locator('[data-family-glade-outing]'),writes=()=>page.evaluate(()=>window.gladeWrites);
+ const before=await record(page),count=await writes(),expected=structuredClone(before);
+ expect(encounterSystem.selectGarden(expected,'komorebi',economyToken(expected)).changed).toBe(true);
+ expected.encounters.gardenFriends.attendees=[parent.id,child.id];
+ validateWorld(expected);
+ await page.evaluate(()=>{window.refuseGlade=true;});
+ await go.click();
+ await expect(go).toBeEnabled();
+ expect(await record(page)).toEqual(before);
+ expect(await writes()).toBe(count);
+
+ await go.evaluate(button=>{button.click();button.click();});
+ const garden=page.locator('[data-family-glade]'),result=garden.locator('[data-family-glade-result]');
+ const sound=garden.locator('[data-family-glade-choice=listen]'),light=garden.locator('[data-family-glade-choice=look]');
+ await expect(sound).toBeFocused();
+ for(const choice of [sound,light])expect((await choice.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ expect(await record(page)).toEqual(expected);
+ expect(await writes()).toBe(count+1);
+
+ await sound.click();
+ await expect(result).toBeFocused();
+ await expect(result).toHaveAttribute('data-family-glade-result','listen');
+ expect(await result.locator('[data-family-glade-bird]').evaluateAll(nodes=>nodes.map(node=>node.dataset.familyGladeBird))).toEqual([child.id,parent.id]);
+ await expect(result.locator(`[data-family-glade-bird="${child.id}"]`)).toHaveAttribute('data-family-glade-pose',recalled);
+ await expect(result).toContainText('おうちで した しぐさ');
+ await expect(result.locator(`[data-family-glade-bird="${parent.id}"]`)).toContainText(companionGardenReply(parent,'listen')[1]);
+ await light.click();
+ await expect(result).toHaveAttribute('data-family-glade-result','look');
+ await expect(result).not.toContainText('おうちで した しぐさ');
+ await expect(result.locator(`[data-family-glade-bird="${child.id}"]`)).toContainText(companionGardenReply(child,'look')[1]);
+ await expect(result.locator(`[data-family-glade-bird="${parent.id}"]`)).toContainText(companionGardenReply(parent,'look')[1]);
+ expect(await result.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ expect(await record(page)).toEqual(expected);
+ expect(await writes()).toBe(count+1);
+
+ for(const blocked of ['resting','crow']){
+  const unavailable=structuredClone(before);
+  if(blocked==='resting')unavailable.birds.find(bird=>bird.id===child.id).needs.energy=20;
+  else unavailable.encounters.crow.lastArrivalAt=NOW;
+  unavailable.revision++;validateWorld(unavailable);
+  await record(page,unavailable);
+  await page.reload();
+  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+  await diary();
+  await expect(card).toContainText('親子で 葉の おと');
+  await expect(go).toHaveCount(0);
+  expect(await record(page)).toEqual(unavailable);
+ }
 });
