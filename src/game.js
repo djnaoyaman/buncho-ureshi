@@ -1211,6 +1211,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     root.querySelector('.game-bird-sheet[open]')?.close();
     render();
     document.dispatchEvent(new document.defaultView.CustomEvent('buncho-show-play-choices'));
+    if(!first&&encounterController?.showSoloArrival(bird.id))return;
     document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:world.encounters.garden.id,worldId:world.worldId}}));
     const observation=encounterRoot?.querySelector('[data-companion-observation-key]');
     if(!observation){focusPanel();return;}
