@@ -3435,12 +3435,19 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(button.hasAttribute('data-reunion-water')){
       const picker=button.closest('.game-bird-sheet[open] [data-reunion-memories][open]');
       const card=button.closest('[data-reunion-water-scene]'),choice=button.dataset.reunionWater;
-      if(!picker||!card||document.hidden||document.body.dataset.gameViewBlocked||busy||fieldPending||homeGoodbyePending||
-         Number(picker.dataset.view)!==fieldViewRequest||Number(picker.dataset.revision)!==world.revision||
-         !Object.hasOwn(companionWaterScenes,choice))return;
-      const child=chosen(),selection=sheetReturn?.reunionMemory;
-      if(!selection||selection.id!==card.dataset.reunionWaterScene||selection.arrivedTick!==child.arrivedTick||
-         !reunionMemories(child).some(item=>item.water&&item.entry.id===selection.id))return;
+      if(!picker||!card||!root.contains(button)||!Object.hasOwn(companionWaterScenes,choice))return;
+      const view=fieldViewRequest,revision=Number(picker.dataset.revision),source=card.dataset.reunionWaterScene;
+      const childId=chosen()?.id,selection=sheetReturn?.reunionMemory;
+      const current=()=>{
+        const child=chosen();
+        const opened=root.querySelector('.game-bird-sheet[open] [data-reunion-memories][open] [data-reunion-water-scene]');
+        return alive&&sheetOpen&&view===fieldViewRequest&&revision===world.revision&&!fieldPending&&!homeGoodbyePending&&
+          !document.hidden&&!document.body.dataset.gameViewBlocked&&opened?.dataset.reunionWaterScene===source&&
+          child&&child.id===childId&&selection&&sheetReturn?.reunionMemory===selection&&selection.id===source&&
+          selection.arrivedTick===child.arrivedTick&&reunionMemories(child).some(item=>item.water&&item.entry.id===source);
+      };
+      if(Number(picker.dataset.view)!==view||!current())return;
+      if(busy&&(!await settlePresentationPoll()||!current()))return;
       selection.waterChoice=choice;
       render();
       const now=root.querySelector('[data-reunion-water-now]');
