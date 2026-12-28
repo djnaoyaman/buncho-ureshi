@@ -2416,7 +2416,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(entry?.kind!==COMPANION_FAMILY_MEMORY||w.encounters.active||w.encounters.queue.length)return null;
     const [parentId,childId]=entry.ids,parent=findBird(w,parentId);
     const child=companionFamilyChildren(w,parent).find(bird=>bird.id===childId);
-    return child?{parentId,childId}:null;
+    if(!child)return null;
+    const visit={...w.encounters.garden,id:'komorebi'};
+    const crow=crowScene({...w,encounters:{...w.encounters,garden:visit}});
+    return crow?.retreat||crow?.phase==='visiting'?null:{parentId,childId};
   }
   async function revisitFamilyGlade(button){
     const card=button.closest('[data-companion-family-record]');
