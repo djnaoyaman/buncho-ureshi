@@ -2419,6 +2419,7 @@ test('a chosen parent water reply is written once and read in its original diary
  await openDiary();
  const family=card.locator('[data-water-family]');
  await family.locator(':scope>summary').click();
+ await family.locator(`[data-water-family-pair="${parent.id}:${child.id}"]`).click();
  await family.locator('[data-water-family-outing=child]').click();
  const garden=page.locator('[data-family-water-garden]'),save=garden.locator('[data-parent-water-save]');
  const before=await record(page),writes=()=>page.evaluate(()=>window.parentReplyWrites),count=await writes();
