@@ -1,7 +1,7 @@
 {
-  "base": "507c5ca89fe72b87e6d9ca716a72167506e0d6df",
+  "base": "285a9ec38120e8df78d373945b73e73ae4dcfd12",
   "tests": [
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "親子の水べの日記を別日と比較。同じ個体の記録当時の姿・返事、候補の選び直しと合成セーブ一致をChromeとWebKitで確認。"
+  "reason": "動き軽減後の「そっと見守る」と合成セーブの読み取りを重ね、同じ文鳥・おもちゃの状態を再確認して選択を反映することをChromeとWebKitで確認。"
 }

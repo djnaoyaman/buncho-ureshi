@@ -4064,10 +4064,18 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       return;
     }
     if(button.dataset.gameToyInvitation){
-      if(busy||!sheetOpen||panel!=='garden'||world.field.place!=='home')return;
-      const birdId=selected,states=toyLookStates(),plan=homeToyInterest(world,chosen());
+      const birdId=selected,view=fieldViewRequest,choice=button.dataset.gameToyInvitation;
+      const current=()=>alive&&sheetOpen&&panel==='garden'&&world.field.place==='home'&&selected===birdId&&
+        view===fieldViewRequest&&!fieldPending&&!document.hidden&&!document.body.dataset.gameViewBlocked&&
+        root.querySelector('.game-bird-sheet[open] [data-home-toy-invitation]');
+      if(!current())return;
+      const states=toyLookStates(),plan=homeToyInterest(world,chosen());
       if(!plan||states.get(birdId)!=='noticed')return;
-      if(button.dataset.gameToyInvitation==='watch'){
+      if(busy){
+        if(choice!=='watch'||!await settlePresentationPoll()||!current()||toyLookStates()!==states||
+          states.get(birdId)!=='noticed'||homeToyInterest(world,chosen())?.choice!==plan.choice)return;
+      }
+      if(choice==='watch'){
         states.set(birdId,'done');signalLead=roomSignal(chosen());render();
         root.querySelector('#game-sheet-close')?.focus({preventScroll:true});
         return;

@@ -1,8 +1,35 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const readParentWaterDaysRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const readToyWatchSaveReadRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const sha=source=>createHash('sha256').update(source).digest('hex');
+const toyWatchSaveRead=JSON.parse(readToyWatchSaveReadRelease('docs/qa/toy-watch-save-read-scope.json'));
+assert.equal(toyWatchSaveRead.baseCommit,'285a9ec38120e8df78d373945b73e73ae4dcfd12');
+assert.deepEqual(Object.keys(toyWatchSaveRead.changedSource),['src/game.js']);
+assert.deepEqual(Object.keys(toyWatchSaveRead.sourceEdits),Object.keys(toyWatchSaveRead.changedSource));
+const beforeToyWatchSaveRead=new Map();
+for(const [file,edge] of Object.entries(toyWatchSaveRead.changedSource)){
+ let source=readToyWatchSaveReadRelease(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=toyWatchSaveRead.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeToyWatchSaveRead.set(file,Buffer.from(source));
+}
+const readBeforeToyWatchSaveRead=file=>beforeToyWatchSaveRead.get(file)??readToyWatchSaveReadRelease(file);
+function afterToyWatchSaveRead(file,prior){
+ const edge=toyWatchSaveRead.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readToyWatchSaveReadRelease(file)),edge.after,file);
+ return edge.after;
+}
+const readParentWaterDaysRelease=readBeforeToyWatchSaveRead;
 const parentWaterDays=JSON.parse(readParentWaterDaysRelease('docs/qa/parent-water-days-scope.json'));
 assert.equal(parentWaterDays.baseCommit,'507c5ca89fe72b87e6d9ca716a72167506e0d6df');
 assert.deepEqual(Object.keys(parentWaterDays.changedSource),['src/game.js']);
@@ -3323,7 +3350,7 @@ export function afterMobileCare(file,prior){
  const edge=scope.changedSource[file];
  if(edge)assert.equal(edge.before,prior,file);
  const latest=afterLetter(file,edge?.after??prior);
- if(file!==homeSelectionFile)return afterParentWaterDays(file,afterSoloGardenArrival(file,afterSoloGladeHomecoming(file,afterHomePairGardenHomecoming(file,afterHomePairGardenGuide(file,afterHomePairDiarySafe(file,afterHomePairCues(file,afterGrowthDiaryHome(file,afterFamilyWatersideHome(file,afterSoloParentWater(file,afterSoloWatersideRecall(file,afterSoloSignalOuting(file,afterGladeReturn(file,afterFamilyGlade(file,afterParentWaterCompare(file,afterParentWaterMemory(file,afterParentWaterReply(file,afterParentWaterOuting(file,afterFriendWaterHome(file,afterWaterDiaryReunion(file,afterFriendWaterDiary(file,afterDiaryGrowthPlay(file,afterFriendGardenObservation(file,afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest))))))))))))))))))))))))))))))));
+ if(file!==homeSelectionFile)return afterToyWatchSaveRead(file,afterParentWaterDays(file,afterSoloGardenArrival(file,afterSoloGladeHomecoming(file,afterHomePairGardenHomecoming(file,afterHomePairGardenGuide(file,afterHomePairDiarySafe(file,afterHomePairCues(file,afterGrowthDiaryHome(file,afterFamilyWatersideHome(file,afterSoloParentWater(file,afterSoloWatersideRecall(file,afterSoloSignalOuting(file,afterGladeReturn(file,afterFamilyGlade(file,afterParentWaterCompare(file,afterParentWaterMemory(file,afterParentWaterReply(file,afterParentWaterOuting(file,afterFriendWaterHome(file,afterWaterDiaryReunion(file,afterFriendWaterDiary(file,afterDiaryGrowthPlay(file,afterFriendGardenObservation(file,afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest)))))))))))))))))))))))))))))))));
  assert.equal(latest,homeSelectionEdge.before,file);
  assert.equal(sha(readBeforeGardenReturn(file)),homeSelectionEdge.after,file);
  assert.equal(homeSelectionEdge.after,gardenReturnEdge.before,file);
