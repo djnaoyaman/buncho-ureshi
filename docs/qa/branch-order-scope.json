@@ -1,0 +1,18 @@
+{
+  "baseCommit": "10564afe66be8db18e9ef837ffb56a309319d689",
+  "reason": "Place the optional album after the growth comparison so both greeting choices remain fully visible in the diary.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "549353e0eb3425e5b55f68b54f4bb84d0d91ff3e8d8bc6ff0bcadc955c78f5eb",
+      "after": "3f6396f073b9573ecbbb898964f9ba27105e06e18f691675050956cd49836ac8"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "  function diary(fullLoaded) {\n    const birdId=diaryBirdId();\n    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:branchAlbum(findBird(world,birdId))+diaryGrowthPlay(birdId)+friendVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`});\n    const otherMemories=friendVisitDiary(world)+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);\n    return renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`})+(world.away.reports.length?`<details class=\"game-away-history\" data-game-details=\"away-history\"><summary>留守の小さな記録（直近7日）</summary><ul class=\"game-away-reports\">${world.away.reports.map(r=>`<li><time datetime=\"${r.day}\">${r.day}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul></details>`:'');\n",
+        "after": "  function diary(fullLoaded) {\n    const birdId=diaryBirdId();\n    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`});\n    const otherMemories=friendVisitDiary(world)+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);\n    return renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`})+(world.away.reports.length?`<details class=\"game-away-history\" data-game-details=\"away-history\"><summary>留守の小さな記録（直近7日）</summary><ul class=\"game-away-reports\">${world.away.reports.map(r=>`<li><time datetime=\"${r.day}\">${r.day}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul></details>`:'');\n"
+      }
+    ]
+  }
+}
