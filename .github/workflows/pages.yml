@@ -482,7 +482,7 @@ jobs:
   mina_publication:
     name: MINA publication contract
     needs: build
-    if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -527,6 +527,13 @@ jobs:
           tar -xf "$RUNNER_TEMP/candidate/dist.tar"
           python3 .github/mina/publish_guard.py --self-test
           python3 .github/mina/release.py compare
+      - name: Require a valid routing decision
+        env:
+          LEVEL: ${{ steps.risk.outputs.level }}
+          RASTER: ${{ steps.risk.outputs.raster }}
+        run: |
+          case "$LEVEL" in 1|2|3|4) ;; *) exit 1 ;; esac
+          case "$RASTER" in true|false) ;; *) exit 1 ;; esac
       - name: Decode changed images
         if: steps.risk.outputs.raster == 'true'
         run: |
@@ -622,8 +629,8 @@ jobs:
         with:
           path: dist
   deploy:
-    if: ${{ !cancelled() && needs.verify.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-    needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.mina_publication.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    needs: [verify, mina_publication]
     runs-on: ubuntu-24.04
     permissions:
       pages: write
@@ -632,6 +639,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Require the same current main before deploying
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote https://github.com/$GITHUB_REPOSITORY.git refs/heads/main | cut -f1)" = "$GITHUB_SHA"
       - uses: actions/configure-pages@v5
       - uses: actions/deploy-pages@v4
         id: deployment
@@ -642,7 +653,7 @@ jobs:
     needs: [build, verify, deploy]
     # A skipped optional browser job is a transitive dependency. Do not let
     # the implicit success() skip this read-only check after a valid deploy.
-    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.build.outputs.verify_live == 'true' || github.event_name == 'push') && needs.verify.result == 'success' && needs.deploy.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.build.outputs.verify_live == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.verify.result == 'success' && needs.deploy.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
