@@ -1847,6 +1847,131 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function trialItems(trial){
     return [...(trial.kind==='both'?['shelf','leaf']:['floor','swing'].includes(trial.kind)?[]:[trial.kind]),...(trial.swing?[trial.swing]:[]),...(trial.paper?[trial.paper]:[])].map(roomPiece);
   }
+  // A device-only album. No names, media bytes, game clock updates or journal edits.
+  // A unique key and add (never put) protect the first photo across tabs.
+  let album=null;
+  const photoStages=['juvenile','adult'];
+  const photoKey=b=>JSON.stringify([world.worldId,b.id,b.bornTick]);
+  const photoSlotIds=['perch','toy','paper','swing'];
+  const photoContext=b=>JSON.stringify([panel,photoKey(b),b.stage,b.color,b.home,
+    ...photoSlotIds.map(s=>world.decor.equipped[s]),placedLeafGap()]);
+  function photoBird(){
+    if(panel==='diary')return findBird(world,diaryBirdId());
+    if(panel==='decorate'&&showRoomPicks&&decorFilter==='owned'&&!previewItem&&!roomTrial)return roomModel(world);
+  }
+  function photoStore(session,photo){
+    return new Promise((resolve,reject)=>{
+      const request=root.ownerDocument.defaultView.indexedDB.open('buncho-room-photos-v1',1);
+      request.onupgradeneeded=()=>request.result.createObjectStore('branch');
+      request.onerror=request.onblocked=()=>reject(new Error('Album unavailable'));
+      request.onsuccess=()=>{
+        const db=request.result;
+        try{
+          if(!alive||album!==session||session.failed){reject(new Error('Album closed'));return;}
+          const tx=db.transaction('branch',photo?'readwrite':'readonly'),store=tx.objectStore('branch');
+          const key=stage=>session.key+'/'+stage;
+          tx.onabort=()=>reject(tx.error);
+          if(photo)store.add(photo,key(photo.stage));
+          const reads=photoStages.map(stage=>store.get(key(stage)));
+          tx.oncomplete=()=>resolve(reads.map(r=>r.result));
+        }catch(error){reject(error);}
+        finally{db.close();}
+      };
+    });
+  }
+  function validPhoto(p,b,index){
+    return p?.stage===photoStages[index]&&index<=photoStages.indexOf(b.stage)&&
+      p.bird===photoKey(b)&&p.color===b.color&&Number.isSafeInteger(p.tick)&&p.tick>=b.bornTick&&p.tick<=world.tick&&
+      ['left','right','tilt','preen','back','rest','peck','stretch'].includes(p.pose)&&
+      [null,'wait','call'].includes(p.action)&&[null,'near','far'].includes(p.gap)&&photoSlotIds.every(slot=>world.decor.inventory.some(i=>i.slot===slot&&i.id===p[slot]));
+  }
+  function branchPortrait(room,bird){
+    const art=(slot,style)=>{
+      const item=world.decor.inventory.find(i=>i.id===room[slot]&&i.slot===slot);
+      return item?`<span aria-hidden="true" data-photo-piece="${item.id}" style="display:grid;position:absolute;${style}">${itemArt(item)}</span>`:'';
+    };
+    const size=bird.stage==='juvenile'?23:29;
+    return `<div data-photo-frame="${bird.stage}" style="width:100%;max-width:345px;margin:auto;aspect-ratio:1.5;position:relative;overflow:hidden;border-radius:12px;background:linear-gradient(160deg,#fff8df,#f2cf99 74%,#dab480 74%)">
+      ${art('paper','width:90%;left:5%;top:82%;transform:translateY(-50%) scaleY(.30)')}
+      ${art('swing','width:27%;left:1%;top:-4%')}
+      ${art('toy','width:24%;left:'+(room.gap==='near'?59:75)+'%;top:-4%')}
+      ${art('perch','width:74%;left:13%;top:10%')}
+      <span style="position:absolute;display:grid;left:50%;top:56%;width:${size}%;transform:translate(-54%,-97.5%)">${birdSvg(bird.color,bird.stage,bird.pose)}</span>
+    </div>`;
+  }
+  function branchAlbum(b){
+    if(!b||!photoStages.includes(b.stage))return '';
+    const session=album?.context===photoContext(b)?album:null;
+    const button=(key,label,active=false)=>`<button type="button" data-branch-photo="${key}" style="min-width:0;min-height:44px;padding:5px;white-space:normal;overflow-wrap:anywhere;font-size:max(15px,.95rem);line-height:1.35;border-radius:12px;${active?'background:#315e4d;color:white':''}" ${session?.pending?'disabled':''}>${label}</button>`;
+    const wrap=body=>`<div data-photo-owner="${escape(b.id)}" style="display:grid;gap:6px;min-width:0">${body}</div>`;
+    if(!session)return wrap(button('open',b.home==='resident'&&isAlive(world,b)&&growthHomeAvailable()?'えだの 写真を みる・とる':'えだの 写真を みる'));
+    const close=button('close','写真を とじる');
+    if(session.pending)return wrap('<span role="status">写真を ひらいているよ</span>');
+    if(session.failed)return wrap(`<span role="status">${session.failed==='keep'?'写真を のこせなかったよ。':'写真を ひらけなかったよ。'}もう一度 ひらいてね。</span>`+close);
+    const photos=session.photos.filter((p,i)=>validPhoto(p,b,i));
+    const past=photos.find(p=>p.stage===session.stage)||photos[0];
+    const here=b.home==='resident'&&isAlive(world,b)&&growthHomeAvailable()&&b.action.kind!=='nest'&&!lifeStatus(world,b)?.condition;
+    if(!past&&!here)return wrap('いまは 写真が ないよ。'+close);
+    const mode=here?(past?session.mode:'now'):'then';
+    const current=branchShot(b,session);
+    const subject=mode==='then'?past:current;
+    const caption=mode==='then'?
+      [session.saved?'写真を のこしたよ':'',past.action==='call'?'こえを かけた とき':past.action==='wait'?'そっと まった とき':''].filter(Boolean).join(' ・ '):
+      session.action?gentleHomeReply(b,session.action)[1]:'';
+    const title={then:'のこした 一まい',now:'いまの おへや',visit:'あの日の えだに きたよ'}[mode];
+    const row=buttons=>`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">${buttons}</div>`;
+    const pages=photos.map(p=>button(p.stage,p.stage==='juvenile'?'わかい ころ':'おとなの 写真',mode==='then'&&past===p)).join('');
+    const canKeep=mode==='now'&&!photos.some(p=>p.stage===b.stage);
+    return wrap(`<div role="status" tabindex="-1" data-photo-view="${mode}" style="text-align:center;font-weight:bold;overflow-wrap:anywhere;line-height:1.45">
+      ${escape(b.name)} ・ ${title}
+      ${branchPortrait(mode==='now'?current:past,subject)}
+      ${caption}
+      </div>
+      ${mode!=='then'?row(button('wait','そっと まつ',session.action==='wait')+button('call','こえを かける',session.action==='call')):''}
+      ${canKeep?button('keep','この一まいを のこす',true)+'<small>この端末だけに、わかいころと おとなで １まいずつ。とり直しは できないよ。</small>':''}
+      ${past?row(pages+(here?button('now','いま',mode==='now')+button('visit','あの日の えだに よぶ',mode==='visit'):'')):''}
+      ${close}`);
+  }
+  function branchShot(b,session){
+    const pose=session.action?gentleHomeReply(b,session.action)[0]:session.pose;
+    return {bird:photoKey(b),stage:b.stage,color:b.color,pose,action:session.action||null,tick:world.tick,gap:placedLeafGap(),
+      ...Object.fromEntries(photoSlotIds.map(slot=>[slot,world.decor.equipped[slot]]))};
+  }
+  async function useBranchPhoto(button){
+    const b=photoBird(),key=button.dataset.branchPhoto;
+    if(!alive||!b||document.hidden||fieldPending||economyPending||!root.contains(button)||
+      button.closest('[data-photo-owner]')?.dataset.photoOwner!==b.id||album?.pending)return;
+    if(key==='close'){album=null;render();root.querySelector('[data-branch-photo=open]')?.focus();return;}
+    if(key==='open')album={key:photoKey(b),context:photoContext(b),mode:'then',photos:[],
+      pose:birdPose(b,{worldId:world.worldId,elapsed:poseClock.elapsed})};
+    const session=album;
+    if(session?.context!==photoContext(b))return;
+    session.saved=false;
+    if(key==='open'||key==='keep'){
+      const shot=key==='keep'?branchShot(b,session):null;
+      if(shot&&(!validPhoto(shot,b,photoStages.indexOf(b.stage))||session.photos[photoStages.indexOf(b.stage)]||
+        b.home!=='resident'||!isAlive(world,b)||!growthHomeAvailable()||b.action.kind==='nest'||lifeStatus(world,b)?.condition))return;
+      session.pending=true;
+      button.disabled=true;
+      try{
+        session.photos=await photoStore(session,shot);
+        if(shot){session.stage=b.stage;session.mode='then';session.saved=true;}
+      }catch{session.failed=key;}
+      session.pending=false;
+      if(!alive||session!==album||!photoBird()||photoContext(photoBird())!==session.context)return;
+    }else if(key==='wait'||key==='call')session.action=session.action===key?null:key;
+    else if(photoStages.includes(key)){session.mode='then';session.stage=key;session.action=null;}
+    else if(key==='visit'||key==='now'){
+      const photos=session.photos.filter((p,i)=>validPhoto(p,b,i));
+      const past=photos.find(p=>p.stage===session.stage)||photos[0];
+      session.action=key==='visit'?past?.action:null;
+      session.mode=key;
+    }
+    else return;
+    render();
+    const view=root.querySelector('[data-photo-view]')||root.querySelector('[data-branch-photo=close]');
+    view?.focus({preventScroll:true});view?.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
   function roomChoice(b){
     const trial=roomTrial?.worldId===world.worldId&&roomTrial.bird===b.id?roomTrial:null;
     const pick=(key,label=roomPicks.get(key)?.[1])=>{
@@ -1885,7 +2010,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       <div style="${row}">${pick('sun')}${pick('dusk')}</div>
       ${toys}${swings}${papers}`;
     }
-    return `<div data-room-play style="display:grid;gap:6px;flex:1 0 100%;min-width:0;background:#f5f3e6;border-radius:15px;padding:8px;color:#354839">${heading}<div style="${row}">${pick('branch')}${pick('leaf')}</div>${scene}</div>`;
+    return `<div data-room-play style="display:grid;gap:6px;flex:1 0 100%;min-width:0;background:#f5f3e6;border-radius:15px;padding:8px;color:#354839">${heading}${!trial?branchAlbum(b):''}<div style="${row}">${pick('branch')}${pick('leaf')}</div>${scene}</div>`;
   }
   function tryRoom(key){
     const b=roomModel(world);
@@ -3551,7 +3676,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   }
   function diary(fullLoaded) {
     const birdId=diaryBirdId();
-    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+friendVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
+    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:branchAlbum(findBird(world,birdId))+diaryGrowthPlay(birdId)+friendVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
     const otherMemories=friendVisitDiary(world)+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);
     return renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`})+(world.away.reports.length?`<details class="game-away-history" data-game-details="away-history"><summary>留守の小さな記録（直近7日）</summary><ul class="game-away-reports">${world.away.reports.map(r=>`<li><time datetime="${r.day}">${r.day}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul></details>`:'');
   }
@@ -3598,6 +3723,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       waterReturn.familyWater&&!familyWaterHomeParent(world,waterReturn)))waterReturn=null;
     if(gladeReturn&&!gladeReturnAvailable(world,gladeReturn))gladeReturn=null;
     if(pairGuideReturn&&!pairGuideHomeBirds(world,pairGuideReturn))pairGuideReturn=null;
+    if(album&&(!photoBird()||album.context!==photoContext(photoBird())))album=null;
     if(panel!=='roster')rosterQuery='';
     if(guideWorldId!==world.worldId){guideReading=false;guideWorldId=world.worldId;firstGuide=createFirstCareGuide({storage:guideStorage,worldId:guideWorldId});}
     if(panel!=='family'&&independenceDialogToken)closeIndependenceDialog(false);
@@ -4355,6 +4481,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       }
       return;
     }
+    if(button.dataset.branchPhoto){await useBranchPhoto(button);return;}
     if(button.dataset.waterPaper){
       const b=chosen(),moment=waterReturnFor(b);
       if(!alive||!sheetOpen||!moment?.answer||!root.contains(button)||document.hidden||fieldPending||economyPending||

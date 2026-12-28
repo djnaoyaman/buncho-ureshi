@@ -1,13 +1,14 @@
 {
-  "base": "e223484e36fc5f9188123653ffd9759277c4784d",
+  "base": "671b729646bf3d320a3d92d1c142ce9ef2357353",
   "tests": [
-    "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/room-companion.spec.js",
-    "tests/browser/home-care-response.spec.js",
+    "tests/browser/bird-diary-focus.spec.js",
+    "tests/browser/diary-deferred.spec.js",
+    "tests/browser/diary-paper.spec.js",
     "tests/browser/decor-owned-first.spec.js",
     "tests/browser/decor-selection.spec.js",
-    "tests/browser/furniture-styles.spec.js",
-    "tests/browser/gacha-home-layout.spec.js"
+    "tests/browser/garden-observation-clue.spec.js",
+    "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "ChromeとWebKitで水辺から同名の２羽を選んで帰る経路、床２種のタップと取り消し、確定前後と再読込の合成セーブ、部屋とお世話の操作、手持ち・購入・家具描画と配置を検査する。"
+  "reason": "ChromeとWebKitで実際の成長前後の枝と家具、任意撮影・連打・再読込み・保存拒否、個体別の思い出と日記、模様替え、手持ち選択、庭から帰った床遊びとふれあいを確認。合成セーブ全体の不変性を照合する。"
 }
