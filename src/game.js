@@ -2417,8 +2417,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const [parentId,childId]=entry.ids,parent=findBird(w,parentId);
     const child=companionFamilyChildren(w,parent).find(bird=>bird.id===childId);
     if(!child)return null;
-    const visit={...w.encounters.garden,id:'komorebi'};
-    const crow=crowScene({...w,encounters:{...w.encounters,garden:visit}});
+    const garden={...w.encounters.garden,id:'komorebi',open:true};
+    const gardenFriends={...w.encounters.gardenFriends,attendees:[parentId,childId]};
+    const crow=crowScene({...w,encounters:{...w.encounters,garden,gardenFriends}});
     return crow?.retreat||crow?.phase==='visiting'?null:{parentId,childId};
   }
   async function revisitFamilyGlade(button){
