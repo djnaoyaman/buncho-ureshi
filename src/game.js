@@ -266,22 +266,22 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const source=w.journal.find(entry=>entry.id===moment.sourceId&&entry.kind===COMPANION_WATER_MEMORY);
     return source?.data.choice===moment.choice&&source.ids.includes(parent.id)&&!source.ids.includes(moment.birdId)?parent:null;
   }
-  function familyWaterHomeAction(moment){return moment.gardenAnswer==='join'?'copy':'watch';}
   function renderFamilyWaterHome(child,moment){
     const parent=familyWaterHomeParent(world,moment);
     if(!parent)return '';
-    const copy=familyWaterHomeAction(moment)==='copy';
+    const {answer,choice,gardenAnswer}=moment;
+    const gardenLine=gardenAnswer==='join'?'いっしょに のぞいたね。':'そっと まったね。';
     const portrait=(bird,pose)=>`<span data-family-water-home-bird="${escape(bird.id)}" data-family-water-home-pose="${pose}" class="game-mini-bird" aria-hidden="true" style="width:48px">${birdSvg(bird.color,bird.stage,pose)}</span>`;
+    const option=(id,label)=>`<button type="button" data-water-return-answer="${id}" aria-pressed="${answer===id}" style="min-height:44px;min-width:0;white-space:normal">${label}</button>`;
     let result='';
-    if(moment.answer){
-      const pose=copy?moment.pose:parentWaterReplies([parent,child],moment.choice,'child','wait')[0][0];
+    if(answer){
+      const copy=answer==='copy';
+      const pose=copy?moment.pose:parentWaterReplies([parent,child],choice,'child','wait')[0][0];
       const quiet={preen:'となりで 羽を ととのえたよ。',right:'そっと ふりむいたよ。',left:'となりで 小さく「ピッ」。',rest:'となりで まあるく なったよ。'};
       const reply=copy?'こんどは おなじ しぐさを かえしたよ。':quiet[pose];
-      result=`<p data-water-return-result="${moment.answer}" tabindex="-1" role="status">${portrait(parent,pose)} 親の ${escape(parent.name)}は、${reply}</p>`;
-    }else{
-      result=`<button type="button" data-water-return-answer="${familyWaterHomeAction(moment)}" style="min-height:44px">${copy?'まねしてみる':'となりに すわる'}</button>`;
+      result=`<p data-water-return-result="${answer}" tabindex="-1" role="status">${portrait(parent,pose)} 親の ${escape(parent.name)}は、${reply}</p>`;
     }
-    return `<section class="game-reply" aria-label="親子の 水べの つづき" data-family-water-home="${moment.gardenAnswer}" data-water-return="${escape(child.id)}" data-water-view="${fieldViewRequest}" data-water-choice="${moment.choice}" style="overflow-wrap:anywhere"><p><strong>さっきの ${companionWaterScenes[moment.choice]}</strong></p><p>${portrait(child,moment.pose)} 子の ${escape(child.name)}が、にわの しぐさを 見せたよ。</p>${result}</section>`;
+    return `<section class="game-reply" aria-label="親子の 水べの つづき" data-family-water-home="${gardenAnswer}" data-water-return="${escape(child.id)}" data-water-view="${fieldViewRequest}" data-water-choice="${choice}" style="overflow-wrap:anywhere"><p><strong>さっきの ${companionWaterScenes[choice]}</strong><br>${gardenLine}</p><p>${portrait(child,moment.pose)} 子の ${escape(child.name)}が、にわの しぐさを 見せたよ。</p><div class="game-talk-choices" role="group" aria-label="親は どう こたえる？" style="grid-template-columns:repeat(2,minmax(0,1fr))">${option('copy','まねしてみる')}${option('watch','となりに すわる')}</div>${result}</section>`;
   }
   function renderWaterReturn(bird,moment){
     if(moment.familyWater)return renderFamilyWaterHome(bird,moment);
@@ -3691,9 +3691,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const scene=button.closest('.game-bird-sheet[open] [data-water-return]'),moment=waterReturnFor(chosen());
       const view=fieldViewRequest,answer=button.dataset.waterReturnAnswer;
       const current=()=>alive&&sheetOpen&&view===fieldViewRequest&&!fieldPending&&!document.hidden&&
-        !document.body.dataset.gameViewBlocked&&waterReturnFor(chosen())===moment&&!moment.answer;
+        !document.body.dataset.gameViewBlocked&&waterReturnFor(chosen())===moment&&
+        (moment.familyWater?moment.answer!==answer:!moment.answer);
       if(!moment||scene?.dataset.waterReturn!==moment.birdId||Number(scene.dataset.waterView)!==view||
-        !['copy','watch'].includes(answer)||moment.familyWater&&answer!==familyWaterHomeAction(moment)||!current())return;
+        !['copy','watch'].includes(answer)||!current())return;
       if(busy&&(!await settlePresentationPoll()||!current()))return;
       moment.answer=answer;
       render();

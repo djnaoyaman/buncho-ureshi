@@ -3277,9 +3277,7 @@ test('the waterside choice comes home with the same parent and child after a com
   await family.locator(`[data-water-family-outing="${first}"]`).click();
   await expect(garden.locator('[data-family-water-result]')).toBeFocused();
  };
- for(const [choice,first,action,parentPose,label] of [
-  ['join','parent','copy','tilt','まねしてみる'],['wait','child','watch','preen','となりに すわる']
- ]){
+ for(const [choice,first] of [['join','parent'],['wait','child']]){
   await outing(first);
   await garden.locator(`[data-family-water-answer="${choice}"]`).click();
   const childPose=await garden.locator(`[data-companion-water-bird="${child.id}"]`).getAttribute('data-water-pose');
@@ -3310,18 +3308,41 @@ test('the waterside choice comes home with the same parent and child after a com
   await open.click();
   await expect(home).toHaveAttribute('data-water-return',child.id);
   await expect(home).toHaveAttribute('data-family-water-home',choice);
-  await expect(home.locator(`[data-family-water-home-bird="${child.id}"]`)).toHaveAttribute('data-family-water-home-pose',childPose);
-  const button=home.locator('[data-water-return-answer]');
-  await expect(button).toHaveText(label);
-  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  await button.evaluate(el=>{el.click();el.click();});
+  await expect(home).toHaveAttribute('data-water-choice','mirror');
+  const childPortrait=home.locator(`[data-family-water-home-bird="${child.id}"]`);
+  const choices=home.getByRole('group',{name:'親は どう こたえる？'});
+  const options={copy:choices.getByRole('button',{name:'まねしてみる'}),watch:choices.getByRole('button',{name:'となりに すわる'})};
+  for(const option of Object.values(options)){
+   await expect(option).toBeVisible();
+   await expect(option).toHaveAttribute('aria-pressed','false');
+   const bounds=await option.boundingBox();
+   expect(bounds.height).toBeGreaterThanOrEqual(44);
+   expect(bounds.x).toBeGreaterThanOrEqual(0);
+   expect(bounds.x+bounds.width).toBeLessThanOrEqual(320);
+  }
   const result=home.locator('[data-water-return-result]');
-  await expect(result).toBeFocused();
-  await expect(result).toHaveAttribute('data-water-return-result',action);
-  await expect(result.locator(`[data-family-water-home-bird="${parent.id}"]`)).toHaveAttribute('data-family-water-home-pose',parentPose);
-  await expect(home.locator(`[data-family-water-home-bird="${sibling.id}"]`)).toHaveCount(0);
-  expect(await record(page)).toEqual(expected);
-  expect(await writes()).toBe(count+1);
+  await expect(result).toHaveCount(0);
+  const actions=choice==='join'?['watch','copy','watch']:['copy','watch','copy'];
+  for(const [index,action] of actions.entries()){
+   if(index===0)await clickWhileWorldIsBeingChecked(page,options[action]);
+   else await options[action].evaluate(button=>{button.click();button.click();});
+   const copy=action==='copy';
+   await expect(result).toBeFocused();
+   await expect(result).toHaveAttribute('data-water-return-result',action);
+   await expect(result).toContainText(copy?'おなじ しぐさ':'羽を ととのえた');
+   await expect(result.locator(`[data-family-water-home-bird="${parent.id}"]`)).toHaveAttribute('data-family-water-home-pose',copy?childPose:'preen');
+   await expect(childPortrait).toHaveAttribute('data-family-water-home-pose',childPose);
+   await expect(options.copy).toHaveAttribute('aria-pressed',String(copy));
+   await expect(options.watch).toHaveAttribute('aria-pressed',String(!copy));
+   expect(await options[action].evaluate(button=>{
+    const rendered=button.closest('[data-family-water-home]').querySelector('[data-water-return-result]');
+    button.click();
+    return rendered.isConnected;
+   })).toBe(true);
+   await expect(home.locator(`[data-family-water-home-bird="${sibling.id}"]`)).toHaveCount(0);
+   expect(await record(page)).toEqual(expected);
+   expect(await writes()).toBe(count+1);
+  }
   await page.locator('#game-sheet-close').click();
   await expect(open).toHaveAccessibleName('ふれあう');
  }
