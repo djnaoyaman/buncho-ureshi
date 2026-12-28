@@ -1,7 +1,7 @@
 {
-  "base": "285a9ec38120e8df78d373945b73e73ae4dcfd12",
+  "base": "9a8a25cb98794f998795c72fed715d169850f730",
   "tests": [
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "動き軽減後の「そっと見守る」と合成セーブの読み取りを重ね、同じ文鳥・おもちゃの状態を再確認して選択を反映することをChromeとWebKitで確認。"
+  "reason": "親子の日記比較から選んだ水面へ正しい個体と移動し、先導・応答・明示保存・失敗時のセーブ保護をChromeとWebKitで確認。"
 }

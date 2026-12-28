@@ -1,0 +1,50 @@
+{
+  "baseCommit": "9a8a25cb98794f998795c72fed715d169850f730",
+  "reason": "Take the selected waterside diary day back to the same parent and child.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "d8cd5fc280efca0950c5f8fb553ea419ad94ca7e625158f038289885d72c0645",
+      "after": "d8c6bef9253638f1c8e9a90905081cddab37c4d4f2e21e1b5dd7ea70efbf505f"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "  function waterDiaryFamily(w,entry,base){",
+        "after": "  function familyWaterOutingButtons(w,pair,scene=null){\n    if(!pair||w.encounters.active||w.encounters.queue.length)return '';\n    return `<fieldset ${scene?`data-parent-water-days-outing=\"${escape(scene.id)}\"`:''} style=\"min-width:0;margin:.55rem 0\"><legend>${scene?companionWaterScenes[scene.data.choice]+'へ · 今日は どっちを 先に見る？':'水べで どっちを 先に見る？'}</legend><div class=\"game-talk-choices\">${[['parent','親を 先に'],['child','子を 先に']].map(([first,text])=>`<button type=\"button\" data-water-family-outing=\"${first}\" data-water-family-key=\"${escape(pair.key)}\" data-outing-world=\"${escape(w.worldId)}\" data-outing-revision=\"${w.revision}\" style=\"min-height:44px;white-space:normal\">${text}</button>`).join('')}</div></fieldset>`;\n  }\n  function waterDiaryFamily(w,entry,base){"
+      },
+      {
+        "before": "    const garden=w.encounters;\n    const outing=pair&&!garden.active&&!garden.queue.length?`<fieldset style=\"min-width:0;margin:.55rem 0\"><legend>水べで どっちを 先に見る？</legend><div class=\"game-talk-choices\">${[['parent','親を 先に'],['child','子を 先に']].map(([first,text])=>`<button type=\"button\" data-water-family-outing=\"${first}\" data-water-family-key=\"${pair.key}\" data-outing-world=\"${escape(w.worldId)}\" data-outing-revision=\"${w.revision}\" style=\"min-height:44px;white-space:normal\">${text}</button>`).join('')}</div></fieldset>`:'';\n",
+        "after": "    const outing=familyWaterOutingButtons(w,pair);\n"
+      },
+      {
+        "before": "  function parentWaterDiaryDays(entry,scenes,roster,base){",
+        "after": "  function parentWaterDayOuting(w,scene){\n    const key=parentWaterSourceKey(scene);\n    const source=w.journal.find(entry=>entry.kind===COMPANION_WATER_MEMORY&&\n      companionWaterMemoryKey(entry.ids,entry.data.choice)===key);\n    if(!source)return null;\n    const pair=waterDiaryFamilies(w,source).find(candidate=>candidate.key===parentWaterPairKey(scene));\n    return pair?{source,pair}:null;\n  }\n  function parentWaterDiaryDays(entry,scenes,roster,base){"
+      },
+      {
+        "before": "    return `<section data-parent-water-days-picker aria-label=\"べつの日と くらべる\">",
+        "after": "    const outing=selected?familyWaterOutingButtons(world,parentWaterDayOuting(world,selected)?.pair,selected):'';\n    return `<section data-parent-water-days-picker aria-label=\"べつの日と くらべる\">"
+      },
+      {
+        "before": "${panels?`<div tabindex=\"-1\" data-parent-water-days-result>${panels}</div>`:''}<button",
+        "after": "${panels?`<div tabindex=\"-1\" data-parent-water-days-result>${panels}</div>`:''}${outing}<button"
+      },
+      {
+        "before": "    if(first&&(!['parent','child'].includes(first)||!button.closest('details[data-water-family][open]')))return;",
+        "after": "    const comparison=button.closest('[data-parent-water-days-outing]');\n    const anchor=comparison?.closest('details[data-parent-water-memory][open]');\n    const selection=comparison?parentWaterDays:null;\n    if(comparison&&(!anchor||!comparison.closest('[data-parent-water-days-picker]')||\n      selection?.worldId!==world.worldId||selection?.anchorId!==anchor.dataset.parentWaterMemory||\n      selection?.pickId!==comparison.dataset.parentWaterDaysOuting))return;\n    if(first&&(!['parent','child'].includes(first)||!comparison&&!button.closest('details[data-water-family][open]')))return;"
+      },
+      {
+        "before": "      !document.body.dataset.gameViewBlocked&&!endingPlayer?.active();\n    if(busy&&(!await settlePresentationPoll()||!current()))return;\n    if(fieldPending||!current()||!root.contains(card)||!card.open||",
+        "after": "      !document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&\n      (!selection||parentWaterDays===selection&&anchor.open&&root.contains(comparison));\n    if(busy&&(!await settlePresentationPoll()||!current()))return;\n    if(fieldPending||!current()||!root.contains(card)||!card.open||"
+      },
+      {
+        "before": "          const pair=waterDiaryFamilies(w,entry).find(candidate=>candidate.key===button.dataset.waterFamilyKey);\n          if(!pair||w.encounters.active||w.encounters.queue.length||encounterController?.hasCrowPending())return w;\n          const {parent,child,index}=pair,attendees=[parent.id,child.id];",
+        "after": "          let source=entry,pair;\n          if(selection){\n            const firstDay=w.journal.find(row=>row.kind===PARENT_WATER_MEMORY&&row.id===selection.anchorId);\n            const picked=w.journal.find(row=>row.id===selection.pickId);\n            if(!firstDay||!otherParentWaterDay(firstDay,picked)||\n              parentWaterSourceKey(firstDay)!==companionWaterMemoryKey(entry.ids,entry.data.choice))return w;\n            const outing=parentWaterDayOuting(w,picked);\n            if(!outing||outing.pair.key!==button.dataset.waterFamilyKey)return w;\n            ({source,pair}=outing);\n          }else pair=waterDiaryFamilies(w,source).find(candidate=>candidate.key===button.dataset.waterFamilyKey);\n          if(!pair||w.encounters.active||w.encounters.queue.length||encounterController?.hasCrowPending())return w;\n          const {parent,child,index}=pair,attendees=[parent.id,child.id];"
+      },
+      {
+        "before": "            choice:entry.data.choice,first,sourceId:entry.id,peerId:entry.ids[1-index]};",
+        "after": "            choice:source.data.choice,first,sourceId:source.id,peerId:source.ids[1-index]};"
+      }
+    ]
+  }
+}
