@@ -1,5 +1,7 @@
 {
   "base": "f405deb141b7bf8ac30e3d679ca0f30e8eae8ef0",
-  "tests": [],
-  "reason": "公開に向けた配信バイト計測専用。計測後に停止します。"
+  "tests": [
+    "tests/browser/home-care-response.spec.js"
+  ],
+  "reason": "成長日記の見くらべから声／待つを同じ個体に試し、好み・体調・別タブ・帰路・無保存をChromeとWebKitで確認。"
 }

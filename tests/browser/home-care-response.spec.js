@@ -1995,6 +1995,30 @@ test('a bird diary compares its recorded childhood with its own present without 
  const card=page.locator('[data-diary-growth-key]');
  const result=card.locator('[data-diary-growth-result]');
  const now=result.locator('[data-diary-growth-stage=adult]');
+ const tryAtHome=card.getByRole('button',{name:'おうちで やってみる'});
+ const sheet=page.locator('.game-bird-sheet'),home=sheet.locator('[data-growth-home]');
+ const returnToDiary=sheet.getByRole('button',{name:'日記へ もどる'});
+ const playAtHome=async(bird,choice,action,pose,line,energy=90)=>{
+  await expect(tryAtHome).toBeVisible();
+  expect((await tryAtHome.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await tryAtHome.click();
+  await expect(home).toHaveAttribute('data-growth-home',bird.id);
+  await expect(sheet.locator('meter[aria-label="元気"]')).toHaveAttribute('value',String(energy));
+  const button=home.getByRole('button',{name:action});
+  await expect(button).toBeFocused();
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await button.evaluate(el=>{el.click();el.click();});
+  const answer=home.locator('[data-growth-home-result]');
+  await expect(answer).toBeFocused();
+  await expect(answer).toContainText(line);
+  const sprite=answer.locator('[data-growth-home-bird]');
+  await expect(sprite).toHaveAttribute('data-growth-home-bird',bird.id);
+  await expect(sprite).toHaveAttribute('data-growth-home-pose',pose);
+  await returnToDiary.click();
+  await expect(page.locator('.diary-paper')).toHaveAttribute('data-diary-focus',bird.id);
+  await expect(result).toHaveAttribute('data-diary-growth-result',choice);
+  await expect(tryAtHome).toBeFocused();
+ };
  for(const [bird,stage,waitReply,callReply,reply] of [
   [explorer,'chick','すの中で まるくなる。','くちばしを ちょこんと あける。','くびを かしげる。'],
   [quiet,'juvenile','はねを ゆっくり ととのえる。','ひょこっと かおを むける。','そっと かおを むける。']
@@ -2022,12 +2046,45 @@ test('a bird diary compares its recorded childhood with its own present without 
   await expect(now).toBeInViewport({ratio:1});
   expect(await record(page)).toEqual(before);
   expect(await writes()).toBe(initialWrites);
+  await playAtHome(bird,'call','こえを かける',bird.id===explorer.id?'tilt':'left',reply);
+  await wait.click();
+  await playAtHome(bird,'wait','そっと まつ',bird.id===explorer.id?'peck':'rest',
+   bird.id===explorer.id?'えだの さきを のぞく。':'えだで ふわっと まるくなる。');
+  expect(await record(page)).toEqual(before);
+  expect(await writes()).toBe(initialWrites);
   await page.locator('[data-game-close-panel]').click();
  }
  await openDiary(parent);
  await expect(card).toHaveCount(0);
  expect(await record(page)).toEqual(before);
  expect(await writes()).toBe(initialWrites);
+ await page.locator('[data-game-close-panel]').click();
+ await openDiary(explorer);
+ if(await card.getAttribute('open')===null)await card.locator('summary').click();
+ await card.getByRole('button',{name:'そっと まつ'}).click();
+ const tired=structuredClone(before);
+ tired.revision++;
+ tired.birds.find(bird=>bird.id===explorer.id).needs.energy=20;
+ await record(page,tired);
+ await page.evaluate(revision=>{
+  const channel=new BroadcastChannel('buncho-garden-updates');
+  channel.postMessage({revision});channel.close();
+ },tired.revision);
+ await expect.poll(()=>writes()).toBe(initialWrites+1);
+ await playAtHome(explorer,'wait','そっと まつ','rest','そばで ふわっと まるく なったよ。',20);
+ expect(await record(page)).toEqual(tired);
+ expect(await writes()).toBe(initialWrites+1);
+ const away=structuredClone(tired);
+ expect(travelTo(away,'park').changed).toBe(true);
+ await record(page,away);
+ await page.evaluate(revision=>{
+  const channel=new BroadcastChannel('buncho-garden-updates');
+  channel.postMessage({revision});channel.close();
+ },away.revision);
+ await expect(tryAtHome).toHaveCount(0);
+ await expect(result).toHaveAttribute('data-diary-growth-result','wait');
+ expect(await record(page)).toEqual(away);
+ expect(await writes()).toBe(initialWrites+2);
 });
 
 test('a chosen friend waterside scene stays in the existing diary with the same two birds',async({page})=>{
