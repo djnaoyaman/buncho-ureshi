@@ -374,7 +374,7 @@ test('the shared scene survives v22 migration and a second visit to its diary ca
  const before=await setupWaterPair(page,w=>{seeded=w;}),[left,right]=before.birds;
  const old=await current(page,'migration-backup-v22');
  expect(old).toEqual({...seeded,version:22});
- expect(before.version).toBe(24);
+ expect(before.version).toBe(25);
  expect(before.journal).toEqual(old.journal);
  expect(before.birds).toEqual(old.birds);
  expect(before.seed).toBe(old.seed);
