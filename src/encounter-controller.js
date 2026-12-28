@@ -1,4 +1,4 @@
-import {COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionFamilyRecall,companionReady,companionGardenReply,companionGardenObservation,companionWaterObservation,companionWaterReply,parentWaterPair,storedParentWaterMemory,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
+import {COMPANION_WATER_MEMORY,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionFamilyRecall,companionReady,companionGardenReply,companionGardenObservation,companionWaterObservation,companionWaterReply,parentWaterPair,storedParentWaterMemory,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
 import {friendGardenBirds,friendGardenVisitCurrent,friendVisitBirds,rememberCompanionGarden,rememberCompanionWater,rememberFriendGardenWater,rememberParentWater} from './engine.js';
 import {createEncounterPetResponse} from './encounter-pet-response.js';
 import {syncStoryFriendPortraits} from './garden-story-art-ui.js';
@@ -110,7 +110,13 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const pair=parentWaterPair(w,trip);
     if(!pair){trip.answer=null;return null;}
     const [parent,child]=pair;
-    return {...trip,parent,child,saved:storedParentWaterMemory(w,trip)};
+    const source=w.journal.find(entry=>entry.id===trip.sourceId&&entry.kind===COMPANION_WATER_MEMORY);
+    const index=source?.ids.indexOf(parent.id);
+    if(!source||index<0||source.data.choice!==trip.choice||source.ids[1-index]!==trip.peerId||source.ids.includes(child.id)){
+      familyWaterTrip=null;return null;
+    }
+    const solo=source.ids.length===1,[pastPose,past]=source.data.replies[index];
+    return {...trip,parent,child,solo,pastPose,past,saved:solo?null:storedParentWaterMemory(w,trip)};
   }
   function focusFamilyWater({open=false}={}){
     const item=root.querySelector('[data-family-water-result]');
@@ -460,7 +466,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       const w=getWorld(),current=currentFamilyWater(w);
       const card=button.closest('details[data-garden-details=observe][open] [data-family-water-garden]');
       const view=card?.closest('.finch-garden');
-      if(!current?.answer||!card||button.dataset.parentWaterLead!==current.watching||
+      if(!current?.answer||current.solo||!card||button.dataset.parentWaterLead!==current.watching||
         button.dataset.parentWaterAnswer!==current.answer||view?.dataset.gardenWorld!==w.worldId||
         Number(view.dataset.gardenRevision)!==w.revision)return;
       if(button.hasAttribute('data-parent-water-diary')){
