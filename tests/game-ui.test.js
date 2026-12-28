@@ -459,7 +459,9 @@ test('bird sheet Tab loop excludes closed disclosure descendants and wraps visib
  bird.needs.energy=90;
  f.initial.settings.motion=false;
  await rawWorld(f.indexedDB,f.initial);
- await f.mount();f.openBird();const sheet=f.root.querySelector('.game-bird-sheet');
+ await f.mount();f.openBird();
+ f.root.querySelector('.game-bird-sheet [data-game-toy-invitation=watch]')?.click();
+ const sheet=f.root.querySelector('.game-bird-sheet');
  // DOM emulator has no layout. Give every control a rectangle deliberately so
  // closed-details exclusion is tested independently of browser layout behavior.
  for(const node of sheet.querySelectorAll('button,input,select,summary')){
