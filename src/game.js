@@ -2750,6 +2750,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         .map(child=>({parent,child,index,key:parent.id+':'+child.id}));
     });
   }
+  function familyWaterOutingButtons(w,pair,scene=null){
+    if(!pair||w.encounters.active||w.encounters.queue.length)return '';
+    return `<fieldset ${scene?`data-parent-water-days-outing="${escape(scene.id)}"`:''} style="min-width:0;margin:.55rem 0"><legend>${scene?companionWaterScenes[scene.data.choice]+'へ · 今日は どっちを 先に見る？':'水べで どっちを 先に見る？'}</legend><div class="game-talk-choices">${[['parent','親を 先に'],['child','子を 先に']].map(([first,text])=>`<button type="button" data-water-family-outing="${first}" data-water-family-key="${escape(pair.key)}" data-outing-world="${escape(w.worldId)}" data-outing-revision="${w.revision}" style="min-height:44px;white-space:normal">${text}</button>`).join('')}</div></fieldset>`;
+  }
   function waterDiaryFamily(w,entry,base){
     const pairs=waterDiaryFamilies(w,entry),solo=entry.ids.length===1;
     if(!pairs.length)return '';
@@ -2759,8 +2763,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const label=({parent,child})=>`親の ${diaryDiscoveryBirdLabel(parent,w.birds)} と 子の ${diaryDiscoveryBirdLabel(child,w.birds)}`;
     const options=pairs.length>1||!pair?`<div class="game-talk-choices">${pairs.map(candidate=>`<button type="button" data-water-family-pair="${candidate.key}" aria-pressed="${pair===candidate}" style="min-height:44px;overflow-wrap:anywhere">${label(candidate)}</button>`).join('')}</div>`:'';
     const surface=(value,text)=>`<button type="button" data-water-family-play="${value}" data-water-family-key="${pair.key}" aria-pressed="${choice===value}" style="min-height:44px;white-space:normal">${text}</button>`;
-    const garden=w.encounters;
-    const outing=pair&&!garden.active&&!garden.queue.length?`<fieldset style="min-width:0;margin:.55rem 0"><legend>水べで どっちを 先に見る？</legend><div class="game-talk-choices">${[['parent','親を 先に'],['child','子を 先に']].map(([first,text])=>`<button type="button" data-water-family-outing="${first}" data-water-family-key="${pair.key}" data-outing-world="${escape(w.worldId)}" data-outing-revision="${w.revision}" style="min-height:44px;white-space:normal">${text}</button>`).join('')}</div></fieldset>`:'';
+    const outing=familyWaterOutingButtons(w,pair);
     let now='';
     if(choice){
       const birds=[pair.parent,pair.child],replies=birds.map(bird=>companionWaterReply(bird,choice));
@@ -2798,6 +2801,14 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const {choice,lead}=entry.data;
     return day(entry.tick)+' · '+companionWaterScenes[choice]+' · '+(lead==='parent'?'親':'子')+'が 先';
   }
+  function parentWaterDayOuting(w,scene){
+    const key=parentWaterSourceKey(scene);
+    const source=w.journal.find(entry=>entry.kind===COMPANION_WATER_MEMORY&&
+      companionWaterMemoryKey(entry.ids,entry.data.choice)===key);
+    if(!source)return null;
+    const pair=waterDiaryFamilies(w,source).find(candidate=>candidate.key===parentWaterPairKey(scene));
+    return pair?{source,pair}:null;
+  }
   function parentWaterDiaryDays(entry,scenes,roster,base){
     if(!scenes.some(candidate=>otherParentWaterDay(entry,candidate)))return '';
     const state=parentWaterDays?.worldId===world.worldId&&parentWaterDays.anchorId===entry.id?parentWaterDays:null;
@@ -2810,7 +2821,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       const birds=scene.ids.map((id,index)=>({...roster.get(id),stage:stages[index]}));
       return `<section data-parent-water-saved-day="${escape(scene.id)}"><h5 class="game-small" style="margin:.6rem 0 .25rem;overflow-wrap:anywhere">${parentWaterDayTitle(scene)} · ${escape(scene.result)}</h5>${renderWaterComparison(birds,choice,{base,replies,roles:['親','子']})}</section>`;
     }).join(''):'';
-    return `<section data-parent-water-days-picker aria-label="べつの日と くらべる"><p class="game-small">べつの日を えらぼう</p><div class="game-talk-choices" role="group" aria-label="同じ親子の べつの日" style="grid-template-columns:minmax(0,1fr)">${options}</div>${panels?`<div tabindex="-1" data-parent-water-days-result>${panels}</div>`:''}<button type="button" data-parent-water-days="close" style="min-height:44px">くらべるのを とじる</button></section>`;
+    const outing=selected?familyWaterOutingButtons(world,parentWaterDayOuting(world,selected)?.pair,selected):'';
+    return `<section data-parent-water-days-picker aria-label="べつの日と くらべる"><p class="game-small">べつの日を えらぼう</p><div class="game-talk-choices" role="group" aria-label="同じ親子の べつの日" style="grid-template-columns:minmax(0,1fr)">${options}</div>${panels?`<div tabindex="-1" data-parent-water-days-result>${panels}</div>`:''}${outing}<button type="button" data-parent-water-days="close" style="min-height:44px">くらべるのを とじる</button></section>`;
   }
   function chooseParentWaterDay(button){
     const scene=button.closest('details[data-parent-water-memory][open]');
@@ -2911,13 +2923,20 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   async function revisitDiaryWater(button){
     const card=button.closest('details[data-water-diary-card][open]');
     const first=button.dataset.waterFamilyOuting,place=first?'mizukagami':button.dataset.waterDiaryOuting;
-    if(first&&(!['parent','child'].includes(first)||!button.closest('details[data-water-family][open]')))return;
+    const comparison=button.closest('[data-parent-water-days-outing]');
+    const anchor=comparison?.closest('details[data-parent-water-memory][open]');
+    const selection=comparison?parentWaterDays:null;
+    if(comparison&&(!anchor||!comparison.closest('[data-parent-water-days-picker]')||
+      selection?.worldId!==world.worldId||selection?.anchorId!==anchor.dataset.parentWaterMemory||
+      selection?.pickId!==comparison.dataset.parentWaterDaysOuting))return;
+    if(first&&(!['parent','child'].includes(first)||!comparison&&!button.closest('details[data-water-family][open]')))return;
     const expected={worldId:button.dataset.outingWorld,revision:Number(button.dataset.outingRevision)};
     if(!card||panel!=='diary'||sheetOpen||fieldPending||document.hidden||document.body.dataset.gameViewBlocked||
       endingPlayer?.active()||!Object.hasOwn(friendGardenOptions,place))return;
     const view=fieldViewRequest;
     const current=()=>alive&&panel==='diary'&&!sheetOpen&&view===fieldViewRequest&&!document.hidden&&
-      !document.body.dataset.gameViewBlocked&&!endingPlayer?.active();
+      !document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&
+      (!selection||parentWaterDays===selection&&anchor.open&&root.contains(comparison));
     if(busy&&(!await settlePresentationPoll()||!current()))return;
     if(fieldPending||!current()||!root.contains(card)||!card.open||
       world.worldId!==expected.worldId||world.revision!==expected.revision)return;
@@ -2931,7 +2950,16 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         // Keep an incomplete outing out of the saved world.
         const next={...w,encounters:structuredClone(w.encounters)};
         if(first){
-          const pair=waterDiaryFamilies(w,entry).find(candidate=>candidate.key===button.dataset.waterFamilyKey);
+          let source=entry,pair;
+          if(selection){
+            const firstDay=w.journal.find(row=>row.kind===PARENT_WATER_MEMORY&&row.id===selection.anchorId);
+            const picked=w.journal.find(row=>row.id===selection.pickId);
+            if(!firstDay||!otherParentWaterDay(firstDay,picked)||
+              parentWaterSourceKey(firstDay)!==companionWaterMemoryKey(entry.ids,entry.data.choice))return w;
+            const outing=parentWaterDayOuting(w,picked);
+            if(!outing||outing.pair.key!==button.dataset.waterFamilyKey)return w;
+            ({source,pair}=outing);
+          }else pair=waterDiaryFamilies(w,source).find(candidate=>candidate.key===button.dataset.waterFamilyKey);
           if(!pair||w.encounters.active||w.encounters.queue.length||encounterController?.hasCrowPending())return w;
           const {parent,child,index}=pair,attendees=[parent.id,child.id];
           const crow=crowAtOuting(w,place,attendees);
@@ -2940,7 +2968,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
           // Attendees belong to this outing; the regular companion preferences stay in place.
           next.encounters.gardenFriends.attendees=attendees;
           trip={worldId:next.worldId,visits:next.encounters.garden.visits[place],parentId:parent.id,childId:child.id,
-            choice:entry.data.choice,first,sourceId:entry.id,peerId:entry.ids[1-index]};
+            choice:source.data.choice,first,sourceId:source.id,peerId:source.ids[1-index]};
           return next;
         }
         const pair=friendWaterReunion(w,entry);
