@@ -1,7 +1,5 @@
 {
-  "base": "f405deb141b7bf8ac30e3d679ca0f30e8eae8ef0",
-  "tests": [
-    "tests/browser/home-care-response.spec.js"
-  ],
-  "reason": "成長日記の見くらべから声／待つを同じ個体に試し、好み・体調・別タブ・帰路・無保存と、セーブ読み取り中の再会の水鏡をChromeとWebKitで確認。"
+  "base": "1bde5043021ce231261e1c490ad5a208a077cf3d",
+  "tests": [],
+  "reason": "Draft only: measure exact protected build for a two-bird home comparison."
 }
