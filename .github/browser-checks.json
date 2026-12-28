@@ -1,7 +1,5 @@
 {
-  "base": "dd19ef47607f57a5486450978db1707a5616fd14",
-  "tests": [
-    "tests/browser/home-care-response.spec.js"
-  ],
-  "reason": "木もれびで選んだ葉音と光を同じ親子で帰宅後に遊ぶ。両帰宅経路、失敗と連打、未選択の帰宅、同名個体、通常の帰宅だけ1件保存、家の観察ゼロ、320pxの無音と動き抑制を合成データでChromeとWebKitで確認。"
+  "base": "798237fd9cc170b8c97775a30409b97393017e8d",
+  "tests": [],
+  "reason": "配信保護ファイルのバイトを測定する草稿。配信前にChrome・WebKitを実行。"
 }
