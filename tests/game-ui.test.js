@@ -458,7 +458,6 @@ test('bird sheet Tab loop excludes closed disclosure descendants and wraps visib
  bird.needs.food=90;
  bird.needs.energy=90;
  f.initial.settings.motion=false;
- f.initial.encounters.crow.lastArrivalAt=f.initial.careRules.seenAt;
  await rawWorld(f.indexedDB,f.initial);
  await f.mount();f.openBird();const sheet=f.root.querySelector('.game-bird-sheet');
  // DOM emulator has no layout. Give every control a rectangle deliberately so
