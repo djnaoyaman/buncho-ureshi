@@ -11,7 +11,7 @@ async function database(idb){return new Promise((resolve,reject)=>{const q=idb.o
 async function record(db,value,key='current'){return new Promise((resolve,reject)=>{const tx=db.transaction('world',value===undefined?'readonly':'readwrite'),s=tx.objectStore('world'),q=value===undefined?s.get(key):s.put(value,key);tx.oncomplete=()=>resolve(q.result);tx.onerror=tx.onabort=()=>reject(tx.error);});}
 for(const mode of ['device','locked-local','memory'])test(`snapshot is detached, read-only and closes safely: ${mode}`,async()=>{
  const storage=new Storage(),platform=mode==='device'?{indexedDB:new IDBFactory()}:mode==='locked-local'?{localStorage:storage,navigator:{locks:locks()}}:{};
- const store=await openGameStore(platform),w=createWorld(NOW);assert.equal(SAVE_VERSION,25);await store.transact(()=>w);const before=JSON.stringify(w),writes=storage.writes;
+ const store=await openGameStore(platform),w=createWorld(NOW);assert.equal(SAVE_VERSION,26);await store.transact(()=>w);const before=JSON.stringify(w),writes=storage.writes;
  const snapshot=JSON.parse(await store.exportSnapshot());assert.deepEqual(snapshot,w);snapshot.birds[0].name='not persisted';assert.equal(await store.exportSnapshot(),before);assert.equal(storage.writes,writes);assert.deepEqual(await store.transact(w=>w),w);assert.equal(await store.migrationBackup(19),null);await assert.rejects(store.migrationBackup(SAVE_VERSION+1),/対応/);store.close();await assert.rejects(store.exportSnapshot(),/閉じ/);
 });
 test('quota failure still exports the last committed IndexedDB world, never the rejected edit',async()=>{

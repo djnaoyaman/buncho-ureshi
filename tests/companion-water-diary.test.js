@@ -23,7 +23,7 @@ test('v22 advances only the version and a water diary writes only the intended j
   const old={...waterWorld(),version:22},raw=structuredClone(old);
   const w=readCompatibleWorld(old,at+90*86400000);
   assert.deepEqual(old,raw);
-  assert.deepEqual(w,{...raw,version:25});
+  assert.deepEqual(w,{...raw,version:26});
   const ids=w.birds.map(bird=>bird.id),observed=companionWaterObservation(w,{selectedBirdId:ids[1]});
   const reversed=[ids[1],ids[0]],before=structuredClone(w);
   assert.equal(rememberCompanionWater(w,ids,'ripple',observed.key,token(w)),null);
@@ -70,9 +70,9 @@ test('only an exact live pair can be recorded, and ambiguous or forged cards fai
 });
 
 
-for(const version of [22,24])test(`both save backends keep a raw v${version} copy while an exported card keeps both identities`,async()=>{
+for(const version of [22,24,25])test(`both save backends keep a raw v${version} copy while an exported card keeps both identities`,async()=>{
   const old={...waterWorld(),version};
-  if(version===24){
+  if(version>=24){
     const previous=companionWaterObservation(old);
     assert.ok(rememberCompanionWater(old,previous.birds.map(bird=>bird.id),'ripple',previous.key,token(old)));
   }
@@ -93,7 +93,7 @@ for(const version of [22,24])test(`both save backends keep a raw v${version} cop
     const store=await openGameStore(platform);
     try{
       assert.deepEqual(JSON.parse(await store.exportSnapshot()),old);
-      assert.deepEqual(await store.transact(w=>w),{...old,version:25});
+      assert.deepEqual(await store.transact(w=>w),{...old,version:26});
       assert.deepEqual(await store.migrationBackup(version),old);
       let entry;
       await store.transact(w=>{
@@ -205,4 +205,36 @@ test('an optional parent water reply keeps its exact source, actors and saved po
   const bad=structuredClone(w);tamper(bad.journal.at(-1));assert.throws(()=>validateWorld(bad));
  }
  assert.throws(()=>readCompatibleWorld({...w,version:24}));
+});
+
+test('a solo waterside record preserves the exact observed bird and coexists with its earlier pair record',()=>{
+  const w=waterWorld(),[bird,other]=w.birds;
+  const pair=companionWaterObservation(w,{selectedBirdId:bird.id});
+  const existing=rememberCompanionWater(w,[bird.id,other.id],'ripple',pair.key,token(w));
+  const original=structuredClone(w);
+  assert.equal(rememberCompanionWater(w,[bird.id],'ripple',pair.key,token(w)),null);
+  assert.deepEqual(w,original);
+  w.encounters.gardenFriends.attendees=[bird.id];
+  const observation=companionWaterObservation(w,{selectedBirdId:bird.id}),before=structuredClone(w),stale=token(w);
+  assert.equal(rememberCompanionWater(w,[other.id],'ripple',observation.key,token(w)),null);
+  assert.equal(rememberCompanionWater(w,[bird.id],'mirror',observation.key+'stale',token(w)),null);
+  assert.deepEqual(w,before);
+  const saved=rememberCompanionWater(w,[bird.id],'ripple',observation.key,token(w));
+  assert.deepEqual(saved.ids,[bird.id]);
+  assert.deepEqual(saved.data,{choice:'ripple',stages:['adult'],replies:[['right','いちばん 外の わまで、目で 追いかけた。']]});
+  assert.deepEqual(w,{...before,journal:[...before.journal,saved],nextEvent:before.nextEvent+1,revision:before.revision+1});
+  assert.equal(rememberCompanionWater(w,[bird.id],'mirror',observation.key,stale),null);
+  assert.equal(rememberCompanionWater(w,[bird.id],'ripple',observation.key,token(w)),saved);
+  assert.deepEqual(parseSave(serializeWorld(w)).journal.slice(-2),[existing,saved]);
+  assert.equal(friendWaterReunion(w,saved),null);
+  assert.throws(()=>readCompatibleWorld({...w,version:25}),/日記/);
+  for(const tamper of [
+    row=>{row.result='ふたりで 水べを 見た';},
+    row=>{row.data.replies.push(row.data.replies[0]);},
+    row=>{row.data.stages.push('adult');},
+  ]){
+    const invalid=structuredClone(w);
+    tamper(invalid.journal.at(-1));
+    assert.throws(()=>validateWorld(invalid),/思い出/);
+  }
 });

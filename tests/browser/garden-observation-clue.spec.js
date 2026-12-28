@@ -366,7 +366,7 @@ test('the shared scene survives v22 migration and a second visit to its diary ca
   if(location.pathname.endsWith('/game/'))return;
   const put=IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put=function(value,key){
-   if(this.name==='world'&&key==='current'&&value?.version===25)return put.call(this,{...value,version:22},key);
+   if(this.name==='world'&&key==='current'&&value?.version===26)return put.call(this,{...value,version:22},key);
    return put.apply(this,arguments);
   };
  });
@@ -374,7 +374,7 @@ test('the shared scene survives v22 migration and a second visit to its diary ca
  const before=await setupWaterPair(page,w=>{seeded=w;}),[left,right]=before.birds;
  const old=await current(page,'migration-backup-v22');
  expect(old).toEqual({...seeded,version:22});
- expect(before.version).toBe(25);
+ expect(before.version).toBe(26);
  expect(before.journal).toEqual(old.journal);
  expect(before.birds).toEqual(old.birds);
  expect(before.seed).toBe(old.seed);

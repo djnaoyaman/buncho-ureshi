@@ -1,8 +1,8 @@
 {
-  "base": "798237fd9cc170b8c97775a30409b97393017e8d",
+  "base": "7bf0f76a30b76c8c3d2576ca021d51503bf151d5",
   "tests": [
-    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "一羽の通常の合図から家でそばにいるか、好みに応じた水べ・木のそばに同じ個体と出かける。失敗と連打、休息、世話と初回導線、320pxの無音・動き抑制、入園だけの保存を合成データでChromeとWebKitで確認。"
+  "reason": "一羽の水べの任意保存と再読込、同じ個体への家での合図、日記の重複防止と旧版の互換性、二羽・親子の遊びを合成データでChromeとWebKitで確認。"
 }

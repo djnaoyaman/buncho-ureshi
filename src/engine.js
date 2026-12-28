@@ -1,5 +1,5 @@
 import {PARENT_WATER_MEMORY,parentWaterAnswers,parentWaterReplies,parentWaterPair,parentWaterSourceKey,parentWaterMemoryKey,storedParentWaterMemory,validParentWaterMemory} from './garden-companion-memory.js';
-import {companionReady,COMPANION_WATER_MEMORY,companionWaterScenes,companionWaterObservation,companionWaterReply,companionWaterMemoryKey,storedCompanionWaterMemory,validCompanionWaterMemory,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionFamilyChildren,companionFamilyReply,companionGardenObservation,companionGardenReply,storedCompanionMemory,storedCompanionFamilyMemory,validCompanionMemory,validCompanionFamilyMemory} from './garden-companion-memory.js';
+import {companionReady,COMPANION_WATER_MEMORY,companionWaterScenes,companionWaterObservation,companionWaterReply,companionWaterMemoryKey,storedCompanionWaterMemory,validCompanionWaterMemory,waterMemoryResult,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionFamilyChildren,companionFamilyReply,companionGardenObservation,companionGardenReply,storedCompanionMemory,storedCompanionFamilyMemory,validCompanionMemory,validCompanionFamilyMemory} from './garden-companion-memory.js';
 import {crowScene} from './garden-crows.js';
 import {furnitureFormName} from './furniture-forms.js';
 import {FOOD_CATALOG,initialFoodGrowth,foodDefinition,validateFoodGrowth,applyFoodGrowth,rebaseFoodGrowth,reconcileFoodGrowth} from './food-growth.js';
@@ -21,7 +21,7 @@ import {initialEconomy,validateEconomy,syncEconomy,reserveAutomaticGems,awardHou
 /** A deterministic, offline story simulation with fictional lifecycle rules. No real husbandry advice. */
 import { initializeCareSchedule, validateCareSchedule, syncCareSchedule, applyScheduledCare, reconcileImportedCare as reconcileScheduledCare, careWindow, careDay } from './care-schedule.js';
 import { directLineNameFields, newDefaultNameFields, automaticNaming, manualNaming, legacyNaming, isValidNaming } from './bird-names.js';
-export const SAVE_VERSION = 25;
+export const SAVE_VERSION = 26;
 export const FRIEND_VISIT_MEMORY = 'friend-visit-memory';
 const friendVisitCondition = '友だちの おうち';
 const careTime = now => Math.max(0, Math.min(253402268399999, now));
@@ -160,7 +160,7 @@ function readyFriendGardenPair(w,hostId,guestId){
   return ready(host)&&!lifeStatus(w,host)?.condition&&ready(guest)&&companionReady(w,guest)?[host,guest]:null;
 }
 export function friendWaterReunion(w,entry){
-  if(entry?.kind!==COMPANION_WATER_MEMORY)return null;
+  if(entry?.kind!==COMPANION_WATER_MEMORY||entry.ids.length!==2)return null;
   const {active,queue,raptor}=w.encounters;
   const crow=crowScene(w);
   if(active||queue.length||raptor?.active||crow?.retreat||crow?.phase==='visiting')return null;
@@ -675,11 +675,11 @@ export function rememberCompanionGarden(w,birdId,choice,key,token){
   return entry;
 }
 export function rememberCompanionWater(w,ids,choice,key,token){
-  if(!currentToken(w,token)||!Array.isArray(ids)||ids.length!==2||typeof choice!=='string'||
+  if(!currentToken(w,token)||!Array.isArray(ids)||![1,2].includes(ids.length)||ids.length===1&&w.version<26||typeof choice!=='string'||
     !Object.hasOwn(companionWaterScenes,choice))return null;
   const crow=crowScene(w);
   const observation=companionWaterObservation(w,{selectedBirdId:ids[0],blocked:!!(crow?.retreat||crow?.phase==='visiting')});
-  if(observation?.key!==key||observation?.birds.length!==2||!observation.birds.every((bird,i)=>bird.id===ids[i]))return null;
+  if(observation?.key!==key||observation?.birds.length!==ids.length||!observation.birds.every((bird,i)=>bird.id===ids[i]))return null;
   return recordWaterMemory(w,observation.birds,choice);
 }
 export function rememberFriendGardenWater(w,trip,choice,token){
@@ -694,7 +694,7 @@ function recordWaterMemory(w,birds,choice){
   if(known)return known;
   if(w.nextEvent>=Number.MAX_SAFE_INTEGER||w.journal.length>=100000)return null;
   const entry={id:'e'+w.nextEvent,kind:COMPANION_WATER_MEMORY,ids,condition:companionWaterScenes[choice],
-    result:'ふたりで 水べを 見た',data:{choice,stages:birds.map(bird=>bird.stage),
+    result:waterMemoryResult(ids.length),data:{choice,stages:birds.map(bird=>bird.stage),
       replies:birds.map(bird=>[...companionWaterReply(bird,choice)])},
     tick:w.tick,at:w.lifecycle.seenAt};
   w.journal.push(entry);w.nextEvent++;bumpRevision(w);
@@ -1299,7 +1299,7 @@ function validateVersion(input, version) {
       if(discovery&&!(Array.isArray(w.expedition?.entries)&&w.expedition.entries.some(entry=>entry.path===discovery.path&&expeditionObservations(entry).some(o=>o.approach===discovery.approach)&&Number.isSafeInteger(entry.completedTick)&&entry.completedTick<=e.tick)))fail('庭の思い出の観察が不正です。');
 
       if(!shape(e,['id','kind','ids','condition','result','data','tick','at'])||seen.has(e.id)||(!discovery&&!gesture&&!companion&&!companionFamily&&!companionWater&&!parentWater&&!friendVisit&&!['welcome','adopt','movein','pair','egg','hatch','grow','depart','death','succession','pair-proposal','pair-declined'].includes(e.kind))||!Array.isArray(e.ids)||!e.ids.length||e.ids.length>3||new Set(e.ids).size!==e.ids.length||e.ids.some(id=>!ids.has(id))||!integer(e.tick,0,w.tick)||!integer(e.at,0,MAX_DATE_MS)||!str(e.condition,120)||!str(e.result,120)||(!legacy&&(!/^e[1-9]\d*$/.test(e.id)||!integer(number,1,w.nextEvent-1)))||(legacy&&e.kind!=='pair'))fail('大切な日記が不正です。');
-      const count=gesture?artSources.get(e.data?.sourceId)?.ids.length:family||companionFamily||companionWater||parentWater||friendVisit||['pair','succession','pair-proposal','pair-declined'].includes(e.kind)?2:e.kind==='egg'?3:['grow','hatch'].includes(e.kind)?1+findBird(w,e.ids[0]).parents.length:e.kind==='depart'?e.ids.length:1;
+      const count=gesture?artSources.get(e.data?.sourceId)?.ids.length:companionWater&&version>=26&&e.ids.length===1?1:family||companionFamily||companionWater||parentWater||friendVisit||['pair','succession','pair-proposal','pair-declined'].includes(e.kind)?2:e.kind==='egg'?3:['grow','hatch'].includes(e.kind)?1+findBird(w,e.ids[0]).parents.length:e.kind==='depart'?e.ids.length:1;
       if(e.ids.length!==count||e.kind==='depart'&&count>2||e.ids.some(id=>findBird(w,id).bornTick>e.tick)||(['grow','hatch','egg'].includes(e.kind)&&e.ids.slice(1).join()!==findBird(w,e.ids[0]).parents.join()))fail('大切な日記の家族が不正です。');
       if(discovery){
         const source=discoveryKey(e.ids[0],discovery),recipient=discoveryKey(e.ids[family?1:0],discovery);
@@ -1452,7 +1452,9 @@ export function migrateV22ToV23(input){const w=validateVersion(input,22);w.versi
 /** Keep every v23 field and journal row when enabling the new optional visit card. */
 export function migrateV23ToV24(input){const w=validateVersion(input,23);w.version=24;return migrateV24ToV25(w);}
 /** Add a journal kind without rewriting earlier data. */
-export function migrateV24ToV25(input){const w=validateVersion(input,24);w.version=25;return validateWorld(w);}
+export function migrateV24ToV25(input){const w=validateVersion(input,24);w.version=25;return migrateV25ToV26(w);}
+ /** Allow an individual waterside memory without modifying any existing rows. */
+export function migrateV25ToV26(input){const w=validateVersion(input,25);w.version=26;return validateWorld(w);}
 export function readCompatibleWorld(input, now=Date.now()) {
   // Do not execute an accessor even to discover the version of an untrusted object.
   const descriptor = input && typeof input === 'object' ? Object.getOwnPropertyDescriptor(input, 'version') : null;
@@ -1481,6 +1483,7 @@ export function readCompatibleWorld(input, now=Date.now()) {
   if (descriptor.value === 22) return migrateV22ToV23(input);
   if (descriptor.value === 23) return migrateV23ToV24(input);
   if (descriptor.value === 24) return migrateV24ToV25(input);
+  if (descriptor.value === 25) return migrateV25ToV26(input);
   if (descriptor.value === SAVE_VERSION) return validateWorld(input);
   throw new Error('保存データを読み込めません：対応していない版です。元の保存はそのままです。');
 }
