@@ -1,5 +1,5 @@
 {
-  "base": "32fe3e94dba033289f7c174870b4848389f48a25",
+  "base": "76ac4cb140121175c9e3b2e017f930c68f0cc79e",
   "tests": [
     "tests/browser/room-companion.spec.js",
     "tests/browser/decor-owned-first.spec.js",
@@ -8,5 +8,5 @@
     "tests/browser/gacha-home-layout.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "ChromeとWebKitで文鳥の合図に同じ場所・別の場所で応答、見守り、個性と前回の席、無料の小枝とリング、合成セーブ全体の一致、既存のふれあい・お世話・家具と購入操作を合成データで検査。"
+  "reason": "前回の公開前検査で判明した２羽の玩具交換後の観察と道具名を復元。前回は未配信のため同じ全対象をChromeとWebKitで再検査。文鳥の合図に同じ場所・別の場所で応答、見守り、個性と前回の席、無料の小枝とリング、合成セーブ全体の一致、既存のふれあい・お世話・家具と購入操作を合成データで検査。"
 }

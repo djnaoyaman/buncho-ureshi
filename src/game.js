@@ -1236,7 +1236,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const observation=gap&&world.birds.filter(b=>b.home==='resident').length===1?
       trialResponse(world,bird,'leaf',gap)[2]:plan.name+'を '+(ready?'近くで 見たいみたい。':'そっと 見てるよ。');
     const game=tapPlan(bird);
-    return `<section data-home-toy-invitation aria-label="おもちゃに きづいたよ">${!game||gap?`<p class="game-small">${escape(observation)}</p>`:''}${game?tapScene(bird,game):''}<div class="game-talk-choices"><button type="button" data-game-toy-invitation="join">${ready?'いっしょに あそぶ':'そばに いる'}</button><button type="button" data-game-toy-invitation="watch">そっと見守る</button></div></section>`;
+    return `<section data-home-toy-invitation aria-label="おもちゃに きづいたよ"><p class="game-small">${escape(observation)}</p>${game?tapScene(bird,game):''}<div class="game-talk-choices"><button type="button" data-game-toy-invitation="join">${ready?'いっしょに あそぶ':'そばに いる'}</button><button type="button" data-game-toy-invitation="watch">そっと見守る</button></div></section>`;
   }
   function signalFor(b){
     if(!sheetOpen||panel!=='garden'||b.id!==selected||error||fieldPending||document.hidden||

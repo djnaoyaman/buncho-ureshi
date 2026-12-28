@@ -1,0 +1,18 @@
+{
+  "baseCommit": "76ac4cb140121175c9e3b2e017f930c68f0cc79e",
+  "reason": "Restore the residents observation and equipped toy name alongside the new turn after switching toys.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "ba53a76718c1c639db6e923d3348fbde8c974129c17890c5fc799aa95893e809",
+      "after": "4066360b51e779fb35e995d7b473e8a69a8a73d91e429a3c43362584bab1835f"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "      trialResponse(world,bird,'leaf',gap)[2]:plan.name+'を '+(ready?'近くで 見たいみたい。':'そっと 見てるよ。');\n    const game=tapPlan(bird);\n    return `<section data-home-toy-invitation aria-label=\"おもちゃに きづいたよ\">${!game||gap?`<p class=\"game-small\">${escape(observation)}</p>`:''}${game?tapScene(bird,game):''}<div class=\"game-talk-choices\"><button type=\"button\" data-game-toy-invitation=\"join\">${ready?'いっしょに あそぶ':'そばに いる'}</button><button type=\"button\" data-game-toy-invitation=\"watch\">そっと見守る</button></div></section>`;\n  }\n  function signalFor(b){\n",
+        "after": "      trialResponse(world,bird,'leaf',gap)[2]:plan.name+'を '+(ready?'近くで 見たいみたい。':'そっと 見てるよ。');\n    const game=tapPlan(bird);\n    return `<section data-home-toy-invitation aria-label=\"おもちゃに きづいたよ\"><p class=\"game-small\">${escape(observation)}</p>${game?tapScene(bird,game):''}<div class=\"game-talk-choices\"><button type=\"button\" data-game-toy-invitation=\"join\">${ready?'いっしょに あそぶ':'そばに いる'}</button><button type=\"button\" data-game-toy-invitation=\"watch\">そっと見守る</button></div></section>`;\n  }\n  function signalFor(b){\n"
+      }
+    ]
+  }
+}
