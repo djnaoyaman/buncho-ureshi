@@ -1,5 +1,5 @@
-import {companionGardenObservation,companionWaterObservation,companionWaterReply,companionReady,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
-import {friendGardenBirds,friendGardenVisitCurrent,friendVisitBirds,rememberCompanionGarden,rememberCompanionWater,rememberFriendGardenWater} from './engine.js';
+import {companionGardenObservation,companionWaterObservation,companionWaterReply,parentWaterPair,storedParentWaterMemory,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
+import {friendGardenBirds,friendGardenVisitCurrent,friendVisitBirds,rememberCompanionGarden,rememberCompanionWater,rememberFriendGardenWater,rememberParentWater} from './engine.js';
 import {createEncounterPetResponse} from './encounter-pet-response.js';
 import {syncStoryFriendPortraits} from './garden-story-art-ui.js';
 import {startShowcase,completeShowcase,buyShowcaseItem} from './garden-showcase.js';
@@ -72,10 +72,10 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
       gardenFriends.attendees.length!==2||!gardenFriends.attendees.includes(trip.parentId)||
       !gardenFriends.attendees.includes(trip.childId)){familyWaterTrip=null;return null;}
     if(gardenInterfaceBlocked()||gardenWarning(w)||active||queue.length)return null;
-    const parent=w.birds.find(bird=>bird.id===trip.parentId),child=w.birds.find(bird=>bird.id===trip.childId);
-    const ready=bird=>companionReady(w,bird)&&bird.needs.energy>=40&&bird.action.kind!=='nest';
-    if(!ready(parent)||!ready(child)||!child.parents.includes(parent.id)){trip.answer=null;return null;}
-    return {...trip,parent,child};
+    const pair=parentWaterPair(w,trip);
+    if(!pair){trip.answer=null;return null;}
+    const [parent,child]=pair;
+    return {...trip,parent,child,saved:storedParentWaterMemory(w,trip)};
   }
   function focusFamilyWater({open=false}={}){
     const item=root.querySelector('[data-family-water-result]');
@@ -413,6 +413,28 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const summary=event.target.closest('summary');
     if(summary?.parentElement?.matches('.finch-companion-settings')&&busy){event.preventDefault();return;}
     const button=event.target.closest('button');if(!button||!root.contains(button)||busy)return;
+    if(button.matches('[data-parent-water-save],[data-parent-water-diary]')){
+      const w=getWorld(),current=currentFamilyWater(w);
+      const card=button.closest('details[data-garden-details=observe][open] [data-family-water-garden]');
+      const view=card?.closest('.finch-garden');
+      if(!current?.answer||!card||button.dataset.parentWaterLead!==current.watching||
+        button.dataset.parentWaterAnswer!==current.answer||view?.dataset.gardenWorld!==w.worldId||
+        Number(view.dataset.gardenRevision)!==w.revision)return;
+      if(button.hasAttribute('data-parent-water-diary')){
+        if(current.saved)onDiary({companionWaterMemoryId:current.sourceId,parentWaterMemoryId:current.saved.id});
+        return;
+      }
+      if(current.saved)return;
+      const expected={worldId:w.worldId,revision:w.revision},trip=familyWaterTrip,token=++generation;
+      const entry=await mutate(latest=>gardenWarning(latest)?null:rememberParentWater(latest,current,expected),
+        token,{recognizeEndings:false});
+      if(!alive||token!==generation||familyWaterTrip!==trip)return;
+      if(entry)notice='にっきに のこしたよ。';
+      else if(!notice)notice='いまの しぐさは ここで 見ていよう。';
+      render();
+      (root.querySelector('[data-parent-water-diary]')||root.querySelector('[data-family-water-result]'))?.focus();
+      return;
+    }
     if(button.matches('[data-family-water-watch],[data-family-water-answer]')){
       const current=currentFamilyWater(getWorld());
       const card=button.closest('details[data-garden-details=observe][open] [data-family-water-garden]');

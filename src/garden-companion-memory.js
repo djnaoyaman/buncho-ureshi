@@ -3,6 +3,8 @@ import {isAlive,lifeStatus} from './life-care.js';
 export const COMPANION_GARDEN_MEMORY='companion-garden-memory';
 export const COMPANION_FAMILY_MEMORY='companion-family-memory';
 export const COMPANION_WATER_MEMORY='companion-water-memory';
+export const PARENT_WATER_MEMORY='parent-water-memory';
+export const parentWaterAnswers={join:'いっしょに のぞく',wait:'そっと まつ'};
 export const companionWaterScenes={ripple:'水の わ',mirror:'水かがみ'};
 export const companionClues={
  listen:'風に ゆれる 葉の「さら、かさ」。',
@@ -52,6 +54,48 @@ const waterReplies={
 };
 export function companionWaterReply(bird,choice){
  return (waterReplies[bird.preference]||waterReplies['静かな枝'])[choice];
+}
+
+const familyWaterWaiting={
+ '水浴び':['preen','となりで 羽を ふわっと ととのえた。'],
+ '探検':['right','水から 目を 上げ、となりを ふりむいた。'],
+ 'おしゃべり':['left','となりを 向いて、小さく「ピッ」。'],
+ '静かな枝':['rest','そばで そっと ひとやすみ。']
+};
+export function parentWaterReplies(birds,choice,lead,answer){
+ return birds.map((bird,index)=>answer==='wait'&&index===(lead==='parent'?1:0)
+  ?familyWaterWaiting[bird.preference]||familyWaterWaiting['静かな枝']:companionWaterReply(bird,choice));
+}
+export function parentWaterPair(w,trip){
+ const {garden,gardenFriends,active,queue,raptor}=w.encounters;
+ if(trip?.worldId!==w.worldId||w.field.place!=='home'||!garden.open||garden.id!=='mizukagami'||
+  garden.visits.mizukagami!==trip.visits||active||queue.length||raptor?.active||
+  gardenFriends.attendees.length!==2||!gardenFriends.attendees.includes(trip.parentId)||
+  !gardenFriends.attendees.includes(trip.childId))return null;
+ const parent=w.birds.find(bird=>bird.id===trip.parentId),child=w.birds.find(bird=>bird.id===trip.childId);
+ const ready=bird=>companionReady(w,bird)&&bird.needs.energy>=40&&bird.action.kind!=='nest';
+ return ready(parent)&&ready(child)&&child.parents.includes(parent.id)?[parent,child]:null;
+}
+export function parentWaterSourceKey(entry){
+ return companionWaterMemoryKey([entry.ids[0],entry.data.peerId],entry.data.choice);
+}
+export const parentWaterMemoryKey=entry=>[parentWaterSourceKey(entry),entry.ids[0],entry.ids[1],entry.data.lead,entry.data.answer].join(':');
+export function storedParentWaterMemory(w,trip){
+ if(!Object.hasOwn(parentWaterAnswers,trip.answer))return null;
+ const key=parentWaterMemoryKey({ids:[trip.parentId,trip.childId],data:{peerId:trip.peerId,choice:trip.choice,lead:trip.watching,answer:trip.answer}});
+ return w.journal.find(entry=>entry.kind===PARENT_WATER_MEMORY&&parentWaterMemoryKey(entry)===key);
+}
+export function validParentWaterMemory(entry){
+ const {choice,lead,answer,replies,stages}=entry.data;
+ if(!Object.hasOwn(companionWaterScenes,choice)||!['parent','child'].includes(lead)||!Object.hasOwn(parentWaterAnswers,answer)||
+  entry.condition!==companionWaterScenes[choice]||entry.result!==parentWaterAnswers[answer]||
+  !Array.isArray(stages)||stages.length!==2||!stages.every(stage=>['juvenile','adult'].includes(stage))||
+  !Array.isArray(replies)||replies.length!==2)return false;
+ return replies.every((reply,index)=>{
+  const allowed=answer==='wait'&&index===(lead==='parent'?1:0)
+   ?Object.values(familyWaterWaiting):Object.values(waterReplies).map(variants=>variants[choice]);
+  return Array.isArray(reply)&&reply.length===2&&allowed.some(([pose,line])=>pose===reply[0]&&line===reply[1]);
+ });
 }
 
 export const companionWaterMemoryKey=(ids,choice)=>choice+':'+[...ids].sort().join(',');
