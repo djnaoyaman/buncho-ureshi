@@ -3227,6 +3227,7 @@ test('two chosen birds follow either guide to its first garden discovery',async(
   IDBObjectStore.prototype.put=function(value,key){
    if(this.name==='world'&&key==='current'){
     if(window.failGuideWrite&&value.encounters?.garden?.open){window.failGuideWrite=false;throw new DOMException('Synthetic failure','QuotaExceededError');}
+    if(window.failGuideReturn&&!value.encounters?.garden?.open){window.failGuideReturn=false;throw new DOMException('Synthetic return failure','QuotaExceededError');}
     window.guideWrites++;
    }
    return put.apply(this,arguments);
@@ -3248,10 +3249,11 @@ test('two chosen birds follow either guide to its first garden discovery',async(
  const sheet=page.locator('.game-bird-sheet'),section=sheet.locator('[data-home-compare]');
  const garden=page.locator('.finch-garden'),details=garden.locator('details[data-garden-details=observe]');
  const goHome=page.locator('[data-game-close-panel][data-home-icon]');
- for(const [first,peer,lead,otherBird,place,choice,clue] of [
+ for(const [first,peer,lead,otherBird,place,choice,clue,single=false] of [
   [explorer,quiet,explorer,quiet,'komorebi','look','えだの ひかり'],
   [explorer,quiet,quiet,explorer,'komorebi','listen','ゆれる はっぱ'],
-  [quiet,water,water,quiet,'mizukagami','ripple','水の わ']
+  [quiet,water,water,quiet,'mizukagami','ripple','水の わ'],
+  [water,other,other,water,'mizukagami','mirror','水に うつる かお',true]
  ]){
   await page.locator('#game-open-bird').click();
   await expect(section).toHaveAttribute('data-home-compare',first.id);
@@ -3301,8 +3303,55 @@ test('two chosen birds follow either guide to its first garden discovery',async(
   await expect(observation.locator(`[data-companion-observe="${switchTo}"]`)).toHaveAttribute('aria-pressed','true');
   expect(await record(page)).toEqual(expected);
   expect(await writes()).toBe(initial+1);
+  if(single){
+   await observation.locator(`[data-companion-water-follow="${otherBird.id}"]`).click();
+   await expect(observation.locator(`[data-companion-water-follow="${otherBird.id}"]`)).toHaveAttribute('aria-pressed','true');
+  }
+  if(lead===explorer){
+   await page.evaluate(()=>{window.failGuideReturn=true;});
+   await goHome.click();
+   await expect(page.locator('.game-panel-overlay[open] .game-overlay-message')).toContainText('保存できませんでした');
+   await expect(names).toBeVisible();
+   expect(await record(page)).toEqual(expected);
+   expect(await writes()).toBe(initial+1);
+  }
+  travelTo(expected,'home');
+  expect(encounterSystem.leaveGarden(expected,economyToken(expected)).changed).toBe(true);
   await goHome.click();
   await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
   await expect(names).toHaveCount(0);
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(initial+2);
+  const open=page.locator('#game-open-bird');
+  if(!single)await expect(open).toHaveText('つづき');
+  await open.click();
+  const continuation=sheet.locator('[data-pair-home]');
+  if(single){
+   await expect(continuation).toHaveCount(0);
+   await expect(sheet.locator('[data-water-return]')).toHaveAttribute('data-water-return',otherBird.id);
+  }else{
+   await expect(continuation).toHaveAttribute('data-pair-home-choice',switchTo);
+   const birds=continuation.locator('[data-pair-home-bird]');
+   await expect(birds.first()).toHaveAttribute('data-pair-home-bird',lead.id);
+   await expect(birds.last()).toHaveAttribute('data-pair-home-bird',otherBird.id);
+   await expect(birds.first()).toContainText('番号 '+lead.id.slice(1));
+   await expect(birds.last()).toContainText('番号 '+otherBird.id.slice(1));
+   const leadPose=(place==='komorebi'?companionGardenReply(lead,switchTo):companionWaterReply(lead,switchTo))[0];
+   const copy=continuation.getByRole('button',{name:'まねする'});
+   const watch=continuation.getByRole('button',{name:'そっと みる'});
+   await clickWhileWorldIsBeingChecked(page,copy);
+   await expect(continuation.locator('[data-pair-home-result=copy]')).toBeFocused();
+   await expect(birds.first()).toHaveAttribute('data-pair-home-pose',leadPose);
+   await expect(birds.last()).toHaveAttribute('data-pair-home-pose',leadPose);
+   await watch.click();
+   await expect(continuation.locator('[data-pair-home-result=watch]')).toBeFocused();
+   expect(await birds.last().getAttribute('data-pair-home-pose')).not.toBe(leadPose);
+   for(const bird of await birds.all())await expect(bird).toBeInViewport({ratio:.98});
+   await expect(copy).toBeEnabled();
+  }
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(initial+2);
+  await page.locator('#game-sheet-close').click();
+  await expect(open).toHaveText('ふれあう');
  }
 });

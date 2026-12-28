@@ -1,5 +1,7 @@
 {
   "base": "155daad908c45b4d751037c84e7236c6ef482549",
-  "tests": [],
-  "reason": "Draft only: measure protected build for a guided outing with the pair chosen at home."
+  "tests": [
+    "tests/browser/home-care-response.spec.js"
+  ],
+  "reason": "庭の最後の発見と選んだ2羽、帰宅の保存失敗と再試行、水べで明示した一羽の優先、無保存の返事をChromeとWebKitで確認。"
 }
