@@ -1,7 +1,7 @@
 {
-  "base": "e3b68e386074174fd8d261034fc61e4b6ebf5fd9",
+  "base": "f405deb141b7bf8ac30e3d679ca0f30e8eae8ef0",
   "tests": [
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "庭でのぞく／まつを選んだ同じ親子が家で別のしぐさを返す。帰宅の両経路・失敗と連打・未選択・別タブでの休息・無保存の返事をChromeとWebKitで確認。"
+  "reason": "成長日記の見くらべから声／待つを同じ個体に試し、好み・体調・別タブ・帰路・無保存と、セーブ読み取り中の再会の水鏡をChromeとWebKitで確認。"
 }
