@@ -1,7 +1,5 @@
 {
-  "base": "1bde5043021ce231261e1c490ad5a208a077cf3d",
-  "tests": [
-    "tests/browser/home-care-response.spec.js"
-  ],
-  "reason": "家で選んだ2羽に同じ声／待つを試し、同名の識別・好みと元気による反応・相手の変更・別タブ更新・追加保存なしをChromeとWebKitで確認。"
+  "base": "3bdf2f3b82f91b98932246a574614fca6bbacff6",
+  "tests": [],
+  "reason": "Draft: measure the protected build with the diary input fix while a save check is running."
 }

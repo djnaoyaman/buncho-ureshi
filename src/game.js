@@ -3570,12 +3570,15 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
     if(button.hasAttribute('data-diary-growth-choice')){
       const card=button.closest('[data-diary-growth-key][open]'),choice=button.dataset.diaryGrowthChoice;
-      if(panel!=='diary'||sheetOpen||busy||document.hidden||document.body.dataset.gameViewBlocked||
-        !card||!root.contains(card)||!Object.hasOwn(growthChoices,choice))return;
-      const record=diaryGrowthRecord(diaryBirdId());
-      if(!record)return;
-      const key=diaryGrowthKey(record);
-      if(card.dataset.diaryGrowthKey!==key)return;
+      if(!card||!root.contains(card)||!Object.hasOwn(growthChoices,choice))return;
+      const key=card.dataset.diaryGrowthKey,before=diaryGrowthChoice;
+      const current=()=>{
+        if(!alive||panel!=='diary'||sheetOpen||fieldPending||document.hidden||document.body.dataset.gameViewBlocked||
+          before!==diaryGrowthChoice||root.querySelector('[data-diary-growth-key][open]')?.dataset.diaryGrowthKey!==key)return false;
+        const record=diaryGrowthRecord(diaryBirdId());
+        return record&&diaryGrowthKey(record)===key;
+      };
+      if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;
       diaryGrowthChoice={key,choice};render();
       const result=root.querySelector('[data-diary-growth-result]');
       result?.focus({preventScroll:true});
