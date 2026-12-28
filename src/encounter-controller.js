@@ -97,6 +97,7 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     return pose?{parent,child,remembered,pose,choice:trip.choice}:null;
   }
   function gladeDeparture(w=getWorld()){
+    if(!familyGladeTrip)return soloGladeDeparture(w);
     const scene=currentFamilyGlade(w);
     if(!scene?.choice)return null;
     const {choice,remembered,parent,child}=scene;
@@ -168,6 +169,17 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
   };
   const canChooseObservation=(observation,choice)=>!!observation&&
     (observation.surface==='water'?['ripple','mirror']:['listen','look']).includes(choice);
+  function soloGladeDeparture(w){
+    const {garden,gardenFriends}=w.encounters;
+    if(friendTrip||pairGuideTrip||w.field.place!=='home'||garden.id!=='komorebi'||gardenFriends.attendees.length!==1)return null;
+    const observation=currentCompanionObservation(w),state=companionObservation;
+    if(!canChooseObservation(observation,state?.choice)||observation.key!==state.key||
+      observation.bird.id!==gardenFriends.attendees[0])return null;
+    const {bird}=observation,{choice}=state,visits=garden.visits.komorebi;
+    const [pose]=companionGardenReply(bird,choice);
+    const key=JSON.stringify([observation.key,choice,pose]);
+    return {key,worldId:w.worldId,birdId:bird.id,visits,choice,pose,glade:true,soloGlade:true};
+  }
   function pairGuideDeparture(w=getWorld()){
     const pair=currentPairGuide(w),trip=pairGuideTrip,state=companionObservation;
     if(!pair||state?.birdId)return null;

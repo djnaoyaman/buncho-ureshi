@@ -300,9 +300,22 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   }
   function gladeReturnFor(bird){
     if(!gladeReturn||gladeReturn.birdId!==bird?.id||panel!=='garden')return null;
-    return gladeHomeParent(world,gladeReturn)?gladeReturn:null;
+    return gladeReturnAvailable(world,gladeReturn)?gladeReturn:null;
+  }
+  function gladeReturnAvailable(w,moment){
+    if(!moment.soloGlade)return !!gladeHomeParent(w,moment);
+    return w.worldId===moment.worldId&&w.field.place==='home'&&!w.encounters.garden.open&&
+      !w.encounters.raptor.active&&w.encounters.garden.id==='komorebi'&&w.encounters.garden.visits.komorebi===moment.visits&&
+      companionReady(w,findBird(w,moment.birdId));
+  }
+  function renderSoloGladeReturn(bird,moment){
+    const {choice,pose,answer}=moment,leaves=choice==='listen';
+    const reply=answer==='copy'?companionHomeReply(bird,choice):gentleHomeReply(bird,'wait');
+    const option=(id,label)=>`<button type="button" data-glade-home-answer="${id}" aria-pressed="${answer===id}" style="min-height:44px;min-width:0;white-space:normal">${label}</button>`;
+    return `<section class="game-reply" aria-label="にわの つづき" data-glade-home="${escape(bird.id)}" data-solo-glade-home data-glade-view="${fieldViewRequest}" data-glade-choice="${choice}" style="overflow-wrap:anywhere"><p><strong>さっきの ${leaves?'ゆれる はっぱ':'えだの ひかり'}</strong></p><div class="game-talk-choices" role="group" aria-label="どう こたえる？" style="grid-template-columns:repeat(2,minmax(0,1fr))">${option('copy',leaves?'おとを まねる':'いっしょに むく')}${option('own','そっと みる')}</div><p ${answer?`data-glade-home-result="${answer}" role="status" tabindex="-1"`:''} data-solo-glade-pose="${answer?reply[0]:pose}"><span class="game-mini-bird" aria-hidden="true" style="width:48px">${birdSvg(bird.color,bird.stage,answer?reply[0]:pose)}</span> <strong>${escape(bird.name)}</strong>は、${escape(answer?reply[1]:companionGardenReply(bird,choice)[1])}</p></section>`;
   }
   function renderGladeReturn(child,moment){
+    if(moment.soloGlade)return renderSoloGladeReturn(child,moment);
     const parent=gladeHomeParent(world,moment),{choice,pose,answer}=moment;
     const portrait=(bird,gesture)=>`<span data-glade-home-bird="${escape(bird.id)}" data-glade-home-pose="${gesture}" class="game-mini-bird" aria-hidden="true" style="width:48px">${birdSvg(bird.color,bird.stage,gesture)}</span>`;
     const [ownPose,ownLine]=companionHomeReply(parent,choice);
@@ -1403,7 +1416,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       return;
     }
     if(!moment?.glade){showWaterReturn(moment);return;}
-    if(!gladeHomeParent(world,moment))return;
+    if(!gladeReturnAvailable(world,moment))return;
     gladeReturn=moment;selected=moment.birdId;
   }
   function showWaterReturn(moment){
@@ -3157,7 +3170,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(!alive||!root.isConnected)return;
     if(waterReturn&&(waterReturn.worldId!==world.worldId||world.field.place!=='home'||world.encounters.garden.open||
       waterReturn.familyWater&&!familyWaterHomeParent(world,waterReturn)))waterReturn=null;
-    if(gladeReturn&&!gladeHomeParent(world,gladeReturn))gladeReturn=null;
+    if(gladeReturn&&!gladeReturnAvailable(world,gladeReturn))gladeReturn=null;
     if(pairGuideReturn&&!pairGuideHomeBirds(world,pairGuideReturn))pairGuideReturn=null;
     if(panel!=='roster')rosterQuery='';
     if(guideWorldId!==world.worldId){guideReading=false;guideWorldId=world.worldId;firstGuide=createFirstCareGuide({storage:guideStorage,worldId:guideWorldId});}
@@ -3581,9 +3594,13 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     }
     if(button.hasAttribute('data-glade-home-answer')){
       const scene=button.closest('.game-bird-sheet[open] [data-glade-home]'),moment=gladeReturnFor(chosen());
-      const answer=button.dataset.gladeHomeAnswer;
-      if(!scene||!moment||scene.dataset.gladeHome!==moment.birdId||Number(scene.dataset.gladeView)!==fieldViewRequest||
-        !['copy','own'].includes(answer)||fieldPending||document.hidden||document.body.dataset.gameViewBlocked)return;
+      const answer=button.dataset.gladeHomeAnswer,view=fieldViewRequest;
+      const current=()=>alive&&sheetOpen&&view===fieldViewRequest&&!fieldPending&&!document.hidden&&
+        !document.body.dataset.gameViewBlocked&&gladeReturnFor(chosen())===moment&&
+        root.querySelector('.game-bird-sheet[open] [data-glade-home]')?.dataset.gladeHome===moment.birdId;
+      if(!scene||!moment||scene.dataset.gladeHome!==moment.birdId||Number(scene.dataset.gladeView)!==view||
+        !['copy','own'].includes(answer)||!current())return;
+      if(moment.soloGlade&&busy&&(!await settlePresentationPoll()||!current()))return;
       moment.answer=answer;
       render();
       const reply=root.querySelector('[data-glade-home-result]');
