@@ -3120,3 +3120,98 @@ test('the waterside choice comes home with the same parent and child after a com
  await open.click();await expect(home).toHaveCount(0);
  expect(await record(page)).toEqual(tired);
 });
+
+test('the same home cue reveals the chosen two birds without writing',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.compareWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current')window.compareWrites++;
+   return put.apply(this,arguments);
+  };
+ });
+ const w=colorPlayWorld(),bird=w.birds[0];
+ bird.preference='探検';
+ const duplicate={home:'resident',stage:'adult',name:bird.name,color:bird.color};
+ const quiet=createBird(w,duplicate),sleepy=createBird(w,duplicate);
+ quiet.preference='静かな枝';sleepy.preference='おしゃべり';
+ for(const child of [bird,quiet,sleepy]){
+  child.needs.energy=90;child.needs.food=90;
+  child.action={kind:'rest',target:null,startedTick:w.tick};
+ }
+ sleepy.needs.energy=20;w.paused=true;w.settings.motion=false;
+ await start(page,w,320,NOW,540);
+ const before=await record(page),writes=()=>page.evaluate(()=>window.compareWrites),initial=await writes();
+ await page.locator('#game-open-bird').click();
+ const section=page.locator('.game-bird-sheet [data-home-compare]');
+ await expect(section).toHaveAttribute('data-home-compare',bird.id);
+ await section.locator('summary').click();
+ const peer=id=>section.locator(`button[data-home-compare-peer="${id}"]`);
+ const result=section.locator('[data-home-compare-result]');
+ const call=section.getByRole('button',{name:'こえを かける'});
+ const wait=section.getByRole('button',{name:'そっと まつ'});
+ const assertPair=async (id,poses,lines)=>{
+  const rows=result.locator('[data-home-compare-bird]');
+  await expect(rows).toHaveCount(2);
+  for(const [index,key] of [bird.id,id].entries()){
+   const row=rows.nth(index);
+   await expect(row).toHaveAttribute('data-home-compare-bird',key);
+   await expect(row).toHaveAttribute('data-pose',poses[index]);
+   await expect(row).toContainText('番号 '+key.slice(1));
+   await expect(row).toContainText(lines[index]);
+   await expect(row).toBeInViewport({ratio:1});
+   const {x,width}=await row.boundingBox();
+   expect(x).toBeGreaterThanOrEqual(0);
+   expect(x+width).toBeLessThanOrEqual(320);
+  }
+  expect((await rows.first().boundingBox()).x).toBeLessThan((await rows.last().boundingBox()).x);
+ };
+ await expect(peer(quiet.id)).toContainText('番号 '+quiet.id.slice(1));
+ await expect(peer(sleepy.id)).toContainText('番号 '+sleepy.id.slice(1));
+ await peer(quiet.id).click();
+ await expect(wait).toBeFocused();
+ for(const button of [call,wait])expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await call.click();
+ await expect(result).toBeFocused();
+ await assertPair(quiet.id,['tilt','left'],['くびを かしげる。','そっと かおを むける。']);
+ await clickWhileWorldIsBeingChecked(page,wait);
+ await expect(wait).toHaveAttribute('aria-pressed','true');
+ await assertPair(quiet.id,['peck','rest'],['えだの さきを のぞく。','えだで ふわっと まるくなる。']);
+ await call.click();
+ await assertPair(quiet.id,['tilt','left'],['くびを かしげる。','そっと かおを むける。']);
+ await section.getByRole('button',{name:'あいてを かえる'}).click();
+ await expect(result).toHaveCount(0);
+ await peer(sleepy.id).click();
+ await expect(result).toHaveAttribute('data-home-compare-result','');
+ await wait.click();
+ await assertPair(sleepy.id,['peck','rest'],['えだの さきを のぞく。','そばで ふわっと まるく なったよ。']);
+ expect(await record(page)).toEqual(before);
+ expect(await writes()).toBe(initial);
+ const away=structuredClone(before);
+ away.birds.find(item=>item.id===sleepy.id).home='departed';
+ away.revision++;
+ validateWorld(away);
+ await record(page,away);
+ await page.evaluate(revision=>{
+  const channel=new BroadcastChannel('buncho-garden-updates');
+  channel.postMessage({revision});channel.close();
+ },away.revision);
+ await expect(peer(sleepy.id)).toHaveCount(0);
+ await expect(peer(quiet.id)).toBeVisible();
+ await expect(result).toHaveCount(0);
+ await peer(quiet.id).click();
+ await call.click();
+ await assertPair(quiet.id,['tilt','left'],['くびを かしげる。','そっと かおを むける。']);
+ expect(await record(page)).toEqual(away);
+ expect(await writes()).toBe(initial+1);
+ await page.locator('#game-sheet-close').click();
+ await page.locator('#game-open-bird').click();
+ await expect(section.locator('summary')).toBeVisible();
+ await expect(section).not.toHaveAttribute('open','');
+ await section.locator('summary').click();
+ await expect(result).toHaveCount(0);
+ await expect(peer(quiet.id)).toBeVisible();
+ expect(await record(page)).toEqual(away);
+ expect(await writes()).toBe(initial+1);
+});
