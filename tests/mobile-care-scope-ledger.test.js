@@ -18,6 +18,7 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['family glade history','docs/qa/family-glade-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['parent waterside comparison history','docs/qa/parent-water-compare-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['parent waterside memory history','docs/qa/parent-water-memory-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/encounter-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['parent waterside reply history','docs/qa/parent-water-reply-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/encounter-ui.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],

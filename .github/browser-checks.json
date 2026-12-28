@@ -1,7 +1,8 @@
 {
-  "base": "a8963f4cc5b39263087271745fca62cf62706dda",
+  "base": "933e3421bb3e0a3fa3867a0577c50fbeb4b72814",
   "tests": [
+    "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "水べの日記で保存時と同じ親子の昔と今を比べ、今だけ返事を切り替える。320pxの無音・動き抑制、同名個体、休息、フォーカス、保存ゼロと過去の場面保護を合成データでChromeとWebKitで確認。"
+  "reason": "保存した親子の日記から同じ二羽で木もれびへ出かけ、葉音と光を選ぶ。320pxの無音・動き抑制、同名個体、休息、保存失敗・連打、観察書込ゼロ、既存の庭と日記を合成データでChromeとWebKitで確認。"
 }
