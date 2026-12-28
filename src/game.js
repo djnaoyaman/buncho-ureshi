@@ -2412,6 +2412,40 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function companionDiaryEntry(w,id){
     return w.journal.find(e=>e.id===id&&e.kind===COMPANION_GARDEN_MEMORY);
   }
+  function familyGladeOuting(w,entry){
+    if(entry?.kind!==COMPANION_FAMILY_MEMORY||w.encounters.active||w.encounters.queue.length)return null;
+    const [parentId,childId]=entry.ids,parent=findBird(w,parentId);
+    const child=companionFamilyChildren(w,parent).find(bird=>bird.id===childId);
+    return child?{parentId,childId}:null;
+  }
+  async function revisitFamilyGlade(button){
+    const card=button.closest('[data-companion-family-record]');
+    const memoryId=button.dataset.familyGladeOuting;
+    if(!card||memoryId!==card.dataset.companionFamilyRecord||panel!=='diary'||sheetOpen||fieldPending)return;
+    const expected={worldId:button.dataset.outingWorld,revision:Number(button.dataset.outingRevision)},view=fieldViewRequest;
+    const current=()=>alive&&panel==='diary'&&!sheetOpen&&view===fieldViewRequest&&!document.hidden&&
+      !document.body.dataset.gameViewBlocked&&!endingPlayer?.active();
+    if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;
+    if(fieldPending||!root.contains(card)||world.worldId!==expected.worldId||world.revision!==expected.revision)return;
+    fieldPending=true;button.disabled=true;
+    let trip;
+    try{
+      const committed=await mutate(w=>{
+        if(w.worldId!==expected.worldId||w.revision!==expected.revision||encounterController?.hasCrowPending())return w;
+        const entry=w.journal.find(row=>row.id===memoryId),pair=familyGladeOuting(w,entry);
+        if(!pair)return w;
+        const next={...w,encounters:structuredClone(w.encounters)};
+        if(!encounterSystem.selectGarden(next,'komorebi',economyToken(next)).changed||next.encounters.active||next.encounters.queue.length)return w;
+        next.encounters.gardenFriends.attendees=[pair.parentId,pair.childId];
+        trip={...pair,worldId:next.worldId,visits:next.encounters.garden.visits.komorebi,memoryId:entry.id};
+        return next;
+      },'',current,{bump:false,advanceCurrent:false,recognizeEndings:false,renderAfter:false});
+      if(!current())return;
+      if(!committed||!trip){render();return;}
+      fieldViewRequest++;cancelCareEffects();panel='outdoors';encounterMode='outdoors';setMessage('');render();
+      encounterController?.showFamilyGlade(trip);
+    }finally{fieldPending=false;if(button.isConnected)button.disabled=false;}
+  }
   function companionDiary(w,birdId){
     const entries=w.journal.filter(e=>(e.kind===COMPANION_GARDEN_MEMORY||e.kind===COMPANION_FAMILY_MEMORY)&&(!birdId||e.ids.includes(birdId)));
     if(!entries.length)return '';
@@ -2423,8 +2457,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     return `<section class="leaf-gift leaf-gift-diary" data-companion-diary><h4>木の そばで</h4><ol class="game-diary">${entries.reverse().map(entry=>{
       const bird=roster.get(entry.ids[0]),id=escape(entry.id);
       const light=(entry.data.choice||entry.data.gardenChoice)==='look';
-      if(entry.kind===COMPANION_FAMILY_MEMORY)
-        return `<li data-companion-family-record="${id}"><strong>親子で ${light?'えだの ひかり':'葉の おと'}</strong><p>${escape(eventText(w,entry))}</p></li>`;
+      if(entry.kind===COMPANION_FAMILY_MEMORY){
+        const outing=familyGladeOuting(w,entry)?`<button type="button" data-family-glade-outing="${id}" data-outing-world="${escape(w.worldId)}" data-outing-revision="${w.revision}" style="min-height:44px;white-space:normal">この ふたりで 木の そばへ</button>`:'';
+        return `<li data-companion-family-record="${id}"><strong>親子で ${light?'えだの ひかり':'葉の おと'}</strong><p>${escape(eventText(w,entry))}</p>${outing}</li>`;
+      }
       const name=escape(bird.name)+(names.get(normalizeRosterName(bird.name))>1?'（番号 '+escape(bird.id.slice(1))+'）':'');
       const play=companionReady(w,bird)&&!w.encounters.raptor.active
         ?`<button type="button" data-companion-diary-play="${id}" style="min-height:44px">おうちで あそぶ</button>`:'';
@@ -3229,6 +3265,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(button.matches('[data-water-diary-outing],[data-water-family-outing]')){await revisitDiaryWater(button);return;}
     if(button.hasAttribute('data-parent-water-diary-play')){playParentWaterDiary(button);return;}
     if(button.hasAttribute('data-water-diary-play')){playWaterDiary(button);return;}
+    if(button.hasAttribute('data-family-glade-outing')){await revisitFamilyGlade(button);return;}
     if(button.matches('[data-companion-diary-play],[data-companion-diary-child]')){await openCompanionMemory(button);return;}
     if(button.matches('[data-companion-family-choice],[data-companion-family-save]')){
       const bird=chosen(),scene=currentCompanionFamily(bird);
