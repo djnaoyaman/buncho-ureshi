@@ -1,8 +1,8 @@
 {
-  "base": "a522080c96f58986f360693fbbc788b85e45431d",
+  "base": "d62e7f680831e8e805df248593662d4b5591cca6",
   "tests": [
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "水べの日記から同名の親子が出かけ、親子それぞれを先に選んで「いっしょに のぞく」「そっと まつ」で相手の反応が変わること、320pxの操作とフォーカス、連打と観察時の保存0回、日記とセーブ全体の一致を合成データでChromeとWebKitで確認。友だち・通常の水べも回帰確認。"
+  "reason": "親子水べの任意保存、連打と保存失敗、元カードの保護、再読込後の当時の姿、旧版の水べ日記、320pxの操作とフォーカスを合成データでChromeとWebKitで確認。選択と観察だけでは保存が発生しないことも回帰確認。"
 }
