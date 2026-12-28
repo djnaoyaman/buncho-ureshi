@@ -2694,3 +2694,89 @@ test('a glade discovery comes home to the same parent and child after a committe
  await open.click();
  await expect(home).toHaveCount(0);
 });
+
+test('one finch can answer at home or lead to the garden it likes',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.soloOutingWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current'){
+    if(window.refuseSoloOuting&&value.encounters?.garden?.open){
+     window.refuseSoloOuting=false;
+     throw new DOMException('Synthetic outing write failed','QuotaExceededError');
+    }
+    window.soloOutingWrites++;
+   }
+   return put.apply(this,arguments);
+  };
+ });
+ const w=colorPlayWorld(),bird=w.birds[0];
+ bird.preference='水浴び';bird.personality={curiosity:35,sociability:80,caution:20};
+ bird.needs.food=90;bird.needs.energy=90;w.encounters.crow.lastArrivalAt=NOW-60000;
+ await start(page,w,320,NOW,501);
+ const sheet=page.locator('.game-bird-sheet'),offer=sheet.locator('[data-home-signal-offer]'),go=offer.locator('[data-signal-garden]');
+ const writes=()=>page.evaluate(()=>window.soloOutingWrites);
+ const reveal=async()=>{
+  const controls=page.locator('.game-scene-controls-toggle');
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.click();
+  await page.locator('#game-open-bird').click();
+  const watch=sheet.locator('[data-game-toy-invitation=watch]');
+  if(await watch.isVisible())await watch.click();
+  await expect(offer).toBeVisible();
+ };
+ for(const [place,choice,label] of [['mizukagami','ripple','水べへ いく'],['komorebi','listen','木の そばへ いく']]){
+  if(place==='komorebi'){
+   const woodland=structuredClone(w);woodland.birds[0].preference='探検';
+   await record(page,woodland);await page.reload();
+   await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+  }
+  await reveal();
+  const before=await record(page),count=await writes();
+  await expect(go).toHaveText(label);
+  expect((await go.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  const stay=offer.locator('#game-signal-stay');
+  await stay.click();
+  await expect(offer.getByRole('status')).toContainText('羽');
+  await expect(go).toBeVisible();
+  expect(await record(page)).toEqual(before);
+  expect(await writes()).toBe(count);
+  if(place==='mizukagami'){
+   await page.evaluate(()=>{window.refuseSoloOuting=true;});
+   await go.click();
+   await expect(sheet.locator('.game-sheet-message')).toContainText('保存');
+   await expect(go).toBeEnabled();
+   expect(await record(page)).toEqual(before);
+   expect(await writes()).toBe(count);
+  }
+  const expected=structuredClone(before);
+  expect(encounterSystem.selectGarden(expected,place,economyToken(expected)).changed).toBe(true);
+  expected.encounters.gardenFriends.attendees=[bird.id];validateWorld(expected);
+  await go.evaluate(button=>{button.click();button.click();});
+  const observation=page.locator('details[data-garden-details=observe][open] [data-companion-observation-key]');
+  const look=observation.locator(`[data-companion-observe="${choice}"]`);
+  await expect(look).toBeFocused();
+  await look.click();
+  if(place==='mizukagami'){
+   await expect(observation.locator('[data-companion-water-bird]')).toHaveAttribute('data-companion-water-bird',bird.id);
+   await expect(observation).toContainText(companionWaterReply(expected.birds[0],choice)[1]);
+  }else{
+   const reply=observation.locator('[data-companion-observation-result]');
+   await expect(reply).toHaveAttribute('data-companion-observation-bird',bird.id);
+   await expect(reply).toContainText(companionGardenReply(expected.birds[0],choice)[1]);
+  }
+  expect(await record(page)).toEqual(expected);
+  expect(await writes()).toBe(count+1);
+ }
+ const resting=structuredClone(w);
+ resting.birds[0].needs.energy=45;
+ await record(page,resting);await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await reveal();
+ await expect(go).toHaveCount(0);
+ const beforeRest=await writes();
+ await offer.locator('#game-signal-stay').click();
+ await expect(offer.getByRole('status')).toContainText('羽のおていれ');
+ expect(await record(page)).toEqual(resting);
+ expect(await writes()).toBe(beforeRest);
+});

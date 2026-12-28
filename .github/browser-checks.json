@@ -1,7 +1,8 @@
 {
-  "base": "dd19ef47607f57a5486450978db1707a5616fd14",
+  "base": "798237fd9cc170b8c97775a30409b97393017e8d",
   "tests": [
+    "tests/browser/first-care-guide.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "木もれびで選んだ葉音と光を同じ親子で帰宅後に遊ぶ。両帰宅経路、失敗と連打、未選択の帰宅、同名個体、通常の帰宅だけ1件保存、家の観察ゼロ、320pxの無音と動き抑制を合成データでChromeとWebKitで確認。"
+  "reason": "一羽の通常の合図から家でそばにいるか、好みに応じた水べ・木のそばに同じ個体と出かける。失敗と連打、休息、世話と初回導線、320pxの無音・動き抑制、入園だけの保存を合成データでChromeとWebKitで確認。"
 }

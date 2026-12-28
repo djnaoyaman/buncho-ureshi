@@ -453,7 +453,15 @@ test('one primary nav and a secondary disclosure preserve keyboard close focus',
 });
 
 test('bird sheet Tab loop excludes closed disclosure descendants and wraps visible controls',async t=>{
- const f=await fixture(t);await f.mount();f.openBird();const sheet=f.root.querySelector('.game-bird-sheet');
+ const f=await fixture(t),bird=f.initial.birds[0];
+ bird.preference='水浴び';
+ bird.needs.food=90;
+ bird.needs.energy=90;
+ f.initial.settings.motion=false;
+ await rawWorld(f.indexedDB,f.initial);
+ await f.mount();f.openBird();
+ f.root.querySelector('.game-bird-sheet [data-game-toy-invitation=watch]')?.click();
+ const sheet=f.root.querySelector('.game-bird-sheet');
  // DOM emulator has no layout. Give every control a rectangle deliberately so
  // closed-details exclusion is tested independently of browser layout behavior.
  for(const node of sheet.querySelectorAll('button,input,select,summary')){
@@ -467,6 +475,9 @@ test('bird sheet Tab loop excludes closed disclosure descendants and wraps visib
   key(back);
   assert.ok(f.window.document.activeElement===sheet.querySelector(selector),'Tab reaches '+selector);
  };
+ step('#game-signal-copy');
+ step('#game-signal-stay');
+ step('[data-signal-garden=mizukagami]');
  step('#game-care-feed');
  step('#game-talk-call');
  step('.game-food-choice > summary');
