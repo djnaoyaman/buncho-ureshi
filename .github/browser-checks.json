@@ -1,5 +1,5 @@
 {
-  "base": "fd4c096d02a80aa2c049109d051051b06dd85257",
+  "base": "910e6d86b6ff6d337eeb632eb48a8c752fcdbce8",
   "tests": [
     "tests/browser/room-companion.spec.js",
     "tests/browser/decor-owned-first.spec.js",
@@ -8,5 +8,5 @@
     "tests/browser/garden-observation-clue.spec.js",
     "tests/browser/home-care-response.spec.js"
   ],
-  "reason": "白い小舟の試し置きと装備後の往復、個体別の返し方と休息、試着の分離、競合、写真と合成保存全体を検査。手持ち・お店・家具描画、庭から戻った水の床と家のふれあいをChromeとWebKitで確認。"
+  "reason": "丸窓の両方のしずく、見る順と見比べ、休息と視線、試着取消・装備競合・再訪、舟の連打を合成保存で確認。手持ち・店と家具の絵、庭の観察と家でのふれあいをChromeとWebKitで検査。"
 }

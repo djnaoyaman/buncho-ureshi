@@ -418,3 +418,70 @@ for(const [preference,mark,floor] of [['水浴び','splash','ripple'],['静か�
   await page.locator('[data-room-undo]').tap();
   expect(await record(page)).toEqual(before);
 });
+
+for(const first of ['leaf','water'])test('dew window compares both garden lenses starting with '+first,async({page},info)=>{
+ const before=await openRoom(page,320,568,first==='leaf');
+ const pick=k=>page.locator('[data-room-try='+k+']').tap();
+ await pick('leaf');await pick('berry');await pick('dew');
+ const play=page.locator('[data-dew-play]'),lens=k=>play.locator('[data-dew-action='+k+']');
+ const other=first==='leaf'?'water':'leaf';
+ await expect(play.locator('[data-room-pose]')).toHaveAttribute('data-room-pose',first==='leaf'?'left':'right');
+ for(const k of [first,other]){
+  await expect(lens(k)).toBeInViewport({ratio:1});
+  expect((await lens(k).boundingBox()).width).toBeGreaterThanOrEqual(44);
+  await lens(k).tap();
+  await expect(lens(k)).toHaveAttribute('data-dew-stage','1');
+  await expect(play.locator('[data-room-pose]')).toHaveAttribute('data-room-pose',k==='leaf'?'left':'right');
+ }
+ await expect(play.locator('[data-dew-stage="1"]')).toHaveCount(2);
+ await page.screenshot({path:info.outputPath('pair.png')});
+ await lens(first).tap();
+ await expect(lens(first)).toHaveAttribute('data-dew-stage','2');
+ await expect(lens(other)).toHaveAttribute('data-dew-stage','1');
+ await page.screenshot({path:info.outputPath('repeat.png')});
+ await pick('sun');await expect(play).toHaveCount(0);
+ await page.locator('[data-room-undo]').tap();
+ expect(await record(page)).toEqual(before);
+});
+test('dew window equips just the round swing, and shares the home with the boat',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.addInitScript(n=>{Date.now=()=>n;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));},NOW);
+ const seed=createWorld(NOW);seed.paused=true;seed.settings.motion=false;
+ Object.assign(seed.birds[0],{preference:'探検',personality:{curiosity:75,sociability:65,caution:20}});
+ seed.birds[0].needs.energy=80;seed.birds[0].needs.food=80;
+ const withBoat=furnished(seed,'bath-cream-cozy');
+ await page.goto('');await record(page,withBoat);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ const toggle=page.locator('.game-scene-controls-toggle');
+ if(await toggle.getAttribute('aria-expanded')==='false')await toggle.tap();
+ await page.locator('.game-bottom-dock [data-game-panel=decorate]').tap();
+ const before=await record(page),expected=furnished(before,'swing-sky-cozy');
+ expect(before.economy.gold).toBe(0);
+ for(const key of ['branch','shelf','dusk','dew'])await page.locator('[data-room-try='+key+']').tap();
+ const look=k=>page.locator('[data-dew-action='+k+']').tap();
+ const boat=k=>page.locator('[data-boat-action='+k+']').tap();
+ await look('water');await look('leaf');
+ await page.locator('[data-room-place]').evaluate(el=>{el.click();el.click();});
+ await expect.poll(()=>record(page)).toEqual(expected);
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await expect(page.locator('.game-room .furnishing-swing [data-room-motif=dew]')).toHaveCount(1);
+ await page.locator('.game-room-bird').tap();await page.locator('.game-sheet-talk>summary').tap();
+ await look('open');await expect(page.locator('[data-dew-stage="0"]')).toHaveCount(2);
+ await look('leaf');await boat('open');await expect(page.locator('[data-dew-play]')).toHaveCount(0);
+ await boat('push');await boat('wait');await boat('wait');
+ await expect(page.locator('[data-boat-reply=tap]')).toHaveCount(1);
+ await look('open');await expect(page.locator('[data-boat-play]')).toHaveCount(0);
+ await look('water');await expect(page.locator('[data-dew-action=water]')).toHaveAttribute('data-dew-stage','1');
+ await look('close');expect(await record(page)).toEqual(expected);
+});
+test('dew window leaves resting bird and concurrent swing choice alone',async({page})=>{
+ const before=await openRoom(page,320,568,false,44);
+ await page.locator('[data-room-try=dew]').tap();
+ await page.locator('[data-dew-action=water]').tap();
+ await expect(page.locator('[data-dew-play] [data-room-pose=rest]')).toHaveCount(1);
+ expect(await record(page)).toEqual(before);
+ const other=furnished(before,'swing-peach-cozy');await record(page,other);
+ await page.locator('[data-room-place]').tap();
+ await expect(page.locator('.game-overlay-message')).toContainText('もう一度');
+ expect(await record(page)).toEqual(other);
+});
