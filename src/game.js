@@ -4924,13 +4924,68 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     focus?.focus({preventScroll:true});
     focus?.scrollIntoView({block:'nearest',behavior:'instant'});
   }
+  // A genuine hatch record, and the child's current blood relationship,
+  // must both identify the parent. This little encounter never writes a save.
+  function growthParents(bird){
+    if(!bird||bird.stage!=='adult')return [];
+    const record=diaryGrowthRecord(bird.id);
+    if(record?.entry.kind!=='hatch')return [];
+    return world.birds.filter(parent=>parent.id!==bird.id&&parent.stage==='adult'&&
+      bird.parents.includes(parent.id)&&record.entry.ids.slice(1).includes(parent.id)&&companionReady(world,parent));
+  }
+  function growthParentReplies(bird,parent,choice,signal){
+    const resting=b=>b.action.kind==='nest'||b.needs.food<60||b.needs.energy<60;
+    const close=choice==='stay'||resting(bird);
+    const own=close?['rest','そばで ふわっと まるくなった。']:gentleHomeReply(bird,signal);
+    if(resting(parent)||close)return [own,['rest',parent.action.kind==='nest'?'すの中で そっと すごした。':'そばで ゆっくり ひとやすみ。']];
+    const reply={
+      '水浴び':['preen','羽を すいっと ととのえて こたえた。'],
+      '探検':['tilt','くびを かしげて、じっと 見た。'],
+      'おしゃべり':['left','「ピピッ」と こえを かえした。'],
+      '静かな枝':['left','そっと かおを むけて 見まもった。']
+    };
+    return [own,reply[parent.preference]??reply['静かな枝']];
+  }
+  function renderGrowthParents(bird,memory){
+    if(!memory.reply)return '';
+    const parents=growthParents(bird);
+    if(!parents.length){delete memory.parentPlay;return '';}
+    const state=memory.parentPlay;
+    const parent=parents.find(item=>item.id===state?.id);
+    if(state&&!parent)delete memory.parentPlay;
+    const choice=parent&&state.revision===world.revision?state.choice:null;
+    const name=item=>diaryDiscoveryBirdLabel(item,allBirds(world));
+    const buttons=parents.map(item=>`<button type="button" data-growth-parent-select="${escape(item.id)}" aria-pressed="${item.id===parent?.id}" style="min-height:44px;min-width:0;overflow-wrap:anywhere">${name(item)}<br>おや</button>`).join('');
+    const actions=parent?`<div class="game-talk-choices" role="group" aria-label="おやと すごす"><button type="button" data-growth-parent-action="show" aria-pressed="${choice==='show'}" style="min-height:44px;white-space:normal">この しぐさを 見せる</button><button type="button" data-growth-parent-action="stay" aria-pressed="${choice==='stay'}" style="min-height:44px;white-space:normal">となりで やすむ</button></div>`:'';
+    const replies=choice?growthParentReplies(bird,parent,choice,memory.choice):null;
+    const result=replies?`<div data-growth-parent-result="${choice}" role="status" tabindex="-1" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem">${[bird,parent].map((item,i)=>`<div data-growth-parent-bird="${escape(item.id)}" data-pose="${replies[i][0]}" style="min-width:0;text-align:center;overflow-wrap:anywhere"><small>${i?'おやの いま':'おおきく なった いま'}</small><span class="game-mini-bird" aria-hidden="true" style="display:block;width:48px;margin:.15rem auto">${birdSvg(item.color,item.stage,replies[i][0])}</span><strong>${name(item)}</strong><p style="margin:.2rem 0">${escape(replies[i][1])}</p></div>`).join('')}</div>`:'';
+    return `<section data-growth-parents="${escape(bird.id)}" aria-label="おやに あう" style="margin-top:.6rem"><p class="game-small"><strong>うまれた日の日記に いる おやへ</strong></p><div role="group" aria-label="おやを えらぶ" class="game-talk-choices">${buttons}</div>${actions}${result}</section>`;
+  }
+  async function playGrowthParent(button){
+    const card=button.closest('.game-bird-sheet[open] [data-growth-home]');
+    if(!card||!root.contains(button))return;
+    const bird=chosen(),memory=currentGrowthHome(bird),view=fieldViewRequest,prior=memory?.parentPlay;
+    const current=()=>alive&&memory?.reply&&currentGrowthHome(chosen())===memory&&memory.parentPlay===prior&&
+      fieldViewRequest===view&&Number(card.dataset.growthHomeView)===view&&root.querySelector('.game-bird-sheet[open] [data-growth-parents]')?.dataset.growthParents===bird.id&&
+      !fieldPending&&!document.hidden&&!document.body.dataset.gameViewBlocked;
+    if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;
+    const {growthParentSelect:id,growthParentAction:choice}=button.dataset;
+    const parent=growthParents(chosen()).find(item=>item.id===(id||prior?.id));
+    if(!parent)return;
+    if(id)memory.parentPlay={id:parent.id};
+    else if(['show','stay'].includes(choice))memory.parentPlay={id:parent.id,choice,revision:world.revision};
+    else return;
+    render();
+    const focus=root.querySelector(id?'[data-growth-parent-action]':'[data-growth-parent-result]');
+    focus?.focus({preventScroll:true});focus?.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
   function renderGrowthHome(bird){
     const memory=currentGrowthHome(bird);
     if(!memory)return '';
     const {choice,reply}=memory;
     const play=reply?`<p data-growth-home-result="${choice}" tabindex="-1" role="status"><span data-growth-home-bird="${escape(bird.id)}" data-growth-home-pose="${reply[0]}" class="game-mini-bird" aria-hidden="true" style="width:48px">${birdSvg(bird.color,bird.stage,reply[0])}</span> ${escape(reply[1])}</p>`
       :`<button type="button" data-growth-home-action="${choice}" style="min-height:44px">${growthChoices[choice]}</button>`;
-    return `<section class="game-reply" aria-label="日記の つづき" data-growth-home="${escape(bird.id)}" data-growth-home-view="${fieldViewRequest}"><p><strong>日記の つづき</strong></p>${play}</section>`;
+    return `<section class="game-reply" aria-label="日記の つづき" data-growth-home="${escape(bird.id)}" data-growth-home-view="${fieldViewRequest}"><p><strong>日記の つづき</strong></p>${play}${renderGrowthParents(bird,memory)}</section>`;
   }
   function diaryGrowthPlay(birdId){
     const record=diaryGrowthRecord(birdId);
@@ -5528,6 +5583,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       root.querySelector('[data-growth-home-action]')?.focus({preventScroll:true});
       return;
     }
+    if(button.matches('[data-growth-parent-select],[data-growth-parent-action]')){await playGrowthParent(button);return;}
     if(button.hasAttribute('data-growth-home-action')){
       const card=button.closest('.game-bird-sheet[open] [data-growth-home]');
       if(!card||!root.contains(button))return;
