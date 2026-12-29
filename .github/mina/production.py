@@ -12,6 +12,29 @@ def api(path):
         return json.load(response)
 def rev(ref):
     return subprocess.check_output(['git','rev-parse',ref],text=True).strip()
+# Issue 428: exactly two reviewed strengthened test revisions in the two
+# unsuccessful pushes. This promotion expires as soon as any pin changes.
+# No other prior test may change, and the entire newer tests must be retained.
+def retained_reviewed_test(path, older, candidate, old_sha, parent, live, review, get_blob):
+    if candidate.startswith(older):
+        return True
+    old='83efe5ff325f8c013a73057fe92c63a804c80a87'
+    new='a04f4035a24ec4d774456a5676d965a136024df0'
+    base='ada4f1eef54946919d8226ea048d26b49717dd71'
+    if (old_sha,parent,live)!=(old,new,base) or review.get('unpublished')!=[old,new] or review.get('recoveryApproval')!={'issue':428,'comment':8182388796}:
+        return False
+    approved={
+        'tests/browser/room-companion.spec.js':('764f8036e30eb3266f36f726d981ea1b858f8c82','db3e23603586467348051921c2f73515622dce9c'),
+        'tests/browser/home-visits.spec.js':('6ef5ff7d0943e1027e94c675c043676e73082918','1b0e6e8fca8ea194aaaee9d9872a559c242b6f4f')
+    }
+    if path not in approved:
+        return False
+    import hashlib
+    def blob_sha(data):
+        return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+    newer=get_blob(new+':'+path)
+    return (blob_sha(older),blob_sha(newer))==approved[path] and candidate.startswith(newer)
+
 def checked_recovery(parent, pending, live, jobs):
     # A failed push still advances main. For an explicitly reviewed retry
     # require an unbroken chain of skipped deployments, not just an ancestor.
@@ -53,7 +76,8 @@ def checked_recovery(parent, pending, live, jobs):
         if prior['base']!=cursor or not set(prior['tests'])<=set(review['tests']):
             raise SystemExit('Uncovered browser review')
         for path in prior['tests']:
-            if not Path(path).read_bytes().startswith(subprocess.check_output(['git','show',sha+':'+path])):
+            get_blob=lambda ref:subprocess.check_output(['git','show',ref])
+            if not retained_reviewed_test(path,get_blob(sha+':'+path),Path(path).read_bytes(),sha,parent,live,review,get_blob):
                 raise SystemExit('Earlier browser checks must be retained')
         if git('diff','--name-only',cursor,sha,'--','.github/workflows','.github/mina',
                'scripts/browser-scope.mjs','scripts/run-reviewed-browsers.mjs'):
