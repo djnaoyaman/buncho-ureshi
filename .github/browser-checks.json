@@ -1,18 +1,18 @@
 {
-  "base": "a04f4035a24ec4d774456a5676d965a136024df0",
+  "base": "322f363056c1815fc8a53e62e625c283bf57f90c",
   "tests": [
     "tests/browser/room-companion.spec.js",
     "tests/browser/home-visits.spec.js",
-    "tests/browser/furniture-styles.spec.js"
+    "tests/browser/furniture-styles.spec.js",
+    "tests/browser/photo-furniture.spec.js",
+    "tests/browser/leaf-shelf-photo.spec.js",
+    "tests/browser/fork-perch-photo.spec.js",
+    "tests/browser/fork-pair-photo.spec.js",
+    "tests/browser/ring-photo.spec.js",
+    "tests/browser/realistic-batch.spec.js",
+    "tests/browser/home-atmosphere.spec.js",
+    "tests/browser/home-atmosphere-motion.spec.js",
+    "tests/browser/cage-placement.spec.js"
   ],
-  "reason": "Issue #428 approved formal recovery of two skipped deployments; retain exact reviewed strengthened tests, require full Node checks, selected Chrome and WebKit including original room, photo, furniture and saving checks, and sealed previous production bytes.",
-  "productionBase": "ada4f1eef54946919d8226ea048d26b49717dd71",
-  "unpublished": [
-    "83efe5ff325f8c013a73057fe92c63a804c80a87",
-    "a04f4035a24ec4d774456a5676d965a136024df0"
-  ],
-  "recoveryApproval": {
-    "issue": 428,
-    "comment": 8182388796
-  }
+  "reason": "Verify all photo-real furniture in room, previews, album versions, fallback, original care states, fork pair, ring interaction, placement, motion, and synthetic save integrity on Chrome and WebKit. Preserve prior strengthened room, save and furniture checks; keep previous published startup chunk."
 }
