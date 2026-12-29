@@ -984,7 +984,7 @@ test('home swing solo play and stale equipment, fatigue and changed selection en
 
 const ladderEntry=(page,key)=>page.locator('[data-home-ladder-action='+key+']');
 for(const [width,height,quiet] of [[320,568,true],[390,844,false]])test('home ladder listens to its bird without changing the save at '+width,async({page},info)=>{
- const initial=await openRoom(page,width,height,quiet);
+ const initial=await openRoom(page,width,height,quiet);initial.decor.lifetimePoints=160;
  const before=furnished(initial,'toy-sky-lovely');await record(page,before);await page.reload();
  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await openHomeSwingBird(page);
  await ladderEntry(page,'open').tap();
@@ -1004,7 +1004,7 @@ for(const [width,height,quiet] of [[320,568,true],[390,844,false]])test('home la
  await ladderEntry(page,'close').tap();await expect(play).toHaveCount(0);expect(await record(page)).toEqual(before);
 });
 test('home ladder fallback and stale equipment end only the view',async({page})=>{
- const initial=await openRoom(page,390,844);const before=furnished(initial,'toy-sky-lovely');
+ const initial=await openRoom(page,390,844);initial.decor.lifetimePoints=160;const before=furnished(initial,'toy-sky-lovely');
  await page.route('**/ladder-v6.webp',r=>r.abort());await record(page,before);await page.reload();
  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await openHomeSwingBird(page);
  await ladderEntry(page,'open').tap();const play=page.locator('[data-ladder-play]');
