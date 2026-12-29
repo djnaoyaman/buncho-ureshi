@@ -2,7 +2,7 @@ import {validRoomArt,validRoomArtMemory} from './room-art.js';
 import {expeditionObservations,homeDiscoveryMemory,familyDiscoveryMemory} from './garden-expedition.js';
 import {allBirds} from './world-birds.js';
 import {lifeStatus} from './life-care.js';
-import {COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionFamilyRecall} from './garden-companion-memory.js';
+import {COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,COMPANION_WATER_MEMORY,companionFamilyRecall,companionWaterScenes,validCompanionWaterMemory} from './garden-companion-memory.js';
 import {talkToBird,economyToken,homeToyReaction,homeCompanionCandidates,bumpRevision} from './engine.js';
 /** Ephemeral receipt of a completed action, never an instruction to the engine.
  * Caller supplies only transaction results after a successful durable commit. */
@@ -118,8 +118,18 @@ const discoverySignals=new WeakMap();
 function roomMemoryRecords(world,birdId){
  let cached=discoverySignals.get(world);
  if(cached?.revision!==world.revision||cached?.journal!==world.journal){
-  const memories=new Map(),companion=new Map(),sources=new Map(),birds=new Map(allBirds(world).map(b=>[b.id,b]));
+  const memories=new Map(),companion=new Map(),water=new Map(),sources=new Map(),birds=new Map(allBirds(world).map(b=>[b.id,b]));
   for(const event of world.journal){
+   // Only a genuine solo observation belongs to this individual. A pair's
+   // memory continues to use its own diary and family play, never a solo card.
+   if(event.kind===COMPANION_WATER_MEMORY){
+    if(event.ids.length===1&&event.data&&validCompanionWaterMemory(event)){
+     const id=event.ids[0],list=water.get(id)||[];
+     list.push({eventId:event.id,scene:event.data.choice,reply:event.data.replies[0]});
+     water.set(id,list);
+    }
+    continue;
+   }
    if(event.kind===COMPANION_GARDEN_MEMORY){
     sources.set(event.ids[0]+':'+event.data.choice,event);
     continue;
@@ -150,10 +160,39 @@ function roomMemoryRecords(world,birdId){
    }
   }
   for(const list of companion.values())list.reverse();
-  cached={revision:world.revision,journal:world.journal,memories,companion};
+  for(const list of water.values())list.reverse();
+  cached={revision:world.revision,journal:world.journal,memories,companion,water};
   discoverySignals.set(world,cached);
  }
- return {expedition:cached.memories.get(birdId)||[],companion:cached.companion.get(birdId)||[]};
+ return {expedition:cached.memories.get(birdId)||[],companion:cached.companion.get(birdId)||[],water:cached.water.get(birdId)||[]};
+}
+
+// A past solo moment may come up on a later visit, not just on the way
+// back from the garden. This is presentation, not another diary entry.
+function waterRecall(world,bird,lead,choice,previous,played){
+ if(world.encounters.garden.open||world.encounters.raptor.active)return null;
+ const memories=roomMemoryRecords(world,bird.id).water;
+ const memory=choice===null?memories.find(m=>!played?.has(m.eventId))
+  :previous?.water&&memories.find(m=>m.eventId===previous.memoryId);
+ if(!memory)return null;
+ const [recordedPose]=memory.reply;
+ const young=bird.stage==='juvenile'&&recordedPose==='tilt';
+ const pose=young?'right':recordedPose;
+ const recall={...lead,water:true,memoryId:memory.eventId,choice};
+ if(choice===null)return {...recall,pose,line:'まえに いっしょに 見た '+companionWaterScenes[memory.scene]+'。おぼえてる？'};
+ if(choice==='copy'){
+  const now={tilt:'首を かしげた。',right:'くるっと ふりむいた。',left:'そっと こっちを 見た。',preen:'羽を すいっ。',peck:'くちばしを 下げた。',rest:'じっと まるく なった。'};
+  return {...recall,pose,line:bird.name+'は、あのとき みたいに '+(now[pose]||'そっと ふりむいた。')};
+ }
+ if(choice!=='stay')return null;
+ const finish=pose==='rest'?'preen':'rest';
+ return {...recall,pose:finish,line:bird.name+'は、'+(finish==='preen'?'となりで 羽を すいっ。':'そばで まあるく なった。')};
+}
+export function homeWaterRecallDestination(world,bird,signal){
+ if(!signal?.water||signal.worldId!==world.worldId||signal.revision!==world.revision||
+    signal.birdId!==bird?.id||!homeSignal(world,bird)||bird.needs.energy<60||
+    world.encounters.garden.open||world.encounters.raptor.active||world.encounters.active||world.encounters.queue.length)return null;
+ return roomMemoryRecords(world,bird.id).water.some(m=>m.eventId===signal.memoryId)?'mizukagami':null;
 }
 
 // The bird starts a replay of a moment already shared in the room.
@@ -161,6 +200,7 @@ export function homeMemorySignal(world,bird,choice=null,previous=null,played=nul
  const lead=homeSignal(world,bird);
  if(!lead||bird.needs.energy<60)return null;
  if(choice!==null&&(previous?.worldId!==world.worldId||previous.revision!==world.revision||previous.birdId!==bird.id))return null;
+ if(choice!==null&&previous?.water)return waterRecall(world,bird,lead,choice,previous,played);
  const {companion,expedition:memories}=roomMemoryRecords(world,bird.id);
  const remembered=choice===null?companion.find(item=>!played?.has(item.eventId)&&companionSignalParent(world,bird,item.parentId))
   :previous.companion&&companion.find(item=>item.eventId===previous.memoryId&&item.parentId===previous.parentId);
@@ -178,7 +218,7 @@ export function homeMemorySignal(world,bird,choice=null,previous=null,played=nul
  if(previous?.companion)return null;
  const memory=choice===null?memories.find(item=>!played?.has(item.eventId))
   :memories.find(item=>item.eventId===previous?.memoryId);
- if(!memory)return null;
+ if(!memory)return choice===null?waterRecall(world,bird,lead,choice,previous,played):null;
  const recall={...lead,memoryId:memory.eventId,inherited:!!memory.parent};
  if(choice===null){
   const intro=memory.parent?memory.parent.name+'が おしえてくれた':'まえに あそんだ';
@@ -201,7 +241,7 @@ export function homeMemorySignal(world,bird,choice=null,previous=null,played=nul
 
 // Spend a moment with the bird who brought up this particular place.
 export function homeMemoryGarden(world,bird,signal,choice=null,{alreadyOpen=false,exchange=null}={}){
- if(!signal?.memoryId||signal.companion||signal.worldId!==world.worldId||signal.revision!==world.revision||
+ if(!signal?.memoryId||signal.companion||signal.water||signal.worldId!==world.worldId||signal.revision!==world.revision||
     signal.birdId!==bird?.id||world.encounters.raptor?.active||
     ![null,'look','listen'].includes(choice))return null;
  // A normal tick can change a bird's idle activity during observation.
@@ -282,6 +322,7 @@ export function homeFamilySignal(world,lead,response){
   return answer.choice==='copy'?{peer,pose:answer.pose,line:lead.name+'の しぐさを まねした。'}
    :{peer,pose:answer.pose==='left'?'right':'left',line:'となりで そっと 見ていた。'};
  }
+ if(response.water)return null;
  if(response.memoryId)return inheritedSignalReply(world,lead,response);
  const peer=world.birds.find(b=>b.id!==lead.id&&
   (b.parents.includes(lead.id)||lead.parents.includes(b.id))&&

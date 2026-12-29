@@ -1,18 +1,13 @@
 {
-  "base": "b5eb4c847febbbb61173b0db535ca18a7de1a8ba",
+  "base": "1a147ca50ae2f18bca4784a7c77024da97dbb077",
   "tests": [
+    "tests/browser/home-water-recall.spec.js",
+    "tests/browser/home-care-response.spec.js",
     "tests/browser/room-companion.spec.js",
-    "tests/browser/furniture-styles.spec.js",
-    "tests/browser/realistic-batch.spec.js",
-    "tests/browser/home-visits.spec.js",
-    "tests/browser/home-atmosphere.spec.js",
-    "tests/browser/home-atmosphere-motion.spec.js",
-    "tests/browser/home-bath-contact.spec.js",
-    "tests/browser/home-bath-transition.spec.js",
-    "tests/browser/home-meal-contact.spec.js",
-    "tests/browser/home-group-meal-contact.spec.js",
-    "tests/browser/home-juvenile-meal-contact.spec.js",
-    "tests/browser/home-nest-meal-contact.spec.js"
+    "tests/browser/companion-cards.spec.js",
+    "tests/browser/companion-family-memory.spec.js",
+    "tests/browser/first-care-guide.spec.js",
+    "tests/browser/quiet-home-outbound.spec.js"
   ],
-  "reason": "Bath observation choices; 13 existing v8 photo IDs; grain/water, fallback, catalogue/trial, old photos and synthetic saves. Retain all 12 Chrome/WebKit suites, actual rim/grain and shortest nest names. At each paused font/mode use one simultaneous active, sibling and nest geometry snapshot with identical thresholds and photo readiness; retain all real taps, 60s limit, save comparisons, 8s motion and reload."
+  "reason": "Later solo water diary recall: same-ID past scene, copy/watch real poses, voluntary exact same waterside revisit, normal/reduced motion and same-name residents, save-failure and no-write checks. Regress all existing room care responses, immediate water return, individual/family diary, first care and outbound choices in Chrome/WebKit; leave prior furniture/bath checks intact."
 }

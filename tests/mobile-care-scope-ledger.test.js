@@ -18,6 +18,8 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['water recall JS history','docs/qa/home-water-recall-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+ ['water recall pure helper history','docs/qa/home-water-recall-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-care-response.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['home bath JS history','docs/qa/home-bath-observation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['short-nest CSS history','docs/qa/home-bath-observation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.css'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
  ['short-nest CSS runtime','src/game.css',text=>text+'\n/* synthetic tamper */'],
