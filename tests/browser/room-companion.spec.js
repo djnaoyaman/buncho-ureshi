@@ -981,3 +981,62 @@ test('home swing solo play and stale equipment, fatigue and changed selection en
  await expect(page.locator('[data-dew-action=open]')).toBeVisible();await expect(page.locator('[data-home-swing]')).toHaveCount(0);
  expect(await record(page)).toEqual(dew);
 });
+
+const ladderEntry=(page,key)=>page.locator('[data-home-ladder-action='+key+']');
+for(const [width,height,quiet] of [[320,568,true],[390,844,false]])test('home ladder listens to its bird without changing the save at '+width,async({page},info)=>{
+ const initial=await openRoom(page,width,height,quiet);initial.decor.lifetimePoints=160;
+ const before=furnished(initial,'toy-sky-lovely');await record(page,before);await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await openHomeSwingBird(page);
+ await ladderEntry(page,'open').tap();
+ const play=page.locator('[data-ladder-play]'),scene=play.locator('[data-ladder-scene]'),bird=play.locator('[data-ladder-bird]');
+ await expect(scene.locator('image[href$="ladder-v6.webp"]')).toHaveAttribute('data-photo-image','ready');
+ await expect(scene).toHaveAttribute('data-ladder-scene','0');
+ await expect(bird).toHaveAttribute('data-ladder-bird',before.birds[0].id);
+ await ladderEntry(page,'invite').tap();await expect(scene).toHaveAttribute('data-ladder-scene',quiet?'0':'1');
+ await expect(bird).toHaveAttribute('data-room-pose',quiet?'tilt':'right');
+ await ladderEntry(page,'wait').tap();await expect(bird).toHaveAttribute('data-room-pose','preen');
+ await ladderEntry(page,'invite').tap();await expect(scene).toHaveAttribute('data-ladder-scene',quiet?'1':'2');
+ await expect(scene.locator('image[data-photo-image]')).toHaveAttribute('data-photo-image','ready');
+ expect(await bird.evaluate(el=>el.getAnimations().length)).toBe(0);
+ await info.attach('ladder-turn',{body:await page.screenshot(),contentType:'image/png'});
+ await page.addStyleTag({content:'html{font-size:200%!important}'});
+ expect(await play.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+ await ladderEntry(page,'close').tap();await expect(play).toHaveCount(0);expect(await record(page)).toEqual(before);
+});
+test('home ladder fallback and stale equipment end only the view',async({page})=>{
+ const initial=await openRoom(page,390,844);initial.decor.lifetimePoints=160;const before=furnished(initial,'toy-sky-lovely');
+ await page.route('**/ladder-v6.webp',r=>r.abort());await record(page,before);await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await openHomeSwingBird(page);
+ await ladderEntry(page,'open').tap();const play=page.locator('[data-ladder-play]');
+ await expect(play.locator('image[data-photo-image]')).toHaveAttribute('data-photo-image','failed');
+ await expect(play.locator('[data-photo-fallback]')).toHaveAttribute('display','inline');
+ await ladderEntry(page,'invite').tap();await expect(play.locator('[data-ladder-scene]')).toHaveAttribute('data-ladder-scene','1');
+ await page.locator('[data-game-close-bird]').tap();await openHomeSwingBird(page);
+ await ladderEntry(page,'open').tap();
+ await homeSwingEntry(page,'open').tap();await expect(play).toHaveCount(0);
+ await homeSwingEntry(page,'close').tap();await ladderEntry(page,'open').tap();
+ const changed=furnished(before,'toy-rose-cozy');await record(page,changed);
+ await expect(page.locator('[data-home-ladder]')).toHaveCount(0);
+ expect(await record(page)).toEqual(changed);
+});
+
+test('v7 fresh branch photo and v6 album keep their respective furnishings',async({page})=>{
+ const initial=await openRoom(page,390,844);
+ const before=furnished(initial,'perch-cream-cozy','toy-lemon-cozy');
+ await record(page,before);await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await returnToDecor(page);
+ const bird=before.birds[0],key=JSON.stringify([before.worldId,bird.id,bird.bornTick]);
+ const old={bird:key,stage:'juvenile',color:bird.color,pose:'right',action:null,tick:before.tick,gap:null,finishVersion:6,
+   ...Object.fromEntries(['perch','toy','paper','swing'].map(s=>[s,before.decor.equipped[s]]))};
+ const read=async(write,stage)=>page.evaluate(({key,old,write,stage})=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open('buncho-room-photos-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('branch');req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{const db=req.result,tx=db.transaction('branch',write?'readwrite':'readonly'),store=tx.objectStore('branch'),k=key+'/'+stage;
+   const query=write?store.add(old,k):store.get(k);tx.oncomplete=()=>{db.close();resolve(query.result);};tx.onerror=tx.onabort=()=>reject(tx.error);};
+ }),{key,old,write,stage});
+ await read(true,'juvenile');const act=k=>page.locator('[data-branch-photo='+k+']'),shot=page.locator('[data-photo-frame]');
+ await act('open').tap();await expect(shot.locator('[data-photo-furniture=v7]')).toHaveCount(0);
+ await act('now').tap();await expect(shot.locator('[data-photo-furniture=v7] image[data-photo-image=ready]')).toHaveCount(2);
+ await act('keep').tap();await expect.poll(async()=>(await read(false,'adult'))?.finishVersion).toBe(7);
+ await act('juvenile').tap();await expect(shot.locator('[data-photo-furniture=v7]')).toHaveCount(0);
+ expect(await read(false,'juvenile')).toEqual(old);expect(await record(page)).toEqual(before);
+});

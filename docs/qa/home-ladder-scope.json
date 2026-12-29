@@ -1,0 +1,98 @@
+{
+  "baseCommit": "c5df139cca417dc4a1b90c9bb1775ef52abd3e50",
+  "reason": "Equipped ladder turns are transient; eight existing furniture IDs use v7 art without replacing prior photo versions. No engine or save schema change.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "9fed482e7efb88ebd7192bfc1098a91c0ca18fcf2ecc9fd6a4c24dd7c475ab01",
+      "after": "3dd13a01656abe6d445d70c172690a73e123a68b57c75a11e46c8a94f7dc23ec"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "  let homeSwing=null;",
+        "after": "  let homeSwing=null,homeLadder=null;"
+      },
+      {
+        "before": "careGeneration++;homeSwing=null;artGesture",
+        "after": "careGeneration++;homeSwing=null;homeLadder=null;artGesture"
+      },
+      {
+        "before": "    if(homeSwing&&(homeSwing.worldId!==w.worldId||homeSwing.revision!==w.revision))homeSwing=null;",
+        "after": "    if(homeSwing&&(homeSwing.worldId!==w.worldId||homeSwing.revision!==w.revision))homeSwing=null;\n    if(homeLadder&&(homeLadder.worldId!==w.worldId||homeLadder.revision!==w.revision))homeLadder=null;"
+      },
+      {
+        "before": "${homeSwingControls(b)}${talkControls(b)}",
+        "after": "${homeSwingControls(b)}${homeLadderControls(b)}${talkControls(b)}"
+      },
+      {
+        "before": "if(key==='open'&&home){homeSwing=null;homeRain",
+        "after": "if(key==='open'&&home){homeSwing=null;homeLadder=null;homeRain"
+      },
+      {
+        "before": "      homeSwing=null;homeRain=null;homeBoat=null;",
+        "after": "      homeSwing=null;homeLadder=null;homeRain=null;homeBoat=null;"
+      },
+      {
+        "before": "      homeSwing=null;homeBoat=null;homeDew=null;",
+        "after": "      homeSwing=null;homeLadder=null;homeBoat=null;homeDew=null;"
+      },
+      {
+        "before": "const itemArt=(item,finishVersion=6)",
+        "after": "const itemArt=(item,finishVersion=7)"
+      },
+      {
+        "before": "function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){\n const entry=BATCH_FURNITURE[item?.id];\n if(!entry||finishVersion!==6||!legacySvg.endsWith('</svg>'))return legacySvg;",
+        "after": "// V7 only extends the live catalogue. Previous photo versions retain their\n// original art, including the original schematic fallback for these eight IDs.\nconst NEXT_FURNITURE=Object.freeze({\n 'perch-lemon-cozy':{file:'rope-perch-v7.webp',box:[12,80,176,28]},\n 'perch-peach-cozy':{file:'ladder-perch-v7.webp',box:[12,23,176,80]},\n 'perch-cream-cozy':{file:'arch-perch-v7.webp',box:[12,34,176,69]},\n 'perch-aqua-cozy':{file:'terrace-perch-v7.webp',box:[12,39,176,64]},\n 'toy-lemon-cozy':{file:'flower-mobile-v7.webp',box:[35,3,130,154]},\n 'toy-lavender-cozy':{file:'loops-mobile-v7.webp',box:[35,3,130,154]},\n 'toy-cream-cozy':{file:'blocks-mobile-v7.webp',box:[35,3,130,154]},\n 'toy-aqua-cozy':{file:'rattan-mobile-v7.webp',box:[35,3,130,154]}\n});\nfunction renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){\n const entry=finishVersion===7?NEXT_FURNITURE[item?.id]:BATCH_FURNITURE[item?.id];\n if(!entry||![6,7].includes(finishVersion)||!legacySvg.endsWith('</svg>'))return legacySvg;"
+      },
+      {
+        "before": "return open+fixture+`<g data-photo-furniture=\"v6\">",
+        "after": "return open+fixture+`<g data-photo-furniture=\"v${finishVersion}\">"
+      },
+      {
+        "before": "  function roomPrint(item,svg,finishVersion=6){\n    if(finishVersion===6)",
+        "after": "  function roomPrint(item,svg,finishVersion=7){\n    if(finishVersion===7)return renderFurnitureBatch(item,roomPrint(item,svg,6),GAME_ART+\"furniture/\",7);\n    if(finishVersion===6)"
+      },
+      {
+        "before": "finishVersion:perch===forkPairId?4:BATCH_FURNITURE[perch]||BATCH_FURNITURE[toy]?6:",
+        "after": "finishVersion:perch===forkPairId?4:NEXT_FURNITURE[perch]||NEXT_FURNITURE[toy]?7:BATCH_FURNITURE[perch]||BATCH_FURNITURE[toy]?6:"
+      },
+      {
+        "before": "finishVersion:photoSlotIds.some(s=>BATCH_FURNITURE[world.decor.equipped[s]])?6:",
+        "after": "finishVersion:photoSlotIds.some(s=>NEXT_FURNITURE[world.decor.equipped[s]])?7:photoSlotIds.some(s=>BATCH_FURNITURE[world.decor.equipped[s]])?6:"
+      },
+      {
+        "before": "      homeBoat=null;homeDew=null;homeRain=null;\n      homeSwing=",
+        "after": "      homeBoat=null;homeDew=null;homeRain=null;homeLadder=null;\n      homeSwing="
+      },
+      {
+        "before": "    if(image.nextElementSibling?.hasAttribute('data-photo-active'))image.nextElementSibling.setAttribute('display',loaded?'inline':'none');",
+        "after": "    if(image.nextElementSibling?.hasAttribute('data-photo-active'))image.nextElementSibling.setAttribute('display',loaded?'inline':'none');\n    const ladder=image.closest('[data-ladder-scene]');\n    if(ladder){\n      const actor=ladder.querySelector('[data-ladder-bird]');\n      if(actor)actor.style.top=ladderRungTop(Number(ladder.dataset.ladderScene),loaded)+'%';\n    }"
+      },
+      {
+        "before": "  // Motion never advances a turn; home and shop have separate state.",
+        "after": "  // This invitation is a view-only turn, never a care action or a reward.\n  function homeLadderContext(b){\n    if(!b||!sheetOpen||panel!=='garden'||selected!==b.id||!growthHomeAvailable()||\n       world.field.place!=='home'||world.encounters.garden.open||b.home!=='resident'||\n       !photoStages.includes(b.stage)||!isAlive(world,b)||lifeStatus(world,b)?.condition||\n       b.action.kind==='nest'||b.needs.energy<60||b.needs.food<60||\n       world.decor.equipped.toy!=='toy-sky-lovely')return null;\n    const item=world.decor.inventory.find(i=>i.id==='toy-sky-lovely'&&i.slot==='toy');\n    if(!item)return null;\n    const shy=b.personality.caution>Math.max(b.personality.curiosity,b.personality.sociability)||b.preference==='静かな枝';\n    const key=JSON.stringify([photoKey(b),b.stage,b.preference,b.personality,fieldViewRequest,careGeneration,currentSet(world)]);\n    return {key,item,shy};\n  }\n  function activeHomeLadder(b){\n    const context=homeLadderContext(b);\n    return context&&homeLadder?.key===context.key&&homeLadder.revision===world.revision?context:null;\n  }\n  function ladderRungTop(step,loaded){\n    return (loaded?[139,116,94]:[140,111,82])[step]/180*100;\n  }\n  function homeLadderControls(b){\n    const context=homeLadderContext(b);\n    if(!context)return '';\n    const active=activeHomeLadder(b),disabled=fieldPending||economyPending?'disabled':'';\n    const button=(key,label)=>`<button type=\"button\" data-home-ladder-action=\"${key}\" style=\"width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere\" ${disabled}>${label}</button>`;\n    const frame=homeLadder;\n    return `<div data-home-ladder=\"${escape(context.key)}\" data-home-ladder-revision=\"${world.revision}\" style=\"display:grid;gap:5px;max-width:335px;width:100%;margin:auto\">${active?\n      `<div data-ladder-play style=\"display:grid;gap:5px;min-width:0\">\n        <div style=\"overflow:hidden;aspect-ratio:1.65;position:relative;border-radius:15px;background:linear-gradient(#d6efeb,#ffefcf)\" aria-hidden=\"true\">\n          <span data-ladder-scene=\"${frame.step}\" style=\"display:grid;position:absolute;width:67%;left:16.5%;top:0\">\n            ${itemArt(context.item)}\n            <span data-ladder-bird=\"${escape(b.id)}\" data-room-pose=\"${frame.pose}\" style=\"display:grid;position:absolute;left:50%;top:${ladderRungTop(frame.step,false)}%;width:${b.stage==='juvenile'?26:30}%;transform:translate(-54%,-97.5%)\">${birdSvg(b.color,b.stage,frame.pose)}</span>\n          </span>\n        </div>\n        <span role=\"status\" style=\"overflow-wrap:anywhere;font-size:max(15px,.96rem);line-height:1.5\">${escape(b.name)}、${frame.reply}</span>\n        ${button('invite','一段 さそってみる')}${button('wait','そっと まつ')}${button('close','おしまい')}\n      </div>`:button('open','木の はしごで あそぶ')}</div>`;\n  }\n  function useHomeLadder(button){\n    if(!alive||document.hidden||fieldPending||economyPending||!root.contains(button))return;\n    const b=chosen(),context=homeLadderContext(b),key=button.dataset.homeLadderAction;\n    const box=button.closest('[data-home-ladder]');\n    if(!context||box?.dataset.homeLadder!==context.key||Number(box.dataset.homeLadderRevision)!==world.revision)return;\n    if(key==='open'&&!activeHomeLadder(b)){\n      homeSwing=null;homeBoat=null;homeDew=null;homeRain=null;\n      homeLadder={key:context.key,worldId:world.worldId,revision:world.revision,step:0,pose:'right',settled:false,reply:'下の 段に ちょこん。'};\n    }else if(activeHomeLadder(b)){\n      if(key==='close')homeLadder=null;\n      else if(key==='wait'){\n        homeLadder.settled=true;\n        homeLadder.pose=context.shy||homeLadder.step>0?'preen':'tilt';\n        homeLadder.reply=homeLadder.pose==='preen'?'ここで のんびり 羽づくろい。':'うえの 段を のぞいてるよ。';\n      }else if(key==='invite'){\n        if(homeLadder.step===2){\n          homeLadder.pose='tilt';homeLadder.reply='この 段から ながめてるよ。';\n        }else if(context.shy&&!homeLadder.settled){\n          homeLadder.pose='tilt';homeLadder.reply='いまは ここが いいみたい。';\n        }else{\n          homeLadder.step++;homeLadder.pose='right';homeLadder.reply='ぴょん！ 一段 うえへ。';\n        }\n        homeLadder.settled=false;\n      }else return;\n    }else return;\n    render();\n    const target=root.querySelector('[data-home-ladder-action=\"'+(key==='open'?'invite':key==='close'?'open':key)+'\"]');\n    target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});\n  }\n  // Motion never advances a turn; home and shop have separate state."
+      },
+      {
+        "before": "    if(homeSwing&&!activeHomeSwing(chosen()))homeSwing=null;",
+        "after": "    if(homeSwing&&!activeHomeSwing(chosen()))homeSwing=null;\n    if(homeLadder&&!activeHomeLadder(chosen()))homeLadder=null;"
+      },
+      {
+        "before": "    if(button.dataset.homeSwingAction){useHomeSwingEntry(button);return;}",
+        "after": "    if(button.dataset.homeSwingAction){useHomeSwingEntry(button);return;}\n    if(button.dataset.homeLadderAction){useHomeLadder(button);return;}"
+      },
+      {
+        "before": "if(alive&&homeSwing&&root.contains(details)&&details.matches('details[data-game-details=\"sheet-talk\"]')&&!details.open){homeSwing=null;render();}",
+        "after": "if(alive&&(homeSwing||homeLadder)&&root.contains(details)&&details.matches('details[data-game-details=\"sheet-talk\"]')&&!details.open){homeSwing=null;homeLadder=null;render();}"
+      },
+      {
+        "before": "        if(homeSwing&&flight.before?.worldId===homeSwing.worldId&&flight.before.revision===homeSwing.revision&&next.worldId===homeSwing.worldId)homeSwing.revision=next.revision;",
+        "after": "        if(homeSwing&&flight.before?.worldId===homeSwing.worldId&&flight.before.revision===homeSwing.revision&&next.worldId===homeSwing.worldId)homeSwing.revision=next.revision;\n        if(homeLadder&&flight.before?.worldId===homeLadder.worldId&&flight.before.revision===homeLadder.revision&&next.worldId===homeLadder.worldId)homeLadder.revision=next.revision;"
+      },
+      {
+        "before": "function observeVisibility(){if(document.hidden){homeSwing=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play]'))render();void poll(true);}}",
+        "after": "function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play]'))render();void poll(true);}}"
+      }
+    ]
+  }
+}

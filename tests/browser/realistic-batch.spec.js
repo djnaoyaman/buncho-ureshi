@@ -42,3 +42,38 @@ test('failed starter feeder keeps original grain artwork and the same save',asyn
  await expect(slot.locator('[data-photo-active]')).toHaveAttribute('display','none');
  expect(await record(page)).toEqual(w);
 });
+
+const nextGroups=[
+ ['perch-lemon-cozy','toy-lemon-cozy'],
+ ['perch-peach-cozy','toy-lavender-cozy'],
+ ['perch-cream-cozy','toy-cream-cozy'],
+ ['perch-aqua-cozy','toy-aqua-cozy']
+];
+for(const [i,ids] of nextGroups.entries())test('v7 room and owned catalogue pair '+(i+1)+' preserve the synthetic world',async({page},info)=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));const w=await init(page,ids);
+ for(const id of ids){
+  const image=page.locator('.game-room [data-equipped-item="'+id+'"] [data-photo-furniture=v7] image');
+  await expect(image).toHaveAttribute('data-photo-image','ready');await expect(image).toBeVisible();
+  await expect(image.locator('xpath=preceding-sibling::*[1]')).toHaveAttribute('display','none');
+ }
+ await info.attach('room-v7',{body:await page.screenshot(),contentType:'image/png'});
+ const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+ await page.locator('.game-bottom-dock [data-game-panel=decorate]').click();
+ for(const id of ids){
+  const preview=page.locator('[data-decor-preview="'+id+'"]');
+  // Use the catalogue's owned filter and slot if the item is outside the first list.
+  const slot=id.split('-')[0];await page.locator('[data-decor-slot='+slot+']').click();
+  await expect(preview.locator('[data-photo-furniture=v7] image')).toHaveAttribute('data-photo-image','ready');
+  await preview.click();
+  await expect(page.locator('[data-preview-item="'+id+'"] .game-item-art [data-photo-furniture=v7] image')).toHaveAttribute('data-photo-image','ready');
+  await expect(page.locator('[data-preview-item="'+id+'"] .game-preview-room [data-photo-furniture=v7] image').first()).toHaveAttribute('data-photo-image','ready');
+ }
+ expect(await record(page)).toEqual(w);expect(errors).toEqual([]);
+});
+test('v7 asset failure preserves the prior geometry and save',async({page})=>{
+ await page.route('**/rope-perch-v7.webp',r=>r.abort());
+ const w=await init(page,nextGroups[0]),slot=page.locator('.game-room [data-equipped-item=perch-lemon-cozy]');
+ await expect(slot.locator('image[data-photo-image]')).toHaveAttribute('data-photo-image','failed');
+ await expect(slot.locator('[data-photo-fallback]')).toHaveAttribute('display','inline');
+ expect(await record(page)).toEqual(w);
+});
