@@ -4005,10 +4005,20 @@ export function afterMobileCare(file,prior){
  assert.equal(sha(readBeforeWide(file)),outboundEdge.after,file);
  assert.equal(outboundEdge.after,wideOutboundEdge.before,file);
  assert.equal(sha(readBeforeWelcomeFold(file)),wideOutboundEdge.after,file);
- return afterWelcomeFold(file,wideOutboundEdge.after);
+ return afterHomeBath(file,afterWelcomeFold(file,wideOutboundEdge.after));
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ // Undo only the new, measured short-nest CSS edge before checking every
+ // older release; its previous hash must equal the prior room-art edge.
+ const latestEdge=homeBath.changedSource[file];
+ assert.equal(sha(source),latestEdge.after,file);
+ for(const edit of [...homeBath.sourceEdits[file]].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after,file);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),latestEdge.before,file);
  assert.equal(sha(source),roomArt.changedSource[file].after);
  assert.ok(roomArt.cssAppend&&source.endsWith(roomArt.cssAppend));
  source=source.slice(0,-roomArt.cssAppend.length);
