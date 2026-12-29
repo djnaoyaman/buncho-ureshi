@@ -1743,7 +1743,8 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     ['ripple',['paper-aqua-cozy','水の わ']],['mirror',['paper-sky-cozy','水かがみ']],
     ['sun',['paper-peach-cozy','木もれ日']],['dusk',['paper-lavender-cozy','夕やけ']]
   ]);
-  const roomKey=id=>[...roomPicks].find(([,entry])=>entry[0]===id)?.[0];
+  // The starter branch's play is not a new free-acquisition category.
+  const roomKey=id=>[...roomPicks].find(([key,entry])=>key!=='natural'&&entry[0]===id)?.[0];
   const roomPiece=key=>{
     const id=roomPicks.get(key)[0], [slot,color,tier]=id.split('-');
     return {id,slot,color,tier};
@@ -2494,6 +2495,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const toys=`<div style="${row}">${pick('twig')}${pick('rings')}</div>`;
     const papers=`<div style="${row}">${pick('ripple')}${pick('mirror')}</div><div style="${row}">${pick('boat')}${pick('dew')}</div>`;
     const rain=trial?.pieces?'':rainPicks(null);
+    const naturalPick=world.decor.inventory.some(i=>i.id==='perch-mint-cozy')?pick('natural','自然の枝の さきと ねもと'):'';
     const firstSwing=swingCast(b,{equipped:world.decor.equipped})?'<button type="button" data-room-try="currentSwing" style="min-height:44px;white-space:normal">いまの ブランコで あそぶ</button>':'';
     let scene=firstSwing+rain+toys+swings+papers;
     if(trial){
@@ -2524,11 +2526,12 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       <div style="${row}">${pick('sun')}${pick('dusk')}</div>
       ${rain}${toys}${swings}${papers}`;
     }
-    return `<div data-room-play style="display:grid;gap:6px;flex:1 0 100%;min-width:0;background:#f5f3e6;border-radius:15px;padding:8px;color:#354839">${heading}${!trial?'<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px"><button type="button" data-book="open" style="min-height:44px;white-space:normal;background:#e4f1e6;color:#305548">お気に入りの おうち</button><button type="button" data-wish="open" style="min-height:44px;white-space:normal">ほしいもの</button></div>'+branchAlbum(b):''}<div style="${row}">${pick('branch')}${pick('leaf')}</div>${!trial?pick('natural','自然の枝の さきと ねもと'):''}${scene}${trial?pick('natural','自然の枝の さきと ねもと'):''}</div>`;
+    return `<div data-room-play style="display:grid;gap:6px;flex:1 0 100%;min-width:0;background:#f5f3e6;border-radius:15px;padding:8px;color:#354839">${heading}${!trial?'<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px"><button type="button" data-book="open" style="min-height:44px;white-space:normal;background:#e4f1e6;color:#305548">お気に入りの おうち</button><button type="button" data-wish="open" style="min-height:44px;white-space:normal">ほしいもの</button></div>'+branchAlbum(b):''}<div style="${row}">${pick('branch')}${pick('leaf')}</div>${!trial?naturalPick:''}${scene}${trial?naturalPick:''}</div>`;
   }
   function tryRoom(key){
     const b=roomModel(world);
     if(!b||panel!=='decorate'||fieldPending||economyPending||(!roomPicks.has(key)&&key!=='both'&&key!=='currentSwing'))return;
+    if(key==='natural'&&!world.decor.inventory.some(i=>i.id==='perch-mint-cozy'))return;
     const pond=key==='ripple'||key==='mirror';
     const prior=key!=='currentSwing'&&!separateTrial(key)&&!separateTrial(roomTrial?.kind)&&!pond&&roomTrial?.worldId===world.worldId&&roomTrial.bird===b.id?roomTrial:null;
     const paper=pond||key==='sun'||key==='dusk',swing=key!=='dew'&&roomPicks.get(key)?.[0].startsWith('swing-');

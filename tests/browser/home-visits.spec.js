@@ -275,14 +275,19 @@ test('shared branch stays playable when photo storage is blocked and retries wit
  const w=pairSeed(true);await start(page,{width:320,height:568},w);
  await openHomeBird(page,'b2');await seat(page,'open').click();await seat(page,'edge').click();
  await page.evaluate(()=>{
-   const open=indexedDB.open.bind(indexedDB);
-   indexedDB.open=(...args)=>{
-     if(args[0]!=='buncho-room-photos-v1')return open(...args);
-     delete indexedDB.open;
+   // Intercept the WebIDL prototype, not an expando on indexedDB: WebKit
+   // may resolve the native open method despite an instance assignment.
+   const proto=IDBFactory.prototype,descriptor=Object.getOwnPropertyDescriptor(proto,'open');
+   window.__seatPhotoBlockHits=0;
+   Object.defineProperty(proto,'open',{...descriptor,value:function(...args){
+     if(args[0]!=='buncho-room-photos-v1')return descriptor.value.apply(this,args);
+     window.__seatPhotoBlockHits++;
+     Object.defineProperty(proto,'open',descriptor);
      const req={};queueMicrotask(()=>req.onblocked());return req;
-   };
+   }});
  });
  await seat(page,'keep').click();
+ await expect.poll(()=>page.evaluate(()=>window.__seatPhotoBlockHits)).toBe(1);
  await expect(page.locator('[data-seat-play]')).toContainText('あそびは つづけられるよ');
  await seat(page,'wait').click();
  await expect(page.locator('[data-seat-frame]')).toHaveAttribute('data-seat-frame','edge');

@@ -742,6 +742,7 @@ test('wish review stays open across the local clock tick without spending',async
  });
  const free=['perch-sky','perch-lavender','toy-peach','toy-mint','toy-sky','toy-rose','swing-peach','swing-rose','swing-lavender','swing-lemon','swing-sky','bath-lemon','water-aqua','greens-cream','bath-cream','paper-aqua','paper-sky','paper-peach','paper-lavender'];
  expect(new Set(offered).size).toBe(53);
+ expect(offered).toContain('perch-mint-cozy');
  expect(offered.filter(id=>free.includes(id.replace(/-cozy$/,'')))).toEqual([]);
  await wishTap(page,'review');
  const token=await buy.getAttribute('data-economy-revision');
@@ -901,5 +902,21 @@ test('a tired resident is not asked to move along the natural branch',async({pag
  await page.locator('[data-room-try=natural]').tap();
  await expect(page.locator('[data-natural-spot=tip]')).toBeDisabled();
  await expect(page.locator('[data-natural-play] [role=status]')).toHaveText('いまは ひとやすみ。');
+ expect(await record(page)).toEqual(before);
+});
+
+test('natural branch play cannot grant an unowned starter branch',async({page})=>{
+ const start=await openRoom(page,390,844);
+ const before=furnished(start,'perch-sky-cozy');
+ before.decor.inventory=before.decor.inventory.filter(i=>i.id!=='perch-mint-cozy');
+ validateWorld(before);
+ await page.goto('');await record(page,before);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await returnToDecor(page);
+ await expect(page.locator('[data-room-try=natural]')).toHaveCount(0);
+ await page.locator('[data-room-play]').evaluate(el=>{
+   const fake=document.createElement('button');fake.dataset.roomTry='natural';el.append(fake);fake.click();fake.remove();
+ });
+ await expect(page.locator('[data-natural-play]')).toHaveCount(0);
  expect(await record(page)).toEqual(before);
 });

@@ -1,9 +1,9 @@
 {
-  "base": "ada4f1eef54946919d8226ea048d26b49717dd71",
+  "base": "83efe5ff325f8c013a73057fe92c63a804c80a87",
   "tests": [
     "tests/browser/room-companion.spec.js",
     "tests/browser/home-visits.spec.js",
     "tests/browser/furniture-styles.spec.js"
   ],
-  "reason": "自然の枝の木目、同じ家具の部屋・試着・写真、太い場所と細い先で個性に応じる反応、休息、旧写真と合成セーブの無変更を検証。共有枝写真と家具一覧もChrome・WebKitで回帰確認。"
+  "reason": "自然の枝の木目、同じ家具の部屋・試着・写真、太い場所と細い先で個性に応じる反応、休息、旧写真と合成セーブの無変更を検証。共有枝写真と家具一覧もChrome・WebKitで回帰確認。ほしいもの53種類の既存条件を維持する。写真保存拒否は両ブラウザで実際に模擬遮断されたことも確認する。"
 }

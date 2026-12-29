@@ -1,0 +1,26 @@
+{
+  "baseCommit": "83efe5ff325f8c013a73057fe92c63a804c80a87",
+  "reason": "Retain the preexisting ordinary furniture catalog and require ownership for starter-branch play.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "2980b10a208e8a3f3776cf9c7578469556c41583bfcb1dedf6554a8590cc807b",
+      "after": "1fd0b7e09865f0119eceaf46fc8c9ca1b783587c05bb4a2cb2712d34f7320547"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "    ['sun',['paper-peach-cozy','木もれ日']],['dusk',['paper-lavender-cozy','夕やけ']]\n  ]);\n  const roomKey=id=>[...roomPicks].find(([,entry])=>entry[0]===id)?.[0];\n  const roomPiece=key=>{\n    const id=roomPicks.get(key)[0], [slot,color,tier]=id.split('-');\n",
+        "after": "    ['sun',['paper-peach-cozy','木もれ日']],['dusk',['paper-lavender-cozy','夕やけ']]\n  ]);\n  // The starter branch's play is not a new free-acquisition category.\n  const roomKey=id=>[...roomPicks].find(([key,entry])=>key!=='natural'&&entry[0]===id)?.[0];\n  const roomPiece=key=>{\n    const id=roomPicks.get(key)[0], [slot,color,tier]=id.split('-');\n"
+      },
+      {
+        "before": "    const papers=`<div style=\"${row}\">${pick('ripple')}${pick('mirror')}</div><div style=\"${row}\">${pick('boat')}${pick('dew')}</div>`;\n    const rain=trial?.pieces?'':rainPicks(null);\n    const firstSwing=swingCast(b,{equipped:world.decor.equipped})?'<button type=\"button\" data-room-try=\"currentSwing\" style=\"min-height:44px;white-space:normal\">いまの ブランコで あそぶ</button>':'';\n    let scene=firstSwing+rain+toys+swings+papers;\n",
+        "after": "    const papers=`<div style=\"${row}\">${pick('ripple')}${pick('mirror')}</div><div style=\"${row}\">${pick('boat')}${pick('dew')}</div>`;\n    const rain=trial?.pieces?'':rainPicks(null);\n    const naturalPick=world.decor.inventory.some(i=>i.id==='perch-mint-cozy')?pick('natural','自然の枝の さきと ねもと'):'';\n    const firstSwing=swingCast(b,{equipped:world.decor.equipped})?'<button type=\"button\" data-room-try=\"currentSwing\" style=\"min-height:44px;white-space:normal\">いまの ブランコで あそぶ</button>':'';\n    let scene=firstSwing+rain+toys+swings+papers;\n"
+      },
+      {
+        "before": "      ${rain}${toys}${swings}${papers}`;\n    }\n    return `<div data-room-play style=\"display:grid;gap:6px;flex:1 0 100%;min-width:0;background:#f5f3e6;border-radius:15px;padding:8px;color:#354839\">${heading}${!trial?'<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:4px\"><button type=\"button\" data-book=\"open\" style=\"min-height:44px;white-space:normal;background:#e4f1e6;color:#305548\">お気に入りの おうち</button><button type=\"button\" data-wish=\"open\" style=\"min-height:44px;white-space:normal\">ほしいもの</button></div>'+branchAlbum(b):''}<div style=\"${row}\">${pick('branch')}${pick('leaf')}</div>${!trial?pick('natural','自然の枝の さきと ねもと'):''}${scene}${trial?pick('natural','自然の枝の さきと ねもと'):''}</div>`;\n  }\n  function tryRoom(key){\n    const b=roomModel(world);\n    if(!b||panel!=='decorate'||fieldPending||economyPending||(!roomPicks.has(key)&&key!=='both'&&key!=='currentSwing'))return;\n    const pond=key==='ripple'||key==='mirror';\n    const prior=key!=='currentSwing'&&!separateTrial(key)&&!separateTrial(roomTrial?.kind)&&!pond&&roomTrial?.worldId===world.worldId&&roomTrial.bird===b.id?roomTrial:null;\n",
+        "after": "      ${rain}${toys}${swings}${papers}`;\n    }\n    return `<div data-room-play style=\"display:grid;gap:6px;flex:1 0 100%;min-width:0;background:#f5f3e6;border-radius:15px;padding:8px;color:#354839\">${heading}${!trial?'<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:4px\"><button type=\"button\" data-book=\"open\" style=\"min-height:44px;white-space:normal;background:#e4f1e6;color:#305548\">お気に入りの おうち</button><button type=\"button\" data-wish=\"open\" style=\"min-height:44px;white-space:normal\">ほしいもの</button></div>'+branchAlbum(b):''}<div style=\"${row}\">${pick('branch')}${pick('leaf')}</div>${!trial?naturalPick:''}${scene}${trial?naturalPick:''}</div>`;\n  }\n  function tryRoom(key){\n    const b=roomModel(world);\n    if(!b||panel!=='decorate'||fieldPending||economyPending||(!roomPicks.has(key)&&key!=='both'&&key!=='currentSwing'))return;\n    if(key==='natural'&&!world.decor.inventory.some(i=>i.id==='perch-mint-cozy'))return;\n    const pond=key==='ripple'||key==='mirror';\n    const prior=key!=='currentSwing'&&!separateTrial(key)&&!separateTrial(roomTrial?.kind)&&!pond&&roomTrial?.worldId===world.worldId&&roomTrial.bird===b.id?roomTrial:null;\n"
+      }
+    ]
+  }
+}
