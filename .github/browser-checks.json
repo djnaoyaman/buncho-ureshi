@@ -1,13 +1,10 @@
 {
-  "base": "542aee7fc28ea14005ac5cf391af16e7f8d0987c",
+  "base": "e86666ce483302b87f8d5d11c79975a64c59b72f",
   "tests": [
-    "tests/browser/home-water-art.spec.js",
-    "tests/browser/home-water-recall.spec.js",
+    "tests/browser/growth-parent.spec.js",
     "tests/browser/home-care-response.spec.js",
-    "tests/browser/studio.spec.js",
     "tests/browser/bird-diary-focus.spec.js",
-    "tests/browser/companion-family-memory.spec.js",
     "tests/browser/room-companion.spec.js"
   ],
-  "reason": "Genuine solo water journal to editable studio art and autonomous same-bird picture gaze, past/current reaction, no-write watch, same-name other bird, 320/390 normal and reduced motion synthetic save. Regress existing water recall, room art, family and individual diary, studio draft, and room companions in Chrome/WebKit. Prior test files remain intact."
+  "reason": "Growth diary follow-up: genuine hatch and adult child selecting either recorded real parent to show its current gesture or rest together; current preference/energy, no writes, same-name nonparent, 320/390 and reduced motion, diary return and reload. Regress shared home responses, diary focus and room companions in Chrome/WebKit. Existing tests remain intact."
 }
