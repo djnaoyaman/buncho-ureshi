@@ -1,0 +1,53 @@
+# Isolated temporary release-candidate diagnostics. Never deploy.
+name: Water art read-only candidate diagnostics
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    if: github.head_ref == 'candidate/water-art-20261230'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Run new synthetic tests independently (not a release gate)
+        continue-on-error: true
+        run: node --test tests/home-water-art.test.js
+      - name: Generate candidate files before the existing protection gate
+        run: node scripts/prepare-ending02.mjs && node scripts/prepare-ending04.mjs && node scripts/build.mjs && node scripts/game-startup.mjs && node scripts/game-entry-bundle.mjs
+      - name: Record exact byte differences for review (no write to repository)
+        run: |
+          node --input-type=module <<'JS'
+          import {readFile, readdir} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          const hash=b=>createHash('sha256').update(b).digest('hex');
+          const b=JSON.parse(await readFile('site/game-protected-baseline.json','utf8'));
+          const changed={},missing={},added={};
+          for(const [p,h] of Object.entries(b.files)){
+            try{const actual=hash(await readFile('dist/'+p));if(actual!==h)changed[p]=actual}
+            catch(e){if(e.code!=='ENOENT')throw e;missing[p]=h}
+          }
+          for(const f of await readdir('dist/game-fast/src')){
+            const p='game-fast/src/'+f;
+            if(f.endsWith('.js')&&!Object.hasOwn(b.files,p))added[p]=hash(await readFile('dist/'+p));
+          }
+          console.log('CANDIDATE_BYTE_DELTA '+JSON.stringify({changed,missing,added}));
+          for(const [p,h] of Object.entries(missing)){
+            if(!/^game-fast\/src\/chunk-[A-Z0-9]+\.js$/.test(p))throw Error('Unexpected missing protected file '+p);
+            const r=await fetch('https://djnaoyaman.github.io/buncho-ureshi/'+p);
+            if(!r.ok)throw Error('Previous public chunk status '+r.status);
+            const bytes=Buffer.from(await r.arrayBuffer());
+            if(hash(bytes)!==h)throw Error('Previous public chunk hash mismatch '+p);
+            const encoded=bytes.toString('base64');
+            console.log('VERIFIED_OLD_CHUNK '+p+' '+h+' '+encoded.length);
+            for(let i=0;i<encoded.length;i+=4096)console.log('CHUNK_PART '+p+' '+i+' '+encoded.slice(i,i+4096));
+          }
+          JS
