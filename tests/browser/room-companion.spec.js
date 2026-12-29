@@ -832,3 +832,74 @@ test('swing turns respect reduced motion with the same tap controls and no autom
  await expect(pivot).toHaveAttribute('data-swing-pivot','0');
  expect(await record(page)).toEqual(before);
 });
+
+for(const [width,height,quiet] of [[320,568,true],[390,844,false]])test('natural wood is shared with the home and branch positions respect individuality at '+width,async({page},info)=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const before=await openRoom(page,width,height,quiet);
+ const item=page.locator('.game-room [data-equipped-item="perch-mint-cozy"] [data-natural-wood]');
+ await expect(item).toHaveCount(1);
+ const url=await item.locator('image').getAttribute('href');
+ expect(url).toContain('furniture/natural-wood-v1.webp');
+ const response=await page.request.get(url);
+ expect(response.ok()).toBe(true);expect(response.headers()['content-type']).toContain('image/webp');
+ await page.locator('[data-room-try=natural]').tap();
+ const frame=page.locator('[data-natural-frame]'),bird=frame.locator('[data-natural-bird]');
+ const root=page.locator('[data-natural-spot=root]'),tip=page.locator('[data-natural-spot=tip]');
+ await expect(frame).toHaveAttribute('data-natural-frame','root');
+ await expect(frame.locator('image')).toHaveAttribute('href',url);
+ const a=await bird.boundingBox();
+ await tip.tap();
+ await expect(frame).toHaveAttribute('data-natural-frame','tip');
+ await expect(bird).toHaveAttribute('data-natural-pose',quiet?'tilt':before.birds[0].stage==='juvenile'?'tilt':'right');
+ const b=await bird.boundingBox();
+ expect(b.x).toBeLessThan(a.x-20);expect(b.y).toBeLessThan(a.y-10);
+ await expect(tip).toHaveAttribute('aria-pressed','true');
+ await frame.locator('img').evaluate(img=>img.decode());
+ await frame.screenshot({path:info.outputPath('natural-perch-tip.png')});
+ await root.tap();
+ await expect(frame).toHaveAttribute('data-natural-frame','root');
+ await root.tap();
+ expect(await record(page)).toEqual(before);
+ await expect(page.locator('[data-room-place]')).toBeDisabled();
+ await page.locator('[data-room-undo]').tap();
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ expect(await record(page)).toEqual(before);expect(errors).toEqual([]);
+});
+
+test('an original branch photograph remains the original while revisiting its branch',async({page})=>{
+ const before=await openRoom(page,390,844);
+ const bird=before.birds[0],key=JSON.stringify([before.worldId,bird.id,bird.bornTick]);
+ expect(bird.stage).toBe('adult');
+ const old={bird:key,stage:'juvenile',color:bird.color,pose:'right',action:null,tick:before.tick,gap:null,
+   ...Object.fromEntries(['perch','toy','paper','swing'].map(s=>[s,before.decor.equipped[s]]))};
+ const read=async write=>page.evaluate(({key,old,write})=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open('buncho-room-photos-v1',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('branch');
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{const db=req.result,tx=db.transaction('branch',write?'readwrite':'readonly'),store=tx.objectStore('branch');
+   const k=key+'/'+old.stage;
+   const query=write?store.add(old,k):store.get(k);
+   tx.oncomplete=()=>{db.close();resolve(query.result);};tx.onerror=tx.onabort=()=>reject(tx.error);};
+ }),{key,old,write});
+ await read(true);
+ const act=k=>page.locator('[data-branch-photo='+k+']');
+ const shot=page.locator('[data-photo-frame]');
+ await act('open').tap();
+ await expect(shot.locator('[data-natural-wood]')).toHaveCount(0);
+ const original=await shot.innerHTML();
+ await act('visit').tap();await act('tip').tap();
+ await expect(page.locator('[data-natural-frame=tip] [data-natural-wood]')).toHaveCount(1);
+ await act('root').tap();await expect(page.locator('[data-natural-frame=root]')).toHaveCount(1);
+ await act(old.stage).tap();expect(await shot.innerHTML()).toBe(original);
+ expect(await read(false)).toEqual(old);
+ await act('now').tap();await expect(shot.locator('[data-natural-wood]')).toHaveCount(1);
+ expect(await record(page)).toEqual(before);
+});
+
+test('a tired resident is not asked to move along the natural branch',async({page})=>{
+ const before=await openRoom(page,320,568,false,45);
+ await page.locator('[data-room-try=natural]').tap();
+ await expect(page.locator('[data-natural-spot=tip]')).toBeDisabled();
+ await expect(page.locator('[data-natural-play] [role=status]')).toHaveText('いまは ひとやすみ。');
+ expect(await record(page)).toEqual(before);
+});

@@ -1,7 +1,9 @@
 {
-  "base": "f1e408fc394bb6a308a23b62d2b86ad47b388113",
+  "base": "ada4f1eef54946919d8226ea048d26b49717dd71",
   "tests": [
-    "tests/browser/room-companion.spec.js"
+    "tests/browser/room-companion.spec.js",
+    "tests/browser/home-visits.spec.js",
+    "tests/browser/furniture-styles.spec.js"
   ],
-  "reason": "おためしで初期と試着中のブランコを揺らし、止めて同じ子と続けるか家族と交代する。個体と性格による違い、休息、動き抑制、同名、連打、競合、家具確定前後の合成セーブの保護をChromeとWebKitで確認。"
+  "reason": "自然の枝の木目、同じ家具の部屋・試着・写真、太い場所と細い先で個性に応じる反応、休息、旧写真と合成セーブの無変更を検証。共有枝写真と家具一覧もChrome・WebKitで回帰確認。"
 }
