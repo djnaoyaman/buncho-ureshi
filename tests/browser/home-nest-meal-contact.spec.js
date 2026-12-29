@@ -24,35 +24,47 @@ async function feed(page,id){
  await page.locator('#game-sheet-close').tap();await expect(bird(page,id)).toHaveAttribute('data-action','eat');
  return next;
 }
-async function measure(page,id){
+async function measureBirds(page,ids){
  const photo=page.locator('.game-room[data-field=home] .furnishing-feed image[data-photo-image]');
  if(await photo.count())await expect(photo).toHaveAttribute('data-photo-image','ready');
- return bird(page,id).evaluate(e=>{
-  const room=e.closest('.game-room'),svg=room.querySelector('.furnishing-feed svg'),r=e.getBoundingClientRect(),label=e.querySelector('.game-home-role').getBoundingClientRect();
+ // Layout reads for the same unchanged room are one snapshot, not a separate
+ // browser round trip (and repeated photo-ready wait) for every sibling.
+ return page.locator('.game-room[data-field=home]').evaluate((room,ids)=>{
+  const svg=room.querySelector('.furnishing-feed svg'),nodes=[...room.querySelectorAll('button[data-bird-id]')];
+  for(const image of room.querySelectorAll('.furnishing-feed image[data-photo-image]')){
+   if(image.getAttribute('data-photo-image')!=='ready')throw new Error('Feeder photo not ready during measurement');
+  }
   // Find the actual glazed rim and grains in the equipped SVG, after its
   // tier/form transforms. The double vessel uses its right-hand rim.
   const visible=n=>n.getClientRects().length&&n.getBoundingClientRect().width>0&&n.closest('[data-photo-fallback]')?.getAttribute('display')!=='none'&&n.closest('[data-photo-active]')?.getAttribute('display')!=='none';
   const rims=[...svg.querySelectorAll('[data-photo-care-rim], [data-furniture-style] ellipse[fill$="-rim)"]')].filter(visible).map(n=>n.getBoundingClientRect()).sort((a,b)=>b.width-a.width||b.x-a.x);
   const rim=rims[0],form=Number(svg.dataset.form);
   const chosen=form===6?rims.filter(a=>Math.abs(a.width-rim.width)<1).sort((a,b)=>b.x-a.x)[0]:rim;
-  const fx=r.x+r.width*.54,fy=r.y+r.height*.975;
-  const hit=r.width>=44&&r.height>=44&&r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&[[0,0],[18,0],[-18,0],[0,18],[0,-18]].every(([dx,dy])=>e.contains(document.elementFromPoint(r.x+r.width/2+dx,r.y+r.height/2+dy)));
-  const obstacles=[...document.querySelectorAll('.game-scene-toolbar button,.game-field-nav button,.game-bottom-dock button,.game-scene-controls-toggle,.game-main > .game-auto-gift,.game-main > [data-adoption-open],.game-main > .game-welcome')].filter(o=>o.getClientRects().length&&getComputedStyle(o).visibility!=='hidden');
+  const obstacles=[...document.querySelectorAll('.game-scene-toolbar button,.game-field-nav button,.game-bottom-dock button,.game-scene-controls-toggle,.game-main > .game-auto-gift,.game-main > [data-adoption-open],.game-main > .game-welcome')].filter(o=>o.getClientRects().length&&getComputedStyle(o).visibility!=='hidden').map(o=>o.getBoundingClientRect());
   const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
-  const clear=label.width>0&&label.height>0&&label.left>=0&&label.right<=innerWidth+1&&label.top>=0&&label.bottom<=innerHeight+1&&!obstacles.some(o=>overlap(label,o.getBoundingClientRect()));
-  const text=e.querySelector('.game-home-role-label'),name=text.lastChild,textBox=text.getBoundingClientRect(),range=document.createRange();
-  range.setStart(name,0);range.setEnd(name,1);const first=range.getBoundingClientRect();range.setEnd(name,name.length);const full=range.getBoundingClientRect();
-  const nameFirst=first.left>=textBox.left-1&&first.right<=textBox.right+1, nameFull=full.left>=textBox.left-1&&full.right<=textBox.right+1;
+  const labels=new Map(nodes.map(e=>[e,e.querySelector('.game-home-role').getBoundingClientRect()]));
   const grain=[...svg.querySelectorAll('ellipse[fill="#b89355"],ellipse[fill="#f5e4b6"],ellipse[fill="#c7aa71"],ellipse[fill="#968151"],ellipse[fill="#f7edce"],ellipse[fill="#b8a072"]')].filter(visible).map(n=>n.getBoundingClientRect());
-  const sr=e.querySelector('.game-sprite').getBoundingClientRect();
-  const aligned=Math.abs(fx-sr.x-sr.width*.54)<1&&Math.abs(fy-sr.y-sr.height*.975)<1;
-  const young=e.querySelector('.game-sprite').dataset.stage==='juvenile',beakX=sr.x+sr.width*(young?.94:.14),beakY=sr.y+sr.height*(young?.93:.89);
-  const distance=Math.min(...grain.map(g=>Math.hypot(beakX-g.x-g.width/2,beakY-g.y-g.height/2)));
-  const otherLabels=[...room.querySelectorAll('button[data-bird-id]')].filter(o=>o!==e).map(o=>o.querySelector('.game-home-role').getBoundingClientRect());
-  const labelsClear=otherLabels.every(o=>!overlap(label,o));
-  return {labelsClear,hit,clear,nameFirst,nameFull,aligned,form,pose:e.querySelector('.game-sprite').dataset.pose,anchor:matchMedia('(max-width:600px)').matches?e.dataset.tallAnchor:e.dataset.anchor,nearRim:!!chosen&&fx>=chosen.left-2&&fx<=chosen.right+2&&fy>=chosen.top-3&&fy<=chosen.bottom+3,nearGrain:!!chosen&&distance<=Math.max(7,chosen.width*.33)};
- });
+  const narrow=matchMedia('(max-width:600px)').matches;
+  return ids.map(id=>{
+   const matches=nodes.filter(e=>e.dataset.birdId===id);
+   if(matches.length!==1)throw new Error('Expected one scene bird '+id+', found '+matches.length);
+   const e=matches[0],r=e.getBoundingClientRect(),label=labels.get(e);
+   const fx=r.x+r.width*.54,fy=r.y+r.height*.975;
+   const hit=r.width>=44&&r.height>=44&&r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&[[0,0],[18,0],[-18,0],[0,18],[0,-18]].every(([dx,dy])=>e.contains(document.elementFromPoint(r.x+r.width/2+dx,r.y+r.height/2+dy)));
+   const clear=label.width>0&&label.height>0&&label.left>=0&&label.right<=innerWidth+1&&label.top>=0&&label.bottom<=innerHeight+1&&!obstacles.some(o=>overlap(label,o));
+   const text=e.querySelector('.game-home-role-label'),name=text.lastChild,textBox=text.getBoundingClientRect(),range=document.createRange();
+   range.setStart(name,0);range.setEnd(name,1);const first=range.getBoundingClientRect();range.setEnd(name,name.length);const full=range.getBoundingClientRect();
+   const nameFirst=first.left>=textBox.left-1&&first.right<=textBox.right+1, nameFull=full.left>=textBox.left-1&&full.right<=textBox.right+1;
+   const sprite=e.querySelector('.game-sprite'),sr=sprite.getBoundingClientRect();
+   const aligned=Math.abs(fx-sr.x-sr.width*.54)<1&&Math.abs(fy-sr.y-sr.height*.975)<1;
+   const young=sprite.dataset.stage==='juvenile',beakX=sr.x+sr.width*(young?.94:.14),beakY=sr.y+sr.height*(young?.93:.89);
+   const distance=Math.min(...grain.map(g=>Math.hypot(beakX-g.x-g.width/2,beakY-g.y-g.height/2)));
+   const labelsClear=nodes.filter(o=>o!==e).every(o=>!overlap(label,labels.get(o)));
+   return {id,action:e.dataset.action,labelsClear,hit,clear,nameFirst,nameFull,aligned,form,pose:sprite.dataset.pose,anchor:narrow?e.dataset.tallAnchor:e.dataset.anchor,nearRim:!!chosen&&fx>=chosen.left-2&&fx<=chosen.right+2&&fy>=chosen.top-3&&fy<=chosen.bottom+3,nearGrain:!!chosen&&distance<=Math.max(7,chosen.width*.33)};
+  });
+ },ids);
 }
+async function measure(page,id){return (await measureBirds(page,[id]))[0];}
 
 // Nest geometry is immutable within each display mode, including all hatchlings.
 async function nestGeometry(page){
@@ -93,11 +105,15 @@ for(const [count,nestCount] of [[1,1],[2,2],[3,3],[4,4],[5,5]])for(const [width,
     const a=await measure(page,b.id);return {labelsClear:a.labelsClear,hit:a.hit,clear:a.clear,nameFirst:a.nameFirst,nameFull:size===16?a.nameFull:true,aligned:a.aligned,anchor:fallback?a.anchor!=='home-meal-contact':a.anchor==='home-meal-contact',nearRim:fallback||a.nearRim,nearGrain:fallback||a.nearGrain};
    }).toEqual({labelsClear:true,hit:true,clear:true,nameFirst:true,nameFull:true,aligned:true,anchor:true,nearRim:true,nearGrain:true});
    await expect.poll(()=>nestGeometry(page)).toEqual(baseline.get(size+':'+mode));
-   for(const other of grown.filter(o=>o.id!==b.id)){
-    const d=await measure(page,other.id);
-    expect(d.hit&&d.clear&&d.labelsClear&&d.nameFirst&&(size===32||d.nameFull),other.id).toBe(true);
-    expect(d.anchor).not.toBe('home-meal-contact');
-    if(!fallback&&(await bird(page,other.id).getAttribute('data-action'))==='eat')expect(d.pose).not.toBe('peck');
+   const others=grown.filter(o=>o.id!==b.id).map(o=>o.id);
+   if(others.length){
+    const measured=await measureBirds(page,others);
+    expect(measured.map(d=>d.id)).toEqual(others);
+    for(const d of measured){
+     expect(d.hit&&d.clear&&d.labelsClear&&d.nameFirst&&(size===32||d.nameFull),d.id).toBe(true);
+     expect(d.anchor).not.toBe('home-meal-contact');
+     if(!fallback&&d.action==='eat')expect(d.pose).not.toBe('peck');
+    }
    }
    expect(await record(page)).toEqual(expected);
   }}
