@@ -30,6 +30,12 @@ async function open(page,w){
   if(!await outdoors.isVisible()){const toggle=page.locator('.game-scene-controls-toggle');await expect(toggle).toBeVisible();if(!await dock.isVisible())await toggle.click();}
   if(!await dock.isVisible()){await expect(outdoors).toBeVisible();await outdoors.click();}
  }
+ await expect(page.locator('.game-encounter-host .finch-garden-stage')).toBeVisible();
+ if(!await dock.isVisible()){
+  const controls=page.locator('.game-scene-controls-toggle');
+  await expect(controls).toBeVisible();await expect(controls).toHaveAttribute('aria-expanded','false');
+  await controls.click();await expect(controls).toHaveAttribute('aria-expanded','true');
+ }
  await expect(dock).toBeVisible();
  const friends=dock.locator(':scope > [data-garden-details=friends]');
  await expect(friends).toHaveCount(1);await friends.locator(':scope > summary').click();return friends;

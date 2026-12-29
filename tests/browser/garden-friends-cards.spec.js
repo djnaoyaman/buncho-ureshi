@@ -32,7 +32,13 @@ async function open(page,garden,scenario='standard'){
   if(!await outdoors.isVisible()){const toggle=page.locator('.game-scene-controls-toggle');await expect(toggle).toBeVisible();if(!await dock.isVisible())await toggle.click();}
   if(!await dock.isVisible()){await expect(outdoors).toBeVisible();await outdoors.click();}
  }
- await expect(stage).toBeVisible();await expect(dock).toBeVisible();const friends=dock.locator(':scope > [data-garden-details=friends]');
+ await expect(stage).toBeVisible();
+ if(!await dock.isVisible()){
+  const controls=page.locator('.game-scene-controls-toggle');
+  await expect(controls).toBeVisible();await expect(controls).toHaveAttribute('aria-expanded','false');
+  await controls.click();await expect(controls).toHaveAttribute('aria-expanded','true');
+ }
+ await expect(dock).toBeVisible();const friends=dock.locator(':scope > [data-garden-details=friends]');
  if(!['empty','crow-hostile'].includes(scenario)){await expect(friends).toHaveClass(/garden-friend-cards/);await friends.locator(':scope > summary').click();}return friends;
 }
 async function savePng(page,info,label){const path=info.outputPath(`${label}.png`);await page.screenshot({path});await info.attach(label,{path,contentType:'image/png'});}
