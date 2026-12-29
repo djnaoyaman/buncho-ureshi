@@ -1,5 +1,5 @@
 import {FRIEND_VISIT_MEMORY,friendGardenBirds,friendWaterReunion,friendHomeHost,friendVisitBirds,friendVisitGame,rememberFriendVisit,savedFriendVisit} from './engine.js';
-import {COMPANION_WATER_MEMORY,PARENT_WATER_MEMORY,companionWaterMemoryKey,parentWaterSourceKey,parentWaterAnswers,parentWaterReplies,companionWaterScenes,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionGardenReply,companionHomeReply,companionReady,companionFamilyChildren,companionFamilyReply,companionFamilyRecall,storedCompanionFamilyMemory,companionWaterObservation,companionWaterReply} from './garden-companion-memory.js';
+import {COMPANION_WATER_MEMORY,PARENT_WATER_MEMORY,companionWaterMemoryKey,parentWaterSourceKey,parentWaterAnswers,parentWaterReplies,companionWaterScenes,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionGardenReply,companionHomeReply,companionReady,companionFamilyChildren,companionFamilyReply,companionFamilyRecall,storedCompanionFamilyMemory,companionWaterObservation,companionWaterReply,soloWaterArtMemory} from './garden-companion-memory.js';
 import {ECONOMY_RULES} from './economy.js';
 import {ROOM_ART_KEY,readRoomArt} from './room-art.js';
 import {renderShowcaseDiary} from './garden-showcase-ui.js';
@@ -16,7 +16,7 @@ import {renderHomeScene} from './home-scene.js';
 import {createHomeAutonomy} from './home-autonomy.js';
 import {homeAtmosphere,homeIdlePose} from './home-atmosphere.js';
 import {GAME_VIEW_EVENT} from './game-environment.js';
-import {homeSignal,firstCarePlaySignal,homeMemorySignal,homeMemoryGarden,homeWaterRecallDestination,homeFamilySignal,homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeToyInterest,inviteHomeToyFromInterest,homeArtPlan,inviteHomeArt,homeArtGaze,homeArtInterest,roomArtMemoryReference,homeArtCompanions,homeArtComparison,inviteHomeArtTogether,inviteHomeArtFromGaze,canReplayArtGesture,replayArtGesture} from './home-care-response.js';
+import {homeSignal,firstCarePlaySignal,homeMemorySignal,homeMemoryGarden,homeWaterRecallDestination,homeFamilySignal,homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeToyInterest,inviteHomeToyFromInterest,homeArtPlan,inviteHomeArt,homeArtGaze,homeArtInterest,roomArtMemoryReference,roomArtMemory,homeArtCompanions,homeArtComparison,inviteHomeArtTogether,inviteHomeArtFromGaze,canReplayArtGesture,replayArtGesture} from './home-care-response.js';
 import {renderNextEnjoyments} from './game-next-goals.js';
 import {renderFoodChoice} from './food-choice-ui.js';
 import {FOOD_CATALOG} from './food-growth.js';
@@ -1148,7 +1148,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function roomArtOffer(bird){
     if(!roomArt||panel!=='garden'||world.field.place!=='home'||artLookStates().get(bird.id)!=='noticed')return '';
     if(!homeArtInterest(world,bird,roomArt.theme,roomArt.memory))return '';
-    return `<section data-home-art-invitation aria-label="文鳥が絵を見ている"><p class="game-small">絵が きになるみたい。</p><div class="game-talk-choices"><button type="button" data-game-art-invitation="join">いっしょに見る</button><button type="button" data-game-art-invitation="watch">そっと見守る</button></div></section>`;
+    const memory=roomArtMemory(world,bird,roomArt.memory);
+    const past=memory?.water?`<p class="game-small" data-water-art-past><strong>あの日</strong> ${escape(memory.past)}</p>`:'';
+    return `<section data-home-art-invitation aria-label="文鳥が絵を見ている">${past}<p class="game-small">絵が きになるみたい。</p><div class="game-talk-choices"><button type="button" data-game-art-invitation="join">いっしょに見る</button><button type="button" data-game-art-invitation="watch">そっと見守る</button></div></section>`;
   }
   // The bird's current look starts a turn. Keep the answer out of the
   // simulation, including the action clock, rewards and the story RNG.
@@ -4643,7 +4645,8 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       if(birds.length===1){
         const bird=birds[0],play=companionReady(w,bird)&&!w.encounters.raptor.active
           ?`<button type="button" data-companion-diary-play="${id}" style="min-height:44px">おうちで あそぶ</button>`:'';
-        return `<li><details id="game-water-diary-${id}" data-water-diary-card="${id}" data-game-details="water-diary-${id}"><summary style="min-height:44px;overflow-wrap:anywhere">${diaryDiscoveryBirdLabel(bird,all)}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class="game-small"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${play}${waterDiaryFamily(w,entry,base)}</details></li>`;
+        const art=soloWaterArtMemory(entry)&&roomArtMemoryReference(w,entry)?`<button type="button" data-game-event-art="${id}" style="min-height:44px">この日の えを かく</button>`:'';
+        return `<li><details id="game-water-diary-${id}" data-water-diary-card="${id}" data-game-details="water-diary-${id}"><summary style="min-height:44px;overflow-wrap:anywhere">${diaryDiscoveryBirdLabel(bird,all)}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class="game-small"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${play}${art}${waterDiaryFamily(w,entry,base)}</details></li>`;
       }
       const ready=waterDiaryReady(w,birds);
       const replay=ready&&waterDiaryPlay?.worldId===w.worldId&&waterDiaryPlay.entryId===entry.id?waterDiaryPlay.choice:null;
