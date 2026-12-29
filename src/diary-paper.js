@@ -2,6 +2,7 @@ import {allBirds} from './world-birds.js';
 import { eventText } from './engine.js';
 import {homeDiscoveryMemory,familyDiscoveryMemory} from './garden-expedition.js';
 import { FURNITURE_FORMS } from './furniture-forms.js';
+import {soloWaterArtMemory,companionWaterScenes} from './garden-companion-memory.js';
 
 const IMPORTANT = new Set(['pair', 'egg', 'hatch', 'grow', 'adopt', 'movein', 'depart','death','succession']);
 const CARD = new Set(['egg', 'hatch', 'grow', 'pair']);
@@ -27,7 +28,10 @@ export function gameCardSeed(world,b,e) {
     }
   };
   const social=socialParticipants(e,roster),family=familyDiscoveryMemory(e),discovery=homeDiscoveryMemory(e);
-  if(discovery){
+  const water=soloWaterArtMemory(e);
+  if(water){
+    add(roster.get(e.ids[0]),water.stage);
+  }else if(discovery){
     add(roster.get(e.ids[0]));
   }else if(social){
     for(const member of social)add(member);
@@ -65,12 +69,13 @@ export function gameCardSeed(world,b,e) {
   const toyMemory=FURNITURE_FORMS.toy.includes(toyName)&&typeof e.result==='string'&&/^(おしゃべり|たんけん|そっと見ていた)／(おしゃべり|たんけん|そっと見ていた)$/.test(e.result)
     ?{name:toyName,reactions:e.result.split('／')}:null;
   return {
-    title:family?family.observation+'を うけついだ日':discovery?discovery.observation+'を見せた日':reunion?(toyMemory?toyMemory.name+'でまた会えた日':e.kind==='bath'?'また会えた日の水浴び':'また会えた日'):toyMemory?toyMemory.name+'で遊んだ日':social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',
+    title:water?companionWaterScenes[water.choice]+'を 見た日':family?family.observation+'を うけついだ日':discovery?discovery.observation+'を見せた日':reunion?(toyMemory?toyMemory.name+'でまた会えた日':e.kind==='bath'?'また会えた日の水浴び':'また会えた日'):toyMemory?toyMemory.name+'で遊んだ日':social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',
     name:b?.name||'',names:birds.map(member=>member.name),birds,
     date:day(e?.tick??world.tick),event:e?.kind||'family',
     ...(family?{observation:family.path+':'+family.approach,familyReactions:family.reactions}:{}),
     ...(discovery?{observation:discovery.path+':'+discovery.approach,homeReaction:e.result}:{}),
-    ...(toyMemory?{toyMemory}:{}),source:'game',caption:'おもちの文鳥ぐらし・ゲームの記念カード'
+    ...(toyMemory?{toyMemory}:{}),
+    ...(water?{waterMemory:{choice:water.choice,reaction:water.reply[1]}}:{}),source:'game',caption:'おもちの文鳥ぐらし・ゲームの記念カード'
   };
 }
 
