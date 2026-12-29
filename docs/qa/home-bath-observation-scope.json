@@ -1,10 +1,14 @@
 {
   "baseCommit": "b5eb4c847febbbb61173b0db535ca18a7de1a8ba",
-  "reason": "Observe actual equipped baths by distance and personality without touching save; v8 care vessels preserve original feed grain count, hulls, water glint and all prior photo versions.",
+  "reason": "Observe actual equipped baths by distance and personality without touching save; v8 care vessels preserve original feed grain count, hulls, water glint and all prior photo versions. Calibrate visible photo feeder contact and retain readable name above the dock in the shortest occupied nest room.",
   "changedSource": {
     "src/game.js": {
       "before": "3dd13a01656abe6d445d70c172690a73e123a68b57c75a11e46c8a94f7dc23ec",
-      "after": "83b1fb1cf289f3567dff5ba620f798f2057e625e45a4911a8d77cb54ed608050"
+      "after": "522ade6e5f7866afa4bb22fd2bb815bc14fd3032fd7ae11f688d786d123dae7d"
+    },
+    "src/game.css": {
+      "before": "6859cb483b8fc26b503b3b75f2794713d26f04a92a9015184dbfb8674457e9d9",
+      "after": "61b2f277beecdae94b583828584d92e949ffc940dbd9bb2f466f88b209ff604f"
     }
   },
   "sourceEdits": {
@@ -92,6 +96,28 @@
       {
         "before": "function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play]'))render();void poll(true);}}",
         "after": "function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play]'))render();void poll(true);}}"
+      },
+      {
+        "before": "// Read the very same grains from the original drawing, even for two cups.\n// Only their painted positions change to fit the photographed vessel.\nfunction carePhotoGrains(body,entry){\n const colors=[...body.matchAll(/<ellipse [^>]*fill=\"(#b89355|#f5e4b6|#c7aa71|#968151|#f7edce|#b8a072)\"[^>]*\\/>/g)].map(m=>m[1]);\n if(!colors.length)return '';\n const [x,y,w,h]=entry.box,n=entry.grain.length,count=colors.length/n;\n return '<g data-photo-grains=\"\">'+entry.grain.map(([cx,cy,rx,ry,angle],j)=>{\n  const a=angle*Math.PI/180;\n  return '<g data-photo-grain-cup=\"'+j+'\">'+Array.from({length:count},(_,i)=>{\n   const r=Math.sqrt((i+.5)/count),theta=i*2.399963;\n   const dx=Math.cos(theta)*r*rx*w,dy=Math.sin(theta)*r*ry*h;\n   const px=x+cx*w+dx*Math.cos(a)-dy*Math.sin(a),py=y+cy*h+dx*Math.sin(a)+dy*Math.cos(a);\n   return '<ellipse cx=\"'+px.toFixed(2)+'\" cy=\"'+py.toFixed(2)+'\" rx=\"2.1\" ry=\"1.25\" fill=\"'+colors[j*count+i]+'\" stroke=\"#a68a5e\" stroke-width=\".3\"/>';\n  }).join('')+'</g>';\n }).join('')+'</g>';\n}\n",
+        "after": "// Coordinates measured against the eight photographed feeder openings (normalized\n// to each cropped WebP). Align the real rim to the established dining contact,\n// keeping the PNG/WebP's photo texture and the original feeding geometry together.\nconst PHOTO_FEED_RIMS=Object.freeze([\n {rim:[.50,.34,.48,.31],ratio:363/421},\n {rim:[.50,.34,.47,.32],ratio:335/377},\n {rim:[.50,.36,.48,.33],ratio:262/400},\n {rim:[.50,.41,.46,.36],ratio:317/355},\n {rim:[.50,.43,.48,.40],ratio:283/407},\n {rim:[.50,.30,.48,.28],ratio:333/359},\n {rim:[.75,.31,.235,.30],ratio:217/424,left:[.25,.31,.235,.30]},\n {rim:[.50,.23,.45,.21],ratio:319/292}\n]);\nconst FEED_RIMS=[[100,91,65,18.85],[100,90,58,15.84],[100,104,71,18.96],[100,89,58,15.84],[100,126,71,18.96],[100,76,60,17.4],[137,94.42,40.92,11.87],[100,65,39,11.28]];\nfunction photoFeedGeometry(item){\n const form=furnitureFormIndex(itemColor(item).hex),{rim,ratio,left}=PHOTO_FEED_RIMS[form], [cx,cy,rx,ry]=FEED_RIMS[form];\n const w=rx/rim[2],natural=w*ratio;\n const h=Math.min(natural,Math.max(ry/rim[3],natural*.68),(172-cy)/(1-rim[1]));\n const x=cx-rim[0]*w,y=cy-rim[1]*h;\n const annotate=([px,py,prx,pry])=>`<ellipse data-photo-care-rim=\"\" cx=\"${x+px*w}\" cy=\"${y+py*h}\" rx=\"${prx*w}\" ry=\"${pry*h}\" fill=\"none\" stroke=\"none\"/>`;\n return {box:[x,y,w,h],rims:(left?annotate(left):'')+annotate(rim)};\n}\n// Keep exactly the original grains, their colors, and the true cup transforms.\n// Their established coordinates are now aligned to the photographed opening.\nfunction carePhotoGrains(body,item){\n const matches=[...body.matchAll(/<ellipse [^>]*fill=\"(#b89355|#f5e4b6|#c7aa71|#968151|#f7edce|#b8a072)\"[^>]*\\/>/g)].map(m=>m[0]);\n if(!matches.length)return '';\n const double=item.id==='feed-cream-cozy',n=double?2:1,count=matches.length/n;\n return '<g data-photo-grains=\"\">'+Array.from({length:n},(_,j)=>'<g data-photo-grain-cup=\"'+j+'\"'+(double?' transform=\"translate('+(j?75:1)+' 38) scale(.62)\"':'')+'>'+matches.slice(j*count,(j+1)*count).join('')+'</g>').join('')+'</g>';\n}\n"
+      },
+      {
+        "before": " const grains=item.id==='feed-mint-cozy'?(body.match(/<ellipse [^>]*fill=\"(?:#b89355|#f5e4b6|#c7aa71|#968151)\"[^>]*\\/>/g)||[]).join(''):'';\n const motion=body.includes('class=\"game-home-water\"');\n const [x,y,width,height]=entry.box;\n const aspect=item.id==='perch-sky-cozy'?'none':'xMidYMax meet';\n const newGrains=finishVersion===8&&entry.grain?carePhotoGrains(body,entry):'';",
+        "after": " const feeder=item.slot==='feed'&&(item.id==='feed-mint-cozy'||finishVersion===8&&entry.grain);\n const feedGeometry=feeder?photoFeedGeometry(item):null;\n const motion=body.includes('class=\"game-home-water\"');\n const [x,y,width,height]=feedGeometry?.box??entry.box;\n const aspect=feedGeometry||item.id==='perch-sky-cozy'?'none':'xMidYMax meet';\n const newGrains=feeder?carePhotoGrains(body,item):'';"
+      },
+      {
+        "before": "${grains?`<g transform=\"translate(100 105) scale(.65 .9) translate(-100 -94)\" data-photo-grains=\"\">${grains}</g>`:newGrains}",
+        "after": "${feedGeometry?.rims??''}${newGrains}"
+      },
+      {
+        "before": "(j?75:1)",
+        "after": "(j?75:-12)"
+      }
+    ],
+    "src/game.css": [
+      {
+        "before": "one;-webkit-user-drag:none}\n@media(max-width:600px){\n .game-app .game-room[data-field=\"home\"] .game-room-art{left:42%;top:29%;width:17%;max-width:92px;padding:2px;border-width:2px}\n .game-room-art>img{max-height:90px}\n}\n",
+        "after": "one;-webkit-user-drag:none}\n@media(max-width:600px){\n .game-app .game-room[data-field=\"home\"] .game-room-art{left:42%;top:29%;width:17%;max-width:92px;padding:2px;border-width:2px}\n .game-room-art>img{max-height:90px}\n}\n\n/* On the shortest portrait, the sole adult above the dock must keep its\n   full-size name readable even when hatchlings make the room a family room.\n   Move just the label to the clear space above its unchanged floor contact. */\n@media (max-width:400px) and (min-height:501px) and (max-height:520px) and (orientation:portrait){\n .game-app .game-room[data-field=\"home\"][data-has-nestlings=\"true\"][data-portrait-packing=\"rail-short\"] .game-room-bird[data-tall-anchor=\"field-contact-0\"]>.game-home-role:not([hidden]){\n  top:auto;bottom:100%;\n }\n}\n"
       }
     ]
   }

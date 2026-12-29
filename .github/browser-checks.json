@@ -14,5 +14,5 @@
     "tests/browser/home-juvenile-meal-contact.spec.js",
     "tests/browser/home-nest-meal-contact.spec.js"
   ],
-  "reason": "Equipped bath observation with individual choices, 13 existing photo furniture IDs (v8), exact grain state and fallback, catalogue/trial, previous photo versions and synthetic save. Retain prior four suites plus all feeding, bath and room atmosphere contact/motion checks in Chrome and WebKit."
+  "reason": "Equipped bath observation with individual choices, 13 existing photo furniture IDs (v8), exact grain state and fallback, catalogue/trial, previous photo versions and synthetic save. Retain prior four suites plus all feeding, bath and room atmosphere contact/motion checks in Chrome and WebKit. Test actual displayed photo rim and grain/water surface instead of hidden fallback geometry, and retain name reachability in the shortest nest room."
 }

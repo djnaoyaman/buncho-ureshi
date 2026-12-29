@@ -2214,21 +2214,35 @@ const CARE_FURNITURE=Object.freeze({
  'feed-cream-cozy':{file:'feed-duo-cream-v8.webp',box:[16,66,168,86],grain:[[.28,.38,.15,.15,0],[.72,.38,.15,.15,0]]},
  'feed-aqua-cozy':{file:'feed-tall-aqua-v8.webp',box:[54,52,92,100],grain:[[.50,.29,.29,.15,0]]}
 });
-// Read the very same grains from the original drawing, even for two cups.
-// Only their painted positions change to fit the photographed vessel.
-function carePhotoGrains(body,entry){
- const colors=[...body.matchAll(/<ellipse [^>]*fill="(#b89355|#f5e4b6|#c7aa71|#968151|#f7edce|#b8a072)"[^>]*\/>/g)].map(m=>m[1]);
- if(!colors.length)return '';
- const [x,y,w,h]=entry.box,n=entry.grain.length,count=colors.length/n;
- return '<g data-photo-grains="">'+entry.grain.map(([cx,cy,rx,ry,angle],j)=>{
-  const a=angle*Math.PI/180;
-  return '<g data-photo-grain-cup="'+j+'">'+Array.from({length:count},(_,i)=>{
-   const r=Math.sqrt((i+.5)/count),theta=i*2.399963;
-   const dx=Math.cos(theta)*r*rx*w,dy=Math.sin(theta)*r*ry*h;
-   const px=x+cx*w+dx*Math.cos(a)-dy*Math.sin(a),py=y+cy*h+dx*Math.sin(a)+dy*Math.cos(a);
-   return '<ellipse cx="'+px.toFixed(2)+'" cy="'+py.toFixed(2)+'" rx="2.1" ry="1.25" fill="'+colors[j*count+i]+'" stroke="#a68a5e" stroke-width=".3"/>';
-  }).join('')+'</g>';
- }).join('')+'</g>';
+// Coordinates measured against the eight photographed feeder openings (normalized
+// to each cropped WebP). Align the real rim to the established dining contact,
+// keeping the PNG/WebP's photo texture and the original feeding geometry together.
+const PHOTO_FEED_RIMS=Object.freeze([
+ {rim:[.50,.34,.48,.31],ratio:363/421},
+ {rim:[.50,.34,.47,.32],ratio:335/377},
+ {rim:[.50,.36,.48,.33],ratio:262/400},
+ {rim:[.50,.41,.46,.36],ratio:317/355},
+ {rim:[.50,.43,.48,.40],ratio:283/407},
+ {rim:[.50,.30,.48,.28],ratio:333/359},
+ {rim:[.75,.31,.235,.30],ratio:217/424,left:[.25,.31,.235,.30]},
+ {rim:[.50,.23,.45,.21],ratio:319/292}
+]);
+const FEED_RIMS=[[100,91,65,18.85],[100,90,58,15.84],[100,104,71,18.96],[100,89,58,15.84],[100,126,71,18.96],[100,76,60,17.4],[137,94.42,40.92,11.87],[100,65,39,11.28]];
+function photoFeedGeometry(item){
+ const form=furnitureFormIndex(itemColor(item).hex),{rim,ratio,left}=PHOTO_FEED_RIMS[form], [cx,cy,rx,ry]=FEED_RIMS[form];
+ const w=rx/rim[2],natural=w*ratio;
+ const h=Math.min(natural,Math.max(ry/rim[3],natural*.68),(172-cy)/(1-rim[1]));
+ const x=cx-rim[0]*w,y=cy-rim[1]*h;
+ const annotate=([px,py,prx,pry])=>`<ellipse data-photo-care-rim="" cx="${x+px*w}" cy="${y+py*h}" rx="${prx*w}" ry="${pry*h}" fill="none" stroke="none"/>`;
+ return {box:[x,y,w,h],rims:(left?annotate(left):'')+annotate(rim)};
+}
+// Keep exactly the original grains, their colors, and the true cup transforms.
+// Their established coordinates are now aligned to the photographed opening.
+function carePhotoGrains(body,item){
+ const matches=[...body.matchAll(/<ellipse [^>]*fill="(#b89355|#f5e4b6|#c7aa71|#968151|#f7edce|#b8a072)"[^>]*\/>/g)].map(m=>m[0]);
+ if(!matches.length)return '';
+ const double=item.id==='feed-cream-cozy',n=double?2:1,count=matches.length/n;
+ return '<g data-photo-grains="">'+Array.from({length:n},(_,j)=>'<g data-photo-grain-cup="'+j+'"'+(double?' transform="translate('+(j?75:-12)+' 38) scale(.62)"':'')+'>'+matches.slice(j*count,(j+1)*count).join('')+'</g>').join('')+'</g>';
 }
 function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
  const entry=finishVersion===8?CARE_FURNITURE[item?.id]:finishVersion===7?NEXT_FURNITURE[item?.id]:BATCH_FURNITURE[item?.id];
@@ -2250,14 +2264,15 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
    const match=body.match(/<g class="game-feed-hulls"[^>]*>[\s\S]*?<\/g>/);
    if(match){scatter=match[0];body=body.replace(scatter,'');}
  }
- const grains=item.id==='feed-mint-cozy'?(body.match(/<ellipse [^>]*fill="(?:#b89355|#f5e4b6|#c7aa71|#968151)"[^>]*\/>/g)||[]).join(''):'';
+ const feeder=item.slot==='feed'&&(item.id==='feed-mint-cozy'||finishVersion===8&&entry.grain);
+ const feedGeometry=feeder?photoFeedGeometry(item):null;
  const motion=body.includes('class="game-home-water"');
- const [x,y,width,height]=entry.box;
- const aspect=item.id==='perch-sky-cozy'?'none':'xMidYMax meet';
- const newGrains=finishVersion===8&&entry.grain?carePhotoGrains(body,entry):'';
+ const [x,y,width,height]=feedGeometry?.box??entry.box;
+ const aspect=feedGeometry||item.id==='perch-sky-cozy'?'none':'xMidYMax meet';
+ const newGrains=feeder?carePhotoGrains(body,item):'';
  const waterGlint=finishVersion===8&&entry.water?entry.water:null;
  const glint=waterGlint?`M${waterGlint[0]-waterGlint[2]/2} ${waterGlint[1]}q${waterGlint[2]/2}-3 ${waterGlint[2]} 0`:'M88 100q12-3 24 0';
- return open+fixture+`<g data-photo-furniture="v${finishVersion}"><g data-photo-fallback="">${body}</g><image data-photo-image="pending" visibility="hidden" href="${assetBase}${entry.file}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="${aspect}"/><g data-photo-active="" display="none">${grains?`<g transform="translate(100 105) scale(.65 .9) translate(-100 -94)" data-photo-grains="">${grains}</g>`:newGrains}${motion?`<path class="game-home-water" d="${glint}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".8"/>`:''}</g></g>${scatter}</svg>`;
+ return open+fixture+`<g data-photo-furniture="v${finishVersion}"><g data-photo-fallback="">${body}</g><image data-photo-image="pending" visibility="hidden" href="${assetBase}${entry.file}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="${aspect}"/><g data-photo-active="" display="none">${feedGeometry?.rims??''}${newGrains}${motion?`<path class="game-home-water" d="${glint}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".8"/>`:''}</g></g>${scatter}</svg>`;
 }
 
   function roomPrint(item,svg,finishVersion=8){

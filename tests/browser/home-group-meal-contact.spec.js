@@ -25,11 +25,14 @@ async function feed(page,id){
  return next;
 }
 async function measure(page,id){
+ const photo=page.locator('.game-room[data-field=home] .furnishing-feed image[data-photo-image]');
+ if(await photo.count())await expect(photo).toHaveAttribute('data-photo-image','ready');
  return bird(page,id).evaluate(e=>{
   const room=e.closest('.game-room'),svg=room.querySelector('.furnishing-feed svg'),r=e.getBoundingClientRect(),label=e.querySelector('.game-home-role').getBoundingClientRect();
   // Find the actual glazed rim and grains in the equipped SVG, after its
   // tier/form transforms. The double vessel uses its right-hand rim.
-  const rims=[...svg.querySelectorAll('[data-furniture-style] ellipse[fill$="-rim)"]')].map(n=>n.getBoundingClientRect()).sort((a,b)=>b.width-a.width||b.x-a.x);
+  const visible=n=>n.getClientRects().length&&n.getBoundingClientRect().width>0&&n.closest('[data-photo-fallback]')?.getAttribute('display')!=='none'&&n.closest('[data-photo-active]')?.getAttribute('display')!=='none';
+  const rims=[...svg.querySelectorAll('[data-photo-care-rim], [data-furniture-style] ellipse[fill$="-rim)"]')].filter(visible).map(n=>n.getBoundingClientRect()).sort((a,b)=>b.width-a.width||b.x-a.x);
   const rim=rims[0],form=Number(svg.dataset.form);
   const chosen=form===6?rims.filter(a=>Math.abs(a.width-rim.width)<1).sort((a,b)=>b.x-a.x)[0]:rim;
   const fx=r.x+r.width*.54,fy=r.y+r.height*.975;
@@ -40,7 +43,7 @@ async function measure(page,id){
   const text=e.querySelector('.game-home-role-label'),name=text.lastChild,textBox=text.getBoundingClientRect(),range=document.createRange();
   range.setStart(name,0);range.setEnd(name,1);const first=range.getBoundingClientRect();range.setEnd(name,name.length);const full=range.getBoundingClientRect();
   const nameFirst=first.left>=textBox.left-1&&first.right<=textBox.right+1, nameFull=full.left>=textBox.left-1&&full.right<=textBox.right+1;
-  const grain=[...svg.querySelectorAll('ellipse[fill="#b89355"],ellipse[fill="#f5e4b6"],ellipse[fill="#c7aa71"],ellipse[fill="#968151"],ellipse[fill="#f7edce"],ellipse[fill="#b8a072"]')].map(n=>n.getBoundingClientRect());
+  const grain=[...svg.querySelectorAll('ellipse[fill="#b89355"],ellipse[fill="#f5e4b6"],ellipse[fill="#c7aa71"],ellipse[fill="#968151"],ellipse[fill="#f7edce"],ellipse[fill="#b8a072"]')].filter(visible).map(n=>n.getBoundingClientRect());
   const sr=e.querySelector('.game-sprite').getBoundingClientRect();
   const aligned=Math.abs(fx-sr.x-sr.width*.54)<1&&Math.abs(fy-sr.y-sr.height*.975)<1;
   const beakX=sr.x+sr.width*.14,beakY=sr.y+sr.height*.89;

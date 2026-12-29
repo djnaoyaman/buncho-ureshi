@@ -5,7 +5,7 @@ const sha=source=>createHash('sha256').update(source).digest('hex');
 const readHomeBathRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const homeBath=JSON.parse(readHomeBathRelease('docs/qa/home-bath-observation-scope.json'));
 assert.equal(homeBath.baseCommit,'b5eb4c847febbbb61173b0db535ca18a7de1a8ba');
-assert.deepEqual(Object.keys(homeBath.changedSource),['src/game.js']);
+assert.deepEqual(Object.keys(homeBath.changedSource),['src/game.js','src/game.css']);
 assert.deepEqual(Object.keys(homeBath.sourceEdits),Object.keys(homeBath.changedSource));
 const beforeHomeBath=new Map();
 for(const [file,edge] of Object.entries(homeBath.changedSource)){

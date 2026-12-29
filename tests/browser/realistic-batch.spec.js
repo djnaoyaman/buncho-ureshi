@@ -99,7 +99,17 @@ for(const [i,ids] of careGroups.entries())test('v8 care furniture '+(i+1)+' pres
    const fallback=await slot.locator('[data-photo-fallback] ellipse').evaluateAll((els,colors)=>els.map(e=>e.getAttribute('fill')).filter(c=>colors.includes(c)),grainColors);
    const active=await slot.locator('[data-photo-active] [data-photo-grains] ellipse').evaluateAll(els=>els.map(e=>e.getAttribute('fill')));
    expect(fallback.length).toBeGreaterThan(0);expect(active).toEqual(fallback);
-   if(id==='feed-cream-cozy'){const cups=slot.locator('[data-photo-grain-cup]');await expect(cups).toHaveCount(2);await expect(cups.nth(0).locator('ellipse')).toHaveCount(fallback.length/2);await expect(cups.nth(1).locator('ellipse')).toHaveCount(fallback.length/2);}
+   if(id==='feed-cream-cozy'){
+    const cups=slot.locator('[data-photo-grain-cup]');await expect(cups).toHaveCount(2);
+    const rims=slot.locator('[data-photo-active] [data-photo-care-rim]');await expect(rims).toHaveCount(2);
+    for(let j=0;j<2;j++){
+     await expect(cups.nth(j).locator('ellipse')).toHaveCount(fallback.length/2);
+     const grain=await cups.nth(j).boundingBox(),rim=await rims.nth(j).boundingBox();
+     expect(grain).not.toBeNull();expect(rim).not.toBeNull();
+     expect(Math.abs(grain.x+grain.width/2-rim.x-rim.width/2)).toBeLessThan(rim.width*.15);
+     expect(Math.abs(grain.y+grain.height/2-rim.y-rim.height/2)).toBeLessThan(rim.height*.3);
+    }
+   }
   }
  }
  const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
