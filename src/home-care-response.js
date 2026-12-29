@@ -2,7 +2,7 @@ import {validRoomArt,validRoomArtMemory} from './room-art.js';
 import {expeditionObservations,homeDiscoveryMemory,familyDiscoveryMemory} from './garden-expedition.js';
 import {allBirds} from './world-birds.js';
 import {lifeStatus} from './life-care.js';
-import {COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,COMPANION_WATER_MEMORY,companionFamilyRecall,companionWaterScenes,validCompanionWaterMemory} from './garden-companion-memory.js';
+import {COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,COMPANION_WATER_MEMORY,companionFamilyRecall,companionWaterScenes,validCompanionWaterMemory,soloWaterArtMemory,companionReady} from './garden-companion-memory.js';
 import {talkToBird,economyToken,homeToyReaction,homeCompanionCandidates,bumpRevision} from './engine.js';
 /** Ephemeral receipt of a completed action, never an instruction to the engine.
  * Caller supplies only transaction results after a successful durable commit. */
@@ -457,7 +457,7 @@ export function inviteHomePlay(world,birdId,choice,now,token){
 
 const milestone=e=>['pair','egg','hatch','grow'].includes(e?.kind)&&(e.kind!=='grow'||['juvenile','adult'].includes(e.data?.stage));
 export function roomArtMemoryReference(world,event){
- if(!event||!world?.journal?.includes(event)||!(homeDiscoveryMemory(event)||familyDiscoveryMemory(event)||milestone(event)))return null;
+ if(!event||!world?.journal?.includes(event)||!(homeDiscoveryMemory(event)||familyDiscoveryMemory(event)||milestone(event)||soloWaterArtMemory(event)))return null;
  const ref={worldId:world.worldId,eventId:event.id,at:event.at,ids:[...event.ids]};
  return validRoomArtMemory(ref)?ref:null;
 }
@@ -465,6 +465,12 @@ export function roomArtMemory(world,bird,ref){
  if(!validRoomArtMemory(ref)||ref.worldId!==world?.worldId||!ref.ids.includes(bird?.id))return null;
  const e=world.journal?.find(e=>e.id===ref.eventId&&e.at===ref.at&&e.ids.length===ref.ids.length&&e.ids.every((id,i)=>id===ref.ids[i]));
  if(!e)return null;
+ const water=soloWaterArtMemory(e);
+ if(water){
+  if(!world.birds.includes(bird)||!companionReady(world,bird)||world.field.place!=='home'||
+     world.encounters.garden.open||world.encounters.raptor.active||world.encounters.active||world.encounters.queue.length)return null;
+  return {water:true,observation:companionWaterScenes[water.choice],past:water.reply[1]};
+ }
  const personal=homeDiscoveryMemory(e),family=familyDiscoveryMemory(e);
  if(personal||family)return personal||{...family,action:family.actions[e.ids.indexOf(bird.id)]};
  if(!milestone(e))return null;
@@ -486,7 +492,15 @@ export function homeArtPlan(world,bird,art){
  if(bird.action.target!==null||['nest','incubate','court','brood'].includes(bird.action.kind))return null;
  const memory=roomArtMemory(world,bird,art.memory);
  let action='rest',line='そばで ゆっくり見よう。';
- if(bird.needs.energy<40||bird.needs.food<40)line='いまは ここで ひとやすみ。';
+ if(memory?.water){
+  const tired=bird.needs.energy<40||bird.needs.food<40;
+  if(!tired&&bird.preference!=='静かな枝'&&caution<=Math.max(curiosity,sociability)){
+   action=bird.preference==='探検'||curiosity>sociability?'explore':bird.preference==='おしゃべり'||sociability>=65?'talk':'rest';
+  }
+  const now=tired?'ここで ひとやすみ。':action==='explore'?'近くで えを 見た。':action==='talk'?'えの そばで ぴぴっと よんだ。':'そっと えを ながめた。';
+  line='あの日：'+memory.past+' いま：'+now;
+ }
+ else if(bird.needs.energy<40||bird.needs.food<40)line='いまは ここで ひとやすみ。';
  else if(memory){
   action=memory.action;
   line=memory.observation+(memory.milestone?'の えだね。':'、おぼえてるよ。')+(action==='talk'?'ぴぴっ！':action==='explore'?(memory.milestone?'よく 見てみよう！':'もういちど たんけん！'):'そっと ながめよう。');
