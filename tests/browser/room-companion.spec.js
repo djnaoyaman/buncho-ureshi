@@ -920,3 +920,64 @@ test('natural branch play cannot grant an unowned starter branch',async({page})=
  await expect(page.locator('[data-natural-play]')).toHaveCount(0);
  expect(await record(page)).toEqual(before);
 });
+
+
+// The shop game is now a real home activity with the selected, owned swing.
+const homeSwingEntry=(page,key)=>page.locator('[data-home-swing-action='+key+']');
+const homeSwingAct=(page,key)=>page.locator('[data-home-swing] [data-swing-act='+key+']');
+async function openHomeSwingBird(page,id='b1'){
+ await page.locator('.game-room-bird[data-bird-id='+id+']').tap();
+ await page.locator('.game-sheet-talk>summary').tap();
+}
+for(const [width,height] of [[320,568],[390,844]])test('home swing uses the equipped image and same-name family with different turns at '+width,async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await openRoom(page,width,height);
+ const w=await record(page);
+ const parent=w.birds[0],other=createBird(w,{home:'resident',sex:'male',color:'sakura',name:parent.name});
+ other.needs.energy=45;
+ const child=createBird(w,{home:'resident',stage:'juvenile',parents:[parent.id,other.id],generation:1,color:'white',name:parent.name});
+ child.preference='静かな枝';child.personality={curiosity:30,sociability:40,caution:90};
+ bumpRevision(w);validateWorld(w);await record(page,w);await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await returnToDecor(page);
+ await page.locator('[data-room-try=berry]').tap();await page.locator('[data-room-place]').tap();
+ const before=furnished(w,'swing-peach-cozy');await expect.poll(()=>record(page)).toEqual(before);
+ await page.locator('[data-game-close-panel]').tap();
+ await openHomeSwingBird(page,parent.id);
+ await homeSwingEntry(page,'open').tap();
+ const play=page.locator('[data-home-swing] [data-swing-play]'),pivot=play.locator('[data-swing-pivot]');
+ await expect(pivot.locator('image[href$="berry-swing-v6.webp"]')).toHaveCount(1);
+ await expect(pivot.locator('[data-swing-bird='+parent.id+']')).toBeVisible();
+ await expect(play.locator('[data-swing-wait] [data-swing-bird='+child.id+']')).toBeVisible();
+ await expect(play.locator('[data-swing-bird='+other.id+']')).toHaveCount(0);
+ await homeSwingAct(page,'start').tap();await expect(pivot).toHaveAttribute('data-swing-pivot','16');
+ await expect(homeSwingAct(page,'swap')).toHaveCount(0);
+ await expect(play.locator('[data-swing-wait] [data-swing-bird='+child.id+']')).toHaveAttribute('data-room-pose','tilt');
+ expect(await pivot.evaluate(el=>el.getAnimations().length)).toBe(0);
+ await homeSwingAct(page,'stop').tap();await homeSwingAct(page,'swap').evaluate(el=>{el.click();el.click();});
+ await expect(pivot.locator('[data-swing-bird='+child.id+']')).toBeVisible();
+ await homeSwingAct(page,'start').tap();await expect(pivot).toHaveAttribute('data-swing-pivot','7');
+ await expect(pivot.locator('[data-swing-bird='+child.id+']')).toHaveAttribute('data-room-pose','tilt');
+ await homeSwingAct(page,'stop').tap();await page.addStyleTag({content:'html{font-size:200%!important}'});
+ expect(await play.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await homeSwingEntry(page,'close').tap();await expect(play).toHaveCount(0);
+ await expect(homeSwingEntry(page,'open')).toBeVisible();
+ expect(await record(page)).toEqual(before);expect(errors).toEqual([]);
+});
+test('home swing solo play and stale equipment, fatigue and changed selection end only the view',async({page})=>{
+ const before=await openRoom(page,390,844);
+ await page.locator('[data-game-close-panel]').tap();await openHomeSwingBird(page);
+ await homeSwingEntry(page,'open').tap();await expect(homeSwingAct(page,'swap')).toHaveCount(0);
+ await homeSwingAct(page,'start').tap();await expect(homeSwingAct(page,'stop')).toBeVisible();
+ await page.locator('[data-game-close-bird]').tap();await openHomeSwingBird(page);
+ await expect(homeSwingEntry(page,'open')).toBeVisible();await homeSwingEntry(page,'open').tap();
+ await homeSwingAct(page,'start').tap();
+ const changed=furnished(before,'swing-rose-cozy');await record(page,changed);
+ await expect(page.locator('[data-home-swing] [data-swing-play]')).toHaveCount(0);
+ await homeSwingEntry(page,'open').tap();
+ await expect(page.locator('[data-home-swing] [data-swing-pivot] image[href$="lantern-swing-v6.webp"]')).toHaveCount(1);
+ const tired=structuredClone(changed);tired.birds[0].needs.energy=30;bumpRevision(tired);validateWorld(tired);await record(page,tired);
+ await expect(page.locator('[data-home-swing]')).toHaveCount(0);expect(await record(page)).toEqual(tired);
+ const dew=furnished(changed,'swing-sky-cozy');bumpRevision(dew);await record(page,dew);
+ await expect(page.locator('[data-dew-action=open]')).toBeVisible();await expect(page.locator('[data-home-swing]')).toHaveCount(0);
+ expect(await record(page)).toEqual(dew);
+});
