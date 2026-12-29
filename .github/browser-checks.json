@@ -1,18 +1,10 @@
 {
-  "base": "322f363056c1815fc8a53e62e625c283bf57f90c",
+  "base": "838f401c4095b2b24e61ce68e6e837f3d63e24a3",
   "tests": [
     "tests/browser/room-companion.spec.js",
-    "tests/browser/home-visits.spec.js",
     "tests/browser/furniture-styles.spec.js",
-    "tests/browser/photo-furniture.spec.js",
-    "tests/browser/leaf-shelf-photo.spec.js",
-    "tests/browser/fork-perch-photo.spec.js",
-    "tests/browser/fork-pair-photo.spec.js",
-    "tests/browser/ring-photo.spec.js",
     "tests/browser/realistic-batch.spec.js",
-    "tests/browser/home-atmosphere.spec.js",
-    "tests/browser/home-atmosphere-motion.spec.js",
-    "tests/browser/cage-placement.spec.js"
+    "tests/browser/home-visits.spec.js"
   ],
-  "reason": "Verify all photo-real furniture in room, previews, album versions, fallback, original care states, fork pair, ring interaction, placement, motion, and synthetic save integrity on Chrome and WebKit. Preserve prior strengthened room, save and furniture checks; keep previous published startup chunk."
+  "reason": "Home swing uses the equipped furniture and selected identities; exercise single and shared turns, different personalities, reduced motion, stale save and equipment, old room trial, other home play and real furniture rendering/fallback in Chrome and WebKit; all old assertions retained."
 }

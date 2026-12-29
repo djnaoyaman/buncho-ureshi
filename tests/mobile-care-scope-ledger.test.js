@@ -278,3 +278,8 @@ for(const [label,path,rewrite] of [
  const f=isolate(t);f.change(path,rewrite);const r=f.run();
  assert.equal(r.error,undefined);assert.notEqual(r.status,0);assert.match(r.stderr,/AssertionError/);
 });
+
+test('home swing source history rejects a tampered prior version',t=>{
+ const f=isolate(t);f.change('docs/qa/home-swing-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);});
+ const r=f.run();assert.equal(r.error,undefined);assert.notEqual(r.status,0);
+});
