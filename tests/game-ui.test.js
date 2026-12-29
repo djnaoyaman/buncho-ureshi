@@ -493,7 +493,8 @@ test('bird sheet Tab loop excludes closed disclosure descendants and wraps visib
  const talk=sheet.querySelector('.game-sheet-talk');
  talk.open=true;talk.querySelector('summary').focus();
  step('[data-home-swing-action="open"]');
- step('#game-talk-0');step('[data-home-swing-action="open"]',true);step('.game-sheet-talk > summary',true);
+ step('[data-home-bath-action="open"]');
+ step('#game-talk-0');step('[data-home-bath-action="open"]',true);step('[data-home-swing-action="open"]',true);step('.game-sheet-talk > summary',true);
  talk.open=false;
  step('.game-sheet-footer [data-game-panel="settings"]');
 });
