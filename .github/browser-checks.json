@@ -1,10 +1,10 @@
 {
-  "base": "838f401c4095b2b24e61ce68e6e837f3d63e24a3",
+  "base": "c5df139cca417dc4a1b90c9bb1775ef52abd3e50",
   "tests": [
     "tests/browser/room-companion.spec.js",
     "tests/browser/furniture-styles.spec.js",
     "tests/browser/realistic-batch.spec.js",
     "tests/browser/home-visits.spec.js"
   ],
-  "reason": "Home swing uses the equipped furniture and selected identities; exercise single and shared turns, different personalities, reduced motion, stale save and equipment, old room trial, other home play and real furniture rendering/fallback in Chrome and WebKit; all old assertions retained."
+  "reason": "New equipped ladder invitation (individual response, gentle wait, stale world, no writes), eight existing furniture IDs with v7 photo art, prior album versions, room/list/trial and fallback. Retain all four previous suites in Chrome and WebKit."
 }
