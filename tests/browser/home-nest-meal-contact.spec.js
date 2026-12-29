@@ -12,7 +12,7 @@ async function start(page,w,width,height,motion=false){
 }
 const bird=(page,id='b1')=>page.locator('.game-room[data-field=home] button[data-bird-id='+id+']');
 const toggle=page=>page.locator('.game-scene-controls-toggle');
-async function open(page,value){if((await toggle(page).getAttribute('aria-expanded')==='true')!==value)await toggle(page).tap();await expect(toggle(page)).toHaveAttribute('aria-expanded',String(value));}
+async function open(page,value){const wanted=String(value),current=await toggle(page).getAttribute('aria-expanded');if(current!==wanted){await toggle(page).tap();await expect(toggle(page)).toHaveAttribute('aria-expanded',wanted);}else expect(current).toBe(wanted);}
 async function controls(page){
  return page.evaluate(()=>[...document.querySelectorAll('.game-scene-controls-toggle,.game-scene-toolbar button,.game-field-nav button,.game-bottom-dock button')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(e=>{const r=e.getBoundingClientRect();return [e.id||e.dataset.gamePanel||e.dataset.birdStep||e.dataset.gameField||e.className,...[r.x,r.y,r.width,r.height].map(x=>Math.round(x*10)/10)];}));
 }
@@ -24,12 +24,12 @@ async function feed(page,id){
  await page.locator('#game-sheet-close').tap();await expect(bird(page,id)).toHaveAttribute('data-action','eat');
  return next;
 }
-async function measureBirds(page,ids){
+async function measureBirds(page,ids,includeNest=false){
  const photo=page.locator('.game-room[data-field=home] .furnishing-feed image[data-photo-image]');
  if(await photo.count())await expect(photo).toHaveAttribute('data-photo-image','ready');
  // Layout reads for the same unchanged room are one snapshot, not a separate
  // browser round trip (and repeated photo-ready wait) for every sibling.
- return page.locator('.game-room[data-field=home]').evaluate((room,ids)=>{
+ return page.locator('.game-room[data-field=home]').evaluate((room,{ids,includeNest})=>{
   const svg=room.querySelector('.furnishing-feed svg'),nodes=[...room.querySelectorAll('button[data-bird-id]')];
   for(const image of room.querySelectorAll('.furnishing-feed image[data-photo-image]')){
    if(image.getAttribute('data-photo-image')!=='ready')throw new Error('Feeder photo not ready during measurement');
@@ -45,7 +45,7 @@ async function measureBirds(page,ids){
   const labels=new Map(nodes.map(e=>[e,e.querySelector('.game-home-role').getBoundingClientRect()]));
   const grain=[...svg.querySelectorAll('ellipse[fill="#b89355"],ellipse[fill="#f5e4b6"],ellipse[fill="#c7aa71"],ellipse[fill="#968151"],ellipse[fill="#f7edce"],ellipse[fill="#b8a072"]')].filter(visible).map(n=>n.getBoundingClientRect());
   const narrow=matchMedia('(max-width:600px)').matches;
-  return ids.map(id=>{
+  const birds=ids.map(id=>{
    const matches=nodes.filter(e=>e.dataset.birdId===id);
    if(matches.length!==1)throw new Error('Expected one scene bird '+id+', found '+matches.length);
    const e=matches[0],r=e.getBoundingClientRect(),label=labels.get(e);
@@ -62,7 +62,13 @@ async function measureBirds(page,ids){
    const labelsClear=nodes.filter(o=>o!==e).every(o=>!overlap(label,labels.get(o)));
    return {id,action:e.dataset.action,labelsClear,hit,clear,nameFirst,nameFull,aligned,form,pose:sprite.dataset.pose,anchor:narrow?e.dataset.tallAnchor:e.dataset.anchor,nearRim:!!chosen&&fx>=chosen.left-2&&fx<=chosen.right+2&&fy>=chosen.top-3&&fy<=chosen.bottom+3,nearGrain:!!chosen&&distance<=Math.max(7,chosen.width*.33)};
   });
- },ids);
+  if(!includeNest)return birds;
+  const nest=[...room.querySelectorAll('.game-nestling')].map(n=>{
+   const r=n.getBoundingClientRect(),sprite=n.querySelector('.game-sprite'),sr=sprite.getBoundingClientRect();
+   return {id:n.dataset.birdId,stage:sprite.dataset.stage,anchor:narrow?n.dataset.tallAnchor:n.dataset.anchor,pos:[r.x,r.y,r.width,r.height].map(x=>Math.round(x*10)/10),visible:sr.width>0&&sr.height>0&&sr.left>=-1&&sr.right<=innerWidth+1&&sr.top>=-1&&sr.bottom<=innerHeight+1&&!nodes.some(b=>overlap(sr,b.getBoundingClientRect())||overlap(sr,labels.get(b))),labelHidden:!n.querySelector('.game-home-role').getClientRects().length};
+  });
+  return {birds,nest};
+ },{ids,includeNest});
 }
 async function measure(page,id){return (await measureBirds(page,[id]))[0];}
 
@@ -101,13 +107,17 @@ for(const [count,nestCount] of [[1,1],[2,2],[3,3],[4,4],[5,5]])for(const [width,
   const expected=await feed(page,b.id);
   for(const size of modes){await font(size);for(const mode of [true,false]){
    await open(page,mode);
+   const ids=grown.map(o=>o.id);
+   let snapshot;
    await expect.poll(async()=>{
-    const a=await measure(page,b.id);return {labelsClear:a.labelsClear,hit:a.hit,clear:a.clear,nameFirst:a.nameFirst,nameFull:size===16?a.nameFull:true,aligned:a.aligned,anchor:fallback?a.anchor!=='home-meal-contact':a.anchor==='home-meal-contact',nearRim:fallback||a.nearRim,nearGrain:fallback||a.nearGrain};
-   }).toEqual({labelsClear:true,hit:true,clear:true,nameFirst:true,nameFull:true,aligned:true,anchor:true,nearRim:true,nearGrain:true});
-   await expect.poll(()=>nestGeometry(page)).toEqual(baseline.get(size+':'+mode));
-   const others=grown.filter(o=>o.id!==b.id).map(o=>o.id);
+    snapshot=await measureBirds(page,ids,true);
+    const a=snapshot.birds.find(d=>d.id===b.id);
+    return {active:{labelsClear:a.labelsClear,hit:a.hit,clear:a.clear,nameFirst:a.nameFirst,nameFull:size===16?a.nameFull:true,aligned:a.aligned,anchor:fallback?a.anchor!=='home-meal-contact':a.anchor==='home-meal-contact',nearRim:fallback||a.nearRim,nearGrain:fallback||a.nearGrain},nest:snapshot.nest};
+   }).toEqual({active:{labelsClear:true,hit:true,clear:true,nameFirst:true,nameFull:true,aligned:true,anchor:true,nearRim:true,nearGrain:true},nest:baseline.get(size+':'+mode)});
+   expect(snapshot.birds.map(d=>d.id)).toEqual(ids);
+   const others=ids.filter(id=>id!==b.id);
    if(others.length){
-    const measured=await measureBirds(page,others);
+    const measured=snapshot.birds.filter(d=>d.id!==b.id);
     expect(measured.map(d=>d.id)).toEqual(others);
     for(const d of measured){
      expect(d.hit&&d.clear&&d.labelsClear&&d.nameFirst&&(size===32||d.nameFull),d.id).toBe(true);

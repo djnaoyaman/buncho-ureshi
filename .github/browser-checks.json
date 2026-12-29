@@ -14,5 +14,5 @@
     "tests/browser/home-juvenile-meal-contact.spec.js",
     "tests/browser/home-nest-meal-contact.spec.js"
   ],
-  "reason": "Bath observation choices; 13 existing v8 photo furniture IDs; grain/water, fallback, catalogue/trial, old photos and synthetic saves. Retain all 12 Chrome/WebKit suites, including feeding/bath/atmosphere and actual photo rim/grain, shortest nest names. For 5+5 nests, batch unchanged sibling geometry/photo checks while preserving every 60s limit, real tap, per-bird threshold, font/mode, save comparison, 8s motion and reload."
+  "reason": "Bath observation choices; 13 existing v8 photo IDs; grain/water, fallback, catalogue/trial, old photos and synthetic saves. Retain all 12 Chrome/WebKit suites, actual rim/grain and shortest nest names. At each paused font/mode use one simultaneous active, sibling and nest geometry snapshot with identical thresholds and photo readiness; retain all real taps, 60s limit, save comparisons, 8s motion and reload."
 }
