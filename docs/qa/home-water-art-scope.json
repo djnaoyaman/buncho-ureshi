@@ -1,0 +1,102 @@
+{
+  "baseCommit": "542aee7fc28ea14005ac5cf391af16e7f8d0987c",
+  "reason": "Real solo water journal to freely editable studio art and current same-bird picture response. Preserve original journal and game save, use existing optional art reference and action, no new history or reward.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "c08f86b843dcdc9bf0012f485255784298efdfd3be973d6da353ded30995912b",
+      "after": "85d3c100131eba1d348676ed1191f69ebd12cc68763a8bc9e28ed3563c642e7d"
+    },
+    "src/home-care-response.js": {
+      "before": "655462d741d74e6a2224a82f4eae755b26994c664a4f2933a52a60bec6642d45",
+      "after": "50d0ed63152350f649eb5591592f4905b182c71b3afcf765048c18ac5f5ecc90"
+    },
+    "src/diary-paper.js": {
+      "before": "76a29b9ea33591ca5b53b06105f00876308ed9112c29d49dc593dbec4e970bd2",
+      "after": "c80ab8cdc5475ea4baa1f2e4a4c335ba428bfe77ffe3d313f69bdae9b861dfa7"
+    },
+    "src/garden-companion-memory.js": {
+      "before": "a74209518719720fc92baf8e2380cebdfcaa785901d9e94aba95fcfb2b818ece",
+      "after": "7b7c89cf819f3140d3fbc82502a62fcf204a49507de4a00b6bd00dadf749b19c"
+    },
+    "src/studio.js": {
+      "before": "bdad3281df92e6a7fe4ce6376d6f5d685dade299aa171c8d9e19967ada420868",
+      "after": "eac98806694f107dea81ad0d609ed90b241a36f21b6d71272a3eba8eb56e019a"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "import {FRIEND_VISIT_MEMORY,friendGardenBirds,friendWaterReunion,friendHomeHost,friendVisitBirds,friendVisitGame,rememberFriendVisit,savedFriendVisit} from './engine.js';\nimport {COMPANION_WATER_MEMORY,PARENT_WATER_MEMORY,companionWaterMemoryKey,parentWaterSourceKey,parentWaterAnswers,parentWaterReplies,companionWaterScenes,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionGardenReply,companionHomeReply,companionReady,companionFamilyChildren,companionFamilyReply,companionFamilyRecall,storedCompanionFamilyMemory,companionWaterObservation,companionWaterReply} from './garden-companion-memory.js';\nimport {ECONOMY_RULES} from './economy.js';",
+        "after": "import {FRIEND_VISIT_MEMORY,friendGardenBirds,friendWaterReunion,friendHomeHost,friendVisitBirds,friendVisitGame,rememberFriendVisit,savedFriendVisit} from './engine.js';\nimport {COMPANION_WATER_MEMORY,PARENT_WATER_MEMORY,companionWaterMemoryKey,parentWaterSourceKey,parentWaterAnswers,parentWaterReplies,companionWaterScenes,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionGardenReply,companionHomeReply,companionReady,companionFamilyChildren,companionFamilyReply,companionFamilyRecall,storedCompanionFamilyMemory,companionWaterObservation,companionWaterReply,soloWaterArtMemory} from './garden-companion-memory.js';\nimport {ECONOMY_RULES} from './economy.js';"
+      },
+      {
+        "before": "import {GAME_VIEW_EVENT} from './game-environment.js';\nimport {homeSignal,firstCarePlaySignal,homeMemorySignal,homeMemoryGarden,homeWaterRecallDestination,homeFamilySignal,homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeToyInterest,inviteHomeToyFromInterest,homeArtPlan,inviteHomeArt,homeArtGaze,homeArtInterest,roomArtMemoryReference,homeArtCompanions,homeArtComparison,inviteHomeArtTogether,inviteHomeArtFromGaze,canReplayArtGesture,replayArtGesture} from './home-care-response.js';\nimport {renderNextEnjoyments} from './game-next-goals.js';",
+        "after": "import {GAME_VIEW_EVENT} from './game-environment.js';\nimport {homeSignal,firstCarePlaySignal,homeMemorySignal,homeMemoryGarden,homeWaterRecallDestination,homeFamilySignal,homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeToyInterest,inviteHomeToyFromInterest,homeArtPlan,inviteHomeArt,homeArtGaze,homeArtInterest,roomArtMemoryReference,roomArtMemory,homeArtCompanions,homeArtComparison,inviteHomeArtTogether,inviteHomeArtFromGaze,canReplayArtGesture,replayArtGesture} from './home-care-response.js';\nimport {renderNextEnjoyments} from './game-next-goals.js';"
+      },
+      {
+        "before": "  function roomSignal(bird){\n    return homeMemorySignal(world,bird,null,null,playedMemorySignals)||homeSignal(world,bird);\n  }",
+        "after": "  function roomSignal(bird){\n    const memory=homeMemorySignal(world,bird,null,null,playedMemorySignals);\n    // The displayed picture of this exact water entry gets its own voluntary\n    // look instead of competing with the same water-gesture recall.\n    if(memory?.water&&roomArt?.memory?.eventId===memory.memoryId&&\n      roomArtMemory(world,bird,roomArt.memory)?.water&&homeArtInterest(world,bird,roomArt.theme,roomArt.memory))return null;\n    return memory||homeSignal(world,bird);\n  }"
+      },
+      {
+        "before": "    if(!homeArtInterest(world,bird,roomArt.theme,roomArt.memory))return '';\n    return `<section data-home-art-invitation aria-label=\"文鳥が絵を見ている\"><p class=\"game-small\">絵が きになるみたい。</p><div class=\"game-talk-choices\"><button type=\"button\" data-game-art-invitation=\"join\">いっしょに見る</button><button type=\"button\" data-game-art-invitation=\"watch\">そっと見守る</button></div></section>`;\n  }",
+        "after": "    if(!homeArtInterest(world,bird,roomArt.theme,roomArt.memory))return '';\n    const memory=roomArtMemory(world,bird,roomArt.memory);\n    const past=memory?.water?`<p class=\"game-small\" data-water-art-past><strong>あの日</strong> ${escape(memory.past)}</p>`:'';\n    return `<section data-home-art-invitation aria-label=\"文鳥が絵を見ている\">${past}<p class=\"game-small\">絵が きになるみたい。</p><div class=\"game-talk-choices\"><button type=\"button\" data-game-art-invitation=\"join\">いっしょに見る</button><button type=\"button\" data-game-art-invitation=\"watch\">そっと見守る</button></div></section>`;\n  }"
+      },
+      {
+        "before": "          ?`<button type=\"button\" data-companion-diary-play=\"${id}\" style=\"min-height:44px\">おうちで あそぶ</button>`:'';\n        return `<li><details id=\"game-water-diary-${id}\" data-water-diary-card=\"${id}\" data-game-details=\"water-diary-${id}\"><summary style=\"min-height:44px;overflow-wrap:anywhere\">${diaryDiscoveryBirdLabel(bird,all)}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class=\"game-small\"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${play}${waterDiaryFamily(w,entry,base)}</details></li>`;\n      }",
+        "after": "          ?`<button type=\"button\" data-companion-diary-play=\"${id}\" style=\"min-height:44px\">おうちで あそぶ</button>`:'';\n        const art=soloWaterArtMemory(entry)&&roomArtMemoryReference(w,entry)?`<button type=\"button\" data-game-event-art=\"${id}\" style=\"min-height:44px\">この日の えを かく</button>`:'';\n        return `<li><details id=\"game-water-diary-${id}\" data-water-diary-card=\"${id}\" data-game-details=\"water-diary-${id}\"><summary style=\"min-height:44px;overflow-wrap:anywhere\">${diaryDiscoveryBirdLabel(bird,all)}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class=\"game-small\"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${play}${art}${waterDiaryFamily(w,entry,base)}</details></li>`;\n      }"
+      }
+    ],
+    "src/home-care-response.js": [
+      {
+        "before": "import {lifeStatus} from './life-care.js';\nimport {COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,COMPANION_WATER_MEMORY,companionFamilyRecall,companionWaterScenes,validCompanionWaterMemory} from './garden-companion-memory.js';\nimport {talkToBird,economyToken,homeToyReaction,homeCompanionCandidates,bumpRevision} from './engine.js';",
+        "after": "import {lifeStatus} from './life-care.js';\nimport {COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,COMPANION_WATER_MEMORY,companionFamilyRecall,companionWaterScenes,validCompanionWaterMemory,soloWaterArtMemory,companionReady} from './garden-companion-memory.js';\nimport {talkToBird,economyToken,homeToyReaction,homeCompanionCandidates,bumpRevision} from './engine.js';"
+      },
+      {
+        "before": "export function roomArtMemoryReference(world,event){\n if(!event||!world?.journal?.includes(event)||!(homeDiscoveryMemory(event)||familyDiscoveryMemory(event)||milestone(event)))return null;\n const ref={worldId:world.worldId,eventId:event.id,at:event.at,ids:[...event.ids]};",
+        "after": "export function roomArtMemoryReference(world,event){\n if(!event||!world?.journal?.includes(event)||!(homeDiscoveryMemory(event)||familyDiscoveryMemory(event)||milestone(event)||soloWaterArtMemory(event)))return null;\n const ref={worldId:world.worldId,eventId:event.id,at:event.at,ids:[...event.ids]};"
+      },
+      {
+        "before": " if(!e)return null;\n const personal=homeDiscoveryMemory(e),family=familyDiscoveryMemory(e);",
+        "after": " if(!e)return null;\n const water=soloWaterArtMemory(e);\n if(water){\n  if(!world.birds.includes(bird)||!companionReady(world,bird)||world.field.place!=='home'||\n     world.encounters.garden.open||world.encounters.raptor.active||world.encounters.active||world.encounters.queue.length)return null;\n  return {water:true,observation:companionWaterScenes[water.choice],past:water.reply[1]};\n }\n const personal=homeDiscoveryMemory(e),family=familyDiscoveryMemory(e);"
+      },
+      {
+        "before": " let action='rest',line='そばで ゆっくり見よう。';\n if(bird.needs.energy<40||bird.needs.food<40)line='いまは ここで ひとやすみ。';\n else if(memory){",
+        "after": " let action='rest',line='そばで ゆっくり見よう。';\n if(memory?.water){\n  const tired=bird.needs.energy<40||bird.needs.food<40;\n  if(!tired&&bird.preference!=='静かな枝'&&caution<=Math.max(curiosity,sociability)){\n   action=bird.preference==='探検'||curiosity>sociability?'explore':bird.preference==='おしゃべり'||sociability>=65?'talk':'rest';\n  }\n  const now=tired?'ここで ひとやすみ。':action==='explore'?'近くで えを 見た。':action==='talk'?'えの そばで ぴぴっと よんだ。':'そっと えを ながめた。';\n  line='あの日：'+memory.past+' いま：'+now;\n }\n else if(bird.needs.energy<40||bird.needs.food<40)line='いまは ここで ひとやすみ。';\n else if(memory){"
+      }
+    ],
+    "src/diary-paper.js": [
+      {
+        "before": "import { FURNITURE_FORMS } from './furniture-forms.js';\n",
+        "after": "import { FURNITURE_FORMS } from './furniture-forms.js';\nimport {soloWaterArtMemory,companionWaterScenes} from './garden-companion-memory.js';\n"
+      },
+      {
+        "before": "  const social=socialParticipants(e,roster),family=familyDiscoveryMemory(e),discovery=homeDiscoveryMemory(e);\n  if(discovery){\n    add(roster.get(e.ids[0]));",
+        "after": "  const social=socialParticipants(e,roster),family=familyDiscoveryMemory(e),discovery=homeDiscoveryMemory(e);\n  const water=soloWaterArtMemory(e);\n  if(water){\n    add(roster.get(e.ids[0]),water.stage);\n  }else if(discovery){\n    add(roster.get(e.ids[0]));"
+      },
+      {
+        "before": "  return {\n    title:family?family.observation+'を うけついだ日':discovery?discovery.observation+'を見せた日':reunion?(toyMemory?toyMemory.name+'でまた会えた日':e.kind==='bath'?'また会えた日の水浴び':'また会えた日'):toyMemory?toyMemory.name+'で遊んだ日':social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',\n    name:b?.name||'',names:birds.map(member=>member.name),birds,",
+        "after": "  return {\n    title:water?companionWaterScenes[water.choice]+'を 見た日':family?family.observation+'を うけついだ日':discovery?discovery.observation+'を見せた日':reunion?(toyMemory?toyMemory.name+'でまた会えた日':e.kind==='bath'?'また会えた日の水浴び':'また会えた日'):toyMemory?toyMemory.name+'で遊んだ日':social?(e.kind==='bath'?'いっしょに水浴び':'いっしょに遊んだ日'):e?eventText(world,{...e,data:e.data||{}}):b.name+'の家族',\n    name:b?.name||'',names:birds.map(member=>member.name),birds,"
+      },
+      {
+        "before": "    ...(discovery?{observation:discovery.path+':'+discovery.approach,homeReaction:e.result}:{}),\n    ...(toyMemory?{toyMemory}:{}),source:'game',caption:'おもちの文鳥ぐらし・ゲームの記念カード'\n  };",
+        "after": "    ...(discovery?{observation:discovery.path+':'+discovery.approach,homeReaction:e.result}:{}),\n    ...(toyMemory?{toyMemory}:{}),\n    ...(water?{waterMemory:{choice:water.choice,reaction:water.reply[1]}}:{}),source:'game',caption:'おもちの文鳥ぐらし・ゲームの記念カード'\n  };"
+      }
+    ],
+    "src/garden-companion-memory.js": [
+      {
+        "before": "\nexport function storedCompanionMemory(w,birdId,choice){",
+        "after": "\n// Share the same genuine solo record between the diary, studio and frame.\nexport function soloWaterArtMemory(entry){\n return entry?.kind===COMPANION_WATER_MEMORY&&Array.isArray(entry.ids)&&entry.ids.length===1&&\n  entry.data&&validCompanionWaterMemory(entry)\n  ?{choice:entry.data.choice,stage:entry.data.stages[0],reply:[...entry.data.replies[0]]}:null;\n}\n\nexport function storedCompanionMemory(w,birdId,choice){"
+      }
+    ],
+    "src/studio.js": [
+      {
+        "before": " }\n if(index===2&&seed.source==='game'&&['garden-memory','family-garden-memory','pair','egg','hatch','grow'].includes(seed.event)&&validRoomArtMemory(seed.memory))s.memory=clone(seed.memory);\n if(seed.event||seed.date){",
+        "after": " }\n // Editable motifs: a reflection is not a second participant.\n const waterScene=index===2&&seed.source==='game'&&seed.event==='companion-water-memory'&&birds.length===1&&\n  ['ripple','mirror'].includes(seed.waterMemory?.choice)&&typeof seed.waterMemory?.reaction==='string';\n if(waterScene){\n  s.background=4;s.palette=2;\n  const b=birds[0],p=STUDIO_PALETTES[s.palette],name=clean(b.name,16);\n  const shapes=seed.waterMemory.choice==='ripple'\n   ?[['medallion',.5,.70,360],['medallion',.5,.70,235],['medallion',.5,.70,110]]\n   :[['medallion',.5,.70,360],['ribbon',.5,.70,240]];\n  s.items=shapes.map(([kind,x,y,w])=>item(kind,x,y,w,{color:p[3]}));\n  s.items.push(bird(.5,.28,320,b.color,b.stage,name));\n  if(name)s.items.push(item('text',.5,.48,330,{text:name,color:p[2]}));\n  s.items.push(item('text',.5,.57,650,{text:clean(seed.waterMemory.reaction,48),color:p[2]}));\n }\n if(index===2&&seed.source==='game'&&(['garden-memory','family-garden-memory','pair','egg','hatch','grow'].includes(seed.event)||waterScene)&&validRoomArtMemory(seed.memory))s.memory=clone(seed.memory);\n if(seed.event||seed.date){"
+      },
+      {
+        "before": "  const message=clean([label,date].filter(Boolean).join('　'),48);\n  if(message)s.items.push(item('text',.5,(homeDiscovery||familyDiscovery)?.93:toyScene?.87:.82,298,{text:message,color:STUDIO_PALETTES[s.palette][2]}));\n }",
+        "after": "  const message=clean([label,date].filter(Boolean).join('　'),48);\n  if(message)s.items.push(item('text',.5,(homeDiscovery||familyDiscovery||waterScene)?.93:toyScene?.87:.82,298,{text:message,color:STUDIO_PALETTES[s.palette][2]}));\n }"
+      }
+    ]
+  }
+}
