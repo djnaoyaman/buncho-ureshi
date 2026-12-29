@@ -1,13 +1,13 @@
 {
-  "base": "1a147ca50ae2f18bca4784a7c77024da97dbb077",
+  "base": "542aee7fc28ea14005ac5cf391af16e7f8d0987c",
   "tests": [
+    "tests/browser/home-water-art.spec.js",
     "tests/browser/home-water-recall.spec.js",
     "tests/browser/home-care-response.spec.js",
-    "tests/browser/room-companion.spec.js",
-    "tests/browser/companion-cards.spec.js",
+    "tests/browser/studio.spec.js",
+    "tests/browser/bird-diary-focus.spec.js",
     "tests/browser/companion-family-memory.spec.js",
-    "tests/browser/first-care-guide.spec.js",
-    "tests/browser/quiet-home-outbound.spec.js"
+    "tests/browser/room-companion.spec.js"
   ],
-  "reason": "Later solo water diary recall: same-ID past scene, copy/watch real poses, voluntary exact same waterside revisit, normal/reduced motion and same-name residents, save-failure and no-write checks. Regress all existing room care responses, immediate water return, individual/family diary, first care and outbound choices in Chrome/WebKit; leave prior furniture/bath checks intact."
+  "reason": "Actual solo water journal to editable studio and same-bird room art; past/current separation, old draft preservation, unrelated same-name bird, both sizes/motion modes, protected synthetic saves. Regress existing water recall, general room art, family and diary and studio interactions in Chrome/WebKit. Candidate only until protected scope/history and generated output have been regenerated and all official checks pass."
 }
