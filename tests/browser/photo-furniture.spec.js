@@ -57,7 +57,7 @@ for(const [width,height,quiet] of [[320,568,true],[390,844,false]])test('photo-r
  await expect(game).toContainText(quiet?'こてん':'ぴょん');expect(await record(page)).toEqual(before);
  await page.screenshot({path:info.outputPath('reaction.png')});
 });
-test('v1 photo retains old bell and swing, new v4 photo remembers photo-real objects',async({page},info)=>{
+test('v1 photo retains old bell and swing, new v6 photo remembers both objects and realistic paper',async({page},info)=>{
  const before=await openRoom(page,390,844);
  const b=before.birds[0],key=JSON.stringify([before.worldId,b.id,b.bornTick]);
  const old={bird:key,stage:'juvenile',color:b.color,pose:'right',action:null,tick:before.tick,gap:null,finishVersion:1,...Object.fromEntries(['perch','toy','paper','swing'].map(s=>[s,before.decor.equipped[s]]))};
@@ -71,9 +71,12 @@ test('v1 photo retains old bell and swing, new v4 photo remembers photo-real obj
  const act=k=>page.locator('[data-branch-photo='+k+']'),shot=page.locator('[data-photo-frame]');
  await act('open').tap();await expect(shot.locator('[data-natural-wood]')).toHaveCount(1);await expect(shot.locator('[data-photo-furniture]')).toHaveCount(0);
  const original=await shot.innerHTML();await page.screenshot({path:info.outputPath('v1.png')});
- await act('now').tap();await expect(shot.locator('[data-photo-furniture]')).toHaveCount(2);
+ await act('now').tap();await expect(shot.locator('[data-photo-furniture]')).toHaveCount(3);
+ await expect(shot.locator('[data-photo-furniture=v2]')).toHaveCount(2);
+ const paper=shot.locator('[data-photo-furniture=v6] image[href$="starter-paper-v6.webp"]');
+ await expect(paper).toHaveCount(1);await expect(paper).toHaveAttribute('data-photo-image','ready');
  await act('keep').tap();await expect.poll(async()=> (await op('adult',false))?.finishVersion).toBe(6);
- await page.screenshot({path:info.outputPath('v3.png')});
+ await page.screenshot({path:info.outputPath('v6.png')});
  await act('juvenile').tap();expect(await shot.innerHTML()).toBe(original);expect(await op('juvenile',false)).toEqual(old);expect(await record(page)).toEqual(before);
 });
 
