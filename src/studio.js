@@ -142,12 +142,26 @@ export function makeStudioTemplate(index=0,seed={}){
    s.items.push(item('text',x,.68,330,{text:reaction,color:p[2]}));
   });
  }
- if(index===2&&seed.source==='game'&&['garden-memory','family-garden-memory','pair','egg','hatch','grow'].includes(seed.event)&&validRoomArtMemory(seed.memory))s.memory=clone(seed.memory);
+ // Editable motifs: a reflection is not a second participant.
+ const waterScene=index===2&&seed.source==='game'&&seed.event==='companion-water-memory'&&birds.length===1&&
+  ['ripple','mirror'].includes(seed.waterMemory?.choice)&&typeof seed.waterMemory?.reaction==='string';
+ if(waterScene){
+  s.background=4;s.palette=2;
+  const b=birds[0],p=STUDIO_PALETTES[s.palette],name=clean(b.name,16);
+  const shapes=seed.waterMemory.choice==='ripple'
+   ?[['medallion',.5,.70,360],['medallion',.5,.70,235],['medallion',.5,.70,110]]
+   :[['medallion',.5,.70,360],['ribbon',.5,.70,240]];
+  s.items=shapes.map(([kind,x,y,w])=>item(kind,x,y,w,{color:p[3]}));
+  s.items.push(bird(.5,.28,320,b.color,b.stage,name));
+  if(name)s.items.push(item('text',.5,.48,330,{text:name,color:p[2]}));
+  s.items.push(item('text',.5,.57,650,{text:clean(seed.waterMemory.reaction,48),color:p[2]}));
+ }
+ if(index===2&&seed.source==='game'&&(['garden-memory','family-garden-memory','pair','egg','hatch','grow'].includes(seed.event)||waterScene)&&validRoomArtMemory(seed.memory))s.memory=clone(seed.memory);
  if(seed.event||seed.date){
   const label=new Map([['egg','たまごの記念日'],['hatch','ひながかえった日'],['grow','成長した日'],['pair','つがいになった日'],['family','家族の記念日'],['play','いっしょに遊んだ日'],['bath','水浴びの思い出']]).get(seed.event);
   const date=seed.date && seed.source==='game'?'ゲームの'+seed.date:seed.date;
   const message=clean([label,date].filter(Boolean).join('　'),48);
-  if(message)s.items.push(item('text',.5,(homeDiscovery||familyDiscovery)?.93:toyScene?.87:.82,298,{text:message,color:STUDIO_PALETTES[s.palette][2]}));
+  if(message)s.items.push(item('text',.5,(homeDiscovery||familyDiscovery||waterScene)?.93:toyScene?.87:.82,298,{text:message,color:STUDIO_PALETTES[s.palette][2]}));
  }
  return s;
 }

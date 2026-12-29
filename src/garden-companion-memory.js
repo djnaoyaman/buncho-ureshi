@@ -115,6 +115,13 @@ export function validCompanionWaterMemory(entry){
    Object.values(waterReplies).some(variants=>variants[choice][0]===reply[0]&&variants[choice][1]===reply[1]));
 }
 
+// Share the same genuine solo record between the diary, studio and frame.
+export function soloWaterArtMemory(entry){
+ return entry?.kind===COMPANION_WATER_MEMORY&&Array.isArray(entry.ids)&&entry.ids.length===1&&
+  entry.data&&validCompanionWaterMemory(entry)
+  ?{choice:entry.data.choice,stage:entry.data.stages[0],reply:[...entry.data.replies[0]]}:null;
+}
+
 export function storedCompanionMemory(w,birdId,choice){
  return w.journal.find(e=>e.kind===COMPANION_GARDEN_MEMORY&&e.ids[0]===birdId&&e.data.choice===choice);
 }
