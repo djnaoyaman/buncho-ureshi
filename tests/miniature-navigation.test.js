@@ -14,7 +14,7 @@ test('miniature garden decorations do not restyle opened tools or event entrance
  const nestMedia='@media (max-width:400px) and (min-height:501px) and (max-height:520px) and (orientation:portrait){';
  assert.ok(nestAppend.startsWith(nestMedia)&&nestAppend.endsWith('}'));
  const nestRules=[...nestAppend.slice(nestMedia.length,-1).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>[m[1].trim(),m[2].trim()]);
- assert.deepEqual(nestRules,[[ '.game-app .game-room[data-field="home"][data-has-nestlings="true"][data-portrait-packing="rail-short"] .game-room-bird[data-tall-anchor="field-contact-0"]>.game-home-role:not([hidden])','top:auto;bottom:100%;']]);
+ assert.deepEqual(nestRules,[[ '.game-app .game-room[data-field="home"][data-portrait-packing="rail-short"]:not(:has(.game-room-bird:not(.game-nestling)~.game-room-bird:not(.game-nestling))) .game-room-bird:is([data-tall-anchor="field-contact-0"],[data-tall-anchor="field-contact-11"][data-action="bath"])>.game-home-role:not([hidden])','top:auto;bottom:100%;']]);
  source=source.slice(0,-nestEdit.after.length)+nestEdit.before;assert.equal(nestSha(source),nestEdge.before);
  {
  const roomArt=JSON.parse(readFileSync(new URL('../docs/qa/room-art-scope.json',import.meta.url),'utf8'));

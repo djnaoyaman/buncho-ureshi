@@ -1,6 +1,6 @@
 {
   "baseCommit": "b5eb4c847febbbb61173b0db535ca18a7de1a8ba",
-  "reason": "Observe actual equipped baths by distance and personality without touching save; v8 care vessels preserve original feed grain count, hulls, water glint and all prior photo versions. Calibrate visible photo feeder contact and retain readable name above the dock in the shortest occupied nest room.",
+  "reason": "Observe actual equipped baths by distance and personality without touching save; v8 care vessels preserve original feed grain count, hulls, water glint and all prior photo versions. Calibrate visible photo feeder contact and retain readable name above the dock in the shortest sole-adult room at the floor and bath contacts, with or without nestlings.",
   "changedSource": {
     "src/game.js": {
       "before": "3dd13a01656abe6d445d70c172690a73e123a68b57c75a11e46c8a94f7dc23ec",
@@ -8,7 +8,7 @@
     },
     "src/game.css": {
       "before": "6859cb483b8fc26b503b3b75f2794713d26f04a92a9015184dbfb8674457e9d9",
-      "after": "61b2f277beecdae94b583828584d92e949ffc940dbd9bb2f466f88b209ff604f"
+      "after": "3df903c6c7062ce4516da99eab77278d018645b9cce299229eeb4a6911132216"
     }
   },
   "sourceEdits": {
@@ -117,7 +117,7 @@
     "src/game.css": [
       {
         "before": "one;-webkit-user-drag:none}\n@media(max-width:600px){\n .game-app .game-room[data-field=\"home\"] .game-room-art{left:42%;top:29%;width:17%;max-width:92px;padding:2px;border-width:2px}\n .game-room-art>img{max-height:90px}\n}\n",
-        "after": "one;-webkit-user-drag:none}\n@media(max-width:600px){\n .game-app .game-room[data-field=\"home\"] .game-room-art{left:42%;top:29%;width:17%;max-width:92px;padding:2px;border-width:2px}\n .game-room-art>img{max-height:90px}\n}\n\n/* On the shortest portrait, the sole adult above the dock must keep its\n   full-size name readable even when hatchlings make the room a family room.\n   Move just the label to the clear space above its unchanged floor contact. */\n@media (max-width:400px) and (min-height:501px) and (max-height:520px) and (orientation:portrait){\n .game-app .game-room[data-field=\"home\"][data-has-nestlings=\"true\"][data-portrait-packing=\"rail-short\"] .game-room-bird[data-tall-anchor=\"field-contact-0\"]>.game-home-role:not([hidden]){\n  top:auto;bottom:100%;\n }\n}\n"
+        "after": "one;-webkit-user-drag:none}\n@media(max-width:600px){\n .game-app .game-room[data-field=\"home\"] .game-room-art{left:42%;top:29%;width:17%;max-width:92px;padding:2px;border-width:2px}\n .game-room-art>img{max-height:90px}\n}\n\n/* On the shortest portrait, the sole adult above the dock must keep its\n   full-size name readable at the left floor and right bath contacts.\n   Move just the label to the clear space above its unchanged floor contact. */\n@media (max-width:400px) and (min-height:501px) and (max-height:520px) and (orientation:portrait){\n .game-app .game-room[data-field=\"home\"][data-portrait-packing=\"rail-short\"]:not(:has(.game-room-bird:not(.game-nestling)~.game-room-bird:not(.game-nestling))) .game-room-bird:is([data-tall-anchor=\"field-contact-0\"],[data-tall-anchor=\"field-contact-11\"][data-action=\"bath\"])>.game-home-role:not([hidden]){\n  top:auto;bottom:100%;\n }\n}\n"
       }
     ]
   }
