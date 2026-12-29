@@ -1,5 +1,9 @@
 {
-  "base": "a9b49c25f93c6595cfdd13a7c72414897f6b776b",
+  "base": "b46d9faaeadcc053432919c5e38fb62fb54ff8ff",
+  "productionBase": "a9b49c25f93c6595cfdd13a7c72414897f6b776b",
+  "unpublished": [
+    "b46d9faaeadcc053432919c5e38fb62fb54ff8ff"
+  ],
   "tests": [
     "tests/browser/room-companion.spec.js",
     "tests/browser/decor-owned-first.spec.js",
@@ -7,5 +11,5 @@
     "tests/browser/furniture-styles.spec.js",
     "tests/browser/household-income.spec.js"
   ],
-  "reason": "ほしいもの2品、文鳥と試す、無料品の除外、再訪、取消・二重消費の防止、購入と装備の分離を合成保存で検査。おこづかいと家具・手持ち、店の動作をChromeとWebKitで確認。"
+  "reason": "前回未公開分の全検査を維持し、受け取り済みのGoldと旧保存の開始日を区別して再検査。ほしいもの2品、文鳥と試す、無料品の除外、再訪、取消・二重消費の防止、購入と装備の分離を合成保存で検査。おこづかいと家具・手持ち、店の動作をChromeとWebKitで確認。"
 }
