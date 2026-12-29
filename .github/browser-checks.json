@@ -1,11 +1,11 @@
 {
-  "base": "2b4214341009fe232ada2b04008659d7b7739dd8",
+  "base": "d3e90d77b9ef632cefd7060fe9971e0c97e2896c",
   "tests": [
-    "tests/browser/family-relay.spec.js",
-    "tests/browser/growth-parent.spec.js",
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/bird-diary-focus.spec.js",
-    "tests/browser/room-companion.spec.js"
+    "tests/browser/garden-friend-signal.spec.js",
+    "tests/browser/garden-friends-cards.spec.js",
+    "tests/browser/garden-social.spec.js",
+    "tests/browser/garden-panel-persistence.spec.js",
+    "tests/browser/companion-family-memory.spec.js"
   ],
-  "reason": "Three-generation family relay through authenticated stored garden and family memories; exact saved parent gesture, grandchild choice and rest/no-write safety. Run new 320/390 tests and existing growth parent, home care response, diary and room companion regressions in Chrome and WebKit."
+  "reason": "User chooses who initiates and receives a two-way gesture from a real household attendee and saved visiting garden regular; tired rest, stale/hidden/absent identities, exact synthetic save and no writes. Existing friend cards, pair motion, panel continuity and companion family regressions on Chrome and WebKit."
 }

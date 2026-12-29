@@ -1,0 +1,79 @@
+name: Candidate Garden Friend Signal Byte Audit
+on:
+  push:
+    branches: [candidate/garden-friend-signal-20261230]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: |
+          node --check src/encounter-ui.js
+          node --check src/encounter-controller.js
+          node --check src/garden-friend-cards.js
+          node --check tests/browser/garden-friend-signal.spec.js
+          node --input-type=module -e "import './tests/fixtures/mobile-care-scope.js'"
+      - run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createBird,validateWorld,serializeWorld,parseSave} from './src/engine.js';
+          import {friendsScenario} from './tests/fixtures/garden-friends-scenarios.js';
+          import {gardenFriendSignalContext as context,gardenFriendSignalExchange as exchange} from './src/encounter-ui.js';
+          const w=friendsScenario('standard','kazaguruma'),s=w.encounters.gardenFriends,b=w.birds[0];
+          b.preference='探検';
+          const same=createBird(w,{name:b.name,home:'resident',stage:'adult',color:'silver'});
+          s.accompany=true;s.companions=[b.id];s.attendees=[b.id];
+          const [watch,play,chat]=['watch','play','chat'].map(k=>s.regulars.find(r=>r.favorite===k));
+          s.visits.find(v=>v.gardenId==='kazaguruma').friendIds=[watch.id,play.id,chat.id];
+          validateWorld(w);
+          const serialized=serializeWorld(w);assert.equal(serializeWorld(parseSave(serialized)),serialized);
+          const c=context(w,same.id);
+          assert.equal(c.bird.id,b.id);assert.ok(c.name.includes(b.id));
+          assert.deepEqual(exchange(c,watch.id,'house').map(n=>n.pose),['right','left']);
+          assert.deepEqual(exchange(c,watch.id,'friend').map(n=>n.pose),['tilt','left']);
+          assert.deepEqual(exchange(c,play.id,'friend').map(n=>n.pose),['right','peck']);
+          assert.equal(serializeWorld(w),serialized);
+          b.needs.energy=30;assert.deepEqual(exchange(context(w,b.id),watch.id,'rest').map(n=>n.pose),['rest','rest']);
+          assert.equal(exchange(context(w,b.id),watch.id,'house'),null);
+          s.visits=[];assert.equal(context(w,b.id),null);
+          console.log('GARDEN_SIGNAL_SYNTHETIC_PASS');
+          JS
+      - run: |
+          node scripts/prepare-ending02.mjs
+          node scripts/prepare-ending04.mjs
+          node scripts/build.mjs
+          node scripts/game-startup.mjs
+          node scripts/game-entry-bundle.mjs
+      - run: |
+          node --input-type=module <<'JS'
+          import {readFile, readdir} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          const hash=b=>createHash('sha256').update(b).digest('hex');
+          const b=JSON.parse(await readFile('site/game-protected-baseline.json','utf8'));
+          const changed={},missing={},added={};
+          for(const [p,h] of Object.entries(b.files)){
+           try{const actual=hash(await readFile('dist/'+p));if(actual!==h)changed[p]=actual}
+           catch(e){if(e.code!=='ENOENT')throw e;missing[p]=h}
+          }
+          for(const f of await readdir('dist/game-fast/src')){
+           const p='game-fast/src/'+f;
+           if(f.endsWith('.js')&&!Object.hasOwn(b.files,p))added[p]=hash(await readFile('dist/'+p));
+          }
+          console.log('CANDIDATE_BYTE_DELTA '+JSON.stringify({changed,missing,added}));
+          for(const [p,h] of Object.entries(missing)){
+           if(!/^game-fast\/src\/chunk-[A-Z0-9]+\.js$/.test(p))throw Error('Unexpected missing protected file '+p);
+           const r=await fetch('https://djnaoyaman.github.io/buncho-ureshi/'+p);
+           if(!r.ok)throw Error('Previous public chunk status '+r.status);
+           const bytes=Buffer.from(await r.arrayBuffer());
+           if(hash(bytes)!==h)throw Error('Previous public chunk hash mismatch '+p);
+           const encoded=bytes.toString('base64');
+           console.log('VERIFIED_OLD_CHUNK '+p+' '+h+' '+encoded.length);
+           for(let i=0;i<encoded.length;i+=4096)console.log('CHUNK_PART '+p+' '+i+' '+encoded.slice(i,i+4096));
+          }
+          JS
