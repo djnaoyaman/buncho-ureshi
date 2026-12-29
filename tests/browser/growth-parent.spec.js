@@ -17,9 +17,9 @@ for(const width of [320,390])test('grown bird chooses its actual recorded parent
   };
  });
  const w=colorPlayWorld(),parent=w.birds[0];
- parent.name='ゆき';
- const other=createBird(w,{home:'resident',sex:'male',name:'ゆき'});
- const stranger=createBird(w,{home:'resident',name:'ゆき'});
+ // Keep the existing protagonist's name provenance intact.
+ const other=createBird(w,{home:'resident',sex:'male',name:parent.name});
+ const stranger=createBird(w,{home:'resident',name:parent.name});
  const child=createBird(w,{home:'resident',stage:'egg',name:'みどり',parents:[parent.id,other.id],generation:1});
  const oldChild=createBird(w,{home:'resident',stage:'egg',name:'つぼみ',parents:[parent.id,other.id],generation:1});
  child.growthPace=oldChild.growthPace='legacy';
