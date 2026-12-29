@@ -1,0 +1,98 @@
+{
+  "baseCommit": "b5eb4c847febbbb61173b0db535ca18a7de1a8ba",
+  "reason": "Observe actual equipped baths by distance and personality without touching save; v8 care vessels preserve original feed grain count, hulls, water glint and all prior photo versions.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "3dd13a01656abe6d445d70c172690a73e123a68b57c75a11e46c8a94f7dc23ec",
+      "after": "83b1fb1cf289f3567dff5ba620f798f2057e625e45a4911a8d77cb54ed608050"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "  let homeSwing=null,homeLadder=null;",
+        "after": "  let homeSwing=null,homeLadder=null,homeBath=null;"
+      },
+      {
+        "before": "careGeneration++;homeSwing=null;homeLadder=null;artGesture",
+        "after": "careGeneration++;homeSwing=null;homeLadder=null;homeBath=null;artGesture"
+      },
+      {
+        "before": "    if(homeLadder&&(homeLadder.worldId!==w.worldId||homeLadder.revision!==w.revision))homeLadder=null;",
+        "after": "    if(homeLadder&&(homeLadder.worldId!==w.worldId||homeLadder.revision!==w.revision))homeLadder=null;\n    if(homeBath&&(homeBath.worldId!==w.worldId||homeBath.revision!==w.revision))homeBath=null;"
+      },
+      {
+        "before": "${homeSwingControls(b)}${homeLadderControls(b)}${talkControls(b)}",
+        "after": "${homeSwingControls(b)}${homeLadderControls(b)}${homeBathControls(b)}${talkControls(b)}"
+      },
+      {
+        "before": "if(key==='open'&&home){homeSwing=null;homeLadder=null;homeRain",
+        "after": "if(key==='open'&&home){homeSwing=null;homeLadder=null;homeBath=null;homeRain"
+      },
+      {
+        "before": "      homeSwing=null;homeLadder=null;homeRain=null;homeBoat=null;",
+        "after": "      homeSwing=null;homeLadder=null;homeBath=null;homeRain=null;homeBoat=null;"
+      },
+      {
+        "before": "      homeSwing=null;homeLadder=null;homeBoat=null;homeDew=null;",
+        "after": "      homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;"
+      },
+      {
+        "before": "      homeBoat=null;homeDew=null;homeRain=null;homeLadder=null;",
+        "after": "      homeBoat=null;homeDew=null;homeRain=null;homeLadder=null;homeBath=null;"
+      },
+      {
+        "before": "      homeSwing=null;homeBoat=null;homeDew=null;homeRain=null;\n      homeLadder=",
+        "after": "      homeSwing=null;homeBoat=null;homeDew=null;homeRain=null;homeBath=null;\n      homeLadder="
+      },
+      {
+        "before": "const itemArt=(item,finishVersion=7)",
+        "after": "const itemArt=(item,finishVersion=8)"
+      },
+      {
+        "before": "function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){\n const entry=finishVersion===7?NEXT_FURNITURE[item?.id]:BATCH_FURNITURE[item?.id];\n if(!entry||![6,7].includes(finishVersion)||!legacySvg.endsWith('</svg>'))return legacySvg;",
+        "after": "// V8 extends care vessels only; saved photographs use the original four slots and v0–7.\nconst CARE_FURNITURE=Object.freeze({\n 'bath-rose-cozy':{file:'bath-oval-rose-v8.webp',box:[15,64,170,91],water:[100,103,26]},\n 'bath-sky-cozy':{file:'bath-square-sky-v8.webp',box:[24,49,152,106],water:[100,100,25]},\n 'bath-lavender-cozy':{file:'bath-shell-lavender-v8.webp',box:[13,45,174,110],water:[100,110,24]},\n 'bath-peach-cozy':{file:'bath-halfmoon-peach-v8.webp',box:[13,57,174,98],water:[100,103,25]},\n 'bath-aqua-cozy':{file:'bath-hex-aqua-v8.webp',box:[23,44,154,111],water:[100,104,25]},\n 'water-lemon-cozy':{file:'water-drop-lemon-v8.webp',box:[44,23,112,133],water:[79,130,13]},\n 'feed-rose-cozy':{file:'feed-square-rose-v8.webp',box:[36,39,128,113],grain:[[.50,.40,.24,.14,0]]},\n 'feed-sky-cozy':{file:'feed-boat-sky-v8.webp',box:[17,44,166,108],grain:[[.51,.39,.29,.14,-24]]},\n 'feed-lemon-cozy':{file:'feed-flower-lemon-v8.webp',box:[36,38,128,114],grain:[[.50,.44,.24,.14,0]]},\n 'feed-lavender-cozy':{file:'feed-plate-lavender-v8.webp',box:[22,44,156,108],grain:[[.50,.45,.32,.20,0]]},\n 'feed-peach-cozy':{file:'feed-pedestal-peach-v8.webp',box:[42,44,116,108],grain:[[.50,.30,.27,.14,0]]},\n 'feed-cream-cozy':{file:'feed-duo-cream-v8.webp',box:[16,66,168,86],grain:[[.28,.38,.15,.15,0],[.72,.38,.15,.15,0]]},\n 'feed-aqua-cozy':{file:'feed-tall-aqua-v8.webp',box:[54,52,92,100],grain:[[.50,.29,.29,.15,0]]}\n});\n// Read the very same grains from the original drawing, even for two cups.\n// Only their painted positions change to fit the photographed vessel.\nfunction carePhotoGrains(body,entry){\n const colors=[...body.matchAll(/<ellipse [^>]*fill=\"(#b89355|#f5e4b6|#c7aa71|#968151|#f7edce|#b8a072)\"[^>]*\\/>/g)].map(m=>m[1]);\n if(!colors.length)return '';\n const [x,y,w,h]=entry.box,n=entry.grain.length,count=colors.length/n;\n return '<g data-photo-grains=\"\">'+entry.grain.map(([cx,cy,rx,ry,angle],j)=>{\n  const a=angle*Math.PI/180;\n  return '<g data-photo-grain-cup=\"'+j+'\">'+Array.from({length:count},(_,i)=>{\n   const r=Math.sqrt((i+.5)/count),theta=i*2.399963;\n   const dx=Math.cos(theta)*r*rx*w,dy=Math.sin(theta)*r*ry*h;\n   const px=x+cx*w+dx*Math.cos(a)-dy*Math.sin(a),py=y+cy*h+dx*Math.sin(a)+dy*Math.cos(a);\n   return '<ellipse cx=\"'+px.toFixed(2)+'\" cy=\"'+py.toFixed(2)+'\" rx=\"2.1\" ry=\"1.25\" fill=\"'+colors[j*count+i]+'\" stroke=\"#a68a5e\" stroke-width=\".3\"/>';\n  }).join('')+'</g>';\n }).join('')+'</g>';\n}\nfunction renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){\n const entry=finishVersion===8?CARE_FURNITURE[item?.id]:finishVersion===7?NEXT_FURNITURE[item?.id]:BATCH_FURNITURE[item?.id];\n if(!entry||![6,7,8].includes(finishVersion)||!legacySvg.endsWith('</svg>'))return legacySvg;"
+      },
+      {
+        "before": " if(item.id==='feed-mint-cozy'){\n   const match=body.match",
+        "after": " if(item.id==='feed-mint-cozy'||finishVersion===8&&entry.grain){\n   const match=body.match"
+      },
+      {
+        "before": " const [x,y,width,height]=entry.box;\n const aspect=item.id==='perch-sky-cozy'?'none':'xMidYMax meet';",
+        "after": " const [x,y,width,height]=entry.box;\n const aspect=item.id==='perch-sky-cozy'?'none':'xMidYMax meet';\n const newGrains=finishVersion===8&&entry.grain?carePhotoGrains(body,entry):'';\n const waterGlint=finishVersion===8&&entry.water?entry.water:null;\n const glint=waterGlint?`M${waterGlint[0]-waterGlint[2]/2} ${waterGlint[1]}q${waterGlint[2]/2}-3 ${waterGlint[2]} 0`:'M88 100q12-3 24 0';"
+      },
+      {
+        "before": "${grains?`<g transform=\"translate(100 105) scale(.65 .9) translate(-100 -94)\" data-photo-grains=\"\">${grains}</g>`:''}${motion?`<path class=\"game-home-water\" d=\"M88 100q12-3 24 0\"",
+        "after": "${grains?`<g transform=\"translate(100 105) scale(.65 .9) translate(-100 -94)\" data-photo-grains=\"\">${grains}</g>`:newGrains}${motion?`<path class=\"game-home-water\" d=\"${glint}\""
+      },
+      {
+        "before": "  function roomPrint(item,svg,finishVersion=7){\n    if(finishVersion===7)",
+        "after": "  function roomPrint(item,svg,finishVersion=8){\n    if(finishVersion===8)return renderFurnitureBatch(item,roomPrint(item,svg,7),GAME_ART+\"furniture/\",8);\n    if(finishVersion===7)"
+      },
+      {
+        "before": "  // Motion never advances a turn; home and shop have separate state.",
+        "after": "  // A quiet observation is not an extra care transaction.\n  function homeBathContext(b){\n    if(!b||!sheetOpen||panel!=='garden'||selected!==b.id||!growthHomeAvailable()||\n       world.field.place!=='home'||world.encounters.garden.open||b.home!=='resident'||\n       !photoStages.includes(b.stage)||!isAlive(world,b)||lifeStatus(world,b)?.condition||b.action.kind==='nest')return null;\n    const item=world.decor.inventory.find(i=>i.id===world.decor.equipped.bath&&i.slot==='bath');\n    if(!item)return null;\n    const tired=b.needs.energy<40||b.needs.food<60;\n    const shy=b.personality.caution>Math.max(b.personality.curiosity,b.personality.sociability);\n    const mood=tired?'rest':b.preference==='水浴び'?'water':shy?'shy':'curious';\n    const key=JSON.stringify([photoKey(b),b.stage,b.preference,b.personality,mood,fieldViewRequest,careGeneration,item.id,currentSet(world)]);\n    return {key,item,mood};\n  }\n  function activeHomeBath(b){\n    const context=homeBathContext(b);\n    return context&&homeBath?.key===context.key&&homeBath.revision===world.revision?context:null;\n  }\n  function bathMoment(mood,choice){\n    if(!choice)return {pose:'right',x:24,y:75,line:'水の そばに いるよ。'};\n    const near=choice==='near';\n    if(mood==='rest')return near?{pose:'preen',x:22,y:74,line:'そばで 羽を ととのえてる。'}:{pose:'rest',x:19,y:77,line:'ゆっくり 目を とじてる。'};\n    if(mood==='water')return near?{pose:'preen',x:50,y:57,line:'ぱしゃっ！ はねを ふるったよ。',splash:true}:{pose:'preen',x:76,y:71,line:'水浴びの あとで 羽づくろい。'};\n    if(mood==='shy')return near?{pose:'tilt',x:22,y:73,line:'首を かしげて 水を 見てる。'}:{pose:'tilt',x:42,y:62,line:'そっと 鉢の ふちを のぞいた。'};\n    return near?{pose:'tilt',x:42,y:63,line:'水に かおを 近づけたよ。'}:{pose:'back',x:76,y:72,line:'鉢の となりで のびのび。'};\n  }\n  function homeBathControls(b){\n    const context=homeBathContext(b);if(!context)return '';\n    const active=activeHomeBath(b),disabled=fieldPending||economyPending?'disabled':'';\n    const button=(key,label)=>`<button type=\"button\" data-home-bath-action=\"${key}\" style=\"width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere\" ${disabled}${['near','far'].includes(key)?' aria-pressed=\"'+(homeBath?.choice===key)+'\"':''}>${label}</button>`;\n    const moment=bathMoment(context.mood,homeBath?.choice);\n    return `<div data-home-bath=\"${escape(context.key)}\" data-home-bath-revision=\"${world.revision}\" style=\"display:grid;gap:5px;max-width:335px;width:100%;margin:auto\">${active?\n      `<div data-bath-play style=\"display:grid;gap:5px;min-width:0\">\n        <div style=\"overflow:hidden;aspect-ratio:1.55;position:relative;border-radius:15px;background:linear-gradient(#d6efeb,#ffefcf)\" aria-hidden=\"true\">\n          <span data-bath-scene=\"${homeBath.choice||'start'}\" style=\"display:grid;position:absolute;width:76%;left:12%;top:-7%\">\n            ${itemArt(context.item)}\n            <span data-bath-bird=\"${escape(b.id)}\" data-room-pose=\"${moment.pose}\" style=\"display:grid;position:absolute;left:${moment.x}%;top:${moment.y}%;width:${b.stage==='juvenile'?27:31}%;transform:translate(-50%,-94%)\">${birdSvg(b.color,b.stage,moment.pose)}</span>\n            ${moment.splash?'<span data-bath-splash style=\"position:absolute;top:47%;left:61%;color:#327c9d;font-size:19px;line-height:1;letter-spacing:3px\">･ ˚</span>':''}\n          </span>\n        </div>\n        <span role=\"status\" style=\"overflow-wrap:anywhere;font-size:max(15px,.96rem);line-height:1.5\">${escape(b.name)}、${moment.line}</span>\n        ${button('near','そばで まつ')}${button('far','すこし はなれて みる')}${button('close','おしまい')}\n      </div>`:button('open','水浴びの ようすを みる')}</div>`;\n  }\n  function useHomeBath(button){\n    if(!alive||document.hidden||fieldPending||economyPending||!root.contains(button))return;\n    const b=chosen(),context=homeBathContext(b),key=button.dataset.homeBathAction,box=button.closest('[data-home-bath]');\n    if(!context||box?.dataset.homeBath!==context.key||Number(box.dataset.homeBathRevision)!==world.revision)return;\n    if(key==='open'&&!activeHomeBath(b)){\n      homeSwing=null;homeLadder=null;homeBoat=null;homeDew=null;homeRain=null;\n      homeBath={key:context.key,worldId:world.worldId,revision:world.revision,choice:null};\n    }else if(activeHomeBath(b)){\n      if(key==='close')homeBath=null;\n      else if(key==='near'||key==='far')homeBath.choice=key;\n      else return;\n    }else return;\n    render();\n    const target=root.querySelector('[data-home-bath-action=\"'+(key==='open'?'near':key==='close'?'open':key)+'\"]');\n    target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});\n  }\n  // Motion never advances a turn; home and shop have separate state."
+      },
+      {
+        "before": "    if(homeLadder&&!activeHomeLadder(chosen()))homeLadder=null;",
+        "after": "    if(homeLadder&&!activeHomeLadder(chosen()))homeLadder=null;\n    if(homeBath&&!activeHomeBath(chosen()))homeBath=null;"
+      },
+      {
+        "before": "    if(button.dataset.homeLadderAction){useHomeLadder(button);return;}",
+        "after": "    if(button.dataset.homeLadderAction){useHomeLadder(button);return;}\n    if(button.dataset.homeBathAction){useHomeBath(button);return;}"
+      },
+      {
+        "before": "if(alive&&(homeSwing||homeLadder)&&root.contains(details)&&details.matches('details[data-game-details=\"sheet-talk\"]')&&!details.open){homeSwing=null;homeLadder=null;render();}",
+        "after": "if(alive&&(homeSwing||homeLadder||homeBath)&&root.contains(details)&&details.matches('details[data-game-details=\"sheet-talk\"]')&&!details.open){homeSwing=null;homeLadder=null;homeBath=null;render();}"
+      },
+      {
+        "before": "        if(homeLadder&&flight.before?.worldId===homeLadder.worldId&&flight.before.revision===homeLadder.revision&&next.worldId===homeLadder.worldId)homeLadder.revision=next.revision;",
+        "after": "        if(homeLadder&&flight.before?.worldId===homeLadder.worldId&&flight.before.revision===homeLadder.revision&&next.worldId===homeLadder.worldId)homeLadder.revision=next.revision;\n        if(homeBath&&flight.before?.worldId===homeBath.worldId&&flight.before.revision===homeBath.revision&&next.worldId===homeBath.worldId)homeBath.revision=next.revision;"
+      },
+      {
+        "before": "function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play]'))render();void poll(true);}}",
+        "after": "function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play]'))render();void poll(true);}}"
+      }
+    ]
+  }
+}

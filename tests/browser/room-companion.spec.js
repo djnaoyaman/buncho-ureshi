@@ -1040,3 +1040,44 @@ test('v7 fresh branch photo and v6 album keep their respective furnishings',asyn
  await act('juvenile').tap();await expect(shot.locator('[data-photo-furniture=v7]')).toHaveCount(0);
  expect(await read(false,'juvenile')).toEqual(old);expect(await record(page)).toEqual(before);
 });
+
+const bathEntry=(page,key)=>page.locator('[data-home-bath-action='+key+']');
+for(const [mood,width,height,quiet,energy,nearPose,farPose,nearX,farX] of [
+ ['water',390,844,false,80,'preen','preen','50%','76%'],
+ ['shy',320,568,true,80,'tilt','tilt','22%','42%'],
+ ['rest',390,844,false,35,'preen','rest','22%','19%']
+])test('home bath observes '+mood+' without a care transaction',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const initial=await openRoom(page,width,height,quiet,energy);initial.decor.lifetimePoints=160;
+ initial.birds[0].preference=mood==='water'?'水浴び':'探検';
+ const before=furnished(initial,'bath-rose-cozy');await record(page,before);await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await openHomeSwingBird(page);await bathEntry(page,'open').tap();
+ const play=page.locator('[data-bath-play]'),scene=play.locator('[data-bath-scene]'),bird=play.locator('[data-bath-bird]');
+ await expect(scene.locator('image[href$="bath-oval-rose-v8.webp"]')).toHaveAttribute('data-photo-image','ready');
+ await expect(scene).toHaveAttribute('data-bath-scene','start');await expect(bird).toHaveAttribute('data-bath-bird',before.birds[0].id);
+ await bathEntry(page,'near').tap();await expect(scene).toHaveAttribute('data-bath-scene','near');await expect(bird).toHaveAttribute('data-room-pose',nearPose);
+ expect(await bird.evaluate(el=>el.style.left)).toBe(nearX);
+ await expect(scene.locator('[data-bath-splash]')).toHaveCount(mood==='water'?1:0);
+ const nearText=await play.locator('[role=status]').textContent();
+ await bathEntry(page,'far').tap();await expect(bird).toHaveAttribute('data-room-pose',farPose);
+ expect(await bird.evaluate(el=>el.style.left)).toBe(farX);expect(await play.locator('[role=status]').textContent()).not.toBe(nearText);
+ expect(await bird.evaluate(el=>el.getAnimations().length)).toBe(0);
+ expect(await bathEntry(page,'near').evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+ await page.addStyleTag({content:'html{font-size:200%!important}'});expect(await play.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await bathEntry(page,'close').tap();await expect(play).toHaveCount(0);await expect(bathEntry(page,'open')).toBeVisible();
+ expect(await record(page)).toEqual(before);expect(errors).toEqual([]);
+});
+test('home bath fallback and changed equipment end only observation',async({page})=>{
+ const initial=await openRoom(page,390,844);initial.decor.lifetimePoints=160;
+ const before=furnished(initial,'bath-rose-cozy');await page.route('**/bath-oval-rose-v8.webp',r=>r.abort());
+ await record(page,before);await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await openHomeSwingBird(page);await bathEntry(page,'open').tap();const play=page.locator('[data-bath-play]');
+ await expect(play.locator('image[data-photo-image]')).toHaveAttribute('data-photo-image','failed');
+ await expect(play.locator('[data-photo-fallback]')).toHaveAttribute('display','inline');
+ await bathEntry(page,'near').tap();await expect(play.locator('[data-bath-scene]')).toHaveAttribute('data-bath-scene','near');
+ await page.locator('[data-game-close-bird]').tap();await openHomeSwingBird(page);await bathEntry(page,'open').tap();
+ const changed=furnished(before,'bath-sky-cozy');await record(page,changed);await expect(play).toHaveCount(0);
+ await bathEntry(page,'open').tap();await expect(play.locator('image[href$="bath-square-sky-v8.webp"]')).toHaveAttribute('data-photo-image','ready');
+ await bathEntry(page,'close').tap();expect(await record(page)).toEqual(changed);
+});
