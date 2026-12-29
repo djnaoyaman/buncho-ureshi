@@ -1,10 +1,18 @@
 {
-  "base": "c5df139cca417dc4a1b90c9bb1775ef52abd3e50",
+  "base": "b5eb4c847febbbb61173b0db535ca18a7de1a8ba",
   "tests": [
     "tests/browser/room-companion.spec.js",
     "tests/browser/furniture-styles.spec.js",
     "tests/browser/realistic-batch.spec.js",
-    "tests/browser/home-visits.spec.js"
+    "tests/browser/home-visits.spec.js",
+    "tests/browser/home-atmosphere.spec.js",
+    "tests/browser/home-atmosphere-motion.spec.js",
+    "tests/browser/home-bath-contact.spec.js",
+    "tests/browser/home-bath-transition.spec.js",
+    "tests/browser/home-meal-contact.spec.js",
+    "tests/browser/home-group-meal-contact.spec.js",
+    "tests/browser/home-juvenile-meal-contact.spec.js",
+    "tests/browser/home-nest-meal-contact.spec.js"
   ],
-  "reason": "New equipped ladder invitation (individual response, gentle wait, stale world, no writes), eight existing furniture IDs with v7 photo art, prior album versions, room/list/trial and fallback. Retain all four previous suites in Chrome and WebKit."
+  "reason": "Bath observation choices; 13 existing v8 photo IDs; grain/water, fallback, catalogue/trial, old photos and synthetic saves. Retain all 12 Chrome/WebKit suites, actual rim/grain and shortest nest names. At each paused font/mode use one simultaneous active, sibling and nest geometry snapshot with identical thresholds and photo readiness; retain all real taps, 60s limit, save comparisons, 8s motion and reload."
 }

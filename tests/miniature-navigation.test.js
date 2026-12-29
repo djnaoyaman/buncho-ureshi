@@ -2,6 +2,20 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 test('miniature navigation art remains light PNG decoration',()=>{for(const name of ['bird','house','family','menu','book','observe','friends','companion','garden']){const b=readFileSync(new URL(`../public/game-art/miniature-nav/${name}-v1.png`,import.meta.url));assert.equal(b.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(b.readUInt32BE(16),160);assert.equal(b.readUInt32BE(20),160);assert.ok(b.length<40000)}});
 test('miniature garden decorations do not restyle opened tools or event entrances',()=>{
  let source=readFileSync(new URL('../src/game.css',import.meta.url),'utf8');
+ // First certify the exact short-nest label-only edge and restore the
+ // prior stylesheet so every existing miniature and navigation guard runs.
+ const nest=JSON.parse(readFileSync(new URL('../docs/qa/home-bath-observation-scope.json',import.meta.url),'utf8'));
+ const nestEdge=nest.changedSource['src/game.css'],nestEdits=nest.sourceEdits['src/game.css'],nestSha=text=>createHash('sha256').update(text).digest('hex');
+ assert.equal(nest.baseCommit,'b5eb4c847febbbb61173b0db535ca18a7de1a8ba');
+ assert.equal(nestSha(source),nestEdge.after);assert.equal(nestEdits.length,1);
+ const nestEdit=nestEdits[0];
+ assert.ok(nestEdit.before&&nestEdit.after.startsWith(nestEdit.before)&&source.endsWith(nestEdit.after));
+ const nestAppend=nestEdit.after.slice(nestEdit.before.length).replace(/\/\*[\s\S]*?\*\//g,'').trim();
+ const nestMedia='@media (max-width:400px) and (min-height:501px) and (max-height:520px) and (orientation:portrait){';
+ assert.ok(nestAppend.startsWith(nestMedia)&&nestAppend.endsWith('}'));
+ const nestRules=[...nestAppend.slice(nestMedia.length,-1).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>[m[1].trim(),m[2].trim()]);
+ assert.deepEqual(nestRules,[[ '.game-app .game-room[data-field="home"][data-portrait-packing="rail-short"]:not(:has(.game-room-bird:not(.game-nestling)~.game-room-bird:not(.game-nestling))) .game-room-bird:is([data-tall-anchor="field-contact-0"],[data-tall-anchor="field-contact-11"][data-action="bath"])>.game-home-role:not([hidden])','top:auto;bottom:100%;']]);
+ source=source.slice(0,-nestEdit.after.length)+nestEdit.before;assert.equal(nestSha(source),nestEdge.before);
  {
  const roomArt=JSON.parse(readFileSync(new URL('../docs/qa/room-art-scope.json',import.meta.url),'utf8'));
  const roomEdge=roomArt.changedSource['src/game.css'],roomSha=text=>createHash('sha256').update(text).digest('hex');

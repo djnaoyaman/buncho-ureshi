@@ -174,7 +174,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let machineChoice='house';try{const saved=localStorage.getItem('buncho.gacha-machine.v1');if(GACHA_MACHINES.some(m=>m.id===saved))machineChoice=saved;}catch{}
   let drawMotion=null,pendingGachaAudio=null;
   let decorSlot='perch', previewItem=null, drawResult=null, fieldPending=false, fieldViewRequest=0;
-  let homeSwing=null,homeLadder=null;
+  let homeSwing=null,homeLadder=null,homeBath=null;
   let diaryFocus=null,diaryGrowthChoice=null,rosterQuery='';
   const foodChoices=new Map();
   const foodChoiceKey=b=>`${world.worldId}:${b.id}`;
@@ -771,7 +771,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let pollFlight=null, pendingCareIntent=null, homeGoodbyePending=false;
   const careSoundEnabled = () => soundChoice ?? explicitSound ?? true;
   function cancelCareEffects() {
-    clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;artGesture=null;artReplay=null;clearCareFeedback();
+    clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;homeBath=null;artGesture=null;artReplay=null;clearCareFeedback();
   }
   function clearCareFeedback(){
     signalReply=null;firstCareExchange=null;memoryGarden=null;clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);careGesture=null;careFeedback=null;
@@ -784,6 +784,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const latest = w => {
     if(homeSwing&&(homeSwing.worldId!==w.worldId||homeSwing.revision!==w.revision))homeSwing=null;
     if(homeLadder&&(homeLadder.worldId!==w.worldId||homeLadder.revision!==w.revision))homeLadder=null;
+    if(homeBath&&(homeBath.worldId!==w.worldId||homeBath.revision!==w.revision))homeBath=null;
     if(homeResponse&&(homeResponse.worldId!==w.worldId||homeResponse.revision!==w.revision))clearHomeResponse();
     const changedProtagonist=getProtagonistId(world)!==getProtagonistId(w),replacedWorld=world.worldId!==w.worldId;
     if(findBird(world,selected)?.name!==findBird(w,selected)?.name){lastReply='';replyBird=null;}
@@ -1490,7 +1491,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const pair=canContinue?pairGuideReturnFor(b):null;
     const water=canContinue&&!pair?waterReturnFor(b):null;
     const glade=canContinue&&!pair?gladeReturnFor(b):null;
-    return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${fromDiary?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${sharing}${pair?renderPairGuideReturn(pair):glade?renderGladeReturn(b,glade):water?renderWaterReturn(b,water)+waterPaperOffer(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${rainAvailable(b)?rainPlay(b,homeRain,true):''}${canLookAtHome(b)?dewPlay(b,homeDew,true):''}${canBoatAtHome(b)?boatPlay(b,homeBoat?.turn,true):''}${homeSwingControls(b)}${homeLadderControls(b)}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
+    return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${fromDiary?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${sharing}${pair?renderPairGuideReturn(pair):glade?renderGladeReturn(b,glade):water?renderWaterReturn(b,water)+waterPaperOffer(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${rainAvailable(b)?rainPlay(b,homeRain,true):''}${canLookAtHome(b)?dewPlay(b,homeDew,true):''}${canBoatAtHome(b)?boatPlay(b,homeBoat?.turn,true):''}${homeSwingControls(b)}${homeLadderControls(b)}${homeBathControls(b)}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
   }
   function openBirdSheet(birdId,welcomeKey=null,discovery=null,homeExchange=null,companionMemory=null,growth=null){
     if(!welcomeKey&&!discovery&&!homeExchange&&!companionMemory&&!growth&&panel==='garden'&&world.field.place==='home'&&birdId===getProtagonistId(world))firstGuide.observe();
@@ -1627,7 +1628,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function focusPanel(){const surface=root.querySelector('.game-panel-overlay[open] .game-panel')||root.querySelector('.game-panel');const heading=surface?.querySelector(panel==='decorate'?'[data-decor-filter][aria-pressed=true]':'h3')||surface;if(heading){if(heading.tagName!=='BUTTON')heading.tabIndex=-1;heading.focus({preventScroll:true});}}
   const itemColor=item=>DECOR_COLORS.find(c=>c.id===item?.color)||DECOR_COLORS[0];
   const itemTier=item=>DECOR_TIERS.find(t=>t.id===item?.tier)||DECOR_TIERS[0];
-  const itemArt=(item,finishVersion=7)=>roomPrint(item,furnitureSvg(item.slot,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1),finishVersion);
+  const itemArt=(item,finishVersion=8)=>roomPrint(item,furnitureSvg(item.slot,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1),finishVersion);
   const itemName=item=>rainKeys.includes(roomKey(item.id))?roomPicks.get(roomKey(item.id))[1]:item.id===dewId?'まるまどの しずく':item.id===boatId?'白いこぶねの 水あびばち':item.id==='paper-aqua-cozy'||item.id==='paper-sky-cozy'?roomPicks.get(roomKey(item.id))[1]+'の ゆか':
     roomMotifs[item.id]&&item.slot==='swing'?roomPicks.get(roomKey(item.id))[1]+'のブランコ':`${itemColor(item).label}の${furnitureFormName(item.slot,itemColor(item).hex)}・${itemTier(item).label}`;
   function fieldTitle(){return world.field.place==='park'?'みんなの文鳥公園':world.field.place==='friend'?`${birdName(world,world.field.hostId)}のおうち`:`${birdName(world,getProtagonistId(world))}たちのおうち`;}
@@ -1901,7 +1902,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const trial=roomBook?.play?.kind==='boat'?roomBook.play:roomTrial;
     if(!b||(home?!canBoatAtHome(b):panel!=='decorate'||trial?.kind!=='boat'||!roomBook&&(trial.worldId!==world.worldId||trial.bird!==b.id)))return;
     let distance=0;
-    if(key==='open'&&home){homeSwing=null;homeLadder=null;homeRain=null;homeDew=null;homeBoat={id:b.id,worldId:world.worldId,turn:'start'};}
+    if(key==='open'&&home){homeSwing=null;homeLadder=null;homeBath=null;homeRain=null;homeDew=null;homeBoat={id:b.id,worldId:world.worldId,turn:'start'};}
     else{
       if(!box||box.dataset.boatOwner!==b.id||box.dataset.boatPlay!==(home?'home':'trial'))return;
       const state=home?homeBoat:trial;
@@ -1971,7 +1972,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const key=button.dataset.dewAction,home=panel==='garden',b=home?chosen():roomModel(world);
     if(!b||(home?!canLookAtHome(b):panel!=='decorate'||roomTrial?.kind!=='dew'||roomTrial.worldId!==world.worldId||roomTrial.bird!==b.id))return;
     if(home&&key==='open'){
-      homeSwing=null;homeLadder=null;homeRain=null;homeBoat=null;
+      homeSwing=null;homeLadder=null;homeBath=null;homeRain=null;homeBoat=null;
       homeDew={id:b.id,worldId:world.worldId};
     }else{
       const state=home?homeDew:roomTrial;
@@ -2073,7 +2074,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const state=home?homeRain:roomBook?.play||roomTrial;
     if(!b||(home?!rainAvailable(b):panel!=='decorate'||!state?.pieces||!roomBook&&(state.worldId!==world.worldId||state.bird!==b.id)))return;
     if(home&&key==='open'){
-      homeSwing=null;homeLadder=null;homeBoat=null;homeDew=null;
+      homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;
       homeRain={id:b.id,worldId:world.worldId,pieces:rainSet(world.decor.equipped)};
     }else{
       if(!state||button.closest('[data-rain-play]')?.dataset.rainOwner!==b.id)return;
@@ -2197,9 +2198,55 @@ const NEXT_FURNITURE=Object.freeze({
  'toy-cream-cozy':{file:'blocks-mobile-v7.webp',box:[35,3,130,154]},
  'toy-aqua-cozy':{file:'rattan-mobile-v7.webp',box:[35,3,130,154]}
 });
+// V8 extends care vessels only; saved photographs use the original four slots and v0–7.
+const CARE_FURNITURE=Object.freeze({
+ 'bath-rose-cozy':{file:'bath-oval-rose-v8.webp',box:[15,64,170,91],water:[100,103,26]},
+ 'bath-sky-cozy':{file:'bath-square-sky-v8.webp',box:[24,49,152,106],water:[100,100,25]},
+ 'bath-lavender-cozy':{file:'bath-shell-lavender-v8.webp',box:[13,45,174,110],water:[100,110,24]},
+ 'bath-peach-cozy':{file:'bath-halfmoon-peach-v8.webp',box:[13,57,174,98],water:[100,103,25]},
+ 'bath-aqua-cozy':{file:'bath-hex-aqua-v8.webp',box:[23,44,154,111],water:[100,104,25]},
+ 'water-lemon-cozy':{file:'water-drop-lemon-v8.webp',box:[44,23,112,133],water:[79,130,13]},
+ 'feed-rose-cozy':{file:'feed-square-rose-v8.webp',box:[36,39,128,113],grain:[[.50,.40,.24,.14,0]]},
+ 'feed-sky-cozy':{file:'feed-boat-sky-v8.webp',box:[17,44,166,108],grain:[[.51,.39,.29,.14,-24]]},
+ 'feed-lemon-cozy':{file:'feed-flower-lemon-v8.webp',box:[36,38,128,114],grain:[[.50,.44,.24,.14,0]]},
+ 'feed-lavender-cozy':{file:'feed-plate-lavender-v8.webp',box:[22,44,156,108],grain:[[.50,.45,.32,.20,0]]},
+ 'feed-peach-cozy':{file:'feed-pedestal-peach-v8.webp',box:[42,44,116,108],grain:[[.50,.30,.27,.14,0]]},
+ 'feed-cream-cozy':{file:'feed-duo-cream-v8.webp',box:[16,66,168,86],grain:[[.28,.38,.15,.15,0],[.72,.38,.15,.15,0]]},
+ 'feed-aqua-cozy':{file:'feed-tall-aqua-v8.webp',box:[54,52,92,100],grain:[[.50,.29,.29,.15,0]]}
+});
+// Coordinates measured against the eight photographed feeder openings (normalized
+// to each cropped WebP). Align the real rim to the established dining contact,
+// keeping the PNG/WebP's photo texture and the original feeding geometry together.
+const PHOTO_FEED_RIMS=Object.freeze([
+ {rim:[.50,.34,.48,.31],ratio:363/421},
+ {rim:[.50,.34,.47,.32],ratio:335/377},
+ {rim:[.50,.36,.48,.33],ratio:262/400},
+ {rim:[.50,.41,.46,.36],ratio:317/355},
+ {rim:[.50,.43,.48,.40],ratio:283/407},
+ {rim:[.50,.30,.48,.28],ratio:333/359},
+ {rim:[.75,.31,.235,.30],ratio:217/424,left:[.25,.31,.235,.30]},
+ {rim:[.50,.23,.45,.21],ratio:319/292}
+]);
+const FEED_RIMS=[[100,91,65,18.85],[100,90,58,15.84],[100,104,71,18.96],[100,89,58,15.84],[100,126,71,18.96],[100,76,60,17.4],[137,94.42,40.92,11.87],[100,65,39,11.28]];
+function photoFeedGeometry(item){
+ const form=furnitureFormIndex(itemColor(item).hex),{rim,ratio,left}=PHOTO_FEED_RIMS[form], [cx,cy,rx,ry]=FEED_RIMS[form];
+ const w=rx/rim[2],natural=w*ratio;
+ const h=Math.min(natural,Math.max(ry/rim[3],natural*.68),(172-cy)/(1-rim[1]));
+ const x=cx-rim[0]*w,y=cy-rim[1]*h;
+ const annotate=([px,py,prx,pry])=>`<ellipse data-photo-care-rim="" cx="${x+px*w}" cy="${y+py*h}" rx="${prx*w}" ry="${pry*h}" fill="none" stroke="none"/>`;
+ return {box:[x,y,w,h],rims:(left?annotate(left):'')+annotate(rim)};
+}
+// Keep exactly the original grains, their colors, and the true cup transforms.
+// Their established coordinates are now aligned to the photographed opening.
+function carePhotoGrains(body,item){
+ const matches=[...body.matchAll(/<ellipse [^>]*fill="(#b89355|#f5e4b6|#c7aa71|#968151|#f7edce|#b8a072)"[^>]*\/>/g)].map(m=>m[0]);
+ if(!matches.length)return '';
+ const double=item.id==='feed-cream-cozy',n=double?2:1,count=matches.length/n;
+ return '<g data-photo-grains="">'+Array.from({length:n},(_,j)=>'<g data-photo-grain-cup="'+j+'"'+(double?' transform="translate('+(j?75:-12)+' 38) scale(.62)"':'')+'>'+matches.slice(j*count,(j+1)*count).join('')+'</g>').join('')+'</g>';
+}
 function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
- const entry=finishVersion===7?NEXT_FURNITURE[item?.id]:BATCH_FURNITURE[item?.id];
- if(!entry||![6,7].includes(finishVersion)||!legacySvg.endsWith('</svg>'))return legacySvg;
+ const entry=finishVersion===8?CARE_FURNITURE[item?.id]:finishVersion===7?NEXT_FURNITURE[item?.id]:BATCH_FURNITURE[item?.id];
+ if(!entry||![6,7,8].includes(finishVersion)||!legacySvg.endsWith('</svg>'))return legacySvg;
  const start=legacySvg.indexOf('</defs>');
  if(start<0)return legacySvg;
  const open=legacySvg.slice(0,start+7);
@@ -2213,18 +2260,23 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
  // Keep the original care-state cues outside the hidden fallback. The
  // bowl photo is deliberately empty; only the existing grain count is drawn.
  let scatter='';
- if(item.id==='feed-mint-cozy'){
+ if(item.id==='feed-mint-cozy'||finishVersion===8&&entry.grain){
    const match=body.match(/<g class="game-feed-hulls"[^>]*>[\s\S]*?<\/g>/);
    if(match){scatter=match[0];body=body.replace(scatter,'');}
  }
- const grains=item.id==='feed-mint-cozy'?(body.match(/<ellipse [^>]*fill="(?:#b89355|#f5e4b6|#c7aa71|#968151)"[^>]*\/>/g)||[]).join(''):'';
+ const feeder=item.slot==='feed'&&(item.id==='feed-mint-cozy'||finishVersion===8&&entry.grain);
+ const feedGeometry=feeder?photoFeedGeometry(item):null;
  const motion=body.includes('class="game-home-water"');
- const [x,y,width,height]=entry.box;
- const aspect=item.id==='perch-sky-cozy'?'none':'xMidYMax meet';
- return open+fixture+`<g data-photo-furniture="v${finishVersion}"><g data-photo-fallback="">${body}</g><image data-photo-image="pending" visibility="hidden" href="${assetBase}${entry.file}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="${aspect}"/><g data-photo-active="" display="none">${grains?`<g transform="translate(100 105) scale(.65 .9) translate(-100 -94)" data-photo-grains="">${grains}</g>`:''}${motion?`<path class="game-home-water" d="M88 100q12-3 24 0" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".8"/>`:''}</g></g>${scatter}</svg>`;
+ const [x,y,width,height]=feedGeometry?.box??entry.box;
+ const aspect=feedGeometry||item.id==='perch-sky-cozy'?'none':'xMidYMax meet';
+ const newGrains=feeder?carePhotoGrains(body,item):'';
+ const waterGlint=finishVersion===8&&entry.water?entry.water:null;
+ const glint=waterGlint?`M${waterGlint[0]-waterGlint[2]/2} ${waterGlint[1]}q${waterGlint[2]/2}-3 ${waterGlint[2]} 0`:'M88 100q12-3 24 0';
+ return open+fixture+`<g data-photo-furniture="v${finishVersion}"><g data-photo-fallback="">${body}</g><image data-photo-image="pending" visibility="hidden" href="${assetBase}${entry.file}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="${aspect}"/><g data-photo-active="" display="none">${feedGeometry?.rims??''}${newGrains}${motion?`<path class="game-home-water" d="${glint}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".8"/>`:''}</g></g>${scatter}</svg>`;
 }
 
-  function roomPrint(item,svg,finishVersion=7){
+  function roomPrint(item,svg,finishVersion=8){
+    if(finishVersion===8)return renderFurnitureBatch(item,roomPrint(item,svg,7),GAME_ART+"furniture/",8);
     if(finishVersion===7)return renderFurnitureBatch(item,roomPrint(item,svg,6),GAME_ART+"furniture/",7);
     if(finishVersion===6)return renderFurnitureBatch(item,roomPrint(item,svg,5),GAME_ART+"furniture/",6);
     if(finishVersion===5&&item.id==='toy-rose-cozy')return realisticRingsFinish(svg);
@@ -2667,7 +2719,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const b=chosen(),context=homeSwingContext(b),key=button.dataset.homeSwingAction;
     if(!currentHomeSwingButton(button,context))return;
     if(key==='open'&&!activeHomeSwing(b)){
-      homeBoat=null;homeDew=null;homeRain=null;homeLadder=null;
+      homeBoat=null;homeDew=null;homeRain=null;homeLadder=null;homeBath=null;
       homeSwing={key:context.key,worldId:world.worldId,revision:world.revision,trial:context.trial};
     }else if(key==='close'&&activeHomeSwing(b))homeSwing=null;
     else return;
@@ -2719,7 +2771,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const box=button.closest('[data-home-ladder]');
     if(!context||box?.dataset.homeLadder!==context.key||Number(box.dataset.homeLadderRevision)!==world.revision)return;
     if(key==='open'&&!activeHomeLadder(b)){
-      homeSwing=null;homeBoat=null;homeDew=null;homeRain=null;
+      homeSwing=null;homeBoat=null;homeDew=null;homeRain=null;homeBath=null;
       homeLadder={key:context.key,worldId:world.worldId,revision:world.revision,step:0,pose:'right',settled:false,reply:'下の 段に ちょこん。'};
     }else if(activeHomeLadder(b)){
       if(key==='close')homeLadder=null;
@@ -2740,6 +2792,65 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     }else return;
     render();
     const target=root.querySelector('[data-home-ladder-action="'+(key==='open'?'invite':key==='close'?'open':key)+'"]');
+    target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
+  // A quiet observation is not an extra care transaction.
+  function homeBathContext(b){
+    if(!b||!sheetOpen||panel!=='garden'||selected!==b.id||!growthHomeAvailable()||
+       world.field.place!=='home'||world.encounters.garden.open||b.home!=='resident'||
+       !photoStages.includes(b.stage)||!isAlive(world,b)||lifeStatus(world,b)?.condition||b.action.kind==='nest')return null;
+    const item=world.decor.inventory.find(i=>i.id===world.decor.equipped.bath&&i.slot==='bath');
+    if(!item)return null;
+    const tired=b.needs.energy<40||b.needs.food<60;
+    const shy=b.personality.caution>Math.max(b.personality.curiosity,b.personality.sociability);
+    const mood=tired?'rest':b.preference==='水浴び'?'water':shy?'shy':'curious';
+    const key=JSON.stringify([photoKey(b),b.stage,b.preference,b.personality,mood,fieldViewRequest,careGeneration,item.id,currentSet(world)]);
+    return {key,item,mood};
+  }
+  function activeHomeBath(b){
+    const context=homeBathContext(b);
+    return context&&homeBath?.key===context.key&&homeBath.revision===world.revision?context:null;
+  }
+  function bathMoment(mood,choice){
+    if(!choice)return {pose:'right',x:24,y:75,line:'水の そばに いるよ。'};
+    const near=choice==='near';
+    if(mood==='rest')return near?{pose:'preen',x:22,y:74,line:'そばで 羽を ととのえてる。'}:{pose:'rest',x:19,y:77,line:'ゆっくり 目を とじてる。'};
+    if(mood==='water')return near?{pose:'preen',x:50,y:57,line:'ぱしゃっ！ はねを ふるったよ。',splash:true}:{pose:'preen',x:76,y:71,line:'水浴びの あとで 羽づくろい。'};
+    if(mood==='shy')return near?{pose:'tilt',x:22,y:73,line:'首を かしげて 水を 見てる。'}:{pose:'tilt',x:42,y:62,line:'そっと 鉢の ふちを のぞいた。'};
+    return near?{pose:'tilt',x:42,y:63,line:'水に かおを 近づけたよ。'}:{pose:'back',x:76,y:72,line:'鉢の となりで のびのび。'};
+  }
+  function homeBathControls(b){
+    const context=homeBathContext(b);if(!context)return '';
+    const active=activeHomeBath(b),disabled=fieldPending||economyPending?'disabled':'';
+    const button=(key,label)=>`<button type="button" data-home-bath-action="${key}" style="width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}${['near','far'].includes(key)?' aria-pressed="'+(homeBath?.choice===key)+'"':''}>${label}</button>`;
+    const moment=bathMoment(context.mood,homeBath?.choice);
+    return `<div data-home-bath="${escape(context.key)}" data-home-bath-revision="${world.revision}" style="display:grid;gap:5px;max-width:335px;width:100%;margin:auto">${active?
+      `<div data-bath-play style="display:grid;gap:5px;min-width:0">
+        <div style="overflow:hidden;aspect-ratio:1.55;position:relative;border-radius:15px;background:linear-gradient(#d6efeb,#ffefcf)" aria-hidden="true">
+          <span data-bath-scene="${homeBath.choice||'start'}" style="display:grid;position:absolute;width:76%;left:12%;top:-7%">
+            ${itemArt(context.item)}
+            <span data-bath-bird="${escape(b.id)}" data-room-pose="${moment.pose}" style="display:grid;position:absolute;left:${moment.x}%;top:${moment.y}%;width:${b.stage==='juvenile'?27:31}%;transform:translate(-50%,-94%)">${birdSvg(b.color,b.stage,moment.pose)}</span>
+            ${moment.splash?'<span data-bath-splash style="position:absolute;top:47%;left:61%;color:#327c9d;font-size:19px;line-height:1;letter-spacing:3px">･ ˚</span>':''}
+          </span>
+        </div>
+        <span role="status" style="overflow-wrap:anywhere;font-size:max(15px,.96rem);line-height:1.5">${escape(b.name)}、${moment.line}</span>
+        ${button('near','そばで まつ')}${button('far','すこし はなれて みる')}${button('close','おしまい')}
+      </div>`:button('open','水浴びの ようすを みる')}</div>`;
+  }
+  function useHomeBath(button){
+    if(!alive||document.hidden||fieldPending||economyPending||!root.contains(button))return;
+    const b=chosen(),context=homeBathContext(b),key=button.dataset.homeBathAction,box=button.closest('[data-home-bath]');
+    if(!context||box?.dataset.homeBath!==context.key||Number(box.dataset.homeBathRevision)!==world.revision)return;
+    if(key==='open'&&!activeHomeBath(b)){
+      homeSwing=null;homeLadder=null;homeBoat=null;homeDew=null;homeRain=null;
+      homeBath={key:context.key,worldId:world.worldId,revision:world.revision,choice:null};
+    }else if(activeHomeBath(b)){
+      if(key==='close')homeBath=null;
+      else if(key==='near'||key==='far')homeBath.choice=key;
+      else return;
+    }else return;
+    render();
+    const target=root.querySelector('[data-home-bath-action="'+(key==='open'?'near':key==='close'?'open':key)+'"]');
     target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});
   }
   // Motion never advances a turn; home and shop have separate state.
@@ -4867,6 +4978,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     if(!alive||!root.isConnected)return;
     if(homeSwing&&!activeHomeSwing(chosen()))homeSwing=null;
     if(homeLadder&&!activeHomeLadder(chosen()))homeLadder=null;
+    if(homeBath&&!activeHomeBath(chosen()))homeBath=null;
     if(waterReturn&&(waterReturn.worldId!==world.worldId||world.field.place!=='home'||world.encounters.garden.open||
       waterReturn.familyWater&&!familyWaterHomeParent(world,waterReturn)))waterReturn=null;
     if(gladeReturn&&!gladeReturnAvailable(world,gladeReturn))gladeReturn=null;
@@ -5671,6 +5783,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     }
     if(button.dataset.homeSwingAction){useHomeSwingEntry(button);return;}
     if(button.dataset.homeLadderAction){useHomeLadder(button);return;}
+    if(button.dataset.homeBathAction){useHomeBath(button);return;}
     if(button.dataset.swingAct){useSwing(button);return;}
     if(button.hasAttribute('data-ring-spot')){answerRingPractice(button);return;}
     if(button.dataset.naturalSpot){useNaturalPerch(button);return;}
@@ -6090,7 +6203,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const details=event.target;
     if(alive&&panel==='diary'&&root.contains(details)&&details.matches('.diary-paper details.game-full-diary[data-game-details]'))populateFullDiary(details,world,diaryArtReplay);
     if(alive&&panel==='garden'&&root.contains(details)&&details.matches('details[data-game-details="navigation"]'))placeGemDrops();
-    if(alive&&(homeSwing||homeLadder)&&root.contains(details)&&details.matches('details[data-game-details="sheet-talk"]')&&!details.open){homeSwing=null;homeLadder=null;render();}
+    if(alive&&(homeSwing||homeLadder||homeBath)&&root.contains(details)&&details.matches('details[data-game-details="sheet-talk"]')&&!details.open){homeSwing=null;homeLadder=null;homeBath=null;render();}
   };
   root.addEventListener('toggle',openFullDiary,true);root.addEventListener('toggle',toggleWelcomeReports,true);root.addEventListener('toggle',openHomeComparison,true);
   for(const type of ['click','keydown','input'])root.addEventListener(type,noteInteraction,true);
@@ -6117,6 +6230,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
         flight.after=economyToken(next);
         if(homeSwing&&flight.before?.worldId===homeSwing.worldId&&flight.before.revision===homeSwing.revision&&next.worldId===homeSwing.worldId)homeSwing.revision=next.revision;
         if(homeLadder&&flight.before?.worldId===homeLadder.worldId&&flight.before.revision===homeLadder.revision&&next.worldId===homeLadder.worldId)homeLadder.revision=next.revision;
+        if(homeBath&&flight.before?.worldId===homeBath.worldId&&flight.before.revision===homeBath.revision&&next.worldId===homeBath.worldId)homeBath.revision=next.revision;
         if(seatPlay&&seatCurrent(seatPlay)&&flight.before?.worldId===world.worldId&&
           flight.before.revision===seatPlay.revision&&seatPair(next,seatPlay.guestId)?.signature===seatPlay.signature){
           seatPlay.revision=next.revision;
@@ -6136,7 +6250,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     await flight.promise;endingPlayer?.sync();syncFriendshipMovieOffer();
   }
   function rememberPresence(){if(!alive)return;const expected=world.worldId,at=Date.now();void store.transact(w=>{if(w.worldId===expected&&!familyTimeHeld(w)&&!crossesFamilyLifetime(w,at))notePresence(w,at);return w;}).catch(()=>{});}
-  function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play]'))render();void poll(true);}}
+  function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play]'))render();void poll(true);}}
   function observePageShow(event){pagePresent=true;syncCareLife();updatePoses(true);if(event.persisted)void poll(true);}
   document.addEventListener('visibilitychange',observeVisibility);
   root.ownerDocument.defaultView.addEventListener('pagehide',rememberPresence);

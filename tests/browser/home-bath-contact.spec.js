@@ -17,6 +17,8 @@ for (const [seed,tick] of [[1,0],[1,2],[1,6],[1,30],[14,57],[4401,84],[11,117]])
    const t=page.locator('.game-scene-controls-toggle');
    if((await t.getAttribute('aria-expanded')==='true')!==open)await t.click();
    await expect(t).toHaveAttribute('aria-expanded',String(open));
+   const photo=page.locator('.game-room[data-field=home] .furnishing-bath image[data-photo-image]');
+   if(await photo.count())await expect(photo).toHaveAttribute('data-photo-image','ready');
    await expect.poll(()=>page.evaluate(async({all,ids})=>{
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     const vis=e=>e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none';
@@ -53,7 +55,7 @@ for (const [seed,tick] of [[1,0],[1,2],[1,6],[1,30],[14,57],[4401,84],[11,117]])
      }
     }
     if(!compact&&ids.length){
-     const bowl=r.querySelector('.furnishing-bath .game-home-water')||r.querySelector('.furnishing-bath'),b=bowl.getBoundingClientRect(),cx=b.x+b.width*.5,cy=b.y+b.height*.5;
+     const bowl=[...r.querySelectorAll('.furnishing-bath .game-home-water')].find(e=>e.getBoundingClientRect().width>0&&e.closest('[data-photo-fallback]')?.getAttribute('display')!=='none'&&e.closest('[data-photo-active]')?.getAttribute('display')!=='none')||r.querySelector('.furnishing-bath'),b=bowl.getBoundingClientRect(),cx=b.x+b.width*.5,cy=b.y+b.height*.5;
      const bath=actors.filter(e=>ids.includes(e.dataset.birdId)).map(e=>{const p=e.getBoundingClientRect();return Math.hypot(p.x+p.width*.54-cx,p.y+p.height*.975-cy)/innerWidth;});
      if(bath.length!==ids.length||Math.min(...bath)>.12||actors.filter(e=>ids.includes(e.dataset.birdId)).some(e=>Number(e.dataset.tallAnchor.split('-').at(-1))<8))failure.push('bath contact '+bath);
     }

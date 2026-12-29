@@ -13,8 +13,10 @@ async function start(page,w,width,height,motion=false){
 async function openControls(page){const toggle=page.locator('.game-scene-controls-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.tap();await expect(toggle).toHaveAttribute('aria-expanded','true');}
 const bird=page=>page.locator('.game-room[data-field=home] button[data-bird-id=b1]');
 async function measure(page){
+ const photo=page.locator('.game-room[data-field=home] .furnishing-bath image[data-photo-image]');
+ if(await photo.count())await expect(photo).toHaveAttribute('data-photo-image','ready');
  return bird(page).evaluate(e=>{
-  const room=e.closest('.game-room'),water=room.querySelector('.furnishing-bath .game-home-water'),b=water.getBoundingClientRect(),p=e.getBoundingClientRect(),l=e.querySelector('.game-home-role').getBoundingClientRect();
+  const room=e.closest('.game-room'),water=[...room.querySelectorAll('.furnishing-bath .game-home-water')].find(e=>e.getBoundingClientRect().width>0&&e.closest('[data-photo-fallback]')?.getAttribute('display')!=='none'&&e.closest('[data-photo-active]')?.getAttribute('display')!=='none'),b=water.getBoundingClientRect(),p=e.getBoundingClientRect(),l=e.querySelector('.game-home-role').getBoundingClientRect();
   const dist=Math.hypot(p.x+p.width*.54-b.x-b.width/2,p.y+p.height*.975-b.y-b.height/2)/innerWidth;
   const hit=[[0,0],[18,0],[-18,0],[0,18],[0,-18]].every(([dx,dy])=>e.contains(document.elementFromPoint(p.x+p.width/2+dx,p.y+p.height/2+dy)));
   const obstacles=[...document.querySelectorAll('.game-scene-toolbar button,.game-field-nav button,.game-bottom-dock button,.game-scene-controls-toggle,.game-main > .game-auto-gift,.game-main > [data-adoption-open]')].filter(o=>o.getClientRects().length&&getComputedStyle(o).visibility!=='hidden');
