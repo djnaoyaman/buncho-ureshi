@@ -657,3 +657,98 @@ test('room pockets restore only the leaf distance without ticking the world',asy
  await expect(page.locator('[data-room-book]')).toHaveCount(0);
  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBeNull();expect(await record(page)).toEqual(start);
 });
+
+import {buyOrdinaryFurniture} from '../../src/engine.js';
+const wishTap=(page,key,id)=>page.locator('[data-wish="'+key+'"]'+(id?'[data-item="'+id+'"]':'')).tap();
+async function wishReload(page){
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ const toggle=page.locator('.game-scene-controls-toggle');
+ if(await toggle.getAttribute('aria-expanded')==='false')await toggle.tap();
+ await page.locator('.game-bottom-dock [data-game-panel=decorate]').tap();
+ await wishTap(page,'open');
+}
+test('wish list compares two pieces for free and returns from allowance',async({page},info)=>{
+ const before=await openRoom(page,320,568),tap=(k,id)=>wishTap(page,k,id);
+ const key='buncho.wishes.v1.'+before.worldId;
+ await tap('open');
+ const scene=page.locator('[data-wish-scene]'),box=page.locator('[data-wish-list]');
+ await expect(box).toContainText('あと 16 Gold');
+ await expect(box.locator('[data-gold-buy],[data-wish=review],[data-item=perch-sky-cozy],[data-item=perch-lavender-cozy]')).toHaveCount(0);
+ await tap('slot','toy');
+ await tap('pick','toy-lemon-cozy');await tap('watch');
+ await expect(scene).toHaveAttribute('data-pose','peck');await tap('pin');
+ await tap('pick','toy-lavender-cozy');await expect(scene).toHaveAttribute('data-pose','tilt');
+ await tap('pin');await tap('call');await expect(scene).toHaveAttribute('data-pose','right');
+ await tap('watch');await page.locator('[data-wish-pins] [data-item=toy-lemon-cozy]').tap();
+ await expect(scene).toHaveAttribute('data-pose','peck');
+ await expect.poll(()=>box.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await page.screenshot({path:info.outputPath('wishlist.png')});
+ await tap('slot','perch');await expect(box.locator('[data-wish=pin]')).toHaveCount(0);
+ expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)).toEqual(['toy-lemon-cozy','toy-lavender-cozy']);
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ if(!await page.locator('[data-game-open-menu]').isVisible())await page.locator('.game-scene-controls-toggle').tap();
+ await page.locator('[data-game-open-menu]').tap();
+ const receipt=page.locator('.game-secondary-menu [data-game-details=household-rewards]');
+ if(!await receipt.evaluate(el=>el.open))await receipt.locator(':scope > summary').tap();
+ await tap('recall','toy-lavender-cozy');await expect(scene).toHaveAttribute('data-wish-scene','toy-lavender-cozy');
+ await tap('remove');await tap('exit');
+ expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)).toEqual(['toy-lemon-cozy']);
+ expect(await record(page)).toEqual(before);
+});
+test('wish purchase is explicit, one transaction and separate from placement',async({page})=>{
+ const start=await openRoom(page,390,844,true),tap=(k,id)=>wishTap(page,k,id);
+ start.economy.gold=start.economy.lifetimeGold=30;bumpRevision(start);validateWorld(start);
+ await record(page,start);await wishReload(page);
+ const id='perch-rose-cozy',box=page.locator('[data-wish-list]');
+ await tap('pick',id);await tap('call');
+ await expect(page.locator('[data-wish-scene]')).toHaveAttribute('data-pose','tilt');
+ await tap('pin');await tap('review');await expect(box).toContainText('30 Gold → 14 Gold');
+ await tap('cancel');expect(await record(page)).toEqual(start);
+ await tap('review');
+ await box.locator('[data-gold-buy]').evaluate(el=>{el.click();el.click();});
+ await expect(box.locator('[data-wish=owned]')).toBeVisible();
+ const expected=structuredClone(start);
+ expect(buyOrdinaryFurniture(expected,id,{worldId:start.worldId,revision:start.revision},NOW).changed).toBe(true);
+ expect(await record(page)).toEqual(expected);
+ await expect(box.locator('[data-wish-pins]')).toHaveCount(0);
+ await tap('owned');await expect(page.locator('[data-decor-equip="'+id+'"]')).toBeVisible();
+ expect(await record(page)).toEqual(expected);
+});
+test('wish ignores forged free pieces, respects rest and rejects stale purchases',async({page})=>{
+ const start=await openRoom(page,320,568,false,42);
+ start.economy.gold=start.economy.lifetimeGold=30;bumpRevision(start);validateWorld(start);
+ await page.evaluate(k=>localStorage.setItem(k,'["toy-peach-cozy","invalid"]'),'buncho.wishes.v1.'+start.worldId);
+ await record(page,start);await wishReload(page);
+ const box=page.locator('[data-wish-list]');
+ await expect(box.locator('[data-wish-pins],[data-wish=call],[data-wish=watch]')).toHaveCount(0);
+ await expect(box.locator('[data-wish-scene]')).toHaveAttribute('data-pose','rest');
+ await wishTap(page,'review');const fresh=structuredClone(start);bumpRevision(fresh);await record(page,fresh);
+ await box.locator('[data-gold-buy]').tap();
+ await expect(box.locator('[data-gold-buy]')).toHaveCount(0);
+ expect(await record(page)).toEqual(fresh);
+});
+test('wish review stays open across the local clock tick without spending',async({page})=>{
+ const start=await openRoom(page,390,844);
+ start.economy.gold=start.economy.lifetimeGold=16;bumpRevision(start);validateWorld(start);
+ await record(page,start);await wishReload(page);
+ const box=page.locator('[data-wish-list]'),buy=box.locator('[data-gold-buy]');
+ const offered=await box.evaluate(el=>{
+   const choices=[];
+   for(const slot of [...el.querySelectorAll('[data-wish=slot]')].map(b=>b.dataset.item)){
+     document.querySelector('[data-wish=slot][data-item="'+slot+'"]').click();
+     choices.push(...[...document.querySelectorAll('[data-wish-options] [data-item]')].map(b=>b.dataset.item));
+   }
+   return choices;
+ });
+ const free=['perch-sky','perch-lavender','toy-peach','toy-mint','toy-sky','toy-rose','swing-peach','swing-rose','swing-lavender','swing-lemon','swing-sky','bath-lemon','water-aqua','greens-cream','bath-cream','paper-aqua','paper-sky','paper-peach','paper-lavender'];
+ expect(new Set(offered).size).toBe(53);
+ expect(offered.filter(id=>free.includes(id.replace(/-cozy$/,'')))).toEqual([]);
+ await wishTap(page,'review');
+ const token=await buy.getAttribute('data-economy-revision');
+ await page.evaluate(n=>{Date.now=()=>n;},NOW+1000);
+ await expect.poll(async()=>(await record(page)).revision,{timeout:15000}).toBeGreaterThan(Number(token));
+ const current=await record(page);
+ await expect(buy).toHaveAttribute('data-economy-revision',String(current.revision));
+ await expect(box).toContainText('16 Gold → 0 Gold');
+ await wishTap(page,'cancel');expect(await record(page)).toEqual(current);
+});

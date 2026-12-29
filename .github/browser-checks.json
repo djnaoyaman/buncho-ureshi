@@ -1,12 +1,11 @@
 {
-  "base": "abc199800ee24bb2f94abfc64883ed0394b58d8f",
+  "base": "a9b49c25f93c6595cfdd13a7c72414897f6b776b",
   "tests": [
     "tests/browser/room-companion.spec.js",
     "tests/browser/decor-owned-first.spec.js",
     "tests/browser/decor-selection.spec.js",
     "tests/browser/furniture-styles.spec.js",
-    "tests/browser/garden-observation-clue.spec.js",
-    "tests/browser/home-care-response.spec.js"
+    "tests/browser/household-income.spec.js"
   ],
-  "reason": "端末別のお気に入り2枠と今のおうちを比較。こぶねと床の反射・しずくの試遊、再訪・復元・取消・競合・未所持品拒否を合成データで検査。家具描画、手持ちと店、庭とおうちの操作もChromeとWebKitで確認。"
+  "reason": "ほしいもの2品、文鳥と試す、無料品の除外、再訪、取消・二重消費の防止、購入と装備の分離を合成保存で検査。おこづかいと家具・手持ち、店の動作をChromeとWebKitで確認。"
 }
