@@ -87,7 +87,17 @@ for(const [width,reduce,stage] of [[320,true,'juvenile'],[390,false,'adult']])te
  const toggle=page.locator('.game-scene-controls-toggle');
  if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
  const sheet=page.locator('.game-bird-sheet');
- await page.locator('#game-open-bird').click();
+ const node=page.locator('.game-room-bird[data-bird-id="'+a.id+'"]');
+ // The real picture takes precedence over the same entry's gesture recall.
+ if(reduce)await expect(node).toHaveAttribute('data-home-art-look',/left|right|back/,{timeout:15000});
+ else await expect(node).toHaveAttribute('data-home-autonomy','gaze',{timeout:15000});
+ await node.click();
+ const offer=sheet.locator('[data-home-art-invitation]');
+ await expect(offer.locator('[data-water-art-past]')).toContainText(entry.data.replies[0][1]);
+ const watch=offer.getByRole('button',{name:'そっと見守る',exact:true});
+ expect((await watch.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await watch.click();await expect(offer).toHaveCount(0);
+ expect(await record(page)).toEqual(before);
  if(await sheet.locator('.game-sheet-talk').getAttribute('open')===null)await sheet.locator('.game-sheet-talk>summary').click();
  const look=sheet.locator('[data-home-play="art:'+frame.id+'"]');
  await expect(sheet).toHaveAttribute('data-bird-id',a.id);
