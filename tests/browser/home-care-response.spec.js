@@ -9,7 +9,7 @@ import {expeditionToken,revisitExpedition} from '../../src/garden-expedition.js'
 import {encounterSystem} from '../../src/encounters.js';
 import {companionFamilyRecall,companionGardenObservation,companionGardenReply,companionHomeReply,companionWaterObservation,companionWaterReply,companionWaterScenes} from '../../src/garden-companion-memory.js';
 import {advanceObservedWorld} from '../../src/away-session.js';
-import {inviteHomePlay,homeToyChoice,inviteHomeArt} from '../../src/home-care-response.js';
+import {inviteHomePlay,homeToyChoice,inviteHomeArt,homeSignal} from '../../src/home-care-response.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
 async function start(page,w,width=375,now=NOW,height=width===402?874:667){
  validateWorld(w);await page.setViewportSize({width,height});await page.addInitScript(at=>{Date.now=()=>at;Math.random=()=>.99;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},now);
@@ -3604,6 +3604,11 @@ test('two chosen birds follow either guide to its first garden discovery',async(
 
 test('an open portrait resumes even when motion notifications are delayed',async({page})=>{
  const w=colorPlayWorld();w.paused=false;w.settings.motion=true;
+ // The ordinary breathing portrait, not the voluntary gesture sprite, is under test.
+ // A slow startup can reach the room's idle signal window before opening the sheet.
+ // Keep the synthetic bird above care-warning levels but below the gesture threshold.
+ w.birds[0].needs.food=59;
+ expect(homeSignal(w,w.birds[0])).toBeNull();
  await page.addInitScript(()=>{
   const match=window.matchMedia.bind(window);
   window.matchMedia=value=>{
@@ -3618,6 +3623,8 @@ test('an open portrait resumes even when motion notifications are delayed',async
  await page.emulateMedia({reducedMotion:'no-preference'});
  await start(page,w,320);await page.locator('#game-open-bird').click();
  const pet=page.locator('#game-care-pet'),plumage=pet.locator('.game-care-plumage');
+ await expect(pet).toHaveAttribute('data-signal-pose','');
+ await expect(pet).toHaveAttribute('data-care-life','on');
  await expect(plumage).toBeVisible();
  const before=await record(page);
  await page.emulateMedia({reducedMotion:'reduce'});
