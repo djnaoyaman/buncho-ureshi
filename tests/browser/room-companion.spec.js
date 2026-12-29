@@ -569,3 +569,91 @@ test('rain choices return the boat to inventory and keep equipped pieces',async(
  await page.locator('[data-room-place]').tap();
  await expect.poll(()=>record(page)).toEqual(furnished(start,rainIds.lily));
 });
+
+const bookButton=(page,id)=>page.locator('[data-book="'+id+'"]');
+const bookTap=(page,id)=>bookButton(page,id).tap();
+const pocketKey=(w,n)=>'buncho.room-set.v1.'+w.worldId+'.'+n;
+const readPocket=(page,w,n)=>page.evaluate(key=>localStorage.getItem(key),pocketKey(w,n));
+async function bookReload(page){
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ const toggle=page.locator('.game-scene-controls-toggle');
+ if(await toggle.getAttribute('aria-expanded')==='false')await toggle.tap();
+ await page.locator('.game-bottom-dock [data-game-panel=decorate]').tap();
+ await bookTap(page,'open');
+}
+test('two room pockets let one bird try a reflected boat and a lily before choosing',async({page},info)=>{
+ const before=await openRoom(page,320,568),tap=id=>bookTap(page,id);
+ const boat=furnished(before,'bath-cream-cozy','paper-sky-cozy','toy-peach-cozy');
+ const gap='buncho.leaf-gap.v1.'+boat.worldId;
+ await page.evaluate(key=>localStorage.setItem(key,'far'),gap);
+ await record(page,boat);await bookReload(page);
+ await tap('1');await tap('save');
+ const saved=await readPocket(page,boat,1);
+ expect(JSON.parse(saved).items).toHaveLength(9);expect(JSON.parse(saved).gap).toBe('far');
+ expect(await record(page)).toEqual(boat);
+ const pond=furnished(boat,...Object.values(rainIds),'paper-peach-cozy');
+ await page.evaluate(key=>localStorage.setItem(key,'near'),gap);
+ await record(page,pond);await bookReload(page);
+ await tap('2');await tap('save');await tap('1');
+ const book=page.locator('[data-room-book]');
+ await expect(book.locator('[data-equipped-item="bath-cream-cozy"]')).toHaveCount(1);
+ await expect(book.locator('[data-leaf-placement=far]')).toHaveCount(1);
+ await expect(book.locator('[data-equipped-slot]')).toHaveCount(9);
+ await info.attach('before-choosing',{body:await page.screenshot(),contentType:'image/png'});
+ await tap('boat');await page.locator('[data-boat-action=push]').tap();
+ await page.locator('[data-boat-action=wait]').tap();
+ await expect(book.locator('[data-boat-reflection]')).toHaveCount(1);
+ await expect(book.locator('[data-boat-reply=tap]')).toHaveCount(1);
+ await tap('2');await expect(book.locator('[data-boat-play]')).toHaveCount(0);
+ await tap('rain');await rainTap(page,'shell');await rainTap(page,'lily');
+ await expect(book.locator('[data-rain-play]')).toHaveAttribute('data-rain-result','catch');
+ await expect(book.locator('[data-room-try]')).toHaveCount(0);
+ await tap('stop');await tap('1');await tap('replace');await tap('cancel');await tap('exit');
+ expect(await readPocket(page,boat,1)).toBe(saved);expect(await record(page)).toEqual(pond);
+ await tap('open');await tap('1');
+ await bookButton(page,'apply').evaluate(el=>{el.click();el.click();});
+ const expected=structuredClone(pond);expected.decor.equipped=boat.decor.equipped;bumpRevision(expected);validateWorld(expected);
+ await expect.poll(()=>record(page)).toEqual(expected);
+ await expect(book).toHaveCount(0);
+ expect(await page.evaluate(key=>localStorage.getItem(key),gap)).toBe('far');
+ await bookReload(page);await tap('2');await tap('apply');
+ const again=structuredClone(pond);bumpRevision(again);bumpRevision(again);
+ await expect.poll(()=>record(page)).toEqual(again);
+ expect(await page.evaluate(key=>localStorage.getItem(key),gap)).toBe('near');
+});
+test('room pockets reject missing items, stale tabs and an unavailable device store',async({page})=>{
+ const before=await openRoom(page,320,568),tap=id=>bookTap(page,id),key=pocketKey(before,1);
+ await tap('open');await tap('1');await tap('save');await tap('exit');
+ const raw=await readPocket(page,before,1),bad=JSON.parse(raw);
+ bad.items[0]='perch-lavender-cozy';
+ await page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,JSON.stringify(bad)]);
+ await tap('open');await tap('1');await expect(bookButton(page,'apply')).toHaveCount(0);
+ await tap('replace');await page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,raw]);await tap('save');
+ await expect(page.locator('.game-overlay-message')).toContainText('もう一度');
+ expect(await readPocket(page,before,1)).toBe(raw);
+ await tap('open');await tap('2');
+ await page.evaluate(()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){
+  if(k.startsWith('buncho.room-set.'))throw new DOMException('full','QuotaExceededError');
+  return set.call(this,k,v);
+ };});
+ await tap('save');await expect(page.locator('.game-overlay-message')).toContainText('のこせなかった');
+ expect(await readPocket(page,before,2)).toBeNull();expect(await record(page)).toEqual(before);
+});
+test('room pockets never mix a stale arrangement with a newer save',async({page})=>{
+ const before=await openRoom(page,390,844),tap=id=>bookTap(page,id);
+ await tap('open');await tap('1');await tap('save');await tap('exit');
+ const next=furnished(before,'bath-cream-cozy','paper-sky-cozy');
+ await record(page,next);await bookReload(page);await tap('1');
+ const newer=furnished(next,rainIds.pitcher);await record(page,newer);await tap('apply');
+ await expect(page.locator('.game-overlay-message')).toContainText('もう一度');
+ expect(await record(page)).toEqual(newer);
+});
+test('room pockets restore only the leaf distance without ticking the world',async({page})=>{
+ const start=furnished(await openRoom(page,320,568),'toy-peach-cozy');
+ const key='buncho.leaf-gap.v1.'+start.worldId,tap=id=>bookTap(page,id);
+ await record(page,start);await bookReload(page);await tap('1');await tap('save');await tap('exit');
+ await page.evaluate(k=>localStorage.setItem(k,'near'),key);
+ await tap('open');await tap('1');await tap('apply');
+ await expect(page.locator('[data-room-book]')).toHaveCount(0);
+ expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBeNull();expect(await record(page)).toEqual(start);
+});
