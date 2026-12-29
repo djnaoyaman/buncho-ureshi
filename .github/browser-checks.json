@@ -1,10 +1,11 @@
 {
-  "base": "68ed9fab8aefed2ad993def1bc8201c0a88e14e8",
+  "base": "2b4214341009fe232ada2b04008659d7b7739dd8",
   "tests": [
+    "tests/browser/family-relay.spec.js",
     "tests/browser/growth-parent.spec.js",
     "tests/browser/home-care-response.spec.js",
     "tests/browser/bird-diary-focus.spec.js",
     "tests/browser/room-companion.spec.js"
   ],
-  "reason": "Restore deployment of growth-parent #435 after WebKit intermittent portrait startup failure. The delayed-motion test now uses a synthetic ordinary breathing portrait below the voluntary room gesture threshold and explicitly checks the no-signal and life-on preconditions; all original assertions retained. Re-run all four previous browser suites in Chrome/WebKit, preserving growth-parent coverage and every save check. Production code and protected baseline unchanged."
+  "reason": "Three-generation family relay through authenticated stored garden and family memories; exact saved parent gesture, grandchild choice and rest/no-write safety. Run new 320/390 tests and existing growth parent, home care response, diary and room companion regressions in Chrome and WebKit."
 }
