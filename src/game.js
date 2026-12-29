@@ -245,7 +245,12 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let waterReturn=null,gladeReturn=null,pairGuideReturn=null,waterDiaryPlay=null,familyWaterPlay=null,parentWaterDiaryPlay=null,parentWaterDays=null,friendVisit=null;
   const playedMemorySignals=new Set();
   function roomSignal(bird){
-    return homeMemorySignal(world,bird,null,null,playedMemorySignals)||homeSignal(world,bird);
+    const memory=homeMemorySignal(world,bird,null,null,playedMemorySignals);
+    // The displayed picture of this exact water entry gets its own voluntary
+    // look instead of competing with the same water-gesture recall.
+    if(memory?.water&&roomArt?.memory?.eventId===memory.memoryId&&
+      roomArtMemory(world,bird,roomArt.memory)?.water&&homeArtInterest(world,bird,roomArt.theme,roomArt.memory))return null;
+    return memory||homeSignal(world,bird);
   }
   function waterReturnFor(bird){
     const moment=waterReturn;
