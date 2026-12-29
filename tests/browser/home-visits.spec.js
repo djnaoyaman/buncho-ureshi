@@ -192,3 +192,101 @@ test('a visitor-shaped successor is protected by ID and receives focus after ano
  expect(saved.birds.find(b=>b.id===heir.id)).toEqual(original.birds.find(b=>b.id===heir.id));expect(saved.protagonist).toEqual(original.protagonist);
  await reloadHome(page,saved);await expect(page.locator(`.game-room-bird[data-bird-id="${heir.id}"] [data-home-role=self]`)).toHaveText('自分＝おもち');expect(errors).toEqual([]);
 });
+
+import {dismissHomeFriend,inviteFriend,bumpRevision} from '../../src/engine.js';
+function pairSeed(shy=false){
+ const w=createWorld(now);
+ w.paused=true;w.settings.motion=false;w.settings.careSound=false;
+ const guest=createBird(w,{home:'visitor',name:w.birds[0].name,color:'sakura'});
+ guest.preference='おしゃべり';guest.personality={caution:shy?90:20,curiosity:65,sociability:72};
+ return validateWorld(w);
+}
+const seat=(page,key)=>page.locator('[data-seat-action="'+key+'"]');
+async function seatAlbum(page){
+ await sceneControls(page,true);
+ await page.locator('.game-bottom-dock [data-game-open-menu]').click();
+ await page.locator('.game-secondary-menu [data-game-panel=roster]').click();
+ await page.locator('.game-roster-card[data-game-select=b1]').click();
+ await page.locator('.game-profile-actions [data-diary-bird=b1]').click();
+ await page.locator('[data-branch-photo=open]').click();
+ await expect(page.locator('[data-branch-photo=close]')).toBeVisible();
+}
+test('shared branch moves the same pair and recalls their chosen moment after goodbye',async({page},info)=>{
+ const w=pairSeed(),size={width:320,height:568};
+ await start(page,size,w);const sheet=await openHomeBird(page,'b2');
+ await seat(page,'open').click();
+ const frame=sheet.locator('[data-seat-frame]'),guest=frame.locator('[data-seat-bird=b2]');
+ const positions=()=>frame.evaluate(el=>['[data-seat-bird=b1]','[data-seat-bird=b2]','[data-seat-piece=toy]'].map(sel=>{
+   const r=el.querySelector(sel).getBoundingClientRect();return r.x+r.width/2;
+ }));
+ await expect(guest).toHaveAttribute('data-seat-pose','left');
+ const [a,b,c]=await positions();expect(a).toBeLessThan(c);expect(c).toBeLessThan(b);
+ await frame.locator('img').evaluateAll(images=>Promise.all(images.map(i=>i.decode())));
+ await page.screenshot({path:info.outputPath('middle.png')});
+ await seat(page,'edge').click();await expect(guest).toHaveAttribute('data-seat-pose','right');
+ const [x,y,z]=await positions();expect(x).toBeLessThan(y);expect(y).toBeLessThan(z);expect(y-x).toBeLessThan((b-a)*.65);
+ expect(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await page.screenshot({path:info.outputPath('edge.png')});
+ const scene=await frame.innerHTML();
+ await seat(page,'keep').click();await expect(sheet.locator('[data-seat-play]')).toContainText('えだの 写真に のこしたよ');
+ await seat(page,'middle').click();await expect(frame).toHaveAttribute('data-seat-frame','middle');
+ await seat(page,'close').click();expect(await record(page)).toEqual(w);
+ await sheet.locator('[data-home-goodbye=b2]').click();await expectNativeDismissed(page,'b2');
+ const after=await record(page);expectOnlyNativeGone(after,w,'b2');await reloadHome(page,after);
+ await seatAlbum(page);
+ const memory=page.locator('[data-seat-memory=b2]');await memory.locator('summary').click();
+ expect(await memory.locator('[data-seat-frame]').innerHTML()).toBe(scene);
+ expect(await record(page)).toEqual(after);
+});
+test('shared branch gives a shy visitor space and protects the first photo',async({page})=>{
+ const w=pairSeed(true);
+ await start(page,{width:390,height:844},w);const sheet=await openHomeBird(page,'b2');
+ await sheet.locator('[data-game-panel=profile]').click();
+ await seat(page,'open').click();await seat(page,'edge').click();
+ await expect(page.locator('[data-seat-frame]')).toHaveAttribute('data-seat-frame','pause');
+ await expect(seat(page,'keep')).toBeEnabled();
+ await seat(page,'wait').click();await expect(page.locator('[data-seat-frame]')).toHaveAttribute('data-seat-frame','edge');
+ await seat(page,'middle').click();await seat(page,'keep').click();
+ await expect(page.locator('[data-seat-play]')).toContainText('えだの 写真に のこしたよ');
+ await seat(page,'close').click();await seat(page,'open').click();await seat(page,'edge').click();await seat(page,'keep').click();
+ await expect(page.locator('[data-seat-play]')).toContainText('もう あるよ');
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await seatAlbum(page);
+ await expect(page.locator('[data-seat-memory] [data-seat-frame]')).toHaveAttribute('data-seat-frame','middle');
+ expect(await record(page)).toEqual(w);
+});
+test('shared branch rejects stale same-tick re-invitation and never wakes a resting visitor',async({page})=>{
+ const w=pairSeed(),size={width:390,height:844};await start(page,size,w);
+ await openHomeBird(page,'b2');await seat(page,'open').click();
+ const fresh=structuredClone(w);
+ expect(dismissHomeFriend(fresh,'b2',economyToken(fresh),now).changed).toBe(true);
+ expect(inviteFriend(fresh,'b2').changed).toBe(true);validateWorld(fresh);
+ expect(fresh.birds[1].arrivedTick).toBe(w.birds[1].arrivedTick);
+ const keep=await seat(page,'keep').elementHandle();
+ await record(page,fresh);await keep.evaluate(el=>el.click());
+ await expect(page.locator('[data-seat-frame]')).toHaveCount(0);
+ expect(await record(page)).toEqual(fresh);
+ fresh.birds[1].needs.energy=42;bumpRevision(fresh);validateWorld(fresh);await record(page,fresh);
+ await reloadHome(page,fresh);await openHomeBird(page,'b2');await expect(seat(page,'open')).toHaveCount(0);
+ await page.locator('#game-sheet-close').click();await seatAlbum(page);
+ await expect(page.locator('[data-seat-memory]')).toHaveCount(0);expect(await record(page)).toEqual(fresh);
+});
+test('shared branch stays playable when photo storage is blocked and retries without changing the save',async({page})=>{
+ const w=pairSeed(true);await start(page,{width:320,height:568},w);
+ await openHomeBird(page,'b2');await seat(page,'open').click();await seat(page,'edge').click();
+ await page.evaluate(()=>{
+   const open=indexedDB.open.bind(indexedDB);
+   indexedDB.open=(...args)=>{
+     if(args[0]!=='buncho-room-photos-v1')return open(...args);
+     delete indexedDB.open;
+     const req={};queueMicrotask(()=>req.onblocked());return req;
+   };
+ });
+ await seat(page,'keep').click();
+ await expect(page.locator('[data-seat-play]')).toContainText('あそびは つづけられるよ');
+ await seat(page,'wait').click();
+ await expect(page.locator('[data-seat-frame]')).toHaveAttribute('data-seat-frame','edge');
+ await seat(page,'keep').click();
+ await expect(page.locator('[data-seat-play]')).toContainText('えだの 写真に のこしたよ');
+ expect(await record(page)).toEqual(w);
+});

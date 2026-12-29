@@ -1,15 +1,8 @@
 {
-  "base": "b46d9faaeadcc053432919c5e38fb62fb54ff8ff",
-  "productionBase": "a9b49c25f93c6595cfdd13a7c72414897f6b776b",
-  "unpublished": [
-    "b46d9faaeadcc053432919c5e38fb62fb54ff8ff"
-  ],
+  "base": "2b48f9d11b746e1b0806f0314c09d97d62f43cb9",
   "tests": [
-    "tests/browser/room-companion.spec.js",
-    "tests/browser/decor-owned-first.spec.js",
-    "tests/browser/decor-selection.spec.js",
-    "tests/browser/furniture-styles.spec.js",
-    "tests/browser/household-income.spec.js"
+    "tests/browser/home-visits.spec.js",
+    "tests/browser/room-companion.spec.js"
   ],
-  "reason": "前回未公開分の全検査を維持し、受け取り済みのGoldと旧保存の開始日を区別して再検査。ほしいもの2品、文鳥と試す、無料品の除外、再訪、取消・二重消費の防止、購入と装備の分離を合成保存で検査。おこづかいと家具・手持ち、店の動作をChromeとWebKitで確認。"
+  "reason": "来客のシートと紹介画面で、装備中のおもちゃの位置と個性で変わる二羽の距離、見送り・再招待、同名個体、休息、別タブ更新を検査。既存のえだの写真と共存し、初回写真の保護、再読込、保存失敗時の再試行、合成セーブ全体の不変性をChromeとWebKitで確認。"
 }

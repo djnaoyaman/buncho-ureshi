@@ -1126,7 +1126,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function switchBird(direction){const birds=switchableBirds();if(birds.length<2)return;const i=birds.findIndex(b=>b.id===selected);cancelCareEffects();fieldViewRequest++;selected=birds[(i+direction+birds.length)%birds.length].id;lastReply='';replyBird=null;setMessage('');error='';render();const heading=root.querySelector(sheetOpen?'#game-sheet-title':panel==='garden'?'.game-bird-carousel-face':'.game-profile h3');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}}
   function friendGoodbye(b){
     if(world.field.place!=='home'||b.home!=='visitor'||b.id===getProtagonistId(world)||!isAlive(world,b))return '';
-    return `<section class="game-friend-goodbye" aria-label="${escape(b.name)}のお見送り"><button type="button" data-home-goodbye="${b.id}" data-goodbye-world="${escape(world.worldId)}" data-goodbye-revision="${world.revision}" aria-label="${escape(b.name)}とお別れする。自分のおうちへ帰ってもらう">お別れする</button><p class="game-small">自分のおうちへ帰ります。友達の記録は残り、また招けます。</p></section>`;
+    return seatEntry(b)+`<section class="game-friend-goodbye" aria-label="${escape(b.name)}のお見送り"><button type="button" data-home-goodbye="${b.id}" data-goodbye-world="${escape(world.worldId)}" data-goodbye-revision="${world.revision}" aria-label="${escape(b.name)}とお別れする。自分のおうちへ帰ってもらう">お別れする</button><p class="game-small">自分のおうちへ帰ります。友達の記録は残り、また招けます。</p></section>`;
   }
   function nestlingSheet(b,health,urgent){
     // The nest scene stays untouched. Watching a living egg/chick is not care,
@@ -2122,6 +2122,140 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(panel==='diary')return findBird(world,diaryBirdId());
     if(panel==='decorate'&&showRoomPicks&&decorFilter==='owned'&&!previewItem&&!roomTrial)return roomModel(world);
   }
+  // A visit is shorter than a bird's lifetime. In particular, a goodbye and
+  // re-invitation can share the same tick. Carry only our own poll across it.
+  let seatPlay=null;
+  function seatPair(w,id){
+    const host=getProtagonistBird(w),guest=w.birds.find(b=>b.id===id);
+    if(w.field.place!=='home'||w.encounters.garden.open||w.encounters.raptor?.active||
+      host?.home!=='resident'||guest?.home!=='visitor'||
+      ![host,guest].every(b=>isAlive(w,b)&&photoStages.includes(b.stage)&&b.action.kind!=='nest'&&
+        !lifeStatus(w,b)?.condition&&b.needs.energy>=60&&b.needs.food>=60))return null;
+    const {perch,toy}=w.decor.equipped;
+    const signature=JSON.stringify([w.worldId,host.id,host.bornTick,host.stage,host.color,
+      guest.id,guest.bornTick,guest.stage,guest.color,guest.arrivedTick,perch,toy]);
+    return {host,guest,perch,toy,signature};
+  }
+  function seatCurrent(s){
+    return s&&selected===s.guestId&&s.panel===panel&&s.inSheet===sheetOpen&&
+      fieldViewRequest===s.view&&s.revision===world.revision&&seatPair(world,s.guestId)?.signature===s.signature;
+  }
+  function seatFrame(p,host,guest){
+    const middle=p.place==='middle',pause=p.place==='pause';
+    const art=(slot,style)=>{
+      const i=world.decor.inventory.find(it=>it.slot===slot&&it.id===p[slot]);
+      return `<span data-seat-piece="${slot}" style="display:grid;position:absolute;${style}">${itemArt(i)}</span>`;
+    };
+    const actor=(bird,stage,pose,x)=>`<span data-seat-bird="${escape(bird.id)}" data-seat-pose="${pose}" style="display:grid;position:absolute;left:${x}%;top:67%;width:${stage==='juvenile'?22:26}%;transform:translate(-50%,-97%)">${birdSvg(bird.color,stage,pose)}</span>`;
+    const caption=middle?'ふたりで おもちゃを じーっ。':pause?'ちょっと はなれて、こてん。':
+      p.pose==='tilt'?'ならんで 首を こてん。':'となりに ちょん。おなじ ほうを 見た！';
+    return `<div data-seat-frame="${p.place}" style="position:relative;aspect-ratio:1.85;overflow:hidden;border-radius:15px;background:radial-gradient(ellipse at 76% 0%,#fff9db,transparent 65%),linear-gradient(#d3ebe7,#fff5de 78%,#f7deb9)" aria-hidden="true">
+      ${art('perch','width:104%;left:-2%;top:-12%')}
+      ${art('toy','width:32%;left:'+(middle?34:67)+'%;top:-4%')}
+      ${actor(host,p.hostStage,'right',middle?22:pause?22:32)}
+      ${actor(guest,p.guestStage,p.pose,middle?78:pause?64:56)}
+    </div><span role="status">${caption}</span>`;
+  }
+  function seatShot(pair,place){
+    const {host,guest,perch,toy}=pair;
+    return {host:photoKey(host),guest:photoKey(guest),hostStage:host.stage,guestStage:guest.stage,
+      hostColor:host.color,guestColor:guest.color,perch,toy,place,tick:world.tick,
+      pose:place==='middle'?'left':place==='pause'||guest.preference==='探検'?'tilt':'right'};
+  }
+  function seatEntry(b){
+    if(!(sheetOpen&&panel==='garden'||!sheetOpen&&panel==='profile'))return '';
+    const pair=seatPair(world,b.id);
+    if(!pair)return '';
+    const s=seatCurrent(seatPlay)?seatPlay:null;
+    const btn=(key,label,active=false)=>`<button type="button" data-seat-action="${key}" data-seat-guest="${escape(b.id)}" data-seat-revision="${world.revision}" ${key==='middle'||key==='edge'?'aria-pressed="'+active+'"':''} ${s?.pending?'disabled':''} style="min-width:0;min-height:44px;white-space:normal;font-size:max(15px,.95rem);line-height:1.35;border-radius:13px;padding:6px;background:${active?'#326557':'#fffdf6'};color:${active?'white':'#354839'};border:1px solid #adba9a">${label}</button>`;
+    const wrap=body=>`<section data-seat-play tabindex="-1" style="display:grid;grid-column:1/-1;gap:6px;margin:8px auto;max-width:360px;padding:8px;background:#eef4e7;border-radius:16px;overflow-wrap:anywhere;line-height:1.45;color:#354839;font-size:max(15px,.95rem)">${body}</section>`;
+    if(!s)return wrap(btn('open','ふたりの えだで あそぶ'));
+    const p=s.shot;
+    return wrap(`<strong>左　${escape(pair.host.name)}　・　右　${escape(b.name)}</strong>
+      ${seatFrame(p,pair.host,b)}
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">
+        ${btn('middle','おもちゃを<br>まんなかへ',p.place==='middle')}${btn('edge','おもちゃを<br>はしへ',p.place!=='middle')}
+      </div>
+      ${p.place==='pause'?btn('wait','そっと まつ'):''}
+      ${s.note?`<span role="status">${s.note}</span>`:''}
+      ${s.saved?'':btn('keep','この一まいを のこす')+'<small>この端末の「えだの 写真」に、ふたりで１まい。</small>'}
+      ${btn('close','あそびを おわる')}`);
+  }
+  const seatPrefix=key=>key+'/guest/';
+  function keepSeat(s){
+    return new Promise((resolve,reject)=>{
+      let blocked=false;
+      const req=root.ownerDocument.defaultView.indexedDB.open('buncho-room-photos-v1',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('branch');
+      req.onblocked=req.onerror=()=>{blocked=true;reject();};
+      req.onsuccess=async()=>{
+        const db=req.result;
+        try{
+          if(blocked)return;
+          const fresh=JSON.parse(await store.exportSnapshot());
+          if(!alive||document.hidden||s!==seatPlay||!seatCurrent(s)||fresh.revision!==s.revision||
+            seatPair(fresh,s.guestId)?.signature!==s.signature){resolve('stale');return;}
+          const tx=db.transaction('branch','readwrite'),p=s.shot;
+          tx.oncomplete=()=>resolve('saved');
+          tx.onabort=()=>tx.error?.name==='ConstraintError'?resolve('existing'):reject();
+          tx.objectStore('branch').add(p,seatPrefix(p.host)+p.guest);
+        }catch{reject();}
+        finally{db.close();}
+      };
+    });
+  }
+  async function useSeat(button){
+    const {seatAction:key,seatGuest:id,seatRevision}=button.dataset;
+    if(!alive||document.hidden||button.disabled||homeGoodbyePending||fieldPending||economyPending||
+      !root.contains(button)||selected!==id||Number(seatRevision)!==world.revision||seatPlay?.pending)return;
+    const pair=seatPair(world,id);
+    if(!pair)return;
+    if(key==='open'){
+      seatPlay={guestId:id,panel,inSheet:sheetOpen,view:fieldViewRequest,revision:world.revision,
+        signature:pair.signature,shot:seatShot(pair,'middle')};
+    }else{
+      const s=seatPlay;
+      if(!seatCurrent(s))return;
+      if(key==='close')seatPlay=null;
+      else if(key==='keep'&&!s.saved){
+        s.pending=true;button.disabled=true;
+        try{
+          const result=await keepSeat(s);
+          if(!alive||s!==seatPlay||!seatCurrent(s))return;
+          if(result==='stale'){seatPlay=null;setMessage('おうちが かわったよ。');}
+          else{
+            s.saved=true;
+            s.note=result==='saved'?'えだの 写真に のこしたよ。':'ふたりの 写真は もう あるよ。';
+          }
+        }catch{
+          if(!alive||s!==seatPlay||!seatCurrent(s))return;
+          s.note='写真を のこせなかったよ。あそびは つづけられるよ。';
+        }finally{s.pending=false;}
+      }else if(key==='middle'||key==='edge'||key==='wait'&&s.shot.place==='pause'){
+        const {caution,curiosity,sociability}=pair.guest.personality;
+        const pause=key==='edge'&&(caution>Math.max(curiosity,sociability)||pair.guest.preference==='静かな枝');
+        s.shot=seatShot(pair,key==='middle'?'middle':pause?'pause':'edge');
+      }else return;
+    }
+    render();
+    const box=root.querySelector('[data-seat-play]');
+    (box?.querySelector('[data-seat-action=open]')||box)?.focus({preventScroll:true});
+    box?.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
+  function seatMemories(b,session){
+    if(!session?.guests?.length)return '';
+    const frames=session.guests.map(p=>{
+      if(!p||p.host!==photoKey(b)||p.hostColor!==b.color||!Number.isSafeInteger(p.tick)||p.tick>world.tick||
+        !['middle','pause','edge'].includes(p.place)||!['left','tilt','right'].includes(p.pose)||
+        !['perch','toy'].every(slot=>world.decor.inventory.some(it=>it.slot===slot&&it.id===p[slot])))return '';
+      const guest=allBirds(world).find(other=>other.id!==b.id&&photoKey(other)===p.guest);
+      if(!guest||guest.color!==p.guestColor||p.tick<Math.max(guest.bornTick,b.bornTick)||
+        ![[b,p.hostStage],[guest,p.guestStage]].every(([bird,stage])=>photoStages.includes(stage)&&
+          photoStages.indexOf(stage)<=photoStages.indexOf(bird.stage)))return '';
+      return `<details data-seat-memory="${escape(guest.id)}"><summary style="min-height:44px;line-height:1.6;padding:8px;overflow-wrap:anywhere">${escape(guest.name)}と ふたりの えだ</summary>${seatFrame(p,b,guest)}</details>`;
+    }).join('');
+    return frames;
+  }
   function photoStore(session,photo){
     return new Promise((resolve,reject)=>{
       const request=root.ownerDocument.defaultView.indexedDB.open('buncho-room-photos-v1',1);
@@ -2136,7 +2270,9 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
           tx.onabort=()=>reject(tx.error);
           if(photo)store.add(photo,key(photo.stage));
           const reads=photoStages.map(stage=>store.get(key(stage)));
-          tx.oncomplete=()=>resolve(reads.map(r=>r.result));
+          const prefix=seatPrefix(session.key);
+          const guests=store.getAll(root.ownerDocument.defaultView.IDBKeyRange.bound(prefix,prefix+'\uffff'));
+          tx.oncomplete=()=>{session.guests=guests.result;resolve(reads.map(r=>r.result));};
         }catch(error){reject(error);}
         finally{db.close();}
       };
@@ -2166,7 +2302,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(!b||!photoStages.includes(b.stage))return '';
     const session=album?.context===photoContext(b)?album:null;
     const button=(key,label,active=false)=>`<button type="button" data-branch-photo="${key}" style="min-width:0;min-height:44px;padding:5px;white-space:normal;overflow-wrap:anywhere;font-size:max(15px,.95rem);line-height:1.35;border-radius:12px;${active?'background:#315e4d;color:white':''}" ${session?.pending?'disabled':''}>${label}</button>`;
-    const wrap=body=>`<div data-photo-owner="${escape(b.id)}" style="display:grid;gap:6px;min-width:0">${body}</div>`;
+    const wrap=body=>`<div data-photo-owner="${escape(b.id)}" style="display:grid;gap:6px;min-width:0">${body}${seatMemories(b,session)}</div>`;
     if(!session)return wrap(button('open',b.home==='resident'&&isAlive(world,b)&&growthHomeAvailable()?'えだの 写真を みる・とる':'えだの 写真を みる'));
     const close=button('close','写真を とじる');
     if(session.pending)return wrap('<span role="status">写真を ひらいているよ</span>');
@@ -2174,7 +2310,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const photos=session.photos.filter((p,i)=>validPhoto(p,b,i));
     const past=photos.find(p=>p.stage===session.stage)||photos[0];
     const here=b.home==='resident'&&isAlive(world,b)&&growthHomeAvailable()&&b.action.kind!=='nest'&&!lifeStatus(world,b)?.condition;
-    if(!past&&!here)return wrap('いまは 写真が ないよ。'+close);
+    if(!past&&!here)return wrap((seatMemories(b,session)?'':'いまは 写真が ないよ。')+close);
     const mode=here?(past?session.mode:'now'):'then';
     const current=branchShot(b,session);
     const subject=mode==='then'?past:current;
@@ -4268,6 +4404,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(roomBook&&(panel!=='decorate'||world.worldId!==roomBook.worldId||roomModel(world)?.id!==roomBook.bird||
         currentSet(world)!==roomBook.pages[0]||readLeafGap(world)!==roomBook.initialGap||
         roomBook.play&&!ownedSet(world,roomBook.pages[roomBook.slot])))roomBook=null;
+    if(seatPlay&&!seatCurrent(seatPlay))seatPlay=null;
     if(album&&(!photoBird()||album.context!==photoContext(photoBird())))album=null;
     if(panel!=='roster')rosterQuery='';
     if(guideWorldId!==world.worldId){guideReading=false;guideWorldId=world.worldId;firstGuide=createFirstCareGuide({storage:guideStorage,worldId:guideWorldId});}
@@ -4887,6 +5024,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       }else if(!share.shown)await talkAction('にわの はっけん',false,share.choice,null,null,'diary-discovery');
       return;
     }
+    if(button.dataset.seatAction){await useSeat(button);return;}
     if(button.hasAttribute('data-home-goodbye')){
       if(button.disabled||homeGoodbyePending||(busy&&!pollFlight)||world.field.place!=='home')return;
       const birdId=button.dataset.homeGoodbye,rendered={worldId:button.dataset.goodbyeWorld,revision:Number(button.dataset.goodbyeRevision)},view=fieldViewRequest,inSheet=sheetOpen,sourcePanel=panel,flight=pollFlight;
@@ -5491,6 +5629,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
         const next=await store.transact(w=>{flight.before=economyToken(w);advanceObservedWorld(w,Date.now(),{returning:!!request,active:Date.now()-lastInteractionAt<=300000,advance:!independenceDialogToken&&!successorDialogToken,observedAt});syncCollectionEndings(w);return w;});
         if(awayReturnRequest===request)awayReturnRequest=null;
         flight.after=economyToken(next);
+        if(seatPlay&&seatCurrent(seatPlay)&&flight.before?.worldId===world.worldId&&
+          flight.before.revision===seatPlay.revision&&seatPair(next,seatPlay.guestId)?.signature===seatPlay.signature){
+          seatPlay.revision=next.revision;
+        }
         // Keep the review readable across our own clock ticks only. A
         // different save, intervening write or changed balance invalidates it.
         if(wish&&wish.review!=null){
