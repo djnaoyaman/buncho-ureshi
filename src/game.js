@@ -3063,6 +3063,12 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     }
     return null;
   }
+  // Only these actual home toys have matching observations in the existing gardens.
+  const furnitureToyGarden={
+    'toy-sky-cozy':{preference:'探検',label:'実の おもちゃ'},
+    'toy-peach-cozy':{preference:'静かな枝',label:'木の は'},
+    'toy-rose-cozy':{preference:'水浴び',label:'三つの リング'}
+  };
   // A real furniture choice, not the bird's preference alone, leads to a garden.
   function homeFurnitureGardenOffer(w,first,peer,picks,leadId){
     if(!first||!peer||first.home!=='resident'||peer.home!=='resident'||first.id===peer.id||
@@ -3077,7 +3083,8 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const lead=birds[index],choice=choices[index];
     const plan=choice.slot==='bath'?pairGuideChoices[lead.preference==='水浴び'?'水浴び':'おしゃべり']:
       choice.slot==='perch'&&choice.itemId===roomPicks.get('natural')[0]?
-        pairGuideChoices[lead.preference==='探検'?'探検':'静かな枝']:null;
+        pairGuideChoices[lead.preference==='探検'?'探検':'静かな枝']:
+      choice.slot==='toy'?pairGuideChoices[furnitureToyGarden[choice.itemId]?.preference]:null;
     return pairGuideSafePlan(w,lead,birds[1-index],plan);
   }
   function homeFurnitureGardenRetry(turn,leadId,place,choice){
@@ -3085,12 +3092,14 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
   }
   function homeFurnitureGardenButtons(pair,picks,disabled,turn){
     const [first,peer]=pair.birds,seen=new Set();
-    const buttons=pair.birds.map(lead=>{
+    const buttons=pair.birds.map((lead,i)=>{
       const plan=homeFurnitureGardenOffer(world,first,peer,picks,lead.id);
       if(!plan||seen.has(plan.place+'/'+plan.choice))return '';
       seen.add(plan.place+'/'+plan.choice);
+      const chosen=pair.choices[i];
+      const toy=chosen.slot==='toy'?furnitureToyGarden[chosen.itemId]:null;
       const retry=homeFurnitureGardenRetry(turn,lead.id,plan.place,plan.choice)&&!fieldPending&&!economyPending&&(!busy||pollFlight);
-      return `<button type="button" data-home-furniture-action="pair-garden" data-home-furniture-peer="${escape(pair.key)}" data-home-furniture-guide="${escape(lead.id)}" data-home-furniture-place="${plan.place}" data-home-furniture-observation="${plan.choice}" style="min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere" ${retry?'':disabled}>${diaryDiscoveryBirdLabel(lead,world.birds)}・${colorName[lead.color]}と ${plan.place==='mizukagami'?'水の にわ':'木の にわ'}へ<br>${plan.label}</button>`;
+      return `<button type="button" data-home-furniture-action="pair-garden" data-home-furniture-peer="${escape(pair.key)}" data-home-furniture-guide="${escape(lead.id)}" data-home-furniture-place="${plan.place}" data-home-furniture-observation="${plan.choice}" style="min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere" ${retry?'':disabled}>${diaryDiscoveryBirdLabel(lead,world.birds)}・${colorName[lead.color]}と ${plan.place==='mizukagami'?'水の にわ':'木の にわ'}へ<br>${toy?toy.label+' から ':''}${plan.label}</button>`;
     }).join('');
     return buttons?`<div class="game-talk-choices" role="group" aria-label="えらんだ あそびから にわへ">${buttons}</div>`:'';
   }
