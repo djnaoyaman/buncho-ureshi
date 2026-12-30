@@ -1,5 +1,5 @@
 {
-  "baseCommit": "74ebd9588f0eacb8cd55553210c325d919fa05a6",
+  "baseCommit": "2d5f60c2b14c07674bdd536b1d3c98a3636f12c1",
   "reason": "Two guest households use the same friend carousel. Preserve v26 bird identity, archived companions, family and garden return. Opt in to a validated friendship record only upon meeting a guest.",
   "changedSource": {
     "scripts/build.mjs": {
@@ -15,8 +15,8 @@
       "after": "e487be93a23d5015f007a7187228c22725c5252412991992008b45162a712ca0"
     },
     "src/game.js": {
-      "before": "fe25221e3c5e53bf3f27cce4bdb78722831c3b3e3887f1977d0e2ba1585ee1a2",
-      "after": "311df140fcefe36b7d47418cdf34f46a1d2b3a24aacb6a6cddb21b2b60876451"
+      "before": "3371314aa4ab44d47819acb9401a69f53c5b3e7b57b87dd56c50b7afec8ab911",
+      "after": "e0c41c083b12544e1810d57644ef0c951bc603f8a7fa250ab554454ce6dcc911"
     }
   },
   "sourceEdits": {

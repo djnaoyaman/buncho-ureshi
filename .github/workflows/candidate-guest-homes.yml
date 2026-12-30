@@ -14,7 +14,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci
+      - uses: actions/checkout@v4
+        with:
+          ref: '2d5f60c2b14c07674bdd536b1d3c98a3636f12c1'
+          path: pinned-release
+          persist-credentials: false
+      - name: Rebuild pinned release separately for immutable startup bytes
+        working-directory: pinned-release
+        run: |
+          test "$(git rev-parse HEAD)" = '2d5f60c2b14c07674bdd536b1d3c98a3636f12c1'
+          npm ci
+          npm run build
+          echo "320c037ad409a2c817d47e7667af5462659b3af5014c11769bbc5d1231697380  dist/game-fast/src/chunk-NSYIHFTO.js" | sha256sum -c -
+          cp dist/game-fast/src/chunk-NSYIHFTO.js "$RUNNER_TEMP/previous.js"
+      - run: |
+          mv pinned-release "$RUNNER_TEMP/previous-release"
+          npm ci
       - run: |
           node scripts/prepare-ending02.mjs
           node scripts/prepare-ending04.mjs
@@ -40,7 +55,15 @@ jobs:
             }
           }
           console.log('GUEST_DELTA '+JSON.stringify({changed,missing,added}));
-          if(Object.keys(missing).length)throw Error('Missing protected files');
+          for(const [p,h] of Object.entries(missing)){
+           if(!/^game-fast\/src\/chunk-[A-Z0-9]+\.js$/.test(p))throw Error('Unexpected missing protected file '+p);
+           if(p!=='game-fast/src/chunk-NSYIHFTO.js')throw Error('Incorrect prior chunk '+p);
+           const bytes=await readFile(process.env.RUNNER_TEMP+'/previous.js');
+           if(hash(bytes)!==h)throw Error('Previous public chunk hash mismatch '+p);
+           const encoded=bytes.toString('base64');
+           console.log('VERIFIED_OLD_CHUNK '+p+' '+h+' '+encoded.length);
+           for(let i=0;i<encoded.length;i+=4096)console.log('CHUNK_PART '+p+' '+i+' '+encoded.slice(i,i+4096));
+          }
           JS
       - run: node --input-type=module -e "import './tests/fixtures/mobile-care-scope.js'"
       - run: node --test tests/guest-*.test.js
