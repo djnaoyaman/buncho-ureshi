@@ -1,0 +1,86 @@
+{
+  "baseCommit": "da84bc8a67398c340a7711e56d21137a4d551948",
+  "reason": "Continue from one resident's actual chosen toy into the existing four tap toy scenes. Separate ephemeral turn, exact current toy/seat/phase and presentation guards; no save, guideStorage, autoplay or ring trial changes.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "41d9919e376a831b3effc6d15be741114a0ea960470aa9d394c22c619b8ff682",
+      "after": "c260554f32b44a9100e7b3f08233f035b04290f656cdf728f0594411a85166d1"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "  function tapScene(b,plan,practice=false){\n    const spotAttribute=practice?'data-ring-spot':'data-tap-spot';",
+        "after": "  function tapScene(b,plan,practice=false,furniture=false,disabled=''){\n    const spotAttribute=practice?'data-ring-spot':furniture?'data-home-furniture-tap-spot':'data-tap-spot';\n    const controls=furniture?` type=\"button\" data-home-furniture-action=\"tap\" data-home-furniture-destination=\"${escape(plan.id)}\" ${disabled}`:'';"
+      },
+      {
+        "before": "const art=['toy-mint-cozy','toy-peach-cozy','toy-rose-cozy'].includes(id)?",
+        "after": "const art=(furniture||['toy-mint-cozy','toy-peach-cozy','toy-rose-cozy'].includes(id))?"
+      },
+      {
+        "before": "if(!result)return `<button ${spotAttribute}=\"${i}\" style=\"${style}\" aria-label=\"${name}${here?'、コツン':''}に かえす\">${art}</button>`;",
+        "after": "if(!result)return `<button ${spotAttribute}=\"${i}\"${controls} style=\"${style}\" aria-label=\"${name}${here?'、コツン':''}に かえす\">${art}</button>`;"
+      },
+      {
+        "before": "return `<div ${practice?'data-ring-practice':'data-tap-toy'}=\"${id}\" data-tap-seat=",
+        "after": "return `<div ${practice?'data-ring-practice':furniture?'data-home-furniture-tap':'data-tap-toy'}=\"${id}\"${furniture?` data-home-furniture-tap-bird=\"${escape(b.id)}\"`:''} data-tap-seat="
+      },
+      {
+        "before": "${result?`<button ${spotAttribute}=\"again\" style=\"min-height:44px\">もう一度</button>`:''}",
+        "after": "${result?`<button ${spotAttribute}=\"again\"${controls} style=\"min-height:44px\">もう一度</button>`:''}"
+      },
+      {
+        "before": "      return context?.item.id===choice.itemId?{kind:'ladder',...context}:null;",
+        "after": "      if(context?.item.id===choice.itemId)return {kind:'ladder',...context};\n      const item=world.decor.inventory.find(i=>i.id===choice.itemId&&i.slot==='toy');\n      if(item&&world.decor.equipped.toy===item.id&&Object.hasOwn(tapToys,item.id)&&homeToyInterest(world,b))return {kind:'tap',item};\n      return null;"
+      },
+      {
+        "before": "branch:'この えだで あそぶ'}[continuation?.kind]",
+        "after": "branch:'この えだで あそぶ',tap:'コツンで あそぶ'}[continuation?.kind]"
+      },
+      {
+        "before": "    const pair=turn?.peerKey?homeFurniturePairPeer(b,picks,turn.peerKey):null;",
+        "after": "    const toy=turn?.tap&&continuation?.kind==='tap'?`<div style=\"display:grid;gap:5px;min-width:0\">\n      ${tapScene(b,{...tapPersonality(b,continuation.item.id),...turn.tap},false,true,disabled)}\n      <button type=\"button\" data-home-furniture-action=\"tap-back\" data-home-furniture-destination=\"${escape(continuation.item.id)}\" style=\"min-height:44px\" ${disabled}>どっち？に もどる</button></div>`:'';\n    const pair=turn?.peerKey?homeFurniturePairPeer(b,picks,turn.peerKey):null;"
+      },
+      {
+        "before": "    const scene=branch||(pair?",
+        "after": "    const scene=toy||branch||(pair?"
+      },
+      {
+        "before": "'homeFurnitureObservation'];",
+        "after": "'homeFurnitureObservation','homeFurnitureTapSpot'];"
+      },
+      {
+        "before": "if(action==='open'&&!turn||action==='again'&&turn?.picks.length===2){",
+        "after": "if(action==='open'&&!turn||action==='again'&&turn?.picks.length===2&&!turn.tap){"
+      },
+      {
+        "before": "action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.peerKey",
+        "after": "action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.peerKey"
+      },
+      {
+        "before": "turn?.peerKey&&turn.picks.length===2&&!turn.spot){",
+        "after": "turn?.peerKey&&turn.picks.length===2&&!turn.spot&&!turn.tap){"
+      },
+      {
+        "before": "action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.peerKey",
+        "after": "action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.peerKey"
+      },
+      {
+        "before": "      else turn.spot='root';",
+        "after": "      else if(next.kind==='tap')turn.tap={first:tapPersonality(b,next.item.id).first};\n      else turn.spot='root';"
+      },
+      {
+        "before": "next.kind==='ladder'?'[data-home-ladder-action=invite]':'[data-home-furniture-natural] [data-home-furniture-action=tip]');",
+        "after": "next.kind==='ladder'?'[data-home-ladder-action=invite]':next.kind==='tap'?\n          '[data-home-furniture-tap] [data-home-furniture-tap-spot=\"'+turn.tap.first+'\"]':'[data-home-furniture-natural] [data-home-furniture-action=tip]');"
+      },
+      {
+        "before": "    }else if(['tip','root','back'].includes(action)&&turn?.spot){",
+        "after": "    }else if(['tap','tap-back'].includes(action)&&turn?.tap&&!turn.spot&&!turn.peerKey&&turn.picks.length===2){\n      const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice);\n      if(next?.kind!=='tap'||button.dataset.homeFurnitureDestination!==next.item.id)return;\n      const plan={...tapPersonality(b,next.item.id),...turn.tap};\n      if(action==='tap-back'){\n        if(!button.previousElementSibling?.matches('[data-home-furniture-tap]'))return;\n        delete turn.tap;\n      }else{\n        const scene=button.closest('[data-home-furniture-tap]'),spot=button.dataset.homeFurnitureTapSpot;\n        if(scene?.dataset.homeFurnitureTap!==plan.id||scene.dataset.homeFurnitureTapBird!==b.id||\n          scene.dataset.tapPhase!==(plan.result?'reply':'call')||scene.dataset.tapSeat!==String(plan.result?.seat??plan.first))return;\n        if(spot==='again'&&plan.result)turn.tap={first:plan.result.seat};\n        else{\n          const target=plan.labels.findIndex((_,i)=>String(i)===spot);\n          if(plan.result||target<0)return;\n          turn.tap={first:plan.first,result:tapOutcome(b,plan,target)};\n        }\n      }\n      render();\n      const target=root.querySelector(action==='tap-back'?'[data-home-furniture-result]':plan.result?\n        '[data-home-furniture-tap] [data-home-furniture-tap-spot=\"'+turn.tap.first+'\"]':'[data-home-furniture-tap] [role=status]');\n      target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});return;\n    }else if(['tip','root','back'].includes(action)&&turn?.spot){"
+      },
+      {
+        "before": "[data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-item]",
+        "after": "[data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item]"
+      }
+    ]
+  }
+}

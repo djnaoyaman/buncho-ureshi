@@ -113,7 +113,8 @@ for(const width of [320,390])test('same furniture pair shows the actual selected
  await box.locator('[data-home-furniture-action=again]').click();
  await pick(box,toy).click();await pick(box,perch).click();
  const alternative=box.locator('[data-home-furniture-result=toy]');
- await expect(alternative.locator('[data-home-furniture-action=follow]')).toHaveCount(0);
+ await expect(alternative.locator('[data-home-furniture-action=follow]')).toHaveAttribute('data-home-furniture-play','tap');
+ await expect(alternative.locator('[data-home-furniture-action=follow]')).toHaveAttribute('data-home-furniture-destination',toy);
  await expect(alternative.locator('[data-home-furniture-shown="'+toy+'"] [data-home-furniture-bird]')).toHaveAttribute('data-home-furniture-bird',first.id);
  await page.locator('.game-bird-sheet [data-bird-step="1"]').click();
  await expect(page.locator('#game-care-pet')).toHaveAttribute('data-care-bird-id',second.id);
@@ -525,4 +526,101 @@ for(const width of [320,390])test('returning former resident actually chooses an
  await record(page,departed);await expect(pair).toHaveCount(0);
  await openTalk(page);await choose(box,bath,perch);await expect(join).toHaveCount(0);
  expect(await record(page)).toEqual(departed);expect(await writes()).toBe(count+2);expect(errors).toEqual([]);
+});
+
+
+// An exact continuation of the comparison, not the autonomous noticed/trace
+// scene or the shop practice. Each supported toy and both small widths use an
+// actual chosen furnishing and show a different place/pose without a save.
+const furnitureTapLabels={
+ 'toy-mint-cozy':['木の玉','ベル'],
+ 'toy-sky-cozy':['大きな実','小さな実'],
+ 'toy-rose-cozy':['あかい輪','きいろの輪','みどりの輪'],
+ 'toy-peach-cozy':['みどりの葉','きいろの葉']
+};
+const tapView=box=>box.locator('[data-home-furniture-tap]');
+const tapSpot=(box,i)=>tapView(box).locator('[data-home-furniture-tap-spot="'+i+'"]');
+const localState=page=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).sort().map(k=>[k,localStorage.getItem(k)])));
+for(const [toy,labels] of Object.entries(furnitureTapLabels))for(const width of [320,390])test('chosen toy has two meaningful replies '+toy+' '+width,async({page},info)=>{
+ const {w,first,bath}=fixture();
+ first.preference='探検';first.personality={curiosity:85,sociability:60,caution:20};
+ equipped(w,toy);validateWorld(w);
+ expect(homeFurnitureChoice(w,first,[bath,toy])).toMatchObject({slot:'toy',itemId:toy});
+ const box=await open(page,w,width),before=await record(page),count=await page.evaluate(()=>window.furnitureChoiceWrites);
+ await page.evaluate(({key,toy})=>localStorage.setItem(key,toy+'.1'),{key:'buncho.toy-seat.v1.'+w.worldId+'.'+first.id,toy});
+ const local=await localState(page),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const result=await choose(box,bath,toy),follow=result.locator('[data-home-furniture-action=follow]');
+ await expect(follow).toHaveAttribute('data-home-furniture-play','tap');
+ await expect(follow).toHaveAttribute('data-home-furniture-destination',toy);
+ await follow.click();const scene=tapView(box);
+ await expect(scene).toHaveAttribute('data-home-furniture-tap',toy);
+ await expect(scene).toHaveAttribute('data-home-furniture-tap-bird',first.id);
+ await expect(scene).toHaveAttribute('data-tap-seat','0');
+ await expect(tapSpot(box,0)).toBeFocused();
+ await expect(scene.locator('[data-home-furniture-tap-spot]')).toHaveCount(labels.length);
+ await expect(scene.locator('[data-tap-call-marker]').first()).toHaveText('コツン！');
+ for(let i=0;i<labels.length;i++){
+  const spot=tapSpot(box,i);await expect(spot).toContainText(labels[i]);
+  const bounds=await spot.boundingBox();expect(bounds.height).toBeGreaterThanOrEqual(44);expect(bounds.width).toBeGreaterThanOrEqual(44);
+ }
+ expect(await scene.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ // Furniture mode never reuses autonomous/practice selectors or their trace.
+ await expect(scene.locator('[data-tap-spot],[data-ring-spot],[data-last-seat]')).toHaveCount(0);
+ await tapSpot(box,0).click();
+ await expect(scene).toHaveAttribute('data-tap-phase','reply');
+ await expect(scene).toHaveAttribute('data-tap-seat','0');
+ await expect(scene.locator('[data-tap-pose]')).toHaveAttribute('data-tap-pose','preen');
+ await expect(scene.locator('[role=status]')).toBeFocused();
+ await expect(scene.locator('[role=status]')).toContainText('もういちど コツン');
+ await tapSpot(box,'again').click();
+ await expect(tapSpot(box,0)).toBeFocused();
+ const target=labels.length-1;
+ await tapSpot(box,target).click();
+ await expect(scene).toHaveAttribute('data-tap-seat',String(target));
+ await expect(scene.locator('[data-tap-pose]')).toHaveAttribute('data-tap-pose','right');
+ await expect(scene.locator('[role=status]')).toContainText('そっちへ');
+ expect(await scene.locator('[data-tap-pose]').evaluate(el=>el.getAnimations().length)).toBe(0);
+ await info.attach('chosen-toy-reply',{body:await page.screenshot(),contentType:'image/png'});
+ await box.locator('[data-home-furniture-action=tap-back]').click();
+ await expect(result).toBeFocused();await expect(result.locator('[data-home-furniture-shown]')).toHaveCount(2);
+ await expect(result.locator('[data-home-furniture-shown="'+toy+'"] [data-home-furniture-bird]')).toHaveAttribute('data-home-furniture-bird',first.id);
+ await follow.click();await expect(scene).toBeVisible();
+ await box.locator('[data-home-furniture-action=close]').click();await expect(scene).toHaveCount(0);
+ await expect(openButton(box)).toBeVisible();
+ expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);
+ expect(await localState(page)).toEqual(local);expect(errors).toEqual([]);
+});
+test('chosen toy respects a quiet reply and rejects stale or forged operations',async({page})=>{
+ const {w,first,bath}=fixture(),toy='toy-mint-cozy',replacement='toy-lemon-cozy';
+ first.preference='静かな枝';first.personality={curiosity:75,sociability:60,caution:20};
+ equipped(w,toy);validateWorld(w);
+ expect(homeFurnitureChoice(w,first,[bath,toy])).toMatchObject({slot:'toy',itemId:toy});
+ const box=await open(page,w,390),before=await record(page),count=await page.evaluate(()=>window.furnitureChoiceWrites),local=await localState(page);
+ const result=await choose(box,bath,toy),follow=result.locator('[data-home-furniture-action=follow]');
+ await follow.click();const scene=tapView(box);
+ await expect(scene).toHaveAttribute('data-tap-seat','1');
+ for(const [attr,value] of [['data-home-furniture-tap-spot',''],['data-home-furniture-tap-spot','99'],['data-home-furniture-tap-spot','again'],['data-home-furniture-destination',replacement]]){
+  await tapSpot(box,0).evaluate((el,{attr,value})=>{const old=el.getAttribute(attr);el.setAttribute(attr,value);el.click();el.setAttribute(attr,old);},{attr,value});
+  await expect(scene).toHaveAttribute('data-tap-phase','call');
+ }
+ for(const [attr,value] of [['data-tap-seat','0'],['data-tap-phase','reply'],['data-home-furniture-tap-bird','other']]){
+  await tapSpot(box,0).evaluate((el,{attr,value})=>{const scene=el.closest('[data-home-furniture-tap]'),old=scene.getAttribute(attr);scene.setAttribute(attr,value);el.click();scene.setAttribute(attr,old);},{attr,value});
+  await expect(scene).toHaveAttribute('data-tap-phase','call');
+ }
+ await tapSpot(box,0).evaluate(el=>{const key=el.closest('[data-home-furniture-key]'),old=key.dataset.homeFurnitureKey;key.dataset.homeFurnitureKey='stale';el.click();key.dataset.homeFurnitureKey=old;});
+ await expect(scene).toHaveAttribute('data-tap-phase','call');
+ await tapSpot(box,0).click();
+ await expect(scene).toHaveAttribute('data-tap-seat','1');
+ await expect(scene.locator('[role=status]')).toContainText('ここから こてん');
+ expect(await scene.locator('[data-tap-pose]').evaluate(el=>el.style.width)).toBe('35px');
+ expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);
+ expect(await localState(page)).toEqual(local);
+ // A changed actual furnishing invalidates the old turn, not just the label.
+ const newer=structuredClone(w);newer.birds[0].preference='探検';equipped(newer,replacement);newer.revision++;
+ validateWorld(newer);await record(page,newer);
+ await expect(scene).toHaveCount(0);const newCount=await page.evaluate(()=>window.furnitureChoiceWrites);
+ await openTalk(page);await expect(openButton(box)).toBeEnabled();await choose(box,bath,replacement);
+ await expect(box.locator('[data-home-furniture-result=toy]')).toBeVisible();
+ await expect(box.locator('[data-home-furniture-action=follow]')).toHaveCount(0);
+ expect(await record(page)).toEqual(newer);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(newCount);
 });
