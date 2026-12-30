@@ -273,12 +273,13 @@ for(const width of [320,390])test('two birds independently choose actual furnish
  await expect(pair.locator('[data-home-pair-item="'+bath+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',first.id);
  await expect(pair.locator('[data-home-pair-item="'+toy+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',second.id);
  await expect(pairAction(pair,'pair-wait')).toHaveCount(0);
- await expect(pairAction(pair,'pair-garden')).toHaveCount(2);
+ // colorPlayWorld deliberately has a visiting crow in komorebi.
+ // Keep the water offer but never send the toy-loving bird to that blocked garden.
+ await expect(pairAction(pair,'pair-garden')).toHaveCount(1);
  const bathGuide=pair.locator('[data-home-furniture-guide="'+first.id+'"]'),toyGuide=pair.locator('[data-home-furniture-guide="'+second.id+'"]');
  await expect(bathGuide).toHaveAttribute('data-home-furniture-place','mizukagami');
  await expect(bathGuide).toHaveAttribute('data-home-furniture-observation','ripple');
- await expect(toyGuide).toHaveAttribute('data-home-furniture-place','komorebi');
- await expect(toyGuide).toHaveAttribute('data-home-furniture-observation','look');
+ await expect(toyGuide).toHaveCount(0);
  const watch=pair.locator('[data-home-furniture-watch="'+second.id+'"]'),original=await b.getAttribute('data-home-pair-pose');
  await watch.click();await expect(b).not.toHaveAttribute('data-home-pair-pose',original);await expect(watch).toHaveAttribute('aria-pressed','true');
  await expect(a).toHaveAttribute('data-home-pair-role','bath');
@@ -288,9 +289,8 @@ for(const width of [320,390])test('two birds independently choose actual furnish
  await expect(pair).toHaveAttribute('data-home-furniture-pair','same');
  await expect(pair.locator('[data-home-pair-item="'+toy+'"] [data-home-pair-actor]')).toHaveCount(2);
  await expect(pair.locator('[data-home-pair-item="'+perch+'"] [data-home-pair-actor]')).toHaveCount(0);
- await expect(pairAction(pair,'pair-garden')).toHaveCount(1);
- await expect(pairAction(pair,'pair-garden')).toHaveAttribute('data-home-furniture-guide',first.id);
- await expect(pairAction(pair,'pair-garden')).toHaveAttribute('data-home-furniture-observation','look');
+ // Both choices would lead to the blocked woodland; no unsafe guide.
+ await expect(pairAction(pair,'pair-garden')).toHaveCount(0);
  await info.attach('family-shared-choice',{body:await page.screenshot(),contentType:'image/png'});
  await pairAction(pair,'pair-back').click();await expect(pair).toHaveCount(0);
  await expect(box.locator('[data-home-furniture-result=toy] [data-home-furniture-bird]')).toHaveAttribute('data-home-furniture-bird',first.id);
@@ -518,6 +518,22 @@ for(const width of [320,390])for(const [toy,place,choice,label] of toyGardenRout
  await expect(homeBirds.last()).toHaveAttribute('data-pair-home-bird',second.id);
  await home.locator('[data-pair-home-answer=copy]').click();
  expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count+2+diaryWrites);
+});
+test('chosen toy garden deduplicates the same safe destination',async({page})=>{
+ const {w,first,second,perch,toy}=fixture();
+ w.encounters.crow.lastArrivalAt=NOW-60000;w.decor.lifetimePoints=160;
+ first.preference='探検';first.personality={curiosity:85,sociability:60,caution:20};
+ second.preference='探検';second.personality={curiosity:90,sociability:60,caution:20};
+ validateWorld(w);
+ for(const b of [first,second])expect(homeFurnitureChoice(w,b,[toy,perch]).itemId).toBe(toy);
+ const box=await open(page,w,390),before=await record(page),count=await page.evaluate(()=>window.furnitureChoiceWrites);
+ const pair=await joinFurniturePair(box,toy,perch);
+ await expect(pair.locator('[data-home-pair-item="'+toy+'"] [data-home-pair-actor]')).toHaveCount(2);
+ await expect(pairAction(pair,'pair-garden')).toHaveCount(1);
+ await expect(pairAction(pair,'pair-garden')).toHaveAttribute('data-home-furniture-guide',first.id);
+ await expect(pairAction(pair,'pair-garden')).toHaveAttribute('data-home-furniture-place','komorebi');
+ await expect(pairAction(pair,'pair-garden')).toHaveAttribute('data-home-furniture-observation','look');
+ expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);
 });
 test('unsupported or unchosen toy garden is not offered',async({page})=>{
  const {w,first,second}=fixture(),toy='toy-mint-cozy',bath='bath-rose-cozy',perch='perch-mint-cozy';
