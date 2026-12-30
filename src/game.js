@@ -5427,11 +5427,72 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const {growthParentSelect:id,growthParentAction:choice}=button.dataset;
     const parent=growthParents(chosen()).find(item=>item.id===(id||prior?.id));
     if(!parent)return;
-    if(id)memory.parentPlay={id:parent.id};
+    if(id){delete memory.siblingPlay;memory.parentPlay={id:parent.id};}
     else if(['show','stay'].includes(choice))memory.parentPlay={id:parent.id,choice,revision:world.revision};
     else return;
     render();
     const focus=root.querySelector(id?'[data-growth-parent-action]':'[data-growth-parent-result]');
+    focus?.focus({preventScroll:true});focus?.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
+  // Both current parent IDs and the two actual hatch records must agree.
+  // A missing historical record is not manufactured into a family memory.
+  function growthSiblings(bird){
+    const first=diaryGrowthRecord(bird?.id);
+    if(first?.entry.kind!=='hatch'||!companionReady(world,bird))return [];
+    const recorded=bird.parents.filter(id=>first.entry.ids.slice(1).includes(id));
+    return world.birds.filter(peer=>{
+      if(peer.id===bird.id||!companionReady(world,peer))return false;
+      const hatch=diaryGrowthRecord(peer.id)?.entry;
+      return hatch?.kind==='hatch'&&recorded.some(id=>peer.parents.includes(id)&&hatch.ids.slice(1).includes(id));
+    });
+  }
+  function growthSiblingReady(bird,peer){
+    return [bird,peer].every((item,i)=>{
+      const relation=item.relations[(i?bird:peer).id];
+      return companionGladeCanObserve(item)&&
+        !(item.personality.caution>62&&(relation?.trust??0)<40&&(relation?.meetings??0)<3);
+    });
+  }
+  function growthSiblingReplies(bird,peer,memory,choice){
+    const calm=()=>['rest','そばで そっと ひとやすみ。'];
+    if(choice==='stay'||!growthSiblingReady(bird,peer))return [calm(),calm()];
+    const own=memory.replyRevision===world.revision?memory.reply:gentleHomeReply(bird,memory.choice);
+    return [own,choice==='copy'?[own[0],'おなじ しぐさを まねしたよ。']:gentleHomeReply(peer,memory.choice)];
+  }
+  function renderGrowthSiblings(bird,memory){
+    if(!memory.reply)return '';
+    const peers=growthSiblings(bird),state=memory.siblingPlay;
+    const peer=state?.revision===world.revision&&peers.find(item=>item.id===state.id);
+    if(state&&!peer)delete memory.siblingPlay;
+    if(!peers.length)return '';
+    const label=item=>diaryDiscoveryBirdLabel(item,allBirds(world));
+    const buttons=peers.map(item=>`<button type="button" data-growth-sibling-select="${escape(item.id)}" aria-pressed="${item.id===peer?.id}" style="min-height:44px;min-width:0;overflow-wrap:anywhere"><span class="game-mini-bird" aria-hidden="true" style="display:block;width:32px;margin:auto">${birdSvg(item.color,item.stage,'left')}</span>${label(item)}<br>きょうだい</button>`).join('');
+    const choice=peer&&state.choice,ready=peer&&growthSiblingReady(bird,peer);
+    const actions=peer?`<div class="game-talk-choices" role="group" aria-label="きょうだいと すごす">${ready?`<button type="button" data-growth-sibling-action="copy" aria-pressed="${choice==='copy'}" style="min-height:44px;white-space:normal">まねっこ</button><button type="button" data-growth-sibling-action="own" aria-pressed="${choice==='own'}" style="min-height:44px;white-space:normal">じぶんの しぐさ</button>`:''}<button type="button" data-growth-sibling-action="stay" aria-pressed="${choice==='stay'}" style="min-height:44px;white-space:normal">となりで やすむ</button></div>`:'';
+    const replies=choice?growthSiblingReplies(bird,peer,memory,choice):null;
+    const result=replies?`<div data-growth-sibling-result="${choice}" role="status" tabindex="-1" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem">${[bird,peer].map((item,i)=>`<div data-growth-sibling-bird="${escape(item.id)}" data-pose="${replies[i][0]}" style="min-width:0;text-align:center;overflow-wrap:anywhere"><small>${i?'きょうだいの しぐさ':'いまの しぐさ'}</small><span class="game-mini-bird" aria-hidden="true" style="display:block;width:48px;margin:.15rem auto">${birdSvg(item.color,item.stage,replies[i][0])}</span><strong>${label(item)}</strong><p style="margin:.2rem 0">${escape(replies[i][1])}</p></div>`).join('')}</div>`:'';
+    return `<section data-growth-siblings="${escape(bird.id)}" data-sibling-entry="${escape(memory.entryId)}" data-sibling-world="${escape(world.worldId)}" data-sibling-revision="${world.revision}" data-sibling-view="${fieldViewRequest}" aria-label="きょうだいに あう" style="margin-top:.6rem"><p class="game-small"><strong>きょうだいに しぐさを 見せよう</strong></p><div role="group" aria-label="きょうだいを えらぶ" class="game-talk-choices">${buttons}</div>${actions}${result}</section>`;
+  }
+  async function playGrowthSibling(button){
+    const card=button.closest('.game-bird-sheet[open] [data-growth-siblings]');
+    if(!card||!root.contains(button))return;
+    const bird=chosen(),memory=currentGrowthHome(bird),view=fieldViewRequest,revision=world.revision,worldId=world.worldId,prior=memory?.siblingPlay;
+    const id=button.dataset.growthSiblingSelect,choice=button.dataset.growthSiblingAction;
+    const current=()=>alive&&memory?.reply&&currentGrowthHome(chosen())===memory&&memory.siblingPlay===prior&&
+      fieldViewRequest===view&&world.revision===revision&&world.worldId===worldId&&card.dataset.growthSiblings===bird.id&&
+      card.dataset.siblingEntry===memory.entryId&&card.dataset.siblingWorld===worldId&&
+      card.dataset.siblingView===String(view)&&card.dataset.siblingRevision===String(revision)&&
+      button.dataset.growthSiblingSelect===id&&button.dataset.growthSiblingAction===choice&&root.contains(card)&&card.contains(button)&&
+      !fieldPending&&!economyPending&&!button.disabled&&!document.hidden&&!document.body.dataset.gameViewBlocked&&!endingPlayer?.active();
+    if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;
+    const peer=growthSiblings(chosen()).find(item=>item.id===(id||prior?.id));
+    if(!peer)return;
+    if(id){delete memory.parentPlay;memory.siblingPlay={id:peer.id,revision};}
+    else if(prior?.revision===revision&&['copy','own','stay'].includes(choice)&&
+      (choice==='stay'||growthSiblingReady(chosen(),peer)))memory.siblingPlay={id:peer.id,choice,revision};
+    else return;
+    render();
+    const focus=root.querySelector(id?'[data-growth-sibling-action]':'[data-growth-sibling-result]');
     focus?.focus({preventScroll:true});focus?.scrollIntoView({block:'nearest',behavior:'instant'});
   }
   function renderGrowthHome(bird){
@@ -5440,7 +5501,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const {choice,reply}=memory;
     const play=reply?`<p data-growth-home-result="${choice}" tabindex="-1" role="status"><span data-growth-home-bird="${escape(bird.id)}" data-growth-home-pose="${reply[0]}" class="game-mini-bird" aria-hidden="true" style="width:48px">${birdSvg(bird.color,bird.stage,reply[0])}</span> ${escape(reply[1])}</p>`
       :`<button type="button" data-growth-home-action="${choice}" style="min-height:44px">${growthChoices[choice]}</button>`;
-    return `<section class="game-reply" aria-label="日記の つづき" data-growth-home="${escape(bird.id)}" data-growth-home-view="${fieldViewRequest}"><p><strong>日記の つづき</strong></p>${play}${renderGrowthParents(bird,memory)}</section>`;
+    return `<section class="game-reply" aria-label="日記の つづき" data-growth-home="${escape(bird.id)}" data-growth-home-view="${fieldViewRequest}"><p><strong>日記の つづき</strong></p>${play}${renderGrowthParents(bird,memory)}${renderGrowthSiblings(bird,memory)}</section>`;
   }
   function diaryGrowthPlay(birdId){
     const record=diaryGrowthRecord(birdId);
@@ -6085,6 +6146,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       return;
     }
     if(button.matches('[data-growth-parent-select],[data-growth-parent-action]')){await playGrowthParent(button);return;}
+    if(button.matches('[data-growth-sibling-select],[data-growth-sibling-action]')){await playGrowthSibling(button);return;}
     if(button.hasAttribute('data-growth-home-action')){
       const card=button.closest('.game-bird-sheet[open] [data-growth-home]');
       if(!card||!root.contains(button))return;
@@ -6094,7 +6156,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
         !document.body.dataset.gameViewBlocked&&currentGrowthHome(chosen())===memory;
       if(!current())return;
       if(busy&&(!await settlePresentationPoll()||!current()))return;
-      memory.reply=gentleHomeReply(chosen(),choice);
+      memory.reply=gentleHomeReply(chosen(),choice);memory.replyRevision=world.revision;
       render();
       const result=root.querySelector('[data-growth-home-result]');
       result?.focus({preventScroll:true});
