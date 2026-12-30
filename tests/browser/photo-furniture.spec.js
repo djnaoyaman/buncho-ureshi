@@ -224,10 +224,11 @@ for(const [width,height] of [[320,568],[390,844]]){
   }
   expect(await record(page)).toEqual(w);
  });
- for(const failed of [false,true])test('v9 swing seat through gentle turn at '+width+' fallback '+failed,async({page},info)=>{
+ for(const color of ['cream','aqua'])for(const failed of [false,true])test('v9 swing seat '+color+' through gentle turn at '+width+' fallback '+failed,async({page},info)=>{
   if(failed)await breakV9(page);
   const w=await openRoom(page,width,height,width===320);
-  const id='swing-cream-cozy';await installV9(page,w,[id]);await decor(page);
+  if(width===320){w.birds[0].stage='juvenile';w.birds[0].growthPace='legacy';}
+  const id='swing-'+color+'-cozy';await installV9(page,w,[id]);await decor(page);
   await page.locator('[data-room-try=currentSwing]').tap();
   const pivot=page.locator('[data-swing-pivot]');
   for(const [act,angle] of [['start',width===320?7:16],['stop',0]]){
@@ -235,9 +236,9 @@ for(const [width,height] of [[320,568],[390,844]]){
    await expect(pivot).toHaveAttribute('data-swing-pivot',String(angle));
    await v9Ready(pivot,id,failed);
    const seat=pivot.locator('[data-swing-bird=b1]').locator('..');
-   expect(await seat.evaluate(n=>n.style.top)).toBe(failed?'73%':'69%');
+   expect(await seat.evaluate(n=>n.style.top)).toBe(failed||color==='aqua'?'73%':'69%');
    expect(await pivot.evaluate(n=>n.getAnimations().length)).toBe(0);
-   await page.locator('[data-room-scene=swing]').screenshot({path:info.outputPath('seat-'+width+'-'+angle+'-'+failed+'.png')});
+   await page.locator('[data-room-scene=swing]').screenshot({path:info.outputPath('seat-'+color+'-'+width+'-'+angle+'-'+failed+'.png')});
   }
   expect(await record(page)).toEqual(w);
  });
@@ -245,15 +246,29 @@ for(const [width,height] of [[320,568],[390,844]]){
 for(const id of v9Ids.filter(id=>/^(paper|swing)-/.test(id)))test('v9 new and revisited branch photo '+id,async({page})=>{
  const w=await openRoom(page,390,844);
  await installV9(page,w,[id]);await decor(page);
+ const b=w.birds[0],key=JSON.stringify([w.worldId,b.id,b.bornTick]);
+ const old={bird:key,stage:'juvenile',color:b.color,pose:'right',action:null,tick:w.tick,gap:null,finishVersion:8,
+   ...Object.fromEntries(['perch','toy','paper','swing'].map(s=>[s,w.decor.equipped[s]]))};
+ const read=async(write,stage)=>page.evaluate(({key,old,write,stage})=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open('buncho-room-photos-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('branch');req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{const db=req.result,tx=db.transaction('branch',write?'readwrite':'readonly'),store=tx.objectStore('branch'),k=key+'/'+stage;
+   const query=write?store.add(old,k):store.get(k);tx.oncomplete=()=>{db.close();resolve(query.result);};tx.onerror=tx.onabort=()=>reject(tx.error);};
+ }),{key,old,write,stage});
+ await read(true,'juvenile');
  const act=k=>page.locator('[data-branch-photo='+k+']');
  const shot=page.locator('[data-photo-frame] [data-photo-piece="'+id+'"]');
- await act('open').tap();await v9Ready(shot,id);
+ await act('open').tap();await expect(shot).toBeVisible();
+ await expect(shot.locator('[data-photo-furniture=v9]')).toHaveCount(0);
+ await act('now').tap();await v9Ready(shot,id);
  await act('keep').tap();await expect(page.locator('[data-photo-view=then]')).toBeVisible();
- await v9Ready(shot,id);await act('close').tap();
+ await v9Ready(shot,id);expect((await read(false,'adult')).finishVersion).toBe(9);
+ await act('close').tap();
  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  await decor(page);await act('open').tap();
  await expect(page.locator('[data-photo-view=then]')).toBeVisible();
- await v9Ready(shot,id);expect(await record(page)).toEqual(w);
+ await act('adult').tap();await v9Ready(shot,id);
+ await act('juvenile').tap();await expect(shot.locator('[data-photo-furniture=v9]')).toHaveCount(0);
+ expect(await read(false,'juvenile')).toEqual(old);expect(await record(page)).toEqual(w);
 });
 test('v9 exact IDs never replace a friend’s furniture',async({page})=>{
  const w=await openRoom(page,390,844);
