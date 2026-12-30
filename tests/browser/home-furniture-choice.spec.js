@@ -233,3 +233,115 @@ test('new equipment invalidates the old choice, and unimplemented perches do not
  expect(await record(page)).toEqual(newer);
  expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);
 });
+
+const pairAction=(box,key)=>box.locator('[data-home-furniture-action="'+key+'"]');
+const pairActors=(box,id)=>box.locator('[data-home-pair-actor="'+id+'"]');
+async function joinFurniturePair(box,a,b){
+ await choose(box,a,b);await expect(pairAction(box,'pair')).toHaveCount(1);
+ await pairAction(box,'pair').click();
+ return box.locator('[data-home-furniture-pair]');
+}
+for(const width of [320,390])test('two birds independently choose actual furnishings and the child changes their shared activity '+width,async({page},info)=>{
+ const {w,first,second,bath,toy,perch}=fixture();
+ second.preference='探検';second.personality={curiosity:90,sociability:60,caution:15};
+ validateWorld(w);
+ expect(homeFurnitureChoice(w,first,[bath,toy]).itemId).toBe(bath);
+ expect(homeFurnitureChoice(w,second,[bath,toy]).itemId).toBe(toy);
+ expect(homeFurnitureChoice(w,first,[toy,perch]).itemId).toBe(toy);
+ expect(homeFurnitureChoice(w,second,[toy,perch]).itemId).toBe(toy);
+ const box=await open(page,w,width),before=await record(page),count=await page.evaluate(()=>window.furnitureChoiceWrites);
+ expect(before).toEqual(w);const problems=[];page.on('pageerror',error=>problems.push(error.message));
+ await choose(box,bath,toy);
+ const join=pairAction(box,'pair');
+ await expect(join).toBeVisible();await expect(join).toContainText(second.name);await expect(join).toContainText('番号 '+second.id.slice(1));
+ // Forged participant, stale key and detached button cannot start a pair.
+ await join.evaluate(el=>{const old=el.dataset.homeFurniturePeer;el.dataset.homeFurniturePeer='unknown';el.click();el.dataset.homeFurniturePeer=old;});
+ await expect(box.locator('[data-home-furniture-pair]')).toHaveCount(0);
+ await join.click();
+ const pair=box.locator('[data-home-furniture-pair]');await expect(pair).toHaveAttribute('data-home-furniture-pair','different');
+ const a=pairActors(pair,first.id),b=pairActors(pair,second.id);
+ await expect(pair).toContainText('番号 '+first.id.slice(1));await expect(pair).toContainText('番号 '+second.id.slice(1));
+ await expect(pair.locator('[data-home-pair-item="'+bath+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',first.id);
+ await expect(pair.locator('[data-home-pair-item="'+toy+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',second.id);
+ await expect(pairAction(pair,'pair-wait')).toHaveCount(0);
+ const watch=pair.locator('[data-home-furniture-watch="'+second.id+'"]'),original=await b.getAttribute('data-home-pair-pose');
+ await watch.click();await expect(b).not.toHaveAttribute('data-home-pair-pose',original);await expect(watch).toHaveAttribute('aria-pressed','true');
+ await expect(a).toHaveAttribute('data-home-pair-role','bath');
+ expect(await pair.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ for(const btn of await pair.locator('button').all()){const size=await btn.boundingBox();expect(size.height).toBeGreaterThanOrEqual(44);expect(size.width).toBeGreaterThanOrEqual(44);}
+ await pairAction(pair,'again').click();await pick(box,perch).click();await pick(box,toy).click();await pairAction(box,'pair').click();
+ await expect(pair).toHaveAttribute('data-home-furniture-pair','same');
+ await expect(pair.locator('[data-home-pair-item="'+toy+'"] [data-home-pair-actor]')).toHaveCount(2);
+ await expect(pair.locator('[data-home-pair-item="'+perch+'"] [data-home-pair-actor]')).toHaveCount(0);
+ await info.attach('family-shared-choice',{body:await page.screenshot(),contentType:'image/png'});
+ await pairAction(pair,'pair-back').click();await expect(pair).toHaveCount(0);
+ await expect(box.locator('[data-home-furniture-result=toy] [data-home-furniture-bird]')).toHaveAttribute('data-home-furniture-bird',first.id);
+ await pairAction(box,'pair').click();await expect(pair).toBeVisible();
+ await page.locator('.game-bird-sheet [data-bird-step="1"]').click();
+ await expect(page.locator('#game-care-pet')).toHaveAttribute('data-care-bird-id',second.id);
+ await openTalk(page);await expect(pair).toHaveCount(0);await expect(openButton(box)).toBeVisible();
+ expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);expect(problems).toEqual([]);
+});
+for(const width of [320,390])test('two willing water lovers take turns waiting at the one equipped basin '+width,async({page},info)=>{
+ const {w,first,second,perch}=fixture(),bath='bath-rose-cozy';
+ equipped(w,bath);second.preference='水浴び';second.personality={curiosity:70,sociability:75,caution:20};validateWorld(w);
+ const box=await open(page,w,width),before=await record(page),count=await page.evaluate(()=>window.furnitureChoiceWrites);
+ const pair=await joinFurniturePair(box,bath,perch),water=pair.locator('[data-home-pair-water]');
+ await expect(pair).toHaveAttribute('data-home-furniture-pair','water');await expect(water).toHaveAttribute('data-home-pair-water',bath);
+ await expect(water.locator('image[href$="bath-oval-rose-v8.webp"]')).toHaveAttribute('data-photo-image','ready');
+ const a=pairActors(pair,first.id),b=pairActors(pair,second.id),wait=pairAction(pair,'pair-wait');
+ await expect(a).toHaveAttribute('data-home-pair-role','water');await expect(b).toHaveAttribute('data-home-pair-role','wait');
+ await expect(water.locator('[data-home-pair-splash]')).toHaveCount(1);
+ const original=await a.evaluate(el=>el.style.left);
+ await wait.evaluate(el=>{const old=el.dataset.homeFurniturePeer;el.dataset.homeFurniturePeer='stale';el.click();el.dataset.homeFurniturePeer=old;});
+ await expect(a).toHaveAttribute('data-home-pair-role','water');
+ await wait.click();await expect(a).toHaveAttribute('data-home-pair-role','wait');await expect(b).toHaveAttribute('data-home-pair-role','water');
+ expect(await a.evaluate(el=>el.style.left)).not.toBe(original);
+ expect(await b.evaluate(el=>el.style.left)).toBe(original);
+ expect(await b.evaluate(el=>el.getAnimations().length)).toBe(0);
+ await info.attach('family-water-turn',{body:await page.screenshot(),contentType:'image/png'});
+ await wait.click();await expect(a).toHaveAttribute('data-home-pair-role','water');
+ await pairAction(pair,'pair-back').click();await expect(box.locator('[data-home-furniture-action=follow]')).toHaveAttribute('data-home-furniture-destination',bath);
+ await pairAction(box,'pair').click();await expect(pair).toBeVisible();
+ const talk=page.locator('.game-bird-sheet[open] .game-sheet-talk');
+ await talk.locator(':scope > summary').click();await expect(talk).not.toHaveAttribute('open','');
+ await openTalk(page);await expect(pair).toHaveCount(0);await expect(openButton(box)).toBeVisible();
+ expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);
+});
+test('rest is not a turn to switch, and a revised unavailable companion drops the pair',async({page})=>{
+ const {w,first,second,bath,perch}=fixture();second.needs.energy=30;validateWorld(w);
+ const box=await open(page,w,390),before=await record(page),count=await page.evaluate(()=>window.furnitureChoiceWrites);
+ const pair=await joinFurniturePair(box,bath,perch);
+ await expect(pair).toHaveAttribute('data-home-furniture-pair','rest');
+ await expect(pair.locator('[data-home-pair-rest] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',second.id);
+ await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-pose','rest');
+ await expect(pairAction(pair,'pair-wait')).toHaveCount(0);
+ await expect(pair.locator('[data-home-furniture-watch="'+second.id+'"]')).toHaveCount(0);
+ await pair.locator('[data-home-furniture-watch="'+first.id+'"]').click();
+ await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-pose','rest');
+ expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);
+ // Simulate a concurrent action, not a medical transition: lowered food
+ // would legitimately start the existing low-health timer during the read poll.
+ const newer=structuredClone(w);newer.birds.find(b=>b.id===second.id).action={kind:'talk',target:null,startedTick:newer.tick};newer.revision++;validateWorld(newer);
+ await record(page,newer);await expect(pair).toHaveCount(0);await openTalk(page);await expect(openButton(box)).toBeEnabled();
+ const after=await page.evaluate(()=>window.furnitureChoiceWrites);expect(await record(page)).toEqual(newer);
+ await choose(box,bath,perch);await expect(pairAction(box,'pair')).toHaveCount(0);
+ expect(await record(page)).toEqual(newer);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(after);
+});
+
+test('a cautious bird can choose the same basin without being pressed into a shared turn',async({page})=>{
+ const {w,first,second,bath,perch}=fixture();
+ second.preference='水浴び';second.personality={curiosity:40,sociability:35,caution:90};
+ validateWorld(w);expect(homeFurnitureChoice(w,second,[bath,perch]).itemId).toBe(bath);
+ const box=await open(page,w,390),before=await record(page),count=await page.evaluate(()=>window.furnitureChoiceWrites);
+ const pair=await joinFurniturePair(box,bath,perch);
+ await expect(pair).toHaveAttribute('data-home-furniture-pair','space');
+ await expect(pair.locator('[data-home-pair-item="'+bath+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',first.id);
+ await expect(pair.locator('[data-home-pair-space] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',second.id);
+ await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-role','space');
+ await expect(pair).toContainText('すこし はなれて みてる。');await expect(pairAction(pair,'pair-wait')).toHaveCount(0);
+ await expect(pair.locator('[data-home-furniture-watch="'+second.id+'"]')).toHaveCount(0);
+ await pair.locator('[data-home-furniture-watch="'+first.id+'"]').click();
+ await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-role','space');
+ expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);
+});

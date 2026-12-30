@@ -1,0 +1,94 @@
+{
+  "baseCommit": "76016b5023e1f31359d5945bc2da45861bafe2fc",
+  "reason": "Two resident birds choose independently among the same two currently equipped furnishings. Observe their distinct places, preserve rest and wary distance, and watch willing water visitors take turns. Only ephemeral presentation state, no save writes or relationship awards.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "b9336224db5233c5d1598a9002645cfeda2ed2428c1d065ccafa9971bb05977a",
+      "after": "fc3e3153de0244ea2bd7acc7e1c31e2a97799ac55c8131a97f840ae3cf4bb90d"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "  function homeFurnitureControls(b){",
+        "after": "  // Same real furnishings, independent choices. This is an observation, not a\n  // world action or a relationship award. A visitor or busy bird cannot join.\n  function homeFurniturePairOptions(b,picks){\n    if(!homeFurnitureChoice(world,b,picks))return [];\n    return homeCompanionCandidates(world,b).filter(peer=>peer.home==='resident'&&\n      !!homeFurnitureChoice(world,peer,picks)).sort((a,c)=>\n      Number(c.parents.includes(b.id)||b.parents.includes(c.id))-Number(a.parents.includes(b.id)||b.parents.includes(a.id)));\n  }\n  function homeFurniturePair(b,picks,peer){\n    if(!peer)return null;\n    const choices=[homeFurnitureChoice(world,b,picks),homeFurnitureChoice(world,peer,picks)];\n    if(choices.some(choice=>!choice))return null;\n    const birds=[b,peer],wary=birds.some((bird,i)=>{\n      const relation=bird.relations[birds[1-i].id];\n      return bird.personality.caution>62&&(relation?.trust??0)<40&&(relation?.meetings??0)<3;\n    });\n    const mode=choices.every(choice=>choice.slot==='bath')&&!wary?'water':\n      choices.some(choice=>!choice.slot)?'rest':choices[0].itemId===choices[1].itemId?'same':'different';\n    const key=JSON.stringify([world.worldId,world.revision,fieldViewRequest,careGeneration,\n      ...birds.map(bird=>[bird.id,bird.bornTick,bird.stage]),picks,choices.map(choice=>[choice.itemId,choice.pose]),mode]);\n    return {key,birds,choices,mode};\n  }\n  function homeFurniturePairPeer(b,picks,key){\n    for(const peer of homeFurniturePairOptions(b,picks)){\n      const pair=homeFurniturePair(b,picks,peer);\n      if(pair?.key===key)return pair;\n    }\n    return null;\n  }\n  function homeFurniturePairScene(pair,turn,picks,options,disabled){\n    const {birds,choices,mode,key}=pair;\n    const label=bird=>escape(bird.name)+'（'+colorName[bird.color]+'）';\n    const button=(action,caption,watch='')=>`<button type=\"button\" data-home-furniture-action=\"${action}\" data-home-furniture-peer=\"${escape(key)}\"${watch?' data-home-furniture-watch=\"'+escape(watch)+'\" aria-pressed=\"'+(turn.watch===watch)+'\"':''} style=\"min-height:44px;white-space:normal;overflow-wrap:anywhere\" ${disabled}>${caption}</button>`;\n    const actor=(bird,pose,role,style='')=>`<span data-home-pair-actor=\"${escape(bird.id)}\" data-home-pair-pose=\"${pose}\" data-home-pair-role=\"${role}\" style=\"display:block;min-width:0;${style}\">${birdSvg(bird.color,bird.stage,pose)}</span>`;\n    const mood=bird=>bird.preference==='水浴び'?'water':bird.personality.caution>Math.max(bird.personality.curiosity,bird.personality.sociability)?'shy':'curious';\n    const item=id=>options.find(option=>option.id===id);\n    let scene,reply,controls;\n    if(mode==='water'){\n      const active=turn.swap?1:0,waiting=1-active,near=bathMoment(mood(birds[active]),'near'),far=bathMoment(mood(birds[waiting]),'far');\n      const water=item(choices[0].itemId);\n      scene=`<div data-home-pair-water=\"${escape(water.id)}\" style=\"position:relative;overflow:hidden;aspect-ratio:1.65;border-radius:14px;background:linear-gradient(#d6efeb,#ffefcf)\" aria-hidden=\"true\">\n        <span style=\"position:absolute;width:68%;left:7%;top:-6%\">${itemArt(water)}</span>\n        ${actor(birds[active],near.pose,'water',`position:absolute;width:28%;left:${near.x*.72+5}%;top:${near.y*.76+5}%;transform:translate(-50%,-72%)`)}\n        ${actor(birds[waiting],far.pose,'wait','position:absolute;width:25%;left:84%;top:78%;transform:translate(-50%,-72%)')}\n      </div>`;\n      reply=`${label(birds[active])}、${near.line}<br>${label(birds[waiting])}、となりで ゆっくり。`;\n      controls=button('pair-wait','そっと まつ');\n    }else{\n      const watched=birds.findIndex(bird=>bird.id===turn.watch);\n      const pose=i=>watched===i&&choices[i].slot?(choices[i].slot==='bath'?bathMoment(mood(birds[i]),'far').pose:choices[i].slot==='perch'?'preen':choices[i].pose==='tilt'?'right':'tilt'):choices[i].pose;\n      const renderActor=(bird,i)=>actor(bird,pose(i),choices[i].slot||'rest','width:48px;max-width:100%');\n      scene=`<div aria-hidden=\"true\" style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end\">\n        ${picks.map(id=>`<div data-home-pair-item=\"${escape(id)}\" style=\"display:grid;justify-items:center;min-width:0;gap:4px\">\n          <span style=\"display:flex;justify-content:center;gap:4px;min-width:0\">${birds.map((bird,i)=>choices[i].itemId===id?renderActor(bird,i):'').join('')}</span>\n          <span style=\"display:block;width:90px;max-width:100%\">${itemArt(item(id))}</span>\n        </div>`).join('')}\n        ${choices.some(choice=>!choice.slot)?`<div data-home-pair-rest style=\"grid-column:1/-1;display:flex;justify-content:center;gap:14px\">${birds.map((bird,i)=>!choices[i].slot?renderActor(bird,i):'').join('')}</div>`:''}\n      </div>`;\n      reply=birds.map((bird,i)=>`${label(bird)}、${escape(watched===i&&choices[i].slot?(choices[i].slot==='bath'?bathMoment(mood(bird),'far').line:choices[i].slot==='perch'?'えだで 羽づくろい。':'おもちゃを じっと 見てる。'):choices[i].line)}`).join('<br>');\n      controls=birds.map((bird,i)=>choices[i].slot?button('pair-watch',label(bird)+'を そっと みる',bird.id):'').join('');\n    }\n    return `<div data-home-furniture-result=\"${choices[0].slot||'rest'}\" data-home-furniture-pair=\"${mode}\" role=\"status\" tabindex=\"-1\" style=\"display:grid;gap:6px;min-width:0\">\n      ${scene}<div style=\"font-size:max(15px,.96rem);overflow-wrap:anywhere\">${reply}</div>\n      <div class=\"game-talk-choices\" role=\"group\" aria-label=\"ふたりを みまもる\">${controls}</div>\n      ${button('pair-back','ひとりの あそびに もどる')}\n      <button type=\"button\" data-home-furniture-action=\"again\" style=\"min-height:44px\" ${disabled}>べつの ふたつを みせる</button></div>`;\n  }\n  function homeFurnitureControls(b){"
+      },
+      {
+        "before": "    const scene=branch|| (choice?",
+        "after": "    const pair=turn?.peerKey?homeFurniturePairPeer(b,picks,turn.peerKey):null;\n    const peers=choice&&!pair?homeFurniturePairOptions(b,picks):[];\n    const peerButtons=peers.length?`<div class=\"game-talk-choices\" role=\"group\" aria-label=\"もういちわにも みせる\">${peers.map(peer=>{\n      const plan=homeFurniturePair(b,picks,peer);\n      return `<button type=\"button\" data-home-furniture-action=\"pair\" data-home-furniture-peer=\"${escape(plan.key)}\" style=\"min-height:44px;white-space:normal;overflow-wrap:anywhere\" ${disabled}>${escape(peer.name)}（${colorName[peer.color]}）にも みせる</button>`;\n    }).join('')}</div>`:'';\n    const scene=branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice?"
+      },
+      {
+        "before": "      ${nextButton}<button type=\"button\" data-home-furniture-action=\"again\"",
+        "after": "      ${nextButton}${peerButtons}<button type=\"button\" data-home-furniture-action=\"again\""
+      },
+      {
+        "before": "const attributes=['homeFurnitureAction','homeFurnitureItem','homeFurniturePlay','homeFurnitureDestination'];",
+        "after": "const attributes=['homeFurnitureAction','homeFurnitureItem','homeFurniturePlay','homeFurnitureDestination','homeFurniturePeer','homeFurnitureWatch'];"
+      },
+      {
+        "before": "    else if(action==='follow'&&turn?.picks.length===2&&!turn.spot){",
+        "after": "    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.peerKey){\n      const pair=homeFurniturePairPeer(b,turn.picks,button.dataset.homeFurniturePeer);\n      if(!pair)return;\n      turn.peerKey=pair.key;turn.swap=false;turn.watch=null;\n    }else if(['pair-wait','pair-watch','pair-back'].includes(action)&&turn?.peerKey&&turn.picks.length===2&&!turn.spot){\n      const pair=homeFurniturePairPeer(b,turn.picks,turn.peerKey);\n      if(!pair||button.dataset.homeFurniturePeer!==pair.key||!button.closest('[data-home-furniture-pair]'))return;\n      if(action==='pair-back'){delete turn.peerKey;delete turn.swap;delete turn.watch;}\n      else if(action==='pair-wait'&&pair.mode==='water')turn.swap=!turn.swap;\n      else if(action==='pair-watch'&&pair.mode!=='water'&&pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot))turn.watch=button.dataset.homeFurnitureWatch;\n      else return;\n    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.peerKey){"
+      },
+      {
+        "before": "    const label=bird=>escape(bird.name)+'（'+colorName[bird.color]+'）';",
+        "after": "    const label=bird=>diaryDiscoveryBirdLabel(bird,world.birds)+'・'+colorName[bird.color];"
+      },
+      {
+        "before": "${escape(peer.name)}（${colorName[peer.color]}）にも みせる",
+        "after": "${diaryDiscoveryBirdLabel(peer,world.birds)}・${colorName[peer.color]}にも みせる"
+      },
+      {
+        "before": "        ${actor(birds[waiting],far.pose,'wait','position:absolute;width:25%;left:84%;top:78%;transform:translate(-50%,-72%)')}\n      </div>`;",
+        "after": "        ${actor(birds[waiting],far.pose,'wait','position:absolute;width:25%;left:84%;top:78%;transform:translate(-50%,-72%)')}\n        ${near.splash?'<span data-home-pair-splash style=\"position:absolute;top:38%;left:46%;color:#327c9d;font-size:20px;line-height:1;letter-spacing:3px\">･ ˚</span>':''}\n      </div>`;"
+      },
+      {
+        "before": "    const peers=choice&&!pair?homeFurniturePairOptions(b,picks):[];",
+        "after": "    if(turn?.peerKey&&!pair){delete turn.peerKey;delete turn.swap;delete turn.watch;}\n    const peers=choice&&!pair?homeFurniturePairOptions(b,picks):[];"
+      },
+      {
+        "before": "style=\"display:flex;justify-content:center;gap:4px;min-width:0\">${birds.map((bird,i)=>choices[i].itemId===id?renderActor(bird,i):'').join('')}</span>",
+        "after": "style=\"display:flex;width:100%;justify-content:space-evenly;gap:4px;min-width:0\">${birds.map((bird,i)=>choices[i].itemId===id?renderActor(bird,i):'').join('')}</span>"
+      },
+      {
+        "before": "    const birds=[b,peer],wary=birds.some((bird,i)=>{\n      const relation=bird.relations[birds[1-i].id];\n      return bird.personality.caution>62&&(relation?.trust??0)<40&&(relation?.meetings??0)<3;\n    });\n    const mode=choices.every(choice=>choice.slot==='bath')&&!wary?'water':\n      choices.some(choice=>!choice.slot)?'rest':choices[0].itemId===choices[1].itemId?'same':'different';\n    const key=JSON.stringify([world.worldId,world.revision,fieldViewRequest,careGeneration,\n      ...birds.map(bird=>[bird.id,bird.bornTick,bird.stage]),picks,choices.map(choice=>[choice.itemId,choice.pose]),mode]);\n    return {key,birds,choices,mode};",
+        "after": "    const birds=[b,peer],wary=birds.map((bird,i)=>{\n      const relation=bird.relations[birds[1-i].id];\n      return bird.personality.caution>62&&(relation?.trust??0)<40&&(relation?.meetings??0)<3;\n    });\n    const same=choices[0].slot&&choices[0].itemId===choices[1].itemId;\n    const mode=choices.some(choice=>!choice.slot)?'rest':same&&wary.some(Boolean)?'space':\n      same&&choices[0].slot==='bath'?'water':same?'same':'different';\n    const distance=wary.map(value=>mode==='space'&&value);\n    const key=JSON.stringify([world.worldId,world.revision,fieldViewRequest,careGeneration,\n      ...birds.map(bird=>[bird.id,bird.bornTick,bird.stage]),picks,choices.map(choice=>[choice.itemId,choice.pose]),mode,distance]);\n    return {key,birds,choices,mode,distance};"
+      },
+      {
+        "before": "    const {birds,choices,mode,key}=pair;",
+        "after": "    const {birds,choices,mode,key,distance}=pair;"
+      },
+      {
+        "before": "      controls=button('pair-wait','そっと まつ');",
+        "after": "      controls=button('pair-wait','こうたいを まってみる');"
+      },
+      {
+        "before": "      const pose=i=>watched===i&&choices[i].slot?",
+        "after": "      const pose=i=>distance[i]?(choices[i].slot==='perch'?'rest':'tilt'):watched===i&&choices[i].slot?"
+      },
+      {
+        "before": "actor(bird,pose(i),choices[i].slot||'rest','width:48px;max-width:100%');",
+        "after": "actor(bird,pose(i),distance[i]?'space':choices[i].slot||'rest','width:48px;max-width:100%');"
+      },
+      {
+        "before": "choices[i].itemId===id?renderActor(bird,i):''",
+        "after": "choices[i].itemId===id&&!distance[i]?renderActor(bird,i):''"
+      },
+      {
+        "before": "        ${choices.some(choice=>!choice.slot)?",
+        "after": "        ${distance.some(Boolean)?`<div data-home-pair-space style=\"grid-column:1/-1;display:flex;justify-content:space-around;gap:14px;padding-top:8px;border-top:1px solid #dce6e3\">${birds.map((bird,i)=>distance[i]?renderActor(bird,i):'').join('')}</div>`:''}\n        ${choices.some(choice=>!choice.slot)?"
+      },
+      {
+        "before": "escape(watched===i&&choices[i].slot?",
+        "after": "escape(distance[i]?'すこし はなれて みてる。':watched===i&&choices[i].slot?"
+      },
+      {
+        "before": "controls=birds.map((bird,i)=>choices[i].slot?button('pair-watch'",
+        "after": "controls=birds.map((bird,i)=>choices[i].slot&&!distance[i]?button('pair-watch'"
+      },
+      {
+        "before": "pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot)",
+        "after": "pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot&&!pair.distance[i])"
+      }
+    ]
+  }
+}
