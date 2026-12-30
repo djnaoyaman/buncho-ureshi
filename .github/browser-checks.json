@@ -1,5 +1,5 @@
 {
-  "base": "26ef677358d5416d9802f40ac6045d3dfb0189bc",
+  "base": "fadb074ec3977fd6a36ff002f348f2452bd28c4b",
   "tests": [
     "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/home-care-response.spec.js",
@@ -9,5 +9,9 @@
     "tests/browser/leaf-shelf-photo.spec.js",
     "tests/browser/ring-photo.spec.js"
   ],
-  "reason": "Four real equipped cozy toys and two meaningful choices; visible individual pose and physical photo focus, 404 fallback, no save or local trace. Real noticed state and furniture selection, stale and forged rejection. Shared toy invitation, family/room continuity, prior tap/ring/practice and photo regression; both engines."
+  "reason": "Formal checked_recovery from verified deployment 52753757164 after skipped deployment 52769816316. Preserve all seven #453 browser specs verbatim and both engines. Test both paths to four toys, invalid observation keys before and after waiting for a read, family, room and photo safety. Additional deterministic Node coverage for both stale actions. See #454.",
+  "productionBase": "26ef677358d5416d9802f40ac6045d3dfb0189bc",
+  "unpublished": [
+    "fadb074ec3977fd6a36ff002f348f2452bd28c4b"
+  ]
 }

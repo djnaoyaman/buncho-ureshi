@@ -1,0 +1,21 @@
+{
+  "baseCommit": "fadb074ec3977fd6a36ff002f348f2452bd28c4b",
+  "changedSource": {
+    "src/game.js": {
+      "before": "7e27009118b05b484373cedbecd86e7fb429294f331d787fc3e730e267a0042c",
+      "after": "a9b9657474c2fa2072f4c051cd28fe212226663afbea0046911f1c578f73a5a8"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "    const retry=()=>button.dataset.homeFurnitureAction==='pair-garden'",
+        "after": "    // A read poll may finish after the clicked scene has changed or been restored.\n    // Reject a stale scene at press time as well as after the await.\n    const observation=button.closest('[data-toy-observation]');\n    const observationKey=observation?.dataset.observationKey;\n    const observationItem=observation?.dataset.toyObservation;\n    const validObservation=()=>!['observe','observe-back'].includes(button.dataset.homeFurnitureAction)||\n      !!observationKey&&observationKey===homeFurnitureTurn?.observation?.key&&\n      observation===button.closest('[data-toy-observation]')&&observation.dataset.observationKey===observationKey&&\n      observation.dataset.observationSource==='furniture'&&observation.dataset.toyObservation===observationItem&&\n      observationItem===button.dataset.homeFurnitureDestination;\n    const retry=()=>button.dataset.homeFurnitureAction==='pair-garden'"
+      },
+      {
+        "before": "      attributes.every((key,index)=>button.dataset[key]===pressed[index])&&\n      expected&&box.dataset.homeFurnitureKey===expected",
+        "after": "      validObservation()&&attributes.every((key,index)=>button.dataset[key]===pressed[index])&&\n      expected&&box.dataset.homeFurnitureKey===expected"
+      }
+    ]
+  }
+}

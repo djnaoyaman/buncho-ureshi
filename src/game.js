@@ -3263,11 +3263,21 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const box=button.closest('[data-home-furniture-key]'),expected=box?.dataset.homeFurnitureKey;
     const attributes=['homeFurnitureAction','homeFurnitureItem','homeFurniturePlay','homeFurnitureDestination','homeFurniturePeer','homeFurnitureWatch','homeFurnitureGuide','homeFurniturePlace','homeFurnitureObservation','homeFurnitureTapSpot','observationChoice'];
     const pressed=attributes.map(key=>button.dataset[key]);
+    // A read poll may finish after the clicked scene has changed or been restored.
+    // Reject a stale scene at press time as well as after the await.
+    const observation=button.closest('[data-toy-observation]');
+    const observationKey=observation?.dataset.observationKey;
+    const observationItem=observation?.dataset.toyObservation;
+    const validObservation=()=>!['observe','observe-back'].includes(button.dataset.homeFurnitureAction)||
+      !!observationKey&&observationKey===homeFurnitureTurn?.observation?.key&&
+      observation===button.closest('[data-toy-observation]')&&observation.dataset.observationKey===observationKey&&
+      observation.dataset.observationSource==='furniture'&&observation.dataset.toyObservation===observationItem&&
+      observationItem===button.dataset.homeFurnitureDestination;
     const retry=()=>button.dataset.homeFurnitureAction==='pair-garden'&&homeFurnitureGardenRetry(homeFurnitureTurn,
       button.dataset.homeFurnitureGuide,button.dataset.homeFurniturePlace,button.dataset.homeFurnitureObservation);
     const current=()=>alive&&!fieldPending&&!economyPending&&!homeGoodbyePending&&(!error||retry())&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&
       button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&button.getClientRects().length&&
-      attributes.every((key,index)=>button.dataset[key]===pressed[index])&&
+      validObservation()&&attributes.every((key,index)=>button.dataset[key]===pressed[index])&&
       expected&&box.dataset.homeFurnitureKey===expected&&homeFurnitureContext(chosen())?.key===expected;
     // An ordinary read poll must not leave the displayed control disabled or
     // silently lose a tap. A changed save/view still invalidates the old key.
