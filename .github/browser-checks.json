@@ -1,10 +1,10 @@
 {
-  "base": "e9fa00d4d33b088b2e920582c2c6be2d408d7aa8",
+  "base": "e99a8f9d95c544651c554a64da15b24153030f49",
   "tests": [
-    "tests/browser/growth-parent.spec.js",
+    "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/home-care-response.spec.js",
-    "tests/browser/bird-diary-focus.spec.js",
+    "tests/browser/growth-parent.spec.js",
     "tests/browser/family-relay.spec.js"
   ],
-  "reason": "Recorded sibling waterside reunion using the exact pair and pre-departure chronology; preserved original stage/reply, same activity versus another, per-bird continuity, readiness, stale/forged source, same-name exclusion and exact synthetic save at 320/390; prior parent and family recurrence."
+  "reason": "Existing home furniture choice and exact save: explicit former resident visitor from resident anchor only, current real IDs and visit/rest, ordinary visitor excluded, shared water turn and different objects, rest, stale/forged markup and goodbye, no garden invite; related home/family regression."
 }

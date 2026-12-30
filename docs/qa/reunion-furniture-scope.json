@@ -1,0 +1,56 @@
+{
+  "baseCommit": "e99a8f9d95c544651c554a64da15b24153030f49",
+  "reason": "Extend existing two-furnishing observation from a resident to a current, independently departed and returned former resident; preserve visit pose, individual choice and rest, exact identity, no visitor outing or write.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "f7422516b6b6b86f36a4373263eab03ff17596459108f1ba71dffccf97734dc3",
+      "after": "41d9919e376a831b3effc6d15be741114a0ea960470aa9d394c22c619b8ff682"
+    },
+    "src/home-care-response.js": {
+      "before": "609dd73b0054890b4daff80ff6071c44d1a7c5254eb93e5a7eb7f3ccf9afc469",
+      "after": "4ac2326d4e1bd7c4bf914a64373e994cd5557913cf1cd5c4e17f88e1e09f2e67"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "if(!alive||!sheetOpen||panel!=='garden'||selected!==b?.id||!growthHomeAvailable()||\n      document.hidden||document.body.dataset.gameViewBlocked||endingPlayer?.active())return null;\n    const options=homeFurnitureOptions(world,b);",
+        "after": "if(!alive||!sheetOpen||panel!=='garden'||selected!==b?.id||!growthHomeAvailable()||\n      homeGoodbyePending||document.hidden||document.body.dataset.gameViewBlocked||endingPlayer?.active())return null;\n    const options=homeFurnitureOptions(world,b);"
+      },
+      {
+        "before": "// world action or a relationship award. A visitor or busy bird cannot join.\n  function homeFurniturePairOptions(b,picks){\n    if(!homeFurnitureChoice(world,b,picks))return [];\n    return homeCompanionCandidates(world,b).filter(peer=>peer.home==='resident'&&\n      !!homeFurnitureChoice(world,peer,picks)).sort((a,c)=>",
+        "after": "// world action or a relationship award. Only a ready former resident may\n  // join a resident as a visitor; ordinary visitors and busy birds cannot.\n  function homeFurniturePairOptions(b,picks){\n    if(!homeFurnitureChoice(world,b,picks))return [];\n    return homeCompanionCandidates(world,b).filter(peer=>\n      !!homeFurnitureChoice(world,peer,picks,b)).sort((a,c)=>"
+      },
+      {
+        "before": "const choices=[homeFurnitureChoice(world,b,picks),homeFurnitureChoice(world,peer,picks)];",
+        "after": "const choices=[homeFurnitureChoice(world,b,picks),homeFurnitureChoice(world,peer,picks,b)];"
+      },
+      {
+        "before": "...birds.map(bird=>[bird.id,bird.bornTick,bird.stage]),picks,choices.map(choice=>[choice.itemId,choice.pose]),mode,distance]",
+        "after": "...birds.map(bird=>[bird.id,bird.bornTick,bird.stage,bird.home,bird.arrivedTick]),picks,choices.map(choice=>[choice.itemId,choice.pose]),mode,distance]"
+      },
+      {
+        "before": "${diaryDiscoveryBirdLabel(peer,world.birds)}・${colorName[peer.color]}にも みせる</button>",
+        "after": "${diaryDiscoveryBirdLabel(peer,world.birds)}・${colorName[peer.color]}${peer.home==='visitor'?'（あそびに 来た子）':''}にも みせる</button>"
+      },
+      {
+        "before": "const current=()=>alive&&!fieldPending&&!economyPending&&(!error||retry())&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&",
+        "after": "const current=()=>alive&&!fieldPending&&!economyPending&&!homeGoodbyePending&&(!error||retry())&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&"
+      }
+    ],
+    "src/home-care-response.js": [
+      {
+        "before": "homeToyReaction,homeCompanionCandidates,bumpRevision",
+        "after": "homeToyReaction,homeCompanionCandidates,familyReunionOffer,bumpRevision"
+      },
+      {
+        "before": "export function homeFurnitureOptions(world,bird){\n if(!homeSignal(world,bird)||world.encounters?.garden?.open||world.encounters?.raptor?.active)return [];",
+        "after": "// A proved former resident can join a resident's read-only choice, including\n// the ordinary visit pose immediately after an explicit reunion. Do not widen\n// the standalone signal, care or outing eligibility of any visitor.\nfunction homeFurnitureVisitor(world,bird,resident){\n return bird?.home==='visitor'&&bird.stage==='adult'&&world.birds.includes(bird)&&\n  resident?.home==='resident'&&homeSignal(world,resident)&&\n  eligible(world,bird)&&['rest','visit'].includes(bird.action.kind)&&\n  bird.action.target===null&&bird.needs.food>=60&&\n  familyReunionOffer(world,bird.id)?.ready===true&&\n  homeCompanionCandidates(world,resident).includes(bird);\n}\nexport function homeFurnitureOptions(world,bird,resident=null){\n if(world.encounters?.garden?.open||world.encounters?.raptor?.active||\n    !(homeSignal(world,bird)||homeFurnitureVisitor(world,bird,resident)))return [];"
+      },
+      {
+        "before": "export function homeFurnitureChoice(world,bird,picks){\n const options=homeFurnitureOptions(world,bird);",
+        "after": "export function homeFurnitureChoice(world,bird,picks,resident=null){\n const options=homeFurnitureOptions(world,bird,resident);"
+      }
+    ]
+  }
+}
