@@ -29,6 +29,7 @@ jobs:
           git apply integration.patch
           node --check src/app.js
           node --check scripts/build.mjs
+          node --test tests/home-swing-invitation.test.js tests/home-swing-turn-r2.test.js
           node --test tests/bowl-contact.test.js
           node --test tests/studio-draft-exit.test.js
           node --test tests/home-perch-guest-guard.test.js tests/studio-draft-gate.test.js
@@ -85,6 +86,7 @@ jobs:
             perch-*.png
             panel*.png
             water-*.png
+            start*.png
             error*.png
           if-no-files-found: warn
           retention-days: 7
@@ -93,7 +95,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [chrome, webkit]
-        suite: [check, album, swing, bowl, meal-qa]
+        suite: [check, album, swing, bowl, meal-qa, invite, start, bath, input]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -124,11 +126,13 @@ jobs:
           /opt/google/chrome/chrome --version
       - name: Inspect room, album and turns with original and missing images
         run: |
-          if [ "${{ matrix.suite }}" = meal-qa ]; then
+          if [ "${{ matrix.suite }}" = input ]; then
+            ENGINE=${{ matrix.project }} node input.cjs
+          elif [ "${{ matrix.suite }}" = meal-qa ] || [ "${{ matrix.suite }}" = bath ]; then
             for width in 320 390; do
-              node meal-qa.cjs "${{ matrix.project }}" "$width" normal &
+              node ${{ matrix.suite }}.cjs "${{ matrix.project }}" "$width" normal &
               normal=$!
-              node meal-qa.cjs "${{ matrix.project }}" "$width" missing &
+              node ${{ matrix.suite }}.cjs "${{ matrix.project }}" "$width" missing &
               missing=$!
               result=0
               wait "$normal" || result=1

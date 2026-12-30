@@ -6,7 +6,7 @@ const {createWorld,validateWorld,parseSave,serializeWorld}=await import('./src/e
 const targets=JSON.parse(fs.readFileSync('targets.json'));
 const files=fs.readdirSync('public/game-art/furniture').filter(x=>x.endsWith('.webp')&&Object.hasOwn(targets,x.split('-v')[0]));
 for(const file of files)assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync('public/game-art/furniture/'+file)).digest('hex'),targets[file.split('-v')[0]]);
-assert.equal(files.length,135);
+assert.equal(files.length,143);
 const slots={};
 for(const file of files){
  const id=file.split('-v')[0], [slot,color,tier]=id.split('-');
@@ -80,6 +80,6 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  }
  await page.close();
 }
-assert.equal(seen,1620);console.log('ROOM PASS',seen);
+assert.equal(seen,1716);console.log('ROOM PASS',seen);
 }finally{await browser.close()}
 })();

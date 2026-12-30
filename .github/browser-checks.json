@@ -1,5 +1,5 @@
 {
-  "base": "7a08c1e38088f85db8299a802fade172f8f61a96",
+  "base": "0193875ee8dddd2f8de194d3781e860298dcd74a",
   "tests": [
     "tests/browser/guest-friends.spec.js",
     "tests/browser/garden-visits.spec.js",
@@ -12,5 +12,5 @@
     "tests/browser/room-companion.spec.js",
     "tests/browser/photo-furniture.spec.js"
   ],
-  "reason": "隔離試験。合成世界で訪問、日記、工房、休息を維持し、工房の通常編集や別タブと離脱時の保存・取消・履歴、家具135点の装備、画像欠損、写真、交代をChromeとWebKitで検査。候補の直接マージ・配信禁止。手持ちの器32点で距離の二択、個体差、通常と404、試着と保存不変に加え、餌入れ16点に実際に給餌し名札・餌・操作領域・保存を検査。"
+  "reason": "隔離検査専用。合成世界で訪問・日記・工房の入力と日本語変換、保存競合と通常離脱、休息・ブランコの本人選択と交代、家具143点の通常・欠損・旧写真・給餌・水浴び・起動と試着をChrome/WebKitで検証。候補を直接マージ・配信しない。隔離検証でブランコの誘いと交代、敷き紙8柄、工房の未確定入力を確認"
 }

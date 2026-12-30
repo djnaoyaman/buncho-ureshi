@@ -6,7 +6,7 @@ const {createWorld,validateWorld,parseSave,serializeWorld}=await import('./src/e
 const targets=JSON.parse(fs.readFileSync('targets.json'));
 const files=fs.readdirSync('public/game-art/furniture').filter(x=>x.endsWith('.webp')&&Object.hasOwn(targets,x.split('-v')[0]));
 for(const file of files)assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync('public/game-art/furniture/'+file)).digest('hex'),targets[file.split('-v')[0]]);
-assert.equal(files.length,135);
+assert.equal(files.length,143);
 const slots={};
 for(const file of files){
  const id=file.split('-v')[0], [slot,color,tier]=id.split('-');
@@ -14,13 +14,16 @@ for(const file of files){
 }
 for(const a of Object.values(slots))a.sort((a,b)=>Number(a.file.split('-v')[1].split('.')[0])-Number(b.file.split('-v')[1].split('.')[0]));
 const rounds=Math.max(...Object.values(slots).map(a=>a.length));let seen=0;
-for(const width of [320,390])for(const mode of ['normal','missing'])for(let v=-16;v<=9;v++){const index=v<0?-1-v:0;
+for(const width of [320,390])for(const mode of ['normal','missing'])for(let v=-24;v<=16;v++){
+ const paperOnly=v<-16||v>=10;
+ const index=v<-16?-17-v:v<0?-1-v:0;
+ const expected=v<0?4:v>=13?3:0;
  const errors=[],page=await browser.newPage({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:1});
  const w=(await import('./tests/fixtures/color-play.js')).colorPlayWorld();
  const check=[];
  w.decor.lifetimePoints=480;
  for(const arr of Object.values(slots)){
-   const entry=arr[0].item.slot==='toy'?arr[index===7?0:index>=8?index-1:index]:arr[index]??arr[0];if(!entry)continue;
+   const entry=arr[0].item.slot==='paper'?arr[paperOnly?8+index:index>=8?0:index]:arr[0].item.slot==='toy'?arr[index===7?0:index>=8?index-1:index]:arr[index]??arr[0];if(!entry)continue;
    const {item,file}=entry;
    if(!w.decor.inventory.some(i=>i.id===item.id))w.decor.inventory.push(item);
    w.decor.equipped[item.slot]=item.id;check.push(file);
@@ -70,7 +73,7 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  await page.waitForFunction(()=>!document.querySelector('[data-photo-frame] [data-photo-image=pending]'));
  const saved=await read();
  assert.equal(saved.length,1);
- if(v>=0)assert.deepEqual(saved,[old]);else assert.equal(saved[0].finishVersion,index<8?13:16);
+ if(v>=0)assert.deepEqual(saved,[old]);else assert.equal(saved[0].finishVersion,paperOnly?17:index<8?13:16);
  await page.locator('[data-branch-photo="visit"]').waitFor({state:'visible'});
  const images=await (await page.waitForFunction(expected=>{
    const frame=document.querySelector('[data-photo-frame]');
@@ -78,12 +81,12 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
    const imgs=[...frame.querySelectorAll('[data-photo-image]')];
    if(imgs.length!==expected||imgs.some(i=>i.dataset.photoImage==='pending'))return false;
    return imgs.map(i=>[i.getAttribute('href').split('/').pop(),i.dataset.photoImage]);
- },v<0?4:0)).jsonValue();
- assert.equal(images.length,v<0?Object.values(pieces).filter(id=>files.some(f=>f.startsWith(id+"-v"))).length:0);
+ },expected)).jsonValue();
+ assert.equal(images.length,expected);
  assert.equal(await page.locator(photo+' [data-photo-piece]').count(),4);
- for(const [f,status] of images){assert(check.includes(f));assert.equal(status,mode==='missing'?'failed':'ready')}
- assert.equal(await page.locator(photo+' [data-photo-subject]').evaluate(el=>el.style.top), v<0&&mode==='normal'?'58%':'56%');
- assert.deepEqual(await page.locator('[data-photo-frame] [data-photo-piece^="swing-"],[data-photo-frame] [data-photo-piece^="toy-"]').evaluateAll(els=>els.map(el=>el.style.top)),Array(2).fill(v<0&&mode==='normal'?'0.5%':'-4%'));
+ for(const [f,status] of images){assert(check.includes(f));if(v>=0)assert(!f.startsWith("paper-"));assert.equal(status,mode==='missing'?'failed':'ready')}
+ assert.equal(await page.locator(photo+' [data-photo-subject]').evaluate(el=>el.style.top), expected>=3&&mode==='normal'?'58%':'56%');
+ assert.deepEqual(await page.locator('[data-photo-frame] [data-photo-piece^="swing-"],[data-photo-frame] [data-photo-piece^="toy-"]').evaluateAll(els=>els.map(el=>el.style.top)),Array(2).fill(expected>=3&&mode==='normal'?'0.5%':'-4%'));
  if(v<=0)await page.locator(photo).first().screenshot({path:'photo-'+width+'-'+mode+'-'+v+'.png'});
  await t('[data-branch-photo="visit"]');
  await t('[data-branch-photo="close"]');await t('[data-branch-photo="open"]');
@@ -93,6 +96,6 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  }catch(err){console.log(width,mode,v,errors,await page.locator('body').innerText().then(s=>s.slice(-160)));await page.screenshot({path:'photo-err.png'});throw err}
  await page.close();
 }
-assert.equal(seen,104);
+assert.equal(seen,164);
 }finally{await browser.close()}
 })();
