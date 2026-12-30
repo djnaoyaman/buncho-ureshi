@@ -1230,27 +1230,28 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       '<path d="M6 34Q32 28 52 14M24 28l5-15" stroke="#925831" stroke-width="9" stroke-linecap="round"/><path d="M27 16Q10 16 10 3Q25 1 27 16" fill="#699447"/>';
     return `<svg aria-hidden="true" width="56" height="44" viewBox="0 0 60 48">${shape}</svg>`;
   }
-  function tapScene(b,plan,practice=false){
-    const spotAttribute=practice?'data-ring-spot':'data-tap-spot';
+  function tapScene(b,plan,practice=false,furniture=false,disabled=''){
+    const spotAttribute=practice?'data-ring-spot':furniture?'data-home-furniture-tap-spot':'data-tap-spot';
+    const controls=furniture?` type="button" data-home-furniture-action="tap" data-home-furniture-destination="${escape(plan.id)}" ${disabled}`:'';
     const {labels,id,first,result}=plan;
     const seat=result?.seat??first;
     const spots=labels.map((name,i)=>{
       const here=seat===i,mark=result?.previous===i;
       const style=`position:relative;display:flex;align-items:center;justify-content:center;padding:1px;min-height:48px;min-width:0;border-radius:18px;background:${here?'#fff0ad':'#fffaf0'};border:${here?'3px solid #865222':'1px solid #c8b891'}`;
-      const art=['toy-mint-cozy','toy-peach-cozy','toy-rose-cozy'].includes(id)?`<span style="display:grid;justify-items:center;line-height:1.2;font-size:14px">${tapShape(id,i)}<span aria-hidden="true" style="font-size:14px;font-weight:600">${name}</span>${result?'':`<span data-tap-call-marker aria-hidden="true" style="font-size:12px;font-weight:700;min-height:1.2em">${here?'コツン！':'&nbsp;'}</span>`}</span>`:tapShape(id,i);
-      if(!result)return `<button ${spotAttribute}="${i}" style="${style}" aria-label="${name}${here?'、コツン':''}に かえす">${art}</button>`;
+      const art=(furniture||['toy-mint-cozy','toy-peach-cozy','toy-rose-cozy'].includes(id))?`<span style="display:grid;justify-items:center;line-height:1.2;font-size:14px">${tapShape(id,i)}<span aria-hidden="true" style="font-size:14px;font-weight:600">${name}</span>${result?'':`<span data-tap-call-marker aria-hidden="true" style="font-size:12px;font-weight:700;min-height:1.2em">${here?'コツン！':'&nbsp;'}</span>`}</span>`:tapShape(id,i);
+      if(!result)return `<button ${spotAttribute}="${i}"${controls} style="${style}" aria-label="${name}${here?'、コツン':''}に かえす">${art}</button>`;
       return `<span style="${style}">${art}${mark?'<span data-last-seat aria-hidden="true" style="position:absolute;left:5px;bottom:5px;color:#874528">◀</span>':''}</span>`;
     }).join('');
     const caption=result?result.line:'コツン！ どこに かえす？';
     const before=result?.previous==null?'':`<small style="display:block;color:#6d4739">◀ まえは ${labels[result.previous]}</small>`;
     const pose=result?.pose||(first===0?'right':'left');
-    return `<div ${practice?'data-ring-practice':'data-tap-toy'}="${id}" data-tap-seat="${seat}" data-tap-phase="${result?'reply':'call'}" style="text-align:center;margin:4px 0;color:#50391f">
+    return `<div ${practice?'data-ring-practice':furniture?'data-home-furniture-tap':'data-tap-toy'}="${id}"${furniture?` data-home-furniture-tap-bird="${escape(b.id)}"`:''} data-tap-seat="${seat}" data-tap-phase="${result?'reply':'call'}" style="text-align:center;margin:4px 0;color:#50391f">
       <div style="display:grid;grid-template-columns:repeat(${labels.length},minmax(0,1fr));gap:5px;align-items:end">
         <span aria-hidden="true" data-tap-pose="${pose}" style="grid-column:${seat+1};width:${result?.distant?35:48}px;display:grid;justify-self:center;margin-bottom:-6px;z-index:1;pointer-events:none">${birdSvg(b.color,b.stage,pose)}</span>
         <div style="display:grid;grid-column:1/-1;grid-template-columns:repeat(${labels.length},minmax(0,1fr));gap:5px">${spots}</div>
       </div>
       <div role="status" tabindex="-1" style="font-weight:bold;line-height:1.4;font-size:max(15px,.95rem)">${caption}${before}</div>
-      ${result?`<button ${spotAttribute}="again" style="min-height:44px">もう一度</button>`:''}
+      ${result?`<button ${spotAttribute}="again"${controls} style="min-height:44px">もう一度</button>`:''}
     </div>`;
   }
   function tapOutcome(b,plan,target){
@@ -3019,7 +3020,10 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     }
     if(choice.slot==='toy'){
       const context=homeLadderContext(b);
-      return context?.item.id===choice.itemId?{kind:'ladder',...context}:null;
+      if(context?.item.id===choice.itemId)return {kind:'ladder',...context};
+      const item=world.decor.inventory.find(i=>i.id===choice.itemId&&i.slot==='toy');
+      if(item&&world.decor.equipped.toy===item.id&&Object.hasOwn(tapToys,item.id)&&homeToyInterest(world,b))return {kind:'tap',item};
+      return null;
     }
     if(choice.slot==='perch'&&choice.itemId===roomPicks.get('natural')[0]&&naturalReady(b)){
       const item=world.decor.inventory.find(i=>i.id===choice.itemId&&i.slot==='perch');
@@ -3141,13 +3145,16 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const label=slot=>({bath:'水あびばち',toy:'おもちゃ',perch:'止まり木'})[slot];
     const pose=choice?birdSvg(b.color,b.stage,choice.pose):'';
     const candidate=id=>context.options.find(item=>item.id===id);
-    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ'}[continuation?.kind];
+    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ',tap:'コツンで あそぶ'}[continuation?.kind];
     const nextButton=continuation?`<button type="button" data-home-furniture-action="follow" data-home-furniture-play="${continuation.kind}" data-home-furniture-destination="${escape(continuation.item.id)}" style="min-height:44px;white-space:normal" ${disabled}>${nextLabel}</button>`:'';
     const branch=turn?.spot&&continuation?.kind==='branch'?`<div data-home-furniture-natural="${escape(continuation.item.id)}" data-home-furniture-natural-bird="${escape(b.id)}" style="display:grid;gap:5px;min-width:0">
       ${naturalPerchFrame(b,turn.spot,continuation.item)}
       <div class="game-talk-choices" role="group" aria-label="えだの 場所">
         ${[['tip','ほそい さき'],['root','ふとい ところ']].map(([spot,label])=>`<button type="button" data-home-furniture-action="${spot}" data-home-furniture-destination="${escape(continuation.item.id)}" aria-pressed="${turn.spot===spot}" style="min-height:44px" ${disabled}>${label}</button>`).join('')}
       </div><button type="button" data-home-furniture-action="back" style="min-height:44px" ${disabled}>どっち？に もどる</button></div>`:'';
+    const toy=turn?.tap&&continuation?.kind==='tap'?`<div style="display:grid;gap:5px;min-width:0">
+      ${tapScene(b,{...tapPersonality(b,continuation.item.id),...turn.tap},false,true,disabled)}
+      <button type="button" data-home-furniture-action="tap-back" data-home-furniture-destination="${escape(continuation.item.id)}" style="min-height:44px" ${disabled}>どっち？に もどる</button></div>`:'';
     const pair=turn?.peerKey?homeFurniturePairPeer(b,picks,turn.peerKey):null;
     if(turn?.peerKey&&!pair){delete turn.peerKey;delete turn.swap;delete turn.watch;}
     const peers=choice&&!pair?homeFurniturePairOptions(b,picks):[];
@@ -3155,7 +3162,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       const plan=homeFurniturePair(b,picks,peer);
       return `<button type="button" data-home-furniture-action="pair" data-home-furniture-peer="${escape(plan.key)}" style="min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}>${diaryDiscoveryBirdLabel(peer,world.birds)}・${colorName[peer.color]}${peer.home==='visitor'?'（あそびに 来た子）':''}にも みせる</button>`;
     }).join('')}</div>`:'';
-    const scene=branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result="${choice.slot||'rest'}" role="status" tabindex="-1" style="display:grid;gap:5px;min-width:0">
+    const scene=toy||branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result="${choice.slot||'rest'}" role="status" tabindex="-1" style="display:grid;gap:5px;min-width:0">
       <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:end">
       ${picks.map(id=>{const item=candidate(id),picked=choice.itemId===id;return `<div data-home-furniture-shown="${escape(id)}" style="display:grid;justify-items:center;min-width:0;align-items:end">
       ${picked?`<span data-home-furniture-bird="${escape(b.id)}" data-home-furniture-pose="${choice.pose}" style="display:block;width:56px;max-width:100%">${pose}</span>`:''}
@@ -3172,7 +3179,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
   }
   async function useHomeFurniture(button){
     const box=button.closest('[data-home-furniture-key]'),expected=box?.dataset.homeFurnitureKey;
-    const attributes=['homeFurnitureAction','homeFurnitureItem','homeFurniturePlay','homeFurnitureDestination','homeFurniturePeer','homeFurnitureWatch','homeFurnitureGuide','homeFurniturePlace','homeFurnitureObservation'];
+    const attributes=['homeFurnitureAction','homeFurnitureItem','homeFurniturePlay','homeFurnitureDestination','homeFurniturePeer','homeFurnitureWatch','homeFurnitureGuide','homeFurniturePlace','homeFurnitureObservation','homeFurnitureTapSpot'];
     const pressed=attributes.map(key=>button.dataset[key]);
     const retry=()=>button.dataset.homeFurnitureAction==='pair-garden'&&homeFurnitureGardenRetry(homeFurnitureTurn,
       button.dataset.homeFurnitureGuide,button.dataset.homeFurniturePlace,button.dataset.homeFurnitureObservation);
@@ -3185,15 +3192,15 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;
     const b=chosen(),context=homeFurnitureContext(b);
     const action=button.dataset.homeFurnitureAction,turn=homeFurnitureTurn?.key===context.key?homeFurnitureTurn:null;
-    if(action==='open'&&!turn||action==='again'&&turn?.picks.length===2){
+    if(action==='open'&&!turn||action==='again'&&turn?.picks.length===2&&!turn.tap){
       homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;homeRain=null;
       homeFurnitureTurn={key:context.key,worldId:world.worldId,revision:world.revision,picks:[]};
     }else if(action==='close'&&turn)homeFurnitureTurn=null;
-    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.peerKey){
+    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.peerKey){
       const pair=homeFurniturePairPeer(b,turn.picks,button.dataset.homeFurniturePeer);
       if(!pair)return;
       turn.peerKey=pair.key;turn.swap=false;turn.watch=null;
-    }else if(['pair-wait','pair-watch','pair-back','pair-garden'].includes(action)&&turn?.peerKey&&turn.picks.length===2&&!turn.spot){
+    }else if(['pair-wait','pair-watch','pair-back','pair-garden'].includes(action)&&turn?.peerKey&&turn.picks.length===2&&!turn.spot&&!turn.tap){
       const pair=homeFurniturePairPeer(b,turn.picks,turn.peerKey);
       if(!pair||button.dataset.homeFurniturePeer!==pair.key||!button.closest('[data-home-furniture-pair]'))return;
       if(action==='pair-garden'){await followFurnitureGarden(button,pair,[...turn.picks]);return;}
@@ -3201,15 +3208,39 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       else if(action==='pair-wait'&&pair.mode==='water')turn.swap=!turn.swap;
       else if(action==='pair-watch'&&pair.mode!=='water'&&pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot&&!pair.distance[i]))turn.watch=button.dataset.homeFurnitureWatch;
       else return;
-    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.peerKey){
+    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.peerKey){
       const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice);
       if(!next||button.dataset.homeFurniturePlay!==next.kind||button.dataset.homeFurnitureDestination!==next.item.id)return;
       if(next.kind==='bath')beginHomeBath(next);
       else if(next.kind==='ladder')beginHomeLadder(next);
+      else if(next.kind==='tap')turn.tap={first:tapPersonality(b,next.item.id).first};
       else turn.spot='root';
       render();
       const target=root.querySelector(next.kind==='bath'?'[data-home-bath-action=near]':
-        next.kind==='ladder'?'[data-home-ladder-action=invite]':'[data-home-furniture-natural] [data-home-furniture-action=tip]');
+        next.kind==='ladder'?'[data-home-ladder-action=invite]':next.kind==='tap'?
+          '[data-home-furniture-tap] [data-home-furniture-tap-spot="'+turn.tap.first+'"]':'[data-home-furniture-natural] [data-home-furniture-action=tip]');
+      target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});return;
+    }else if(['tap','tap-back'].includes(action)&&turn?.tap&&!turn.spot&&!turn.peerKey&&turn.picks.length===2){
+      const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice);
+      if(next?.kind!=='tap'||button.dataset.homeFurnitureDestination!==next.item.id)return;
+      const plan={...tapPersonality(b,next.item.id),...turn.tap};
+      if(action==='tap-back'){
+        if(!button.previousElementSibling?.matches('[data-home-furniture-tap]'))return;
+        delete turn.tap;
+      }else{
+        const scene=button.closest('[data-home-furniture-tap]'),spot=button.dataset.homeFurnitureTapSpot;
+        if(scene?.dataset.homeFurnitureTap!==plan.id||scene.dataset.homeFurnitureTapBird!==b.id||
+          scene.dataset.tapPhase!==(plan.result?'reply':'call')||scene.dataset.tapSeat!==String(plan.result?.seat??plan.first))return;
+        if(spot==='again'&&plan.result)turn.tap={first:plan.result.seat};
+        else{
+          const target=plan.labels.findIndex((_,i)=>String(i)===spot);
+          if(plan.result||target<0)return;
+          turn.tap={first:plan.first,result:tapOutcome(b,plan,target)};
+        }
+      }
+      render();
+      const target=root.querySelector(action==='tap-back'?'[data-home-furniture-result]':plan.result?
+        '[data-home-furniture-tap] [data-home-furniture-tap-spot="'+turn.tap.first+'"]':'[data-home-furniture-tap] [role=status]');
       target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});return;
     }else if(['tip','root','back'].includes(action)&&turn?.spot){
       const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice);
@@ -6993,7 +7024,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     await flight.promise;endingPlayer?.sync();syncFriendshipMovieOffer();
   }
   function rememberPresence(){if(!alive)return;const expected=world.worldId,at=Date.now();void store.transact(w=>{if(w.worldId===expected&&!familyTimeHeld(w)&&!crossesFamilyLifetime(w,at))notePresence(w,at);return w;}).catch(()=>{});}
-  function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-item]'))render();void poll(true);}}
+  function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item]'))render();void poll(true);}}
   function observePageShow(event){pagePresent=true;syncCareLife();updatePoses(true);if(event.persisted)void poll(true);}
   document.addEventListener('visibilitychange',observeVisibility);
   root.ownerDocument.defaultView.addEventListener('pagehide',rememberPresence);

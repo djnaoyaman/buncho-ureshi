@@ -1,10 +1,12 @@
 {
-  "base": "e99a8f9d95c544651c554a64da15b24153030f49",
+  "base": "da84bc8a67398c340a7711e56d21137a4d551948",
   "tests": [
     "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/home-care-response.spec.js",
-    "tests/browser/growth-parent.spec.js",
-    "tests/browser/family-relay.spec.js"
+    "tests/browser/room-companion.spec.js",
+    "tests/browser/photo-furniture.spec.js",
+    "tests/browser/leaf-shelf-photo.spec.js",
+    "tests/browser/ring-photo.spec.js"
   ],
-  "reason": "Existing home furniture choice and exact save: explicit former resident visitor from resident anchor only, current real IDs and visit/rest, ordinary visitor excluded, shared water turn and different objects, rest, stale/forged markup and goodbye, no garden invite; related home/family regression."
+  "reason": "Real chosen toy continuation and exact current selected resident, four supported variants, visible reply/seat, strict stale and forged controls, no save or local trace. Shared tap rendering requires autonomous toy, photo bell/leaf/ring and ring practice regression; existing home care and furniture routes."
 }
