@@ -197,7 +197,7 @@ for(const equalPreference of [false,true])test('woodland pair keeps each bird’
  }
  if(equalPreference)return;
  await page.evaluate(()=>{window.relayFailVisit=true;});await save(parent.id).click();
- await expect(garden).toContainText('記録できなかったよ');
+ await expect(page.locator('.finch-notice')).toContainText('記録できなかったよ');
  await expect(save(parent.id)).toBeEnabled();expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count);
  const parentEntry=rememberCompanionGarden(expected,parent.id,'listen',companionGardenObservation(expected,{selectedBirdId:parent.id}).key,economyToken(expected));
  expect(parentEntry?.id).toBeTruthy();
