@@ -3673,7 +3673,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const angle=rock?(shy?7:16):0;
     const riderPose=rock?(shy?'tilt':'right'):state.stopped?'preen':'right';
     const watchPose=rock?'tilt':state.stopped?'preen':'left';
-    const actor=(bird,pose,width)=>`<span data-swing-bird="${escape(bird.id)}" data-room-pose="${pose}" style="position:absolute;display:grid;width:${width}%;left:50%;transform:translate(-50%,-96%)">${birdSvg(bird.color,bird.stage,pose)}</span>`;
+    const actor=(bird,pose,width)=>`<span data-swing-bird="${escape(bird.id)}" data-room-pose="${pose}" style="position:absolute;display:grid;width:${width}%;left:50%;transform:translate(-50%,-96%)${bird===rider&&bird.stage==='juvenile'&&/^(?:swing-cream-cozy|swing-aqua-cozy)$/.test(slot('swing')?.id)?' translateY(3.5%)':''}">${birdSvg(bird.color,bird.stage,pose)}</span>`;
     const word=rock?'とめる':state.stopped?'もういちど':'ゆらす';
     const turn=rock?(shy?'そよ、そよ。':'びゅーん！'):state.stopped?'ふわっ。羽づくろい。':'ちょこん。';
     return `<div data-swing-play style="width:100%;min-width:0;display:grid;gap:4px">

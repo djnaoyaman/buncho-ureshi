@@ -242,6 +242,11 @@ for(const [width,height] of [[320,568],[390,844]]){
    await v9Ready(pivot,id,failed);
    const seat=pivot.locator('[data-swing-bird=b1]').locator('..');
    expect(await seat.evaluate(n=>n.style.top)).toBe(failed||color==='aqua'?'73%':'69%');
+   const offset=await pivot.locator('[data-swing-bird=b1]').evaluate(el=>{
+    const m=new DOMMatrixReadOnly(getComputedStyle(el).transform);
+    return -m.m42/parseFloat(getComputedStyle(el).height);
+   });
+   expect(offset).toBeCloseTo(width===320 ? .925 : .96,2);
    expect(await pivot.evaluate(n=>n.getAnimations().length)).toBe(0);
    await page.locator('[data-room-scene=swing]').screenshot({path:info.outputPath('seat-'+color+'-'+width+'-'+angle+'-'+failed+'.png')});
   }
