@@ -1,0 +1,74 @@
+{
+  "baseCommit": "7498992d2b812067986b42844be9f50638de12a8",
+  "reason": "Woodland pair guide shows both current attendees’ own responses and optional individual existing diary records; comparison and reading do not write. Same pair, readiness and exact revision guards, no new schema or rewards.",
+  "changedSource": {
+    "src/encounter-controller.js": {
+      "before": "2cb0357457971838ec0215f7bffa385636906732a1efeeb246a197b923aeeec4",
+      "after": "b4fc2349d69996b03778a2c0d5f70d86b7594b99325210826006f9abc0b1fbda"
+    },
+    "src/encounter-ui.js": {
+      "before": "dd00a2ec8899bfc2a4417268e0528fd3cec25ef80e864c657b4a7260829cc064",
+      "after": "37a00480ef4bf388f3df05567dfb9a61bbbee33570de81925294727ee62ff567"
+    },
+    "src/garden-companion-memory.js": {
+      "before": "7b7c89cf819f3140d3fbc82502a62fcf204a49507de4a00b6bd00dadf749b19c",
+      "after": "109a435c75cf90be6a25d03c51dde85fb20730d964ea798da69ee33345c5949f"
+    }
+  },
+  "sourceEdits": {
+    "src/encounter-controller.js": [
+      {
+        "before": "companionReady,companionGardenReply,companionGardenObservation,",
+        "after": "companionReady,companionGardenReply,companionGladeCanObserve,companionGardenObservation,"
+      },
+      {
+        "before": "    const {choice}=state;\n    const [pose]=observation.surface==='water'?companionWaterReply(pair[0],choice):companionGardenReply(pair[0],choice);",
+        "after": "    const {choice}=state;\n    if(observation.surface!=='water'&&!pair.every(companionGladeCanObserve))return null;\n    const [pose]=observation.surface==='water'?companionWaterReply(pair[0],choice):companionGardenReply(pair[0],choice);"
+      },
+      {
+        "before": "      companionChoice:button.dataset.companionObserve,companionBird:button.dataset.companionWaterFollow,",
+        "after": "      companionChoice:button.dataset.companionObserve,companionBird:button.dataset.companionWaterFollow,\n      gladeBird:button.dataset.companionGladeSave||button.dataset.companionGladeDiary,"
+      },
+      {
+        "before": "        if(guideFocus.companionBird)target=[...root.querySelectorAll('[data-companion-water-follow]')]",
+        "after": "        if(guideFocus.gladeBird)target=[...root.querySelectorAll('[data-companion-glade-save],[data-companion-glade-diary]')]\n          .find(button=>(button.dataset.companionGladeSave||button.dataset.companionGladeDiary)===guideFocus.gladeBird);\n        else if(guideFocus.companionBird)target=[...root.querySelectorAll('[data-companion-water-follow]')]"
+      },
+      {
+        "before": "    if(button.matches('[data-companion-memory-save],[data-companion-memory-diary]')){",
+        "after": "    if(button.matches('[data-companion-glade-save],[data-companion-glade-diary]')){\n      const w=getWorld(),observation=currentCompanionObservation(w),pair=currentPairGuide(w),state=companionObservation,trip=pairGuideTrip;\n      const card=button.closest('[data-companion-observation-key]'),view=card?.closest('.finch-garden');\n      const id=button.dataset.companionGladeSave||button.dataset.companionGladeDiary;\n      const choice=button.dataset.companionGladeChoice,key=button.dataset.companionGladeKey;\n      const actor=pair?.find(bird=>bird.id===id);\n      if(!actor||!companionGladeCanObserve(actor)||!observation||observation.surface==='water'||!state||\n        !card?.closest('details[data-garden-details=observe][open]')||card.dataset.companionObservationKey!==observation.key||\n        view?.dataset.gardenWorld!==w.worldId||Number(view.dataset.gardenRevision)!==w.revision||\n        button.closest('[data-companion-glade-bird]')?.dataset.companionGladeBird!==id||\n        state.key!==observation.key||state.choice!==choice||!canChooseObservation(observation,choice))return;\n      const individual=companionGardenObservation(w,{selectedBirdId:id});\n      if(individual?.bird.id!==id||individual.key!==key)return;\n      const saved=storedCompanionMemory(w,id,choice);\n      if(button.hasAttribute('data-companion-glade-diary')){\n        if(saved)onDiary({companionMemoryId:saved.id});\n        return;\n      }\n      if(saved)return;\n      const expected={worldId:w.worldId,revision:w.revision},token=++generation;\n      const entry=await mutate(latest=>{\n        if(pairGuideTrip!==trip||latest.worldId!==expected.worldId||latest.revision!==expected.revision||\n          doc.hidden||doc.body.hasAttribute('data-game-view-blocked')||root.closest?.('[inert]')||\n          doc.querySelector('dialog:modal,.game-bird-sheet[open]')||gardenWarning(latest))return null;\n        const current=currentPairGuide(latest),bird=current?.find(member=>member.id===id);\n        const lead=companionGardenObservation(latest,{selectedBirdId:trip.leadId});\n        const target=companionGardenObservation(latest,{selectedBirdId:id});\n        if(!companionGladeCanObserve(bird)||lead?.key!==state.key||target?.bird.id!==id||target.key!==key||\n          storedCompanionMemory(latest,id,choice))return null;\n        return rememberCompanionGarden(latest,id,choice,key,expected);\n      },token,{recognizeEndings:false,advanceCurrent:false});\n      if(!alive||token!==generation||pairGuideTrip!==trip||currentCompanionObservation(getWorld())?.key!==state.key||\n        !currentPairGuide(getWorld()))return;\n      companionObservation=state;\n      if(entry)notice='にっきに のこしたよ。';\n      render();\n      const action=[...root.querySelectorAll('[data-companion-glade-save],[data-companion-glade-diary]')]\n        .find(item=>(item.dataset.companionGladeSave||item.dataset.companionGladeDiary)===id);\n      action?.focus({preventScroll:true});\n      action?.scrollIntoView({block:'nearest',behavior:'instant'});\n      return;\n    }\n    if(button.matches('[data-companion-memory-save],[data-companion-memory-diary]')){"
+      },
+      {
+        "before": "      if(!observation||observation.surface==='water'||!state||!card?.closest('details[data-garden-details=observe][open]')||",
+        "after": "      if(currentPairGuide(w)||!observation||observation.surface==='water'||!state||!card?.closest('details[data-garden-details=observe][open]')||"
+      }
+    ],
+    "src/encounter-ui.js": [
+      {
+        "before": "import {companionReady,companionClues,companionGardenReply,",
+        "after": "import {companionReady,companionClues,companionGardenReply,companionGladeCanObserve,companionGardenObservation,"
+      },
+      {
+        "before": "function renderCompanionObservation(w,{bird,key,guidePair,arrival},choice,base){",
+        "after": "function renderPairGladeObservation(w,pair,choice,base){\n return `<div data-companion-observation-memory><div data-companion-observation-result=\"${choice}\" data-companion-observation-bird=\"${esc(pair[0].id)}\" role=\"status\"><p class=\"finch-garden-empty\"><strong>${companionClues[choice]}</strong></p><div style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem\">${pair.map((bird,index)=>{\n   const ready=companionGladeCanObserve(bird);\n   const [pose,line]=ready?companionGardenReply(bird,choice):['rest','ここで そっと ひとやすみ。'];\n   const duplicate=w.birds.some(other=>other.id!==bird.id&&other.name.normalize('NFKC')===bird.name.normalize('NFKC'));\n   const name=esc(bird.name)+(duplicate?'（番号 '+esc(bird.id.slice(1))+'）':'');\n   const portrait=renderGardenBirdSprite(bird.color,bird.id,{base,stage:bird.stage,pose})\n     .replace('data-garden-bird-id=','data-companion-observation-portrait=');\n   const saved=ready&&storedCompanionMemory(w,bird.id,choice);\n   const target=ready&&companionGardenObservation(w,{selectedBirdId:bird.id});\n   const action=saved?'diary':'save',label=saved?'にっきを みる':'この子を のこす';\n   const button=ready&&target?.bird.id===bird.id?`<div class=\"finch-garden-actions\" style=\"display:block;overflow:visible\"><button type=\"button\" data-companion-glade-${action}=\"${esc(bird.id)}\" data-companion-glade-choice=\"${choice}\" data-companion-glade-key=\"${esc(target.key)}\" ${index===0?'data-companion-memory-'+action:''} aria-label=\"${name}の ${label}\" style=\"width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere\">${label}</button></div>`:'';\n   return `<div data-companion-glade-bird=\"${esc(bird.id)}\" data-companion-glade-pose=\"${pose}\" style=\"min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:.35rem\"><div><span aria-hidden=\"true\" style=\"display:block;width:48px;margin:auto\">${portrait}</span><p class=\"finch-garden-empty\" style=\"margin:0;text-align:left;overflow-wrap:anywhere\"><strong>${name}</strong><br>${esc(line)}</p></div>${button}</div>`;\n }).join('')}</div></div></div>`;\n}\nfunction renderCompanionObservation(w,{bird,key,guidePair,arrival},choice,base){"
+      },
+      {
+        "before": "const result=choice?`<div data-companion-observation-memory><p data-companion-observation-result=\"${choice}\" data-companion-observation-bird=\"${esc(bird.id)}\" class=\"finch-garden-empty\" role=\"status\"><strong>${companionClues[choice]}</strong><br>${esc(bird.name)}は、${esc(reply)}</p><div class=\"finch-garden-actions\">${recordButton}</div></div>`:'';",
+        "after": "const result=choice?(guidePair?renderPairGladeObservation(w,guidePair,choice,base):`<div data-companion-observation-memory><p data-companion-observation-result=\"${choice}\" data-companion-observation-bird=\"${esc(bird.id)}\" class=\"finch-garden-empty\" role=\"status\"><strong>${companionClues[choice]}</strong><br>${esc(bird.name)}は、${esc(reply)}</p><div class=\"finch-garden-actions\">${recordButton}</div></div>`):'';"
+      },
+      {
+        "before": "const heading=arrival?renderSoloGardenArrival(bird,arrival,base):`<p class=\"finch-bookmark-title\" style=\"display:flex;align-items:center;gap:.5rem\"><span style=\"width:32px;flex:none\" aria-hidden=\"true\">${portrait}</span>${esc(bird.name)}と 木の そばで</p>`;",
+        "after": "const heading=guidePair?'<p class=\"finch-bookmark-title\">ふたりと 木の そばで</p>':arrival?renderSoloGardenArrival(bird,arrival,base):`<p class=\"finch-bookmark-title\" style=\"display:flex;align-items:center;gap:.5rem\"><span style=\"width:32px;flex:none\" aria-hidden=\"true\">${portrait}</span>${esc(bird.name)}と 木の そばで</p>`;"
+      },
+      {
+        "before": "aria-label=\"${esc(bird.name)}と えらぶ\">${button('listen','みみを すます')}",
+        "after": "aria-label=\"${guidePair?'ふたりと えらぶ':esc(bird.name)+'と えらぶ'}\">${button('listen','みみを すます')}"
+      }
+    ],
+    "src/garden-companion-memory.js": [
+      {
+        "before": "export function companionGardenObservation(w,{selectedBirdId=null,blocked=false}={}){",
+        "after": "// The guide-pair's quiet observation respects each bird's current ability to participate.\nexport function companionGladeCanObserve(bird){\n return !!bird&&bird.needs.energy>=60&&bird.needs.food>=60&&bird.action.kind!=='nest';\n}\n\nexport function companionGardenObservation(w,{selectedBirdId=null,blocked=false}={}){"
+      }
+    ]
+  }
+}

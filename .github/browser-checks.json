@@ -1,5 +1,5 @@
 {
-  "base": "5bac45e52124d7d54a1886faaa96c92fa8d7f2d4",
+  "base": "7498992d2b812067986b42844be9f50638de12a8",
   "tests": [
     "tests/browser/family-relay.spec.js",
     "tests/browser/home-care-response.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/room-companion.spec.js"
   ],
-  "reason": "Actual current parent/grandchild identified by saved diary source and relation; compare original/different woodland observations with same lead and peer, no extra persistence or forced rest/wary outing, exact synthetic lawful visit/return and retry, 320/390 reduced motion, preserve existing relay, guides, home furniture and room interactions."
+  "reason": "Woodland pair observation with both real identities and preference-specific poses, matching preferences, independent optional diary records, stale action and failed write retry, no write on compare/read, 320/390 reduced motion. Preserve family relay, home care, diary focus, furniture and room choices."
 }

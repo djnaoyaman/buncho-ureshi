@@ -25,6 +25,11 @@ export function companionReady(w,bird){
   isAlive(w,bird)&&!lifeStatus(w,bird)?.condition;
 }
 
+// The guide-pair's quiet observation respects each bird's current ability to participate.
+export function companionGladeCanObserve(bird){
+ return !!bird&&bird.needs.energy>=60&&bird.needs.food>=60&&bird.action.kind!=='nest';
+}
+
 export function companionGardenObservation(w,{selectedBirdId=null,blocked=false}={}){
  return gardenObservation(w,'komorebi',selectedBirdId,blocked);
 }
