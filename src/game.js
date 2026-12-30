@@ -1,5 +1,5 @@
 import {FRIEND_VISIT_MEMORY,friendGardenBirds,friendWaterReunion,friendHomeHost,friendVisitBirds,friendVisitGame,rememberFriendVisit,savedFriendVisit} from './engine.js';
-import {COMPANION_WATER_MEMORY,PARENT_WATER_MEMORY,companionWaterMemoryKey,parentWaterSourceKey,parentWaterAnswers,parentWaterReplies,companionWaterScenes,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionGardenReply,companionHomeReply,companionReady,companionFamilyChildren,companionFamilyReply,companionFamilyRecall,validCompanionMemory,storedCompanionFamilyMemory,companionWaterObservation,companionWaterReply,soloWaterArtMemory} from './garden-companion-memory.js';
+import {COMPANION_WATER_MEMORY,PARENT_WATER_MEMORY,companionWaterMemoryKey,parentWaterSourceKey,parentWaterAnswers,parentWaterReplies,companionWaterScenes,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionGardenReply,companionHomeReply,companionReady,companionGladeCanObserve,companionFamilyChildren,companionFamilyReply,companionFamilyRecall,validCompanionMemory,storedCompanionFamilyMemory,companionWaterObservation,companionWaterReply,soloWaterArtMemory} from './garden-companion-memory.js';
 import {ECONOMY_RULES} from './economy.js';
 import {ROOM_ART_KEY,readRoomArt} from './room-art.js';
 import {renderShowcaseDiary} from './garden-showcase-ui.js';
@@ -175,7 +175,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let drawMotion=null,pendingGachaAudio=null;
   let decorSlot='perch', previewItem=null, drawResult=null, fieldPending=false, fieldViewRequest=0;
   let homeSwing=null,homeLadder=null,homeBath=null;
-  let diaryFocus=null,diaryGrowthChoice=null,diaryRelayChoice=null,rosterQuery='';
+  let diaryFocus=null,diaryGrowthChoice=null,diaryRelayChoice=null,diaryGladeChoice=null,rosterQuery='';
   const foodChoices=new Map();
   const foodChoiceKey=b=>`${world.worldId}:${b.id}`;
   const selectedFood=b=>foodChoices.get(foodChoiceKey(b))||b.foodGrowth?.lastFood||'seed';
@@ -4729,6 +4729,73 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const target=next?.querySelector(childId?'[data-relay-action]':'[data-relay-result]');
     target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});
   }
+  // An individual memory is a truthful record of that bird, not a past pair.
+  // Choose today's companion and route without adding anything to the world.
+  function diaryGladePeers(w,entry){
+    if(entry?.kind!==COMPANION_GARDEN_MEMORY||!validCompanionMemory(entry))return [];
+    const lead=findBird(w,entry.ids[0]);
+    const ready=bird=>companionReady(w,bird)&&companionGladeCanObserve(bird);
+    if(!ready(lead))return [];
+    return homeCompanionCandidates(w,lead).filter(peer=>ready(peer)&&
+      [lead,peer].every((bird,i)=>{
+        const other=i?lead:peer,relation=bird.relations[other.id];
+        return !(bird.personality.caution>62&&(relation?.trust??0)<40&&(relation?.meetings??0)<3);
+      })&&pairGuideSafePlan(w,lead,peer,pairGuideChoices['静かな枝']));
+  }
+  function diaryGladePlan(w,entry,peerId,choice){
+    if(!['listen','look'].includes(choice)||!diaryGladePeers(w,entry).some(bird=>bird.id===peerId))return null;
+    return pairGuideSafePlan(w,findBird(w,entry.ids[0]),findBird(w,peerId),pairGuideChoices[choice==='listen'?'静かな枝':'探検']);
+  }
+  function renderDiaryGladeOuting(w,entry){
+    const peers=diaryGladePeers(w,entry);
+    if(!peers.length)return '';
+    const state=diaryGladeChoice,view=fieldViewRequest,revision=w.revision,id=escape(entry.id);
+    const open=state?.worldId===w.worldId&&state.revision===revision&&state.view===view&&state.id===entry.id;
+    const peer=open&&peers.find(bird=>bird.id===state.peerId);
+    const attr=`data-diary-glade-source="${id}"`;
+    const candidates=open?peers.map(bird=>`<button type="button" ${attr} data-diary-glade-peer="${escape(bird.id)}" aria-pressed="${peer?.id===bird.id}" style="min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere">${diaryDiscoveryBirdLabel(bird,w.birds)}と</button>`).join(''):'';
+    const recorded=entry.data.choice,other=recorded==='listen'?'look':'listen';
+    const routes=peer?[recorded,other].map(choice=>`<button type="button" ${attr} data-diary-glade-go="${choice}" data-diary-glade-lead="${escape(entry.ids[0])}" data-diary-glade-with="${escape(peer.id)}" style="min-height:44px;min-width:0;white-space:normal"><small>${choice===recorded?'日記と おなじ':'べつの 発見'}</small><br>${choice==='listen'?'葉の おとを きく':'えだの ひかりを みる'}</button>`).join(''):'';
+    return `<div data-diary-glade-outing="${id}" data-diary-glade-world="${escape(w.worldId)}" data-diary-glade-view="${view}" data-diary-glade-revision="${revision}"><button type="button" ${attr} data-diary-glade-toggle aria-expanded="${open}" style="min-height:44px;white-space:normal">ふたりで にわへ</button>${open?`<div class="game-reply"><p class="game-small"><strong>いまの ふたりで</strong> だれと いく？</p><div class="game-talk-choices" role="group" aria-label="いっしょに いく子">${candidates}</div>${routes?`<div class="game-talk-choices" role="group" aria-label="にわで なにを みつける？">${routes}</div>`:''}</div>`:''}</div>`;
+  }
+  async function chooseDiaryGladeOuting(button){
+    const card=button.closest('[data-diary-glade-outing]'),id=card?.dataset.diaryGladeOuting;
+    const view=fieldViewRequest,revision=world.revision,worldId=world.worldId,prior=diaryGladeChoice;
+    const action=button.hasAttribute('data-diary-glade-toggle')?'toggle':button.hasAttribute('data-diary-glade-peer')?'peer':'go';
+    const peerId=button.dataset.diaryGladePeer,choice=button.dataset.diaryGladeGo;
+    const leadId=button.dataset.diaryGladeLead,withId=button.dataset.diaryGladeWith;
+    const current=()=>alive&&panel==='diary'&&!sheetOpen&&view===fieldViewRequest&&world.worldId===worldId&&
+      diaryGladeChoice===prior&&!document.hidden&&!document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&
+      root.contains(card)&&card.closest('.game-panel-overlay[open]');
+    const pre=()=>current()&&!fieldPending&&!economyPending&&!button.disabled&&card.contains(button)&&
+      world.revision===revision&&card.dataset.diaryGladeView===String(view)&&card.dataset.diaryGladeRevision===String(revision)&&
+      card.dataset.diaryGladeWorld===worldId&&card.dataset.diaryGladeOuting===id&&
+      card.closest('li')?.id==='game-companion-diary-'+id&&button.dataset.diaryGladeSource===id&&
+      button.dataset.diaryGladePeer===peerId&&button.dataset.diaryGladeGo===choice&&
+      button.dataset.diaryGladeLead===leadId&&button.dataset.diaryGladeWith===withId;
+    if(!card||!pre()||busy&&(!await settlePresentationPoll()||!pre()))return;
+    const entry=companionDiaryEntry(world,id),peers=diaryGladePeers(world,entry);
+    if(!peers.length)return;
+    const same=prior?.worldId===worldId&&prior.revision===revision&&prior.view===view&&prior.id===id;
+    if(action==='go'){
+      if(!same||prior.peerId!==withId||entry.ids[0]!==leadId)return;
+      const offer=w=>{
+        const source=companionDiaryEntry(w,id);
+        return source?.ids[0]===leadId?diaryGladePlan(w,source,withId,choice):null;
+      };
+      const plan=offer(world);
+      if(!plan)return;
+      await commitHomePairGuide(button,leadId,withId,plan,current,offer,
+        '[data-diary-glade-outing="'+CSS.escape(id)+'"] [data-diary-glade-go="'+choice+'"]');
+      return;
+    }
+    if(action==='peer'&&(!same||!peers.some(bird=>bird.id===peerId)))return;
+    diaryGladeChoice=action==='toggle'&&same?null:{worldId,revision,view,id,peerId:action==='peer'?peerId:null};
+    render();
+    const next=[...root.querySelectorAll('[data-diary-glade-outing]')].find(el=>el.dataset.diaryGladeOuting===id);
+    const target=next?.querySelector(action==='peer'?'[data-diary-glade-go]':same?'[data-diary-glade-toggle]':'[data-diary-glade-peer]');
+    target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
   function companionDiary(w,birdId){
     const entries=w.journal.filter(e=>(e.kind===COMPANION_GARDEN_MEMORY||e.kind===COMPANION_FAMILY_MEMORY)&&(!birdId||e.ids.includes(birdId)));
     if(!entries.length)return '';
@@ -4749,7 +4816,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
         ?`<button type="button" data-companion-diary-play="${id}" style="min-height:44px">おうちで あそぶ</button>`:'';
       const children=companionFamilyChildren(w,bird);
       const family=children.map(child=>`<button type="button" data-companion-diary-source="${id}" data-companion-diary-child="${escape(child.id)}" style="min-height:44px;overflow-wrap:anywhere">${diaryDiscoveryBirdLabel(child,w.birds)}と あそぶ</button>`).join('');
-      return `<li id="game-companion-diary-${id}" tabindex="-1"><strong>${name}と ${light?'えだの ひかり':'葉の おと'}</strong><p><strong>にわで</strong> ${escape(eventText(w,entry))}</p>${play}${family?`<div class="game-talk-choices">${family}</div>`:''}</li>`;
+      return `<li id="game-companion-diary-${id}" tabindex="-1"><strong>${name}と ${light?'えだの ひかり':'葉の おと'}</strong><p><strong>にわで</strong> ${escape(eventText(w,entry))}</p>${play}${family?`<div class="game-talk-choices">${family}</div>`:''}${renderDiaryGladeOuting(w,entry)}</li>`;
     }).join('')}</ol></section>`;
   }
   function focusCompanionMemory(id,childId){
@@ -6056,6 +6123,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     if(button.matches('[data-parent-water-days],[data-parent-water-day-id]')){chooseParentWaterDay(button);return;}
     if(button.hasAttribute('data-parent-water-diary-play')){playParentWaterDiary(button);return;}
     if(button.hasAttribute('data-water-diary-play')){playWaterDiary(button);return;}
+    if(button.matches('[data-diary-glade-toggle],[data-diary-glade-peer],[data-diary-glade-go]')){await chooseDiaryGladeOuting(button);return;}
     if(button.hasAttribute('data-relay-garden')){await visitFamilyRelayGarden(button);return;}
     if(button.matches('[data-relay-child],[data-relay-action]')){await playFamilyRelay(button);return;}
     if(button.hasAttribute('data-family-glade-outing')){await revisitFamilyGlade(button);return;}

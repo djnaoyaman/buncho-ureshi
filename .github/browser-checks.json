@@ -1,5 +1,5 @@
 {
-  "base": "d3cacc92b5c6995cf2a20a6339f067ae568769db",
+  "base": "52af6b3cab4339d86ea764b2c5e8981dd4b793e6",
   "tests": [
     "tests/browser/family-relay.spec.js",
     "tests/browser/home-care-response.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/room-companion.spec.js"
   ],
-  "reason": "Guided woodland home duet: both observed poses, bidirectional starters and copy/watch, same preference, tired rest, exact IDs/role/view, poll revalidation and synthetic save equality at 320/390; preserve water, solo, existing family, diary, furniture and room regression."
+  "reason": "Individual woodland diary to new chosen resident pair: old memory preserved, same or different discovery, readiness and caution, same names/IDs, forged source and stale revision, failed save retry, pair garden and home duet; synthetic exact saves at 320/390. Regress family, diary focus, home care, furniture and room choices."
 }
