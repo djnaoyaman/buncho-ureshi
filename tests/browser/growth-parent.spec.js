@@ -1,5 +1,7 @@
 import {test,expect} from '@playwright/test';
-import {advanceTicks,growthDuration,createBird,validateWorld,acceptIndependence,economyToken,inviteIndependentFamily} from '../../src/engine.js';
+import {advanceTicks,growthDuration,createBird,validateWorld,acceptIndependence,economyToken,inviteIndependentFamily,travelTo,rememberCompanionWater,independenceCandidates} from '../../src/engine.js';
+import {encounterSystem} from '../../src/encounters.js';
+import {companionWaterObservation,companionWaterReply,companionWaterScenes} from '../../src/garden-companion-memory.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
 async function start(page,w,width=375,now=NOW,height=width===402?874:667){
@@ -265,4 +267,125 @@ for(const width of [320,390])test('a returning sibling greets its recorded sibli
  expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
  await sheet.locator('[data-home-goodbye]').click();await expect(sheet).not.toBeVisible();
  await expect(page.locator('[data-sibling-reunion]')).toHaveCount(0);
+});
+
+
+for(const width of [320,390])test('returning siblings compare their actual pre-departure waterside to current gestures without writing at '+width,async({page})=>{
+ test.setTimeout(90000);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.siblingWaterWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){if(this.name==='world'&&key==='current')window.siblingWaterWrites++;return put.apply(this,arguments);};
+ });
+ const w=colorPlayWorld(),parent=w.birds[0];
+ const other=createBird(w,{home:'resident',sex:'male',name:'おや'});
+ const stranger=createBird(w,{home:'resident',name:'つぼみ'});
+ const child=createBird(w,{home:'resident',stage:'egg',name:'みどり',parents:[parent.id,other.id],generation:1});
+ const sibling=createBird(w,{home:'resident',stage:'egg',name:stranger.name,parents:[parent.id,other.id],generation:1});
+ const noWater=createBird(w,{home:'resident',stage:'egg',name:'ふたば',parents:[parent.id,other.id],generation:1});
+ for(const bird of [child,sibling,noWater])bird.growthPace='legacy';
+ w.paused=false;
+ for(let i=0;i<2;i++)advanceTicks(w,growthDuration(child));
+ expect(child.stage).toBe('juvenile');expect(sibling.stage).toBe('juvenile');
+ function prepare(){for(const bird of w.birds){
+  bird.action={kind:'rest',target:null,startedTick:w.tick};bird.needs.food=bird.needs.energy=90;
+  bird.personality={curiosity:60,sociability:60,caution:20};
+ }}
+ prepare();child.preference='探検';sibling.preference='水浴び';
+ const token=()=>economyToken(w);
+ travelTo(w,'park');
+ expect(encounterSystem.selectGarden(w,'mizukagami',token()).changed).toBe(true);
+ const save=(ids,choice)=>{
+  Object.assign(w.encounters.gardenFriends,{accompany:true,companions:ids,attendees:ids});
+  const view=companionWaterObservation(w,{selectedBirdId:ids[0]});
+  return rememberCompanionWater(w,ids,choice,view.key,token());
+ };
+ // The actual resident sibling is first in the stored row, not first on screen.
+ const shared=save([sibling.id,child.id],'ripple');
+ const falsePeer=save([stranger.id,child.id],'mirror');
+ const solo=save([noWater.id],'ripple');
+ expect(shared?.ids).toEqual([sibling.id,child.id]);expect(shared.data.stages).toEqual(['juvenile','juvenile']);
+ expect(falsePeer?.id).toBeTruthy();expect(solo?.id).toBeTruthy();
+ travelTo(w,'home');expect(encounterSystem.leaveGarden(w,token()).changed).toBe(true);
+ // Let both grow naturally in a quiet synthetic world; the fixture must not
+ // independently form a new couple with a visitor before approved departure.
+ const until=growthDuration(child);
+ for(let tick=0;tick<until;tick++){
+  for(const bird of w.birds)bird.needs.energy=25;
+  advanceTicks(w,1);
+ }
+ expect(child.stage).toBe('adult');expect(sibling.stage).toBe('adult');
+ prepare();w.paused=true;w.settings.motion=false;
+ const independence=acceptIndependence(w,[child.id],token(),NOW);
+ expect(independence.changed,JSON.stringify({independence,candidates:independenceCandidates(w),field:w.field,garden:w.encounters.garden,raptor:w.encounters.raptor.active,birds:w.birds.map(b=>({id:b.id,home:b.home,stage:b.stage,partner:b.partner,parents:b.parents}))})).toBe(true);
+ const departure=w.journal.find(e=>e.kind==='depart'&&e.ids.includes(child.id));
+ const late=(peer)=>({...shared,id:'e'+w.nextEvent++,ids:[child.id,peer.id],condition:companionWaterScenes.mirror,
+  data:{choice:'mirror',stages:['adult','adult'],replies:[child,peer].map(bird=>[...companionWaterReply(bird,'mirror')])},
+  tick:departure.tick,at:departure.at});
+ // Even a later event with the same dates and forged earlier array position cannot become a childhood memory.
+ w.journal.splice(w.journal.indexOf(departure),0,late(sibling));
+ w.journal.push(late(noWater));
+ await start(page,w,width,NOW,667);
+ await page.locator('.game-bottom-dock [data-game-panel="family"]').click();
+ const roster=page.locator('[data-game-details="family-text"]');
+ await roster.locator('summary').click();await roster.locator('[data-family-focus="'+child.id+'"]').click();
+ const expected=structuredClone(await record(page));
+ expect(inviteIndependentFamily(expected,child.id,economyToken(expected)).ready).toBe(true);
+ await page.locator('[data-family-reunion="'+child.id+'"]').click();
+ await expect.poll(()=>record(page)).toEqual(expected);
+ const toggle=page.locator('.game-scene-controls-toggle');
+ if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+ const open=async()=>await page.locator('#game-open-bird').click();
+ await open();
+ const sheet=page.locator('.game-bird-sheet'),card=sheet.locator('[data-sibling-reunion]');
+ const select=card.locator('[data-sibling-reunion-select]'),past=card.locator('[data-sibling-water-past]'),now=card.locator('[data-sibling-water-now]');
+ const actions=choice=>card.locator('[data-sibling-reunion-action="'+choice+'"]');
+ const compare=id=>card.locator('[data-sibling-water-compare="'+id+'"]');
+ const shape=where=>where.locator('[data-companion-water-bird]').evaluateAll(nodes=>nodes.map(node=>[node.dataset.companionWaterBird,node.dataset.waterPose]));
+ const before=await record(page),writes=()=>page.evaluate(()=>window.siblingWaterWrites),count=await writes();
+ await card.locator('summary').click();await expect(select).toHaveCount(2);
+ await select.filter({hasText:'ふたば'}).click();await expect(past).toHaveCount(0);await expect(actions('water-same')).toHaveCount(0);
+ await select.filter({hasText:'番号 '+sibling.id.slice(1)}).click();
+ await expect(past).toHaveAttribute('data-sibling-water-past',shared.id);
+ expect(await shape(past)).toEqual([[child.id,'right'],[sibling.id,'preen']]);
+ await expect(past.locator('[data-companion-water-bird="'+child.id+'"] img')).toHaveAttribute('src',/juvenile-/);
+ await expect(now).toHaveCount(0);
+ await actions('water-same').evaluate(el=>{const old=el.dataset.siblingWaterSource;el.dataset.siblingWaterSource='forged';el.click();el.dataset.siblingWaterSource=old;});
+ await expect(now).toHaveCount(0);
+ await card.evaluate(el=>{const old=el.dataset.revision;el.dataset.revision='-1';el.querySelector('[data-sibling-reunion-action=water-same]').click();el.dataset.revision=old;});
+ await expect(now).toHaveCount(0);
+ for(const [choice,surface,poses] of [['water-same','ripple',['right','preen']],['water-other','mirror',['tilt','peck']]]){
+  const button=actions(choice);await button.scrollIntoViewIfNeeded();const box=await button.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(44);expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width+1);
+  await button.click();await expect(now).toBeFocused();await expect(now).toHaveAttribute('data-sibling-water-now',surface);
+  expect(await shape(now)).toEqual([[child.id,poses[0]],[sibling.id,poses[1]]]);
+  expect(await shape(past)).toEqual([[child.id,'right'],[sibling.id,'preen']]);
+  if(choice==='water-same'){
+   for(const bird of [child,sibling]){
+    await expect(compare(bird.id)).toHaveAttribute('data-past-stage','juvenile');
+    await expect(compare(bird.id)).toHaveAttribute('data-current-stage','adult');
+    await expect(compare(bird.id)).toHaveAttribute('data-same-pose','true');
+   }
+  }else await expect(card.locator('[data-sibling-water-compare]')).toHaveCount(0);
+ }
+ await actions('rest').click();await expect(now).toHaveCount(0);
+ await expect(card.locator('[data-sibling-reunion-result=rest]')).toBeFocused();
+ expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+ await sheet.locator('#game-sheet-close').click();
+ await open();await expect(now).toHaveCount(0);
+ // Use an external synthetic update to confirm the real current readiness gate.
+ await sheet.locator('#game-sheet-close').click();
+ const tired=structuredClone(before);tired.revision++;tired.birds.find(b=>b.id===sibling.id).needs.energy=59;
+ await record(page,tired);
+ await page.evaluate(revision=>{const c=new BroadcastChannel('buncho-garden-updates');c.postMessage({revision});c.close();},tired.revision);
+ await expect.poll(()=>writes()).toBe(count+1);
+ await open();if(!await card.evaluate(el=>el.open))await card.locator('summary').click();
+ await select.filter({hasText:'番号 '+sibling.id.slice(1)}).click();
+ await expect(past).toHaveAttribute('data-sibling-water-past',shared.id);
+ await expect(actions('water-same')).toHaveCount(0);await expect(actions('water-other')).toHaveCount(0);
+ await actions('rest').click();await expect(now).toHaveCount(0);
+ expect(await record(page)).toEqual(tired);expect(await writes()).toBe(count+1);
+ await sheet.locator('[data-home-goodbye]').click();await expect(sheet).not.toBeVisible();
 });

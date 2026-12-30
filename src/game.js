@@ -1528,11 +1528,39 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const first=hatch(child);
     if(!first)return [];
     const recorded=child.parents.filter(id=>first.ids.slice(1).includes(id));
+    // The journal's array order, event sequence and dates must all support the
+    // shared memory. A visit after independence is not their childhood.
+    const eventNumber=entry=>/^e\d+$/.test(entry.id)?Number(entry.id.slice(1)):NaN;
     return homeCompanionCandidates(world,child).filter(bird=>bird.home==='resident').flatMap(peer=>{
       const second=hatch(peer);
-      return second&&recorded.some(id=>peer.parents.includes(id)&&second.ids.slice(1).includes(id))?
-        [{peer,first,second,key:JSON.stringify([peer.id,first.id,second.id,departed.id])}]:[];
+      if(!second||!recorded.some(id=>peer.parents.includes(id)&&second.ids.slice(1).includes(id)))return [];
+      const start=Math.max(past.indexOf(first),past.indexOf(second));
+      const lower=Math.max(eventNumber(first),eventNumber(second)),upper=eventNumber(departed);
+      const water=past.findLast((entry,index)=>entry.kind===COMPANION_WATER_MEMORY&&
+        entry.ids.length===2&&entry.ids.includes(child.id)&&entry.ids.includes(peer.id)&&
+        index>start&&Number.isSafeInteger(eventNumber(entry))&&eventNumber(entry)>lower&&eventNumber(entry)<upper&&
+        entry.tick>=Math.max(first.tick,second.tick)&&entry.tick<=departed.tick&&
+        entry.at>=Math.max(first.at,second.at)&&entry.at<=departed.at);
+      return [{peer,first,second,water,key:JSON.stringify([peer.id,first.id,second.id,departed.id,water?.id??null])}];
     });
+  }
+  function siblingReunionWater(birds,entry,ready,current,label,action){
+    const base=new URL('../',GAME_ART).href,roles=['左','右'],choice=entry.data.choice;
+    const indices=birds.map(bird=>entry.ids.indexOf(bird.id));
+    const saved=birds.map((bird,i)=>({...bird,stage:entry.data.stages[indices[i]]}));
+    const pastReplies=indices.map(i=>entry.data.replies[i]);
+    const other=choice==='ripple'?'mirror':'ripple';
+    const past=`<section data-sibling-water-past="${escape(entry.id)}"><p class="game-small"><strong>ふたりが 水べで あそんだ日</strong> ${day(entry.tick)} · ${companionWaterScenes[choice]}</p>${renderWaterComparison(saved,choice,{base,roles,replies:pastReplies,compact:true})}${ready?`<div class="game-talk-choices">${action('water-same','あの日と おなじ '+companionWaterScenes[choice],entry.id)}${action('water-other','こんどは '+companionWaterScenes[other],entry.id)}</div>`:''}</section>`;
+    if(!ready||!['water-same','water-other'].includes(current))return {past,result:''};
+    const next=current==='water-same'?choice:other;
+    const replies=birds.map(bird=>companionWaterReply(bird,next));
+    // Only comparing the same activity can show continuity or change.
+    const comparison=current==='water-same'?birds.map((bird,i)=>{
+      const samePose=pastReplies[i][0]===replies[i][0],sameStage=saved[i].stage===bird.stage;
+      return `<p class="game-small" data-sibling-water-compare="${escape(bird.id)}" data-past-stage="${saved[i].stage}" data-current-stage="${bird.stage}" data-same-pose="${samePose}"><strong>${label(bird)}</strong> · ${sameStage?'すがたは あの日と おなじ':STAGES[saved[i].stage]+'から '+STAGES[bird.stage]+'に'}。しぐさは ${samePose?'あの日と おなじだね。':'あの日とは ちがうね。'}</p>`;
+    }).join(''):'';
+    const result=`<div data-sibling-reunion-result="${current}" data-sibling-water-now="${next}" role="status" tabindex="-1"><p class="game-small"><strong>いまの ふたりなら · ${companionWaterScenes[next]}</strong></p>${renderWaterComparison(birds,next,{base,roles,replies,compact:true})}${comparison}</div>`;
+    return {past,result};
   }
   function siblingReunionScene(child,choices){
     if(!choices.length){if(sheetReturn)delete sheetReturn.siblingReunion;return '';}
@@ -1545,15 +1573,16 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const choicesHtml=choices.map(item=>`<button type="button" data-sibling-reunion-select="${escape(item.key)}" aria-pressed="${item===found}" style="min-height:44px;min-width:0;overflow-wrap:anywhere">${portrait(item.peer,item.peer.stage,'left')}${label(item.peer)}<br>きょうだい</button>`).join('');
     let scene='';
     if(found){
-      const {peer,first,second}=found,birds=[child,peer],ready=growthSiblingReady(child,peer);
+      const {peer,first,second,water}=found,birds=[child,peer],ready=growthSiblingReady(child,peer);
       const past=birds.map((bird,i)=>`<div data-sibling-reunion-hatch="${escape(i?second.id:first.id)}" data-sibling-reunion-past-bird="${escape(bird.id)}" style="min-width:0;overflow-wrap:anywhere">${portrait(bird,'chick','rest')}<strong>${label(bird)}</strong><p>${day((i?second:first).tick)}</p></div>`).join('');
-      const action=(value,title)=>`<button type="button" data-sibling-reunion-action="${value}" aria-pressed="${state.action===value}" style="min-height:44px;white-space:normal">${title}</button>`;
+      const action=(value,title,source)=>`<button type="button" data-sibling-reunion-action="${value}"${source?` data-sibling-water-source="${escape(source)}"`:''} aria-pressed="${state.action===value}" style="min-height:44px;white-space:normal;overflow-wrap:anywhere">${title}</button>`;
       const current=state.action;
+      const waterScene=water?siblingReunionWater(birds,water,ready,current,label,action):{past:'',result:''};
       const lead=current==='visitor'?0:1;
-      const replies=current?(current==='rest'||!ready?birds.map(()=>['rest','そっと ひとやすみ。']):
+      const replies=['visitor','resident','rest'].includes(current)?(current==='rest'||!ready?birds.map(()=>['rest','そっと ひとやすみ。']):
         birds.map((bird,i)=>gentleHomeReply(bird,i===lead?'call':'wait'))):null;
       const result=replies?`<div data-sibling-reunion-result="${current}" role="status" tabindex="-1"><p class="game-small"><strong>また あえた いま</strong></p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;text-align:center">${birds.map((bird,i)=>`<div data-sibling-reunion-bird="${escape(bird.id)}" data-pose="${replies[i][0]}" style="min-width:0;overflow-wrap:anywhere"><small>${current==='rest'||!ready?'ひとやすみ':i===lead?'先に あいず':'おへんじ'}</small>${portrait(bird,bird.stage,replies[i][0])}<strong>${label(bird)}</strong><p>${escape(replies[i][1])}</p></div>`).join('')}</div></div>`:'';
-      scene=`<div data-sibling-reunion-pair="${escape(found.key)}"><p class="game-small"><strong>それぞれが 生まれたころ</strong></p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;text-align:center">${past}</div><p class="game-small">いま、どっちが 先に あいずする？</p><div class="game-talk-choices">${ready?action('visitor','あそびに 来た子から')+action('resident','おうちの子から'):''}${action('rest','そっと 見守る')}</div>${result}</div>`;
+      scene=`<div data-sibling-reunion-pair="${escape(found.key)}"><p class="game-small"><strong>それぞれが 生まれたころ</strong></p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;text-align:center">${past}</div><p class="game-small">いま、どっちが 先に あいずする？</p><div class="game-talk-choices">${ready?action('visitor','あそびに 来た子から')+action('resident','おうちの子から'):''}${action('rest','そっと 見守る')}</div>${waterScene.past}${waterScene.result||result}</div>`;
     }
     return `<details data-game-details="sibling-reunion-${escape(child.id)}" data-sibling-reunion="${escape(child.id)}" data-world="${escape(world.worldId)}" data-view="${fieldViewRequest}" data-revision="${world.revision}" data-arrived="${child.arrivedTick}"><summary style="min-height:44px;padding:.65rem .1rem;cursor:pointer">きょうだいと また あえたね</summary><div class="game-talk-choices" role="group" aria-label="きょうだいを えらぶ">${choicesHtml}</div>${scene}</details>`;
   }
@@ -1561,13 +1590,13 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const card=button.closest('.game-bird-sheet[open] [data-sibling-reunion][open]');
     if(!card||!root.contains(button))return;
     const child=chosen(),session=sheetReturn,state=session?.siblingReunion,view=fieldViewRequest;
-    const revision=world.revision,worldId=world.worldId,key=button.dataset.siblingReunionSelect,action=button.dataset.siblingReunionAction;
+    const revision=world.revision,worldId=world.worldId,key=button.dataset.siblingReunionSelect,action=button.dataset.siblingReunionAction,source=button.dataset.siblingWaterSource;
     const current=()=>alive&&sheetReturn===session&&session?.siblingReunion===state&&chosen()?.id===child?.id&&
       fieldViewRequest===view&&world.revision===revision&&world.worldId===worldId&&
       card.dataset.siblingReunion===child.id&&card.dataset.world===worldId&&card.dataset.view===String(view)&&
       card.dataset.revision===String(revision)&&card.dataset.arrived===String(child.arrivedTick)&&
       root.contains(card)&&card.contains(button)&&card.open&&!button.disabled&&button.dataset.siblingReunionSelect===key&&
-      button.dataset.siblingReunionAction===action&&!fieldPending&&!economyPending&&!homeGoodbyePending&&
+      button.dataset.siblingReunionAction===action&&button.dataset.siblingWaterSource===source&&!fieldPending&&!economyPending&&!homeGoodbyePending&&
       !document.hidden&&!document.body.dataset.gameViewBlocked&&!endingPlayer?.active();
     if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;
     const found=siblingReunionChoices(chosen()).find(item=>item.key===(key??state?.key));
@@ -1575,7 +1604,10 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(key){delete session.reunionMemory;session.siblingReunion={key,revision,arrivedTick:child.arrivedTick};}
     else if(state?.revision===revision&&state.arrivedTick===child.arrivedTick&&
       card.querySelector('[data-sibling-reunion-pair]')?.dataset.siblingReunionPair===found.key&&
-      ['visitor','resident','rest'].includes(action)&&(action==='rest'||growthSiblingReady(child,found.peer)))
+      (['visitor','resident','rest'].includes(action)&&source===undefined&&(action==='rest'||growthSiblingReady(child,found.peer))||
+       ['water-same','water-other'].includes(action)&&found.water&&source===found.water.id&&
+       card.querySelector('[data-sibling-water-past]')?.dataset.siblingWaterPast===source&&
+       growthSiblingReady(child,found.peer)))
       session.siblingReunion={key:found.key,revision,arrivedTick:child.arrivedTick,action};
     else return;
     render();
