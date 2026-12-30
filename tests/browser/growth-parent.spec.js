@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {advanceTicks,growthDuration,createBird,validateWorld} from '../../src/engine.js';
+import {advanceTicks,growthDuration,createBird,validateWorld,acceptIndependence,economyToken,inviteIndependentFamily} from '../../src/engine.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
 async function start(page,w,width=375,now=NOW,height=width===402?874:667){
@@ -191,4 +191,78 @@ for(const width of [320,390])test('a grown bird shares its real current gesture 
  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  await expect(page.locator('[data-growth-sibling-result]')).toHaveCount(0);
  expect(await record(page)).toEqual(tired);
+});
+
+for(const width of [320,390])test('a returning sibling greets its recorded sibling, showing separate hatch records without writing at '+width,async({page})=>{
+ if(width===320)await page.emulateMedia({reducedMotion:'reduce'});
+ await page.addInitScript(()=>{
+  window.siblingReunionWrites=0;
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(value,key){if(this.name==='world'&&key==='current')window.siblingReunionWrites++;return put.apply(this,arguments);};
+ });
+ const w=colorPlayWorld(),parent=w.birds[0];
+ const other=createBird(w,{home:'resident',sex:'male',name:'おや'});
+ const stranger=createBird(w,{home:'resident',name:'つぼみ'});
+ const child=createBird(w,{home:'resident',stage:'egg',name:'みどり',parents:[parent.id,other.id],generation:1});
+ const sibling=createBird(w,{home:'resident',stage:'egg',name:stranger.name,parents:[parent.id,other.id],generation:1});
+ const legacy=createBird(w,{home:'resident',stage:'egg',name:'ふたば',parents:[parent.id,other.id],generation:1});
+ for(const bird of [child,sibling,legacy])bird.growthPace='legacy';
+ w.paused=false;
+ for(let i=0;i<3;i++)advanceTicks(w,growthDuration(child));
+ w.paused=true;w.settings.motion=false;
+ for(const bird of w.birds){
+  bird.action={kind:'rest',target:null,startedTick:w.tick};bird.needs.food=bird.needs.energy=90;
+  bird.personality={curiosity:60,sociability:60,caution:20};
+ }
+ child.preference='探検';sibling.preference='水浴び';
+ expect(child.stage).toBe('adult');expect(sibling.stage).toBe('adult');
+ const hatch=w.journal.find(e=>e.kind==='hatch'&&e.ids[0]===child.id);
+ const otherHatch=w.journal.find(e=>e.kind==='hatch'&&e.ids[0]===sibling.id);
+ expect(hatch.ids).toEqual([child.id,...child.parents]);expect(otherHatch.ids).toEqual([sibling.id,...sibling.parents]);
+ const missing=w.journal.find(e=>e.kind==='hatch'&&e.ids[0]===legacy.id).id;
+ w.journal=w.journal.filter(e=>e.id!==missing);w.events=w.events.filter(e=>e.id!==missing);
+ expect(acceptIndependence(w,[child.id],economyToken(w),NOW).changed).toBe(true);
+ await start(page,w,width,NOW,667);
+ await page.locator('#game-open-bird').click();
+ await expect(page.locator('[data-sibling-reunion]')).toHaveCount(0);
+ await page.locator('#game-sheet-close').click();
+ await page.locator('.game-bottom-dock [data-game-panel="family"]').click();
+ const roster=page.locator('[data-game-details="family-text"]');
+ await roster.locator('summary').click();
+ await roster.locator('[data-family-focus="'+child.id+'"]').click();
+ const expected=structuredClone(await record(page));
+ expect(inviteIndependentFamily(expected,child.id,economyToken(expected)).ready).toBe(true);
+ await page.locator('[data-family-reunion="'+child.id+'"]').click();
+ await expect(page.locator('.game-bird-carousel-face')).toHaveAttribute('data-bird-id',child.id);
+ await expect.poll(()=>record(page)).toEqual(expected);
+ const toggle=page.locator('.game-scene-controls-toggle');
+ if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+ await page.locator('#game-open-bird').click();
+ const sheet=page.locator('.game-bird-sheet'),card=sheet.locator('[data-sibling-reunion]'),select=card.locator('[data-sibling-reunion-select]');
+ const pair=card.locator('[data-sibling-reunion-pair]'),result=card.locator('[data-sibling-reunion-result]');
+ const action=choice=>card.locator('[data-sibling-reunion-action="'+choice+'"]');
+ const pose=id=>result.locator('[data-sibling-reunion-bird="'+id+'"]');
+ const before=await record(page),writes=()=>page.evaluate(()=>window.siblingReunionWrites),count=await writes();
+ await card.locator('summary').click();
+ await expect(select).toHaveCount(1);await expect(select).toContainText('番号 '+sibling.id.slice(1));
+ expect((await select.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await select.evaluate(el=>{const old=el.dataset.siblingReunionSelect;el.dataset.siblingReunionSelect='forged';el.click();el.dataset.siblingReunionSelect=old;});
+ await expect(pair).toHaveCount(0);
+ await select.click();await expect(action('visitor')).toBeFocused();
+ await expect(pair.locator('[data-sibling-reunion-hatch]').first()).toHaveAttribute('data-sibling-reunion-hatch',hatch.id);
+ await expect(pair.locator('[data-sibling-reunion-hatch]').last()).toHaveAttribute('data-sibling-reunion-hatch',otherHatch.id);
+ await expect(pair.locator('[data-sibling-reunion-past-bird]').first()).toHaveAttribute('data-sibling-reunion-past-bird',child.id);
+ await card.evaluate(el=>{const old=el.dataset.revision;el.dataset.revision='-1';el.querySelector('[data-sibling-reunion-action=visitor]').click();el.dataset.revision=old;});
+ await expect(result).toHaveCount(0);
+ await action('visitor').click();await expect(result).toBeFocused();
+ await expect(pose(child.id)).toHaveAttribute('data-pose','tilt');await expect(pose(sibling.id)).toHaveAttribute('data-pose','preen');
+ await action('resident').click();await expect(pose(child.id)).toHaveAttribute('data-pose','peck');await expect(pose(sibling.id)).toHaveAttribute('data-pose','right');
+ await action('rest').click();await expect(pose(child.id)).toHaveAttribute('data-pose','rest');await expect(pose(sibling.id)).toHaveAttribute('data-pose','rest');
+ expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+ await sheet.locator('#game-sheet-close').click();
+ await page.locator('#game-open-bird').click();await expect(result).toHaveCount(0);
+ expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+ await sheet.locator('[data-home-goodbye]').click();await expect(sheet).not.toBeVisible();
+ await expect(page.locator('[data-sibling-reunion]')).toHaveCount(0);
 });

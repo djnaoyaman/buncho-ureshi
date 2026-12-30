@@ -1,10 +1,10 @@
 {
-  "base": "5c43d6b06c3cf69943ef2ebc49ed1c051f86e10e",
+  "base": "1490e08519ee01f8ed397e2639ee36cfdb444a46",
   "tests": [
     "tests/browser/growth-parent.spec.js",
     "tests/browser/home-care-response.spec.js",
     "tests/browser/bird-diary-focus.spec.js",
     "tests/browser/family-relay.spec.js"
   ],
-  "reason": "Growth diary actual sibling, independent or copied current gesture, rest, strict shared parent/hatch and same-name identity; stale source/session/revision, prior parent play, synthetic save exact preservation at 320/390. Regress growth/home, diary and family relay."
+  "reason": "Recorded sibling reunion, explicit adult independence, current resident and shared parent and two prior hatch records, role-directed gestures and rest, same-name identity, stale selection and exact synthetic save at 320/390; retain prior parent reunion, growth and family/diary checks."
 }
