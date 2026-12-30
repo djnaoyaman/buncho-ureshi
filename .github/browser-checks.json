@@ -1,5 +1,5 @@
 {
-  "base": "8f777947a0224db738f4f5c9ec0ac1050b6d3d91",
+  "base": "5215ef149b09f0cd4da4b307dc41a72914cb7238",
   "tests": [
     "tests/browser/guest-friends.spec.js",
     "tests/browser/garden-visits.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/friend-cages.spec.js",
     "tests/browser/save-protection.spec.js"
   ],
-  "reason": "両家で再会時に遊びを変え、静かな庭の背景と帰宅経路・折り畳み再開、同じ名前の文鳥3羽の訪問記録6件を両エンジンで確認。既存の来客、同行者、文鳥宅、セーブ保護も維持。"
+  "reason": "旧起動ファイルの保全を含む全ビルドで、3羽と2軒の庭・再会・帰宅・同名3羽の日記6件、旧訪問・既存の友達と同行者、保存と復元を両ブラウザの実タップで確認する。"
 }

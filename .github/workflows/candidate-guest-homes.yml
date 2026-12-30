@@ -31,11 +31,7 @@ jobs:
           mv pinned-release "$RUNNER_TEMP/previous-release"
           npm ci
       - run: |
-          node scripts/prepare-ending02.mjs
-          node scripts/prepare-ending04.mjs
-          node scripts/build.mjs
-          node scripts/game-startup.mjs
-          node scripts/game-entry-bundle.mjs
+          npm run build
       - run: |
           node --input-type=module <<'JS'
           import {readFile, readdir} from 'node:fs/promises';
@@ -65,6 +61,24 @@ jobs:
            for(let i=0;i<encoded.length;i+=4096)console.log('CHUNK_PART '+p+' '+i+' '+encoded.slice(i,i+4096));
           }
           JS
+      - name: Prove archived bytes and the complete protected release match
+        run: |
+          cmp "$RUNNER_TEMP/previous.js" public/game-fast/src/chunk-NSYIHFTO.js
+          cmp "$RUNNER_TEMP/previous.js" dist/game-fast/src/chunk-NSYIHFTO.js
+          node --input-type=module <<'JS'
+          import {readFile} from 'node:fs/promises';
+          import assert from 'node:assert/strict';
+          const base=JSON.parse(await readFile(process.env.RUNNER_TEMP+'/previous-release/site/game-protected-baseline.json'));
+          const next=JSON.parse(await readFile('site/game-protected-baseline.json'));
+          const edge=next.startupHistory.pop();
+          assert.equal(edge.base,'2d5f60c2b14c07674bdd536b1d3c98a3636f12c1');
+          for(const [p,h] of Object.entries(edge.added)){assert.equal(next.files[p],h);delete next.files[p];}
+          for(const [p,h] of Object.entries(edge.changed)){assert.notEqual(next.files[p],h);next.files[p]=h;}
+          next.source=edge.previousSource;
+          assert.deepEqual(next,base);
+          console.log('VERIFIED_REVERSE 845 archived files and all prior history match');
+          JS
+          npm run check
       - run: node --input-type=module -e "import './tests/fixtures/mobile-care-scope.js'"
       - run: node --test tests/guest-*.test.js
   preview-new:
@@ -84,11 +98,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: |
-          node scripts/prepare-ending02.mjs
-          node scripts/prepare-ending04.mjs
-          node scripts/build.mjs
-          node scripts/game-startup.mjs
-          node scripts/game-entry-bundle.mjs
+          npm run build
       - name: Install actual Chrome
         if: matrix.project == 'chrome'
         run: |
