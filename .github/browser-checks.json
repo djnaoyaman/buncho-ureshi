@@ -1,13 +1,11 @@
 {
-  "base": "74ebd9588f0eacb8cd55553210c325d919fa05a6",
+  "base": "2d5f60c2b14c07674bdd536b1d3c98a3636f12c1",
   "tests": [
-    "tests/browser/home-furniture-choice.spec.js",
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/room-companion.spec.js",
-    "tests/browser/family-relay.spec.js",
-    "tests/browser/photo-furniture.spec.js",
-    "tests/browser/leaf-shelf-photo.spec.js",
-    "tests/browser/ring-photo.spec.js"
+    "tests/browser/guest-friends.spec.js",
+    "tests/browser/garden-visits.spec.js",
+    "tests/browser/companion-cards.spec.js",
+    "tests/browser/friend-cages.spec.js",
+    "tests/browser/save-protection.spec.js"
   ],
-  "reason": "23 exact cozy furniture IDs in the room, catalog and try-on, missing artwork fallback, drink and swing contact, preserved historical photos and new v9 photos. Check shared room, home care, companion and family interactions and photograph paths on both browsers."
+  "reason": "庭での出会い、招待と再会、2軒への訪問、選択別のしぐさと同名個体の日記、旧友達の家と同行、緊急帰宅、旧セーブ・復元、画像欠落時と狭幅での操作をChromeとWebKitで確認する。"
 }
