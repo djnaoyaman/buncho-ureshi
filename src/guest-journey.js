@@ -2,6 +2,7 @@ import {GUEST_HOMES,GUEST_HOUSE_KEYS} from './guest-friend-story-data.js';
 import {guestRoute,guestHouseCards} from './guest-home-route.js';
 import {initialGuestFriendships,guestInvitationProjection,guestGardenProjection,guestStoryTransition} from './guest-friend-story.js';
 import {guestGardenHTML,guestVisitHTML} from './guest-ui.js';
+import {guestMoment} from './guest-moment.js';
 import {encounterSystem} from './encounters.js';
 import {bumpRevision} from './engine.js';
 
@@ -9,19 +10,21 @@ const state=w=>w.guestFriendships??initialGuestFriendships(w);
 const place=w=>GUEST_HOUSE_KEYS.find(key=>GUEST_HOMES[key].gardenId===w.encounters.garden.id);
 const invitations=(w,id)=>guestInvitationProjection(w,state(w),id);
 export function gardenGuestCards(w,id){return guestHouseCards(invitations(w,id));}
-function resident(w,ui,key,birdSvg){
+function resident(w,ui,key,birdSvg,context){
   const b=w.birds.find(b=>b.id===ui.selected);
-  return b?birdSvg(b.color,b.stage,key==='finches'?'left':'right'):'';
+  if(!b)return '';
+  const actor=guestMoment(w,state(w),key,ui,context)?.actors?.find(a=>a.role==='resident'&&a.id===b.id);
+  return birdSvg(b.color,b.stage,actor?.pose??(key==='finches'?'left':'right'));
 }
 export function guestStay(w,ui,birdSvg){
   const s=state(w);
-  return guestVisitHTML(w,s,ui,resident(w,ui,s.active.key,birdSvg));
+  return guestVisitHTML(w,s,ui,resident(w,ui,s.active.key,birdSvg,'visit'));
 }
 export function gardenGuestSheet(w,ui,birdSvg,opened){
   const key=place(w);
   if(!key||!w.encounters.garden.open||w.guestFriendships?.active||w.encounters.raptor.active||
      w.field.place!=='home'||w.encounters.active||w.encounters.queue.length||ui.crowPending||w.paused)return '';
-  const scene=opened===key&&guestGardenHTML(w,state(w),ui,resident(w,ui,key,birdSvg));
+  const scene=opened===key&&guestGardenHTML(w,state(w),ui,resident(w,ui,key,birdSvg,'garden'));
   if(!scene)return '';
   return '<div data-guest-sheet style="position:absolute;z-index:35;inset:calc(65px + env(safe-area-inset-top,0px)) 8px max(10px,env(safe-area-inset-bottom,0px));max-width:444px;margin:auto;overflow:auto;overscroll-behavior:contain;border-radius:21px;height:fit-content;max-height:calc(100% - 88px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));padding:2px;box-sizing:border-box;box-shadow:0 6px 24px #39291c4d;background:#fffaf0">'+scene+
     '<button type="button" data-guest-key="'+key+'" data-guest-action="fold" style="display:block;min-height:44px;margin:0 auto 6px;border:0;background:transparent;color:#605041">庭を みる</button></div>';

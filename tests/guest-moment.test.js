@@ -73,13 +73,17 @@ for(const [key,h] of Object.entries(GUEST_HOMES)){
     for(const p of photos(moment)){
      assert.ok(existsSync('public/game-art/guest-friends/'+p.file));assert.equal(p.mirrored,false);
      assert.equal(p.species,GUEST_BIRDS[p.id].speciesId);
-     if(p.id==='edo-cockatiel')assert.match(p.file,/^edo-cockatiel-(front|side)\.webp$/);
+     if(p.id==='edo-cockatiel'){
+      assert.equal(p.file,context==='memory'?'edo-cockatiel-front.webp':
+        cue.id==='whistle'?'edo-cockatiel-crest-up.webp':'edo-cockatiel-crest-relaxed.webp');
+     }
+     if(p.id==='kibi'&&context!=='memory'&&cue.id==='little-song')assert.equal(p.file,'kibi-listen.webp');
     }
     assert.ok(photos(guestMoment(w,s,key,ui,context,[])).every(p=>p.kind==='label'));
     if(context!=='memory'){
-     if(choice==='watch'||choice==='chat'){
-      assert.equal(moment.cue.kind,{'little-song':'song','swaying-stalks':'wheat',whistle:'call',windmill:'windmill'}[cue.id]);
-     }
+     assert.equal(moment.cue.kind,{'little-song':'song','swaying-stalks':'wheat',whistle:'call',windmill:'windmill'}[cue.id]);
+     assert.equal(moment.actors.find(a=>a.role==='resident')?.id,'b1');
+     if(choice==='watch')assert.ok(['observe','look-from-here'].includes(moment.actors.at(-1).gesture));
      assert.ok(!moment.actors.some(a=>a.gesture==='reply'&&choice==='watch'));
     }
     assert.equal(serializeWorld(w),bytes);assert.equal(JSON.stringify(s),state);

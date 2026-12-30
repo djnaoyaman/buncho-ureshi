@@ -1,7 +1,7 @@
 name: Guest homes integration
 on:
   push:
-    branches: [candidate/garden-guest-homes-f3-20261231]
+    branches: [qa/guest-save-diary-20261231]
 permissions:
   contents: read
 jobs:

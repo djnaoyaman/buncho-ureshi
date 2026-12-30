@@ -87,12 +87,14 @@ for(const [width,height] of [[320,568],[390,844]])test('guest friends: meet, be 
     const bookmark=async()=>(await record(page)).guestFriendships?.homes[key][0];
     await chooseHouse(page,key,'meet');
     await portraits(outdoors,actors);
+    await expect(page.locator(".game-scene-controls-toggle")).toBeHidden();
     expect((await record(page)).encounters.garden).toMatchObject({id:garden,open:true});
     await tap(outdoors.locator('[data-guest-action=meet][data-guest-cue="'+cue+'"]'));
     await expect.poll(bookmark).toMatchObject({birdId:'b1',meeting:{cueId:cue},invitation:null,visitCount:0});
     await tap(outdoors.locator('[data-guest-action=garden-play][data-guest-choice="'+choice+'"]'));
     await expect.poll(bookmark).toMatchObject({invitation:{cueId:cue,choice},visitCount:0});
     await portraits(outdoors,actors);
+    await expect(page.locator(".game-scene-controls-toggle")).toBeHidden();
     const leave=outdoors.locator('[data-guest-action=garden-return]');
     await leave.scrollIntoViewIfNeeded();
     await page.screenshot({path:info.outputPath(key+'-invitation.png')});
@@ -127,5 +129,156 @@ for(const [width,height] of [[320,568],[390,844]])test('guest friends: meet, be 
   expect(saved.economy.gold).toBe(original.economy.gold);
   expect(saved.field).toMatchObject({place:'home',hostId:null});
   for(const {key,next} of routes)expect(saved.guestFriendships.homes[key][0]).toMatchObject({visitCount:2,lastVisit:{playId:next}});
+  await page.locator('[data-game-close-panel]:visible').first().tap();
+  const controls=page.locator('.game-scene-controls-toggle');
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.tap();
+  await page.locator('#game-nav-open').tap();
+  await page.locator('#game-menu-diary').tap();
+  const memories=page.locator('[data-guest-visit-diary="all"]');
+  await expect(memories.locator('[data-guest-diary-memory]')).toHaveCount(2);
+  await expect(memories).toContainText('オカメインコ');
+  await expect(memories).toContainText('文鳥');
+  await expect(memories).toContainText('十姉妹');
+  for(const id of routes.flatMap(r=>r.actors)){
+    const img=memories.locator('img[data-guest-diary-art="'+id+'"]');
+    await img.scrollIntoViewIfNeeded();
+    await expect(img).toBeVisible();
+    await expect.poll(()=>img.evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
+  }
+  await page.screenshot({path:info.outputPath('memories.png')});
+  const after=await record(page);
+  expect(after.guestFriendships).toEqual(saved.guestFriendships);
+  expect(after.journal).toEqual(saved.journal);
+  expect(errors).toEqual([]);
+});
+
+for(const [width,height] of [[308,568],[320,568],[390,844]])test('missing guest art, rotation and safe return '+width,async({page},info)=>{
+  test.setTimeout(120000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.setViewportSize({width,height});
+  await page.addInitScript(now=>{
+    Date.now=()=>now;Math.random=()=>.99;
+    localStorage.setItem('buncho.music.v1','{"enabled":false}');
+    localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');
+  },NOW);
+  const original=createWorld(NOW,42);
+  original.settings.careSound=false;original.settings.motion=false;
+  validateWorld(original);
+  expect(original.birds[0].name).toBe('エド'); // same name, different bird and species
+  await page.goto('');await record(page,original);await page.goto('game/');await ready(page);
+
+  let failures=0;
+  await page.route('**/game-art/guest-friends/**',route=>{
+    failures++;return route.fulfill({status:404,body:''});
+  });
+  for(const {key,actors,cue,choice,first} of routes){
+    async function enter(action){
+      const card=(await openList(page)).locator('[data-guest-house="'+key+'"]');
+      await card.evaluate(el=>el.scrollIntoView({block:'center',inline:'center',behavior:'instant'}));
+      await tap(card.locator('[data-guest-destination="'+key+'"][data-guest-action="'+action+'"]'));
+    }
+    const garden=page.locator('[data-guest-garden="'+key+'"]');
+    const home=page.locator('[data-guest-visit="'+key+'"]');
+    const labels=async scene=>{
+      for(const id of actors){
+        const label=scene.locator('[data-guest-label="'+id+'"]');
+        await expect(label).toBeVisible();
+        await expect(label).toHaveText(({kibi:'きび',awa:'あわ','edo-cockatiel':'エド'})[id]);
+      }
+    };
+    await enter('meet');
+    await labels(garden);
+    await tap(garden.locator('[data-guest-cue="'+cue+'"]'));
+    await tap(garden.locator('[data-guest-action=garden-play][data-guest-choice="'+choice+'"]'));
+    await expect(garden.locator('[data-guest-action=garden-return]')).toBeVisible();
+    await page.setViewportSize({width:height,height:width});
+    await labels(garden);
+    const leave=garden.locator('[data-guest-action=garden-return]');
+    await leave.scrollIntoViewIfNeeded();
+    await page.screenshot({path:info.outputPath(key+'-rotated.png')});
+    await tap(leave);
+    await expect(garden).toBeHidden();
+    await page.setViewportSize({width,height});
+    for(let i=0;i<2;i++){
+      await enter('visit');
+      await labels(home);
+      await tap(home.locator('[data-guest-action=home-play][data-guest-play="'+first+'"][data-guest-choice=watch]'));
+      await expect.poll(async()=>(await record(page)).guestFriendships.homes[key][0].lastVisit?.visitNo).toBe(i+1);
+      await labels(home);
+      await page.screenshot({path:info.outputPath(key+'-missing-'+i+'.png')});
+      await tap(home.locator('[data-guest-action=return]'));
+      await expect(home).toBeHidden();
+      await expect.poll(async()=>(await record(page)).guestFriendships.active).toBeNull();
+    }
+  }
+  expect(failures).toBeGreaterThan(0);
+  const saved=await record(page);validateWorld(saved);
+  expect(saved.birds.map(b=>[b.id,b.name])).toEqual(original.birds.map(b=>[b.id,b.name]));
+  expect(saved.economy.gold).toBe(original.economy.gold);
+  expect(errors).toEqual([]);
+});
+
+import {economyToken,bumpRevision} from '../../src/engine.js';
+import {lifeStatus} from '../../src/life-care.js';
+import {encounterSystem} from '../../src/encounters.js';
+import {GUEST_HOMES} from '../../src/guest-friend-story-data.js';
+import {initialGuestFriendships,guestStoryTransition} from '../../src/guest-friend-story.js';
+
+const view=panel=>({panel,selected:'b1',view:1,now:NOW,busy:false,pendingReturn:false,crowPending:false});
+function action(w,key,name,payload={}){
+ const s=w.guestFriendships??initialGuestFriendships(w);
+ const ui=view(({meet:'outdoors','garden-play':'outdoors','start-visit':'friends'})[name]||'friend-visit');
+ const token={...economyToken(w),seq:s.seq,view:ui.view,key,birdId:ui.selected,action:name,
+  visitNo:s.active?.visitNo,gardenVisit:w.encounters.garden.visits[GUEST_HOMES[key].gardenId],...payload};
+ return fresh=>{
+  const next=guestStoryTransition(fresh,fresh.guestFriendships??initialGuestFriendships(fresh),token,ui);
+  if(next.changed){fresh.guestFriendships=next.state;bumpRevision(fresh);}
+  return fresh;
+ };
+}
+function enter(w,key){
+ assert.equal(encounterSystem.enterGarden(w,economyToken(w),'b1').changed,true);
+ const target=GUEST_HOMES[key].gardenId;
+ if(w.encounters.garden.id!==target)assert.equal(encounterSystem.selectGarden(w,target,economyToken(w)).changed,true);
+ return w;
+}
+function leave(w){
+ assert.equal(encounterSystem.leaveGarden(w,economyToken(w)).changed,true);
+ return w;
+}
+
+for(const {key,cue} of routes)test('a sick bird may always leave '+key,async({page},info)=>{
+  const width=320,height=568;
+  test.setTimeout(120000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.setViewportSize({width,height});
+  await page.addInitScript(now=>{
+    Date.now=()=>now;Math.random=()=>.99;
+    localStorage.setItem('buncho.music.v1','{"enabled":false}');
+    localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');
+  },NOW);
+  const original=createWorld(NOW,42);
+  original.settings.careSound=false;original.settings.motion=false;
+  validateWorld(original);
+  expect(original.birds[0].name).toBe('エド'); // same name, different bird and species
+
+  enter(original,key);
+  action(original,key,'meet',{cueId:cue})(original);
+  action(original,key,'garden-play',{cueId:cue,choice:'watch'})(original);
+  leave(original);
+  action(original,key,'start-visit')(original);
+  expect(original.guestFriendships.active.key).toBe(key);
+  lifeStatus(original,'b1').condition={kind:'respiratory',sinceAt:NOW,deadlineAt:NOW+86400000};
+  validateWorld(original);
+  await page.goto('');await record(page,original);await page.goto('game/');await ready(page);
+  const visit=page.locator('[data-guest-visit="'+key+'"]');
+  await expect(visit).toHaveAttribute('data-guest-stage','return-required');
+  await expect(visit.locator('[data-guest-action=home-play]')).toHaveCount(0);
+  await page.screenshot({path:info.outputPath('return-required.png')});
+  await tap(visit.locator('[data-guest-action=return]'));
+  await expect.poll(async()=>(await record(page)).guestFriendships.active).toBeNull();
+  const after=await record(page);validateWorld(after);
+  expect(after.guestFriendships.homes).toEqual(original.guestFriendships.homes);
+  expect(lifeStatus(after,'b1').condition).toEqual(lifeStatus(original,'b1').condition);
   expect(errors).toEqual([]);
 });

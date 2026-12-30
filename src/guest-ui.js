@@ -49,11 +49,11 @@ function stage(home,visit,resident,play,moment){
  </div>`;
 }
 function section(where,home,status,heading,html){
- return `<section data-guest-${where}="${home.id}" data-guest-stage="${status}" aria-label="${heading}" style="box-sizing:border-box;width:100%;max-width:440px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;overflow-wrap:anywhere;border-radius:20px;padding:12px;color:#513f33;background:#fffaf0">
+ return `<style>body:has([data-guest-sheet]) .game-scene-controls-toggle{display:none!important}</style><section data-guest-${where}="${home.id}" data-guest-stage="${status}" aria-label="${heading}" style="box-sizing:border-box;width:100%;max-width:440px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;overflow-wrap:anywhere;border-radius:20px;padding:12px;color:#513f33;background:#fffaf0">
   <h4 style="margin:0;color:#513f33;font-size:1.1rem;line-height:1.45;text-align:center">${heading}</h4>${html}</section>`;
 }
 const reactions={
- 'little-song':['きびの 歌を きく','きび「ピッ、ピッ。さいごの ひとつ、いっしょに 歌う？」','トントンと こたえる'],
+ 'little-song':['きびの 歌を きく','きび「ピッ、ピッ。さいごの ひとつ、いっしょに 歌う？」',GUEST_HOMES.finches.plays.find(p=>p.id==='song-echo').together],
  'swaying-stalks':['あわの そばへ','あわ「ほら、あの 麦のほ。右に ゆれたら、きびの 顔も 右！」','ゆれを まねる'],
  whistle:['口ぶえを きく','エド「ぼくの 口ぶえ、まねできる？　ピウ、ピウッ！」','口ぶえを まねる'],
  windmill:['風車の そばへ','エド「風車が とまったら、ぼくの 頭の 羽は どうなると 思う？」','風車と にらめっこ']
@@ -77,7 +77,7 @@ export function guestGardenHTML(w,s,ui,residentHTML){
  }else if(g.previous?.gardenVisit!==w.encounters.garden.visits[h.gardenId]){
   body+=line(g.stage==='met'?reactions[cue.id][1]:`「${name}、また 会えたね！」`);
   const reply=(id,text,color)=>button(key,'garden-play',text,`data-guest-cue="${cue.id}" data-guest-choice="${id}"`,color);
-  body+=reply('play',reactions[cue.id][2])+`<div style="${grid}">${reply('chat','おはなしする','#f7d4c5')}${reply('watch','そばで みる','#e2ecdf')}</div>`;
+  body+=reply('play',reactions[cue.id][2])+`<div style="${grid}">${reply('chat','おはなしする','#f7d4c5')}${reply('watch',h.plays.find(p=>p.id===cue.playId).watch,'#e2ecdf')}</div>`;
  }else{
   body+=result(moment,name)+line(pair?`あわ「${name}、今度は うちに おいでよ」<br>きび「三羽で 並べる 枝が あるんだ！」`:
    `エド「${name}、うちに おいでよ。窓ぎわに 小さな 風車が あるんだ」`);
@@ -86,11 +86,12 @@ export function guestGardenHTML(w,s,ui,residentHTML){
  return section('garden',h,g.stage,h.spot+'の '+(pair?'きびと あわ':'エド'),body);
 }
 
-const games={
- 'song-echo':['きびの 歌','トントンと こたえる','歌を きく'],
- 'stalk-observation':['あわの 麦のほ','ゆれを まねる','麦のほを みる'],
- 'whistle-echo':['口ぶえ','口ぶえを まねる','口ぶえを きく'],
- 'windmill-observation':['風車','風車と にらめっこ','風車を ながめる']
+// Only recall what the last saved choice proves, including for a quiet companion.
+const welcomeBack={
+ 'song-echo':{together:'この前の 歌、さいごの ピッを もう一度 やってみる？',watch:'この前みたいに、ここで 歌を きく？'},
+ 'stalk-observation':{together:'麦のほ、きょうは どっちに ゆれるかな？',watch:'この前 いっしょに 見た 麦のほ、また ゆれてるよ。'},
+ 'whistle-echo':{together:'ピウ、ピウッ。この前の あいず、もう一度 やってみる？',watch:'ここ、口ぶえが よく きこえるよ。また となりに すわる？'},
+ 'windmill-observation':{together:'この前の 風車、きょうは どの 色が 上かな？',watch:'この前 風車を ながめた 窓ぎわ、あいてるよ。'}
 };
 export function guestVisitHTML(w,s,ui,residentHTML){
  const v=guestVisitProjection(w,s,ui);
@@ -104,17 +105,36 @@ export function guestVisitHTML(w,s,ui,residentHTML){
   body=stage(h,true,residentHTML,play,moment);
   if(v.status==='spent'){
    body+=result(moment,name)+line(v.key==='finches'?'きびと あわ「また ここに すわってね！」':
-     play==='whistle-echo'?'エド「つぎも この 口ぶえで むかえるね！」':'エド「つぎは 風の 強い 日に おいでよ！」');
+     play==='whistle-echo'?'エド「つぎも この 口ぶえで むかえるね！」':'エド「風が なくても、いつでも おいでよ！」');
   }else{
-   body+=line(v.previous?`「${name}、おかえり！　この前の ${games[play][0]}、おぼえてる？」`:
+   body+=line(v.previous?`「${name}、おかえり！　${welcomeBack[play][v.previous.choice]}」`:
     `「いらっしゃい、${name}！　${v.key==='finches'?'ここ、あけて おいたよ。':'ここから 風車が よく 見えるよ。'}」`);
    body+=[...v.plays].sort((a,b)=>Number(b.id===play)-Number(a.id===play)).map(p=>{
-    const [,join,watch]=games[p.id];
     const act=(choice,label,color)=>button(v.key,'home-play',label,`data-guest-play="${p.id}" data-guest-choice="${choice}"`,color);
-    return `<div style="${grid}">${act('together',join)}${act('watch',watch,'#e2ecdf')}</div>`;
+    return `<div style="${grid}">${act('together',p.together)}${act('watch',p.watch,'#e2ecdf')}</div>`;
    }).join('');
   }
  }
  body+=button(v.key,'return','おうちに 帰る','','#fffdf8');
  return section('visit',h,v.status,h.title,body);
+}
+
+// Let a failed image leave a readable perch, without affecting the visit.
+export function bindGuestArtFallbacks(panel){
+ for(const image of panel.querySelectorAll('img[data-guest-actor],img[data-guest-diary-art]')){
+  const fallback=()=>{
+   if(!image.parentNode)return;
+   if(image.hasAttribute('data-guest-diary-art')){
+    image.hidden=true;image.style.display='none';return;
+   }
+   const label=image.ownerDocument.createElement('span');
+   label.dataset.guestLabel=image.dataset.guestActor;
+   label.textContent=image.alt;
+   label.style.cssText='position:absolute;top:74%;transform:translate(-50%,-100%);white-space:nowrap;background:#fffbeb;color:#512d21;padding:.12em .24em;border-radius:6px;font-weight:bold;font-size:.9rem';
+   label.style.left=image.style.left;
+   image.replaceWith(label);
+  };
+  image.addEventListener('error',fallback,{once:true});
+  if(image.complete&&!image.naturalWidth)fallback();
+ }
 }

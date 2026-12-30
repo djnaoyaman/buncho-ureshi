@@ -67,8 +67,9 @@ export function validateGuestFriendships(s,w){
   const fail=()=>{throw new TypeError('異種のお友だちの記録が不正です。');};
   if(!shape(s,['version','worldId','seq','homes','active'])||s.version!==1||s.worldId!==w.worldId||
      !int(s.seq)||!shape(s.homes,GUEST_HOUSE_KEYS))fail();
-  let minimumSeq=0;
-  const ids=new Set(allBirds(w).map(b=>b.id));
+  let minimumSeq=0n,hasInvitation=false;
+  const ids=new Map(allBirds(w).map(b=>[b.id,b]));
+  const deaths=new Map(w.lifecycle.birds.filter(r=>r.death).map(r=>[r.birdId,r.death.tick]));
   for(const key of GUEST_HOUSE_KEYS){
     const h=GUEST_HOMES[key],rows=s.homes[key];
     if(!Array.isArray(rows)||rows.length>LIMIT||rows.length>ids.size)fail();
@@ -77,7 +78,10 @@ export function validateGuestFriendships(s,w){
       if(!shape(b,['birdId','meeting','invitation','lastGarden','visitCount','lastVisit'])||
          !birdId(b.birdId)||!ids.has(b.birdId)||seen.has(b.birdId)||
          !validGardenMark(b.meeting,h,b.birdId,w,true)||!int(b.visitCount))fail();
-      seen.add(b.birdId);minimumSeq+=1;
+      // Historic companions may be archived. Same-tick farewell and play are valid.
+      const owner=ids.get(b.birdId),end=deaths.get(b.birdId)??w.tick;
+      if(!['juvenile','adult'].includes(owner.stage)||b.meeting.tick<owner.bornTick||b.meeting.tick>end)fail();
+      seen.add(b.birdId);minimumSeq+=1n;
       if(b.invitation===null){
         if(b.lastGarden!==null||b.visitCount!==0||b.lastVisit!==null)fail();
         continue;
@@ -85,12 +89,16 @@ export function validateGuestFriendships(s,w){
       if(!validGardenMark(b.invitation,h,b.birdId,w)||!validGardenMark(b.lastGarden,h,b.birdId,w)||
          b.invitation.gardenVisit<b.meeting.gardenVisit||b.invitation.tick<b.meeting.tick||
          b.lastGarden.gardenVisit<b.invitation.gardenVisit||b.lastGarden.tick<b.invitation.tick||
+         b.lastGarden.tick>end||b.lastVisit?.tick>end||
          (b.lastVisit!==null&&!validHomeMark(b.lastVisit,h,b,w)))fail();
-      minimumSeq+=1+b.visitCount+(b.lastVisit===null?0:1);
-      if(!int(minimumSeq))fail();
+      hasInvitation=true;
+      // Meet was counted above. Each visit costs an arrival and a return,
+      // except for the one open visit (subtracted after validating active).
+      minimumSeq+=1n+2n*BigInt(b.visitCount)+(b.lastVisit===null?0n:1n);
+      // Only count reunions evidenced by the two retained garden marks.
+      if(['cueId','choice','gardenVisit','tick'].some(k=>b.invitation[k]!==b.lastGarden[k]))minimumSeq+=1n;
     }
   }
-  if(s.seq<minimumSeq)fail();
   if(s.active!==null){
     const a=s.active;
     if(!shape(a,['key','birdId','visitNo','companionIds'])||!guestHome(a.key)||!birdId(a.birdId)||
@@ -99,7 +107,12 @@ export function validateGuestFriendships(s,w){
     if(!b||!b.invitation||!int(a.visitNo,1)||a.visitNo!==b.visitCount)fail();
     // An old resident's active visit may become interrupted during lifecycle changes.
     // Keeping it valid here allows a safe return without attributing it to a successor.
+    minimumSeq-=1n;
   }
+  // A saturated last return is allowed to leave the counter at MAX.
+  const seq=BigInt(s.seq);
+  if(!hasInvitation&&seq!==minimumSeq)fail();
+  if(minimumSeq>seq+(s.seq===MAX&&s.active===null?1n:0n))fail();
   return s;
 }
 const valid=(s,w)=>{try{validateGuestFriendships(s,w);return true;}catch{return false;}};

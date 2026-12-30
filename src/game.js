@@ -32,6 +32,8 @@ import {careGuidance,cleaningGuidance,careIsSettled} from './care-guidance.js';
 import {friendCage,friendCagePositions} from './friend-cages.js';
 import {renderPreservationBox,saveWarning,saveProblemText} from './preservation-box.js';
 import {renderConsultationLetter} from './consultation-letter.js';
+import {renderGuestVisitDiary} from './guest-visit-diary.js';
+import {bindGuestArtFallbacks} from './guest-ui.js';
 import { renderDiaryPaper, populateFullDiary, gameCardSeed } from './diary-paper.js';
 import { LIFE_MENU_ITEMS, renderLifeMenuIcon } from './life-menu-icons.js';
 import {nextCarePractice,renderCarePractice,renderGameHelp} from './game-help.js';
@@ -6110,8 +6112,8 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
   }
   function diary(fullLoaded) {
     const birdId=diaryBirdId();
-    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
-    const otherMemories=friendVisitDiary(world)+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);
+    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+renderGuestVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
+    const otherMemories=friendVisitDiary(world)+renderGuestVisitDiary(world)+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);
     return renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`})+(world.away.reports.length?`<details class="game-away-history" data-game-details="away-history"><summary>留守の小さな記録（直近7日）</summary><ul class="game-away-reports">${world.away.reports.map(r=>`<li><time datetime="${r.day}">${r.day}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul></details>`:'');
   }
   function roster() {
@@ -6279,6 +6281,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     if(oldPanelScroll!==undefined&&panel!=='garden')overlay.querySelector(':scope > .game-panel').scrollTop=oldPanelScroll;
     if(oldFriendScroll!==undefined&&root.querySelector('.game-friend-houses'))root.querySelector('.game-friend-houses').scrollLeft=oldFriendScroll;
     if(oldGuestScroll&&overlay.querySelector('[data-guest-sheet]'))overlay.querySelector('[data-guest-sheet]').scrollTop=oldGuestScroll;
+    bindGuestArtFallbacks(overlay);
     for(const button of overlay.querySelectorAll('[data-guest-action]'))guestActions.set(button,guestToken(world,guestView(),button));
     const renderedFamilyPan=root.querySelector('.game-family-pan');
     if(renderedFamilyPan){
