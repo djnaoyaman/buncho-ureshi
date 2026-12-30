@@ -93,7 +93,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [chrome, webkit]
-        suite: [check, album, swing, bowl]
+        suite: [check, album, swing, bowl, meal-qa]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -123,7 +123,21 @@ jobs:
           ! grep -q 'not found' /tmp/chrome-libraries.txt
           /opt/google/chrome/chrome --version
       - name: Inspect room, album and turns with original and missing images
-        run: node ${{ matrix.suite }}.cjs ${{ matrix.project }}
+        run: |
+          if [ "${{ matrix.suite }}" = meal-qa ]; then
+            for width in 320 390; do
+              node meal-qa.cjs "${{ matrix.project }}" "$width" normal &
+              normal=$!
+              node meal-qa.cjs "${{ matrix.project }}" "$width" missing &
+              missing=$!
+              result=0
+              wait "$normal" || result=1
+              wait "$missing" || result=1
+              test "$result" = 0
+            done
+          else
+            node ${{ matrix.suite }}.cjs ${{ matrix.project }}
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -131,6 +145,7 @@ jobs:
           path: |
             check-*.png
             bowl-*.png
+            mealok-*.png
             photo-*.png
             swing-*.png
             error*.png

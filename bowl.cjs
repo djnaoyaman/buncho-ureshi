@@ -14,8 +14,8 @@ for(const file of files){
 }
 for(const a of Object.values(slots))a.sort((a,b)=>Number(a.file.split('-v')[1].split('.')[0])-Number(b.file.split('-v')[1].split('.')[0]));
 const rounds=Math.max(...Object.values(slots).map(a=>a.length));let seen=0;
-for(const width of [320,390])for(const mode of ['normal','missing'])for(const tier of ['lovely','special']){
- const quiet=width===320;
+for(const swap of [false,true])for(const width of [320,390])for(const mode of ['normal','missing'])for(const tier of ['lovely','special']){
+ const quiet=(width===320)!==swap;
  const errors=[],page=await browser.newPage({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:1});
  const w=(await import('./tests/fixtures/color-play.js')).colorPlayWorld(),b=w.birds[0];
  b.needs.energy=90;b.needs.food=90;b.action={kind:'rest',target:null,startedTick:w.tick};
@@ -77,7 +77,7 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
     assert.equal(await box.locator('[data-drink-perch]').count(),Number(peck));
     assert.equal(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
     assert.equal(await box.locator('[data-bowl]').evaluateAll(bs=>bs.every(x=>x.getBoundingClientRect().height>=44)),true);
-    if(peck&&['mint','cream','aqua'].includes(item.color))await box.screenshot({path:'bowl-'+width+'-'+mode+'-'+item.id+'.png'});
+    if(!swap&&peck&&['mint','cream','aqua'].includes(item.color))await box.screenshot({path:'bowl-'+width+'-'+mode+'-'+item.id+'.png'});
     assert.deepEqual(await save(),w);seen++;
    }
   }
@@ -88,6 +88,6 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  }catch(e){console.log('FAIL',width,mode,tier,seen,errors,(await page.locator('body').innerText()).slice(-320));await page.screenshot({path:'bowl-error.png'});throw e}
  finally{await page.close()}
 }
-assert.equal(seen,256);
+assert.equal(seen,512);
 }finally{await browser.close()}
 })();
