@@ -1,5 +1,5 @@
 {
-  "base": "fadb074ec3977fd6a36ff002f348f2452bd28c4b",
+  "base": "7fc3b61f7c96ffa849d1a0ff0046c188e4a7693c",
   "tests": [
     "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/home-care-response.spec.js",
@@ -9,9 +9,10 @@
     "tests/browser/leaf-shelf-photo.spec.js",
     "tests/browser/ring-photo.spec.js"
   ],
-  "reason": "Formal checked_recovery from verified deployment 52753757164 after skipped deployment 52769816316. Preserve all seven #453 browser specs verbatim and both engines. Test both paths to four toys, invalid observation keys before and after waiting for a read, family, room and photo safety. Additional deterministic Node coverage for both stale actions. See #454.",
+  "reason": "Formal checked_recovery from verified release 52753757164. Keep all seven browser specifications unchanged across both skipped pushes. Check quiet tap seat, turn, bird and scene identity before and after pending reads on both entry paths. Cover valid replies, back, forged inputs and all original photo, room and family regressions in Chrome and WebKit.",
   "productionBase": "26ef677358d5416d9802f40ac6045d3dfb0189bc",
   "unpublished": [
-    "fadb074ec3977fd6a36ff002f348f2452bd28c4b"
+    "fadb074ec3977fd6a36ff002f348f2452bd28c4b",
+    "7fc3b61f7c96ffa849d1a0ff0046c188e4a7693c"
   ]
 }
