@@ -25,7 +25,11 @@ async function ready(page){
 async function tap(button){
   await expect(button).toBeVisible();
   await expect(button).toBeEnabled();
-  await button.scrollIntoViewIfNeeded();
+  // The carousel can remount after rotation. Resolve the current locator
+  // through the browser's scroll, stability and hit checks without sending
+  // input. Only the final tap below may activate this action.
+  await button.tap({trial:true});
+  await expect(button).toBeInViewport();
   const box=await button.boundingBox();
   expect(box.width).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeGreaterThanOrEqual(44);
