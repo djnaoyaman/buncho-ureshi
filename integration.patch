@@ -230,7 +230,7 @@
        ...Object.fromEntries(photoSlotIds.map(slot=>[slot,world.decor.equipped[slot]]))};
    }
    async function useBranchPhoto(button){
-@@ -3257,12 +3372,111 @@
+@@ -3257,12 +3372,113 @@
      const context=homeSwingContext(b);
      return context&&homeSwing?.key===context.key&&homeSwing.revision===world.revision?context:null;
    }
@@ -291,7 +291,7 @@
 +    const view=button.closest('[data-home-swing]'),owner=homeSwing,session=owner?.invitation;
 +    const b=chosen(),token=button.closest('[data-swing-turn-token]')?.dataset.swingTurnToken;
 +    const action=button.dataset.swingTurnAction,entry=button.dataset.homeSwingAction,native=button.dataset.swingAct;
-+    if(!view||!SWING_INVITATION_IDS.includes(world.decor.equipped.swing))return;
++    if(!view||!b||!SWING_INVITATION_IDS.includes(world.decor.equipped.swing))return;
 +    const valid=()=>alive&&!document.hidden&&!document.body.dataset.gameViewBlocked&&!fieldPending&&!economyPending&&
 +      !awayReturnRequest&&chosen()?.id===b.id&&homeSwing===owner&&homeSwing?.invitation===session&&
 +      root.contains(button)&&!button.disabled&&button.getClientRects().length&&
@@ -308,12 +308,12 @@
 +    if(saved.worldId!==world.worldId||saved.revision!==revision||JSON.stringify(saved)!==JSON.stringify(world)){
 +      homeSwing=null;render();void poll();return;
 +    }
-+    if(entry==='open'&&!owner){useHomeSwingEntry(button);return;}
++    if((entry==='open'||entry==='ask')&&!owner){useHomeSwingEntry(button);return;}
 +    if(!activeHomeSwing(chosen()))return;
 +    if(!session){
-+      if(native==='swap'&&!swingCast(chosen(),owner.trial)?.state.rock){
++      if(native==='swap'&&owner.ask&&!swingCast(chosen(),owner.trial)?.state.rock){
 +        inviteSwing(chosen(),'swap');render();focusSwing();
-+      }else if(native==='start'||native==='stop')useSwing(button);
++      }else if(native==='start'||native==='stop'||native==='swap'&&!owner.ask)useSwing(button);
 +      return;
 +    }
 +    const live=swingParticipants(chosen());
@@ -339,15 +339,21 @@
      const active=activeHomeSwing(b),disabled=fieldPending||economyPending?'disabled':'';
      const control=(key,label)=>`<button type="button" data-home-swing-action="${key}" style="width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}>${label}</button>`;
 -    return `<div data-home-swing="${escape(context.key)}" data-home-swing-revision="${world.revision}" style="display:grid;gap:5px;max-width:335px;width:100%;margin:auto">${active?swingView(b,homeSwing.trial,context.item,true)+control('close','おしまい'):control('open','ブランコで あそぶ')}</div>`;
-+    return `<div data-home-swing="${escape(context.key)}" data-home-swing-revision="${world.revision}" style="display:grid;gap:5px;max-width:335px;width:100%;margin:auto">${active?homeSwing.invitation?swingOfferView(b,context.item)||control('close','おしまい'):swingView(b,homeSwing.trial,context.item,true)+control('close','おしまい'):control('open','ブランコで あそぶ')}</div>`;
++    const invite=SWING_INVITATION_IDS.includes(world.decor.equipped.swing);
++    const entry=invite?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">${control('ask','ブランコに さそう')}${control('open','いつもの ブランコ')}</div>`:control('open','ブランコで あそぶ');
++    return `<div data-home-swing="${escape(context.key)}" data-home-swing-revision="${world.revision}" style="display:grid;gap:5px;max-width:335px;width:100%;margin:auto">${active?homeSwing.invitation?swingOfferView(b,context.item)||control('close','おしまい'):swingView(b,homeSwing.trial,context.item,true)+control('close','おしまい'):entry}</div>`;
    }
    function currentHomeSwingButton(button,context){
      const box=button.closest('[data-home-swing]');
-@@ -3275,9 +3489,11 @@
-     if(key==='open'&&!activeHomeSwing(b)){
+@@ -3272,12 +3488,14 @@
+     if(!alive||document.hidden||fieldPending||economyPending||!root.contains(button))return;
+     const b=chosen(),context=homeSwingContext(b),key=button.dataset.homeSwingAction;
+     if(!currentHomeSwingButton(button,context))return;
+-    if(key==='open'&&!activeHomeSwing(b)){
++    if((key==='open'||key==='ask'&&SWING_INVITATION_IDS.includes(world.decor.equipped.swing))&&!activeHomeSwing(b)){
        homeFurnitureTurn=null;homeBoat=null;homeDew=null;homeRain=null;homeLadder=null;homeBath=null;
        homeSwing={key:context.key,worldId:world.worldId,revision:world.revision,trial:context.trial};
-+      if(SWING_INVITATION_IDS.includes(world.decor.equipped.swing))inviteSwing(b,'initial');
++      if(key==='ask'){homeSwing.ask=true;inviteSwing(b,'initial');}
      }else if(key==='close'&&activeHomeSwing(b))homeSwing=null;
      else return;
      render();
@@ -355,7 +361,7 @@
      const target=root.querySelector(key==='open'?'[data-home-swing] [data-swing-act="start"]':'[data-home-swing-action="open"]');
      target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});
    }
-@@ -3438,6 +3654,12 @@
+@@ -3438,6 +3656,12 @@
        const plan=startToyObservation(world,b,observationContext);
        if(item&&plan?.itemId===item.id)return {kind:'observation',item,context:observationContext,plan};
        return null;
@@ -368,7 +374,7 @@
      }
      if(choice.slot==='perch'&&choice.itemId===roomPicks.get('natural')[0]&&naturalReady(b)){
        const item=world.decor.inventory.find(i=>i.id===choice.itemId&&i.slot==='perch');
-@@ -3568,8 +3790,8 @@
+@@ -3568,8 +3792,8 @@
      const label=slot=>({bath:'水あびばち',toy:'おもちゃ',perch:'止まり木'})[slot];
      const pose=choice?birdSvg(b.color,b.stage,choice.pose):'';
      const candidate=id=>context.options.find(item=>item.id===id);
@@ -379,7 +385,7 @@
      const branch=turn?.spot&&continuation?.kind==='branch'?`<div data-home-furniture-natural="${escape(continuation.item.id)}" data-home-furniture-natural-bird="${escape(b.id)}" style="display:grid;gap:5px;min-width:0">
        ${naturalPerchFrame(b,turn.spot,continuation.item)}
        <div class="game-talk-choices" role="group" aria-label="えだの 場所">
-@@ -3586,7 +3808,8 @@
+@@ -3586,7 +3810,8 @@
        const plan=homeFurniturePair(b,picks,peer);
        return `<button type="button" data-home-furniture-action="pair" data-home-furniture-peer="${escape(plan.key)}" style="min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}>${diaryDiscoveryBirdLabel(peer,world.birds)}・${colorName[peer.color]}${peer.home==='visitor'?'（あそびに 来た子）':''}にも みせる</button>`;
      }).join('')}</div>`:'';
@@ -389,7 +395,7 @@
        <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:end">
        ${picks.map(id=>{const item=candidate(id),picked=choice.itemId===id;return `<div data-home-furniture-shown="${escape(id)}" style="display:grid;justify-items:center;min-width:0;align-items:end">
        ${picked?`<span data-home-furniture-bird="${escape(b.id)}" data-home-furniture-pose="${choice.pose}" style="display:block;width:56px;max-width:100%">${pose}</span>`:''}
-@@ -3643,7 +3866,7 @@
+@@ -3643,7 +3868,7 @@
        homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;homeRain=null;noticeObservationTurn=null;
        homeFurnitureTurn={key:context.key,worldId:world.worldId,revision:world.revision,picks:[]};
      }else if(action==='close'&&turn)homeFurnitureTurn=null;
@@ -398,7 +404,7 @@
        const pair=homeFurniturePairPeer(b,turn.picks,button.dataset.homeFurniturePeer);
        if(!pair)return;
        turn.peerKey=pair.key;turn.swap=false;turn.watch=null;
-@@ -3655,9 +3878,9 @@
+@@ -3655,9 +3880,9 @@
        else if(action==='pair-wait'&&pair.mode==='water')turn.swap=!turn.swap;
        else if(action==='pair-watch'&&pair.mode!=='water'&&pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot&&!pair.distance[i]))turn.watch=button.dataset.homeFurnitureWatch;
        else return;
@@ -410,7 +416,7 @@
        if(next.kind==='bath')beginHomeBath(next);
        else if(next.kind==='ladder')beginHomeLadder(next);
        else if(next.kind==='tap')turn.tap={first:tapPersonality(b,next.item.id).first};
-@@ -3726,6 +3949,7 @@
+@@ -3726,6 +3951,7 @@
    }
    // Motion never advances a turn; home and shop have separate state.
    function swingCast(b,trial){
@@ -418,7 +424,7 @@
      const ready=x=>x.home==='resident'&&x.action.kind!=='nest'&&photoStages.includes(x.stage)&&
        isAlive(world,x)&&!lifeStatus(world,x)?.condition&&x.needs.energy>=60&&x.needs.food>=60;
      if(world.field.place!=='home'||world.encounters.garden.open||world.encounters.raptor?.active||
-@@ -3736,6 +3960,20 @@
+@@ -3736,6 +3962,20 @@
      const state=trial.turns?.id===id?trial.turns:{id};
      return {state,rider:state.swap?other:b,watcher:state.swap?b:other};
    }
@@ -439,7 +445,7 @@
    function swingView(b,trial,slot,home=false){
      const cast=swingCast(b,trial);
      if(!cast)return '';
-@@ -3745,22 +3983,11 @@
+@@ -3745,22 +3985,11 @@
      const angle=rock?(shy?7:16):0;
      const riderPose=rock?(shy?'tilt':'right'):state.stopped?'preen':'right';
      const watchPose=rock?'tilt':state.stopped?'preen':'left';
@@ -463,7 +469,7 @@
          <span style="display:grid;place-items:center;min-height:44px;font-size:max(15px,.96rem)">${word}</span>
        </button>
        <span role="status" style="overflow-wrap:anywhere;line-height:1.5;font-size:max(15px,.96rem)">${escape(rider.name)}、${turn}${rock&&watcher?(home?escape(watcher.name)+'も えだで こてん。':'えだの 子も こてん。'):''}</span>
-@@ -3778,6 +4005,13 @@
+@@ -3778,6 +4007,13 @@
      if(key==='swap'&&watcher&&!state.rock)trial.turns={id:state.id,swap:!state.swap};
      else if(key==='start'&&!state.rock||key==='stop'&&state.rock)trial.turns={...state,rock:key==='start',stopped:key==='stop'};
      else return;
@@ -477,7 +483,7 @@
      render();
      const view=root.querySelector('[data-swing-play]');
      view?.querySelector('button')?.focus({preventScroll:true});
-@@ -4106,6 +4340,46 @@
+@@ -4106,6 +4342,46 @@
        <span data-fork-bird style="position:absolute;display:grid;left:${x/2}%;top:${y/1.5}%;width:${young?20:25}%;transform:translate(-54%,-97.5%)">${birdSvg(b.color,b.stage,pose)}</span>
      </div><div role="status">${escape(b.name)}　${line}</div>${!ready?'':`<div style="${wishRow}">${wishButton('call','よんでみる','',action==='call')}${wishButton('watch','みまもる','',action==='watch')}</div>`}`;
    }
@@ -524,7 +530,7 @@
    function wishScene(b,i){
      const action=wish.action,rest=boatRest(b),shy=b.personality.caution>b.personality.curiosity;
      if(i.id==='perch-rose-cozy')return forkWishScene(b,i,action,rest,shy);
-@@ -4129,10 +4403,14 @@
+@@ -4129,10 +4405,14 @@
      }
      const peck=pose==='peck';
      if(peck)x=hanging?46:38;
@@ -540,7 +546,7 @@
    }
    function wishView(b){
      const items=wishCatalog(),list=wishes(items),i=items.find(it=>it.id===wish.id);
-@@ -4210,7 +4488,7 @@
+@@ -4210,7 +4490,7 @@
      const modes=`<div class="game-decor-filter" style="flex-wrap:wrap" role="group" aria-label="おかざりの遊び方"><button data-decor-filter="owned" aria-pressed="${decorFilter==='owned'}">手持ちでかざる</button><button data-decor-filter="all" aria-pressed="${decorFilter==='all'}">新しいおかざり</button>${model?roomChoice(model):''}</div>`;
      const shop=browsing?`<div class="game-decor-intro"><p>台とおかざりをえらんでね。</p><ol class="kids-steps"><li>ガチャの台をえらぶ</li><li>ほしい道具をえらぶ</li><li>Gemsでガチャをまわす</li></ol>${wallet()}</div><fieldset class="game-gacha-machines"><legend>ガチャを選ぶ</legend>${GACHA_MACHINES.map(m=>`<button type="button" data-gacha-machine="${m.id}" aria-pressed="${machine.id===m.id}" ${decorLevel(world)<m.level||(lastId&&machine.id!==m.id)?'disabled':''}><img src="${GAME_ART}gacha/${m.image}" alt="" width="1199" height="1312" loading="lazy"><strong>${m.name}</strong><span>${m.cost} Gems${decorLevel(world)<m.level?` · Lv.${m.level}`:''}</span></button>`).join('')}</fieldset><div class="game-gacha-feature" aria-label="えらんだガチャ"><img src="${GAME_ART}gacha/${machine.image}" alt="" width="1199" height="1312"><strong>${escape(machine.name)}</strong><span>1回 ${machine.cost} Gems</span></div>`:'';
      const categories=`<div class="game-decor-slots" aria-label="9種類のお飾り">${DECOR_SLOTS.map(s=>`<button data-decor-slot="${s.id}" aria-pressed="${s.id===slot.id}">${furnitureSvg(s.id,'#b5c8ad')}<span>${s.label}</span></button>`).join('')}</div>`;
@@ -549,20 +555,25 @@
      const draw=browsing?`<div class="game-decor-draw"><h4>${slot.label}のお飾りガチャ</h4><button class="game-draw-button" data-decor-draw="${slot.id}" data-draw-machine="${machine.id}" data-draw-cost="${machine.cost}" data-draw-last="${lastId}" data-draw-world="${escape(world.worldId)}" data-draw-revision="${world.revision}" ${canDraw?'':'disabled'}><svg class="game-gacha-icon" viewBox="0 0 80 86" aria-hidden="true" fill="none"><path d="M13 45h54l5 35H8z" fill="#fff9ef" stroke="currentColor" stroke-width="3"/><path d="M12 33a28 28 0 1 1 56 0v13H12z" fill="#fffdf7" stroke="currentColor" stroke-width="3"/><circle cx="27" cy="34" r="10" fill="#e2ecdf" stroke="currentColor" stroke-width="2"/><path d="M17 34h20" stroke="currentColor" stroke-width="2"/><circle cx="48" cy="25" r="10" fill="#f7e3b1" stroke="currentColor" stroke-width="2"/><path d="m39 29 18-8" stroke="currentColor" stroke-width="2"/><circle cx="53" cy="42" r="9" fill="#f5c9b8" stroke="currentColor" stroke-width="2"/><path d="M44 42h18" stroke="currentColor" stroke-width="2"/><circle cx="40" cy="59" r="8" fill="#75614f"/><path d="m35 63 10-8" stroke="#fffdf7" stroke-width="3" stroke-linecap="round"/><path d="M26 74h28" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg><span class="game-gacha-label">${drawStatus.complete?'コンプリート！':drawStatus.guaranteed?'新しいお飾りを迎える':'ガチャをまわす'}</span><span class="game-gacha-cost">${drawStatus.complete?'Gemsはへらないよ':'1回 · '+machine.cost+' Gems'}</span></button><p class="game-small" data-decor-guarantee="${drawStatus.complete?'complete':drawStatus.guaranteed?'ready':drawStatus.duplicateStreak}" role="status"><strong>${escape(drawProgress)}</strong>${drawStatus.complete?'':world.decor.points<machine.cost?` ${machine.cost} Gemsを集めよう。`:''}</p><details data-game-details="draw-odds"><summary>出やすさ・Gemsのしくみ</summary><section class="kids-guide"><h4>お金はかからないよ</h4><p>Gems（ジェム）はゲームの中でもらうポイントです。本物のお金は使いません。<ruby>広告<rt aria-hidden="true">こうこく</rt></ruby>を見ることも、Gemsを買うこともありません。</p><p>この台「${escape(machine.name)}」は1回${machine.cost} Gems。同じおかざりが出たら、${machine.refund} Gemsがもどります。</p><h4>同じものがつづいたら？</h4><ol class="kids-steps"><li>同じ道具のガチャで、持っているものが2回つづけて出る</li><li>次は、いま出会える「まだ持っていないもの」が必ず出る</li></ol><p>別の道具をえらんだり、画面を閉じたりしても、回数は残ります。新しいものが出ると、その道具の回数は0にもどります。いま出会えるものを全部持っているときは、Gemsを使いません。</p></section><p>${escape(drawOdds)}</p><p>%（パーセント）は、出やすさを表す数字です。数字が大きいほど出やすいよ。何回まわせば出る、という約束ではありません。</p><section class="kids-guide"><h4>レベルが上がると？</h4><ul><li>レベル1：ほっこり</li><li>レベル3：とっておき</li><li>レベル6：きらめき</li></ul><p>これまでにもらったGemsの合計が80ふえるたびに、レベルが1つ上がります。</p><h4>家族のお祝いでもらえるGems</h4><ul><li>家族になる：10</li><li>つがい（カップル）になる：30</li><li>卵をうむ：25</li><li>卵からひなが生まれる：35</li><li>ひなが育つ：20</li></ul><p>友だちとのふれあいでもらうプレゼントとは、別にもらえます。</p><h4>プレゼントのGems</h4><p>自動でとどくプレゼントは、日本時間で平日は1日30 Gemsまで。土・日・祝日は1日40 Gemsまでです。タップして受け取ってね。まだ受け取っていない分は、40 Gemsまで、いつまでも置いておけます。</p><h4>お世話でもらえるGems</h4><p>家族みんなで、日本時間の1日につき30 Gemsを受け取れます。ごはんやふれあいで本当に回復した分と、落とし物のお礼を合わせて、さらに1日10 Gemsまでもらえます。</p><h4>おこづかい</h4><p>おうちで1日30 Gemsと30 Goldがたまります。お休みした日も、あとから受け取れます。お世話は条件ではありません。ふつうのおかざりは、16 Goldでえらんで買えます。</p><h4>おなかと元気</h4><p>遊んでいる間にゆっくりへります。お休み中はへりません。いっぱいになるまで、お世話できます。</p></section></details></div>`:'';
      return `<section class="game-decoration" data-decor-mode="${decorFilter}"><div class="game-section-title"><div><p class="game-eyebrow">MAKE ROOM FOR JOY</p><h3>${browsing?'お飾りガチャ':'おうちをかざる'}</h3></div></div>${modes}${shop}${categories}<div class="game-decor-workbench">${browsing?draw+roomPreview:roomPreview}</div><div class="game-decor-tiers" aria-label="道具の仕上げ">${DECOR_TIERS.map(t=>`<button data-decor-tier="${t.id}" aria-pressed="${decorTier===t.id}" ${!browsing&&!owned.some(i=>i.tier===t.id)?'disabled':''}>${t.label}<small>Lv.${t.level} · ${owned.filter(i=>i.tier===t.id).length} / ${DECOR_COLORS.length}</small></button>`).join('')}</div><h4 class="game-collection-heading">${slot.label}のコレクション <small>${owned.length} / 24</small></h4><div class="game-collection">${DECOR_TIERS.map(tier=>`<section class="game-collection-tier" ${tier.id===decorTier?'':'hidden'}><h5>${tier.label}<span>${decorLevel(world)>=tier.level?'出会えるお飾り':'Lv.'+tier.level+'のお楽しみ'}</span></h5><div class="game-owned-items">${collection.filter(item=>item.tier===tier.id).map(item=>{const has=owned.some(i=>i.id===item.id),locked=decorLevel(world)<tier.level;return `<button ${decorFilter==='owned'&&!has?'hidden':''} data-decor-preview="${item.id}" data-owned="${has}" data-locked="${locked}" aria-label="${itemName(item)}、${has?'持っている':locked?'Lv.'+tier.level+'で解放':'まだ持っていない'}" aria-pressed="${item.id===preview.id}">${itemArt(item)}<span>${escape(furnitureFormName(item.slot,itemColor(item).hex))}<small>${itemColor(item).label}</small><small>${world.decor.equipped[slot.id]===item.id?'使用中':has?'持っている':locked?'Lv.'+tier.level:'未入手'}</small></span></button>`;}).join('')}</div></section>`).join('')}</div></section>`;
    }
-@@ -4889,7 +5167,12 @@
+@@ -4889,6 +5169,9 @@
          }
          if(size>=56&&x-g.left-size*SPRITE_CONTACT.x>=1&&x-g.left+size*(1-SPRITE_CONTACT.x)<=g.width-1){
            const contact={...pos,id:'home-meal-contact',x:x/g.planeWidth,y:footY,width:size/g.planeWidth,mealScale:Math.min(1,artSize/size)};
--          if(actors.length===1){map.set(bird.id,contact);continue;}
-+          if(actors.length===1){
-+            // On tall bowls the name used to cover the remaining seeds. Keep the
-+            // native touch target at the feet and clear only the occupied dish.
-+            if(photoVersion([item.id],0)>=10)contact.dishClearance=Math.max(2,(180-y)*unit+2);
-+            map.set(bird.id,contact);continue;
-+          }
++          // Reserve the space below the dish for this bird's name even
++          // when its siblings are on neighbouring branches.
++          if(photoVersion([item.id],0)>=10)contact.dishClearance=Math.max(2,(180-y)*unit+2);
+           if(actors.length===1){map.set(bird.id,contact);continue;}
            // Keep the genuine dining contact, including its zoomed name, clear
            // of every other bird. Use vacated/unused physical contacts for
-           // ordinary displaced birds; never break a bath/play pair.
+@@ -4897,7 +5180,7 @@
+             // Nestlings have no 44px button or visible name badge. Reserve
+             // their real sprite and a margin, not a fictitious adult label.
+             const w=p.interactive?Math.max(46,p.width*g.planeWidth):p.width*g.planeWidth,h=w/.85,fx=p.x*g.planeWidth-g.left,fy=p.y*g.planeHeight+g.top;
+-            return {left:fx-w*.54-4,right:fx+w*.46+4,top:fy-h*.975-2,bottom:fy+h*.025+(p.interactive?33:4)};
++            return {left:fx-w*.54-4,right:fx+w*.46+4,top:fy-h*.975-2,bottom:fy+h*.025+(p.interactive?33+(p.dishClearance||0):4)};
+           };
+           const overlap=(a,b)=>Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top);
+           const chosen=bounds(contact),others=actors.filter(a=>a.id!==bird.id);
 @@ -4947,7 +5230,7 @@
          const mealScale=(homeKind()==='tall'?mobile:pos).mealScale;
          const style=`--bird-x:${(compactLayout?.matches&&!cageGuests.length&&pos.interactive?(roomGeometry('wide').left+roomGeometry('wide').width*.5)/roomGeometry('wide').planeWidth:pos.x)*100}%;--bird-y:${pos.y*100}%;--bird-width:${pos.width*100}%;--bird-depth:${Math.round(pos.y*100)};--bird-tall-x:${(compactLayout?.matches&&!cageGuests.length&&mobile.interactive?(roomGeometry('tall').left+roomGeometry('tall').width*.5)/roomGeometry('tall').planeWidth:mobile.x)*100}%;--bird-tall-y:${mobile.y*100}%;--bird-tall-width:${mobile.width*100}%;--bird-tall-depth:${Math.round(mobile.y*100)};--foot-x:${SPRITE_CONTACT.x*100}%;--foot-y:${SPRITE_CONTACT.y*100}%${mealScale==null?'':';--meal-art-scale:'+mealScale}`;

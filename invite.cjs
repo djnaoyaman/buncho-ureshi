@@ -54,7 +54,7 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  await t('.game-scene-controls-toggle');await t('#game-open-bird');
  const talk='.game-bird-sheet[open] .game-sheet-talk';
  if(!await page.locator(talk).evaluate(d=>d.open))await t(talk+' > summary');
- await t('[data-home-swing-action="open"]');
+ await t('[data-home-swing-action="ask"]');
  const box='[data-home-swing] ',pivot=box+'[data-swing-pivot]',branch=box+'[data-swing-wait]';
  const stage=async key=>{
    await page.locator(box+'[data-swing-turn-stage="'+key+'"]').waitFor({state:'visible'});
@@ -64,11 +64,17 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  };
  const act=key=>t(box+'[data-swing-turn-action="'+key+'"]');
  const who=async(pos,bird)=>assert.deepEqual(await page.locator(pos+' [data-swing-bird]').evaluateAll(es=>es.map(x=>x.dataset.swingBird)),bird?[bird.id]:[]);
- const open=async()=>{await t('[data-home-swing-action="open"]');await stage('offer');};
- await stage('offer');await who(pivot,null);await who(branch,adult);
+ const open=async()=>{await t('[data-home-swing-action="ask"]');await stage('offer');};
+ await stage('offer');assert.equal(await page.locator('[data-home-swing-action="open"]').count(),0);await who(pivot,null);await who(branch,adult);
  await act('invite');await stage('finish');await who(branch,adult);await act('close');
  await open();await act('gentle');await stage('gentle');await act('rest');await stage('finish');await act('close');
  await open();await act('gentle');await stage('gentle');await act('wait');await stage('boarded');await who(pivot,adult);await who(branch,young);
+ const asset=page.locator(pivot+' [data-photo-image]');
+ const expected=['arch-swing-v2','lantern-swing-v6','sunset-swing-v6','wicker-swing-v6','berry-swing-v6','swing-cream-cozy-v9','swing-aqua-cozy-v9'][index];
+ await page.locator(pivot+' [data-photo-image="'+(mode==='normal'?'ready':'failed')+'"]').waitFor({state:'attached'});
+ assert((await asset.getAttribute('href')).endsWith('/'+expected+'.webp'));
+ assert.equal(await asset.evaluate(el=>el.previousElementSibling.getAttribute('display')),mode==='normal'?'none':'inline');
+ assert.equal(await page.locator(pivot+' [data-swing-bird]').evaluate(el=>el.parentElement.style.top),mode==='normal'&&index===5?'69%':'73%');
  if(index===5)await page.locator(box+'[data-room-scene]').first().screenshot({path:'swing-gentle-'+width+'-'+mode+'.png'});
  await act('rock');await page.locator(box+'[data-swing-act="stop"]').waitFor();await who(pivot,adult);
  await t(box+'[data-swing-act="stop"]');await t(box+'[data-swing-act="swap"]');

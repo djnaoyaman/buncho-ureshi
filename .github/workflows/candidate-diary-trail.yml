@@ -86,6 +86,7 @@ jobs:
             perch-*.png
             panel*.png
             water-*.png
+            young-*.png
             start*.png
             error*.png
           if-no-files-found: warn
@@ -95,7 +96,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [chrome, webkit]
-        suite: [check, album, swing, bowl, meal-qa, invite, start, bath, input]
+        suite: [check, album, swing, bowl, meal-qa, invite, start, bath, input, multi]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -128,7 +129,7 @@ jobs:
         run: |
           if [ "${{ matrix.suite }}" = input ]; then
             ENGINE=${{ matrix.project }} node input.cjs
-          elif [ "${{ matrix.suite }}" = meal-qa ] || [ "${{ matrix.suite }}" = bath ]; then
+          elif [ "${{ matrix.suite }}" = meal-qa ] || [ "${{ matrix.suite }}" = bath ] || [ "${{ matrix.suite }}" = multi ]; then
             for width in 320 390; do
               node ${{ matrix.suite }}.cjs "${{ matrix.project }}" "$width" normal &
               normal=$!
@@ -153,5 +154,74 @@ jobs:
             photo-*.png
             swing-*.png
             error*.png
+          if-no-files-found: warn
+          retention-days: 7
+  assembled-preview:
+    env:
+      PIN: '068d1e12a72035d331c2304f14f1200180c8f627'
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chrome, webkit]
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: |
+          echo "ff0ba0291627c6c48b8f2d6eaf06e3feceafe52f045817490fa795961ca1d6d8  src/game.js" | sha256sum -c -
+          echo "eac98806694f107dea81ad0d609ed90b241a36f21b6d71272a3eba8eb56e019a  src/studio.js" | sha256sum -c -
+          echo "df66de0730b54b4c172c3747c218786816a8fe774065f842c411c902e1b5e3fb  src/app.js" | sha256sum -c -
+          git apply --check integration.patch
+          git apply integration.patch
+          node --check src/app.js
+          node --check scripts/build.mjs
+          node --check src/game.js
+      - name: Install actual Chrome
+        if: matrix.project == 'chrome'
+        run: |
+          curl --fail --location --retry 2 --max-time 120 https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb --output /tmp/google-chrome.deb
+          dpkg-deb --extract /tmp/google-chrome.deb /
+          ldd /opt/google/chrome/chrome > /tmp/chrome-libraries.txt
+          ! grep -q 'not found' /tmp/chrome-libraries.txt
+          /opt/google/chrome/chrome --version
+      - uses: actions/checkout@v4
+        with:
+          ref: '068d1e12a72035d331c2304f14f1200180c8f627'
+          path: pinned
+          persist-credentials: false
+      - name: Build pinned preimage in isolation
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = "$PIN"
+          mv pinned "$RUNNER_TEMP/pinned"
+          cd "$RUNNER_TEMP/pinned"
+          npm ci
+          npm run build
+      - name: Inspect changed assets, keep pinned bytes and prove the reverse inventory
+        run: |
+          node scripts/prepare-ending02.mjs
+          node scripts/prepare-ending04.mjs
+          node scripts/build.mjs
+          node scripts/game-startup.mjs
+          node scripts/game-entry-bundle.mjs
+          node delta.mjs
+          npm run build
+          node delta.mjs verify
+          npm run check
+      - name: Preserve the original family swing, solo, ladder and stale-selection checks
+        run: npx playwright test tests/browser/room-companion.spec.js --grep 'home swing|home ladder fallback' --project=${{ matrix.project }} --retries=0
+      - name: Open the generated game HTML through the production entry in a synthetic context
+        run: node boot.cjs ${{ matrix.project }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-${{ matrix.project }}
+          path: start*.png
           if-no-files-found: warn
           retention-days: 7
