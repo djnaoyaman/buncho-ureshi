@@ -72,10 +72,10 @@ export function renderGuestVisitDiary(world,birdId=null){
   const portrait=id=>{
     const sprite=guestSprite(id,null,{context:'memory'});
     const path=new URL('../game-art/guest-friends/'+sprite.file,import.meta.url).href;
-    return `<img data-guest-diary-art="${id}" src="${path}" alt="${esc(sprite.name)}" width="55" height="66" style="object-fit:contain;vertical-align:bottom" loading="lazy">`;
+    return `<img data-guest-diary-art="${id}" src="${path}" alt="${esc(sprite.name)}" width="55" height="66" style="display:inline-block;width:55px!important;height:66px!important;max-width:55px!important;max-height:66px!important;object-fit:contain;vertical-align:bottom" loading="lazy">`;
   };
   const row=m=>`<li data-guest-diary-memory="${esc(m.memoryKey)}">
-    <div>${m.guestIds.map(portrait).join('')}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${m.guestIds.map(portrait).join('')}</div>
     <strong>${esc(m.householdTitle)}</strong>
     <p>${esc(m.residentDisplayName)}（文鳥・番号 ${esc(m.residentNumber)}）</p>
     <p>${esc(m.speaker.name)}（${esc(m.speaker.speciesLabel)}）と ${esc(m.playLabel)}</p>

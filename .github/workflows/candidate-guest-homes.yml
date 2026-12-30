@@ -98,7 +98,7 @@ jobs:
           ! grep -q 'not found' /tmp/chrome-libraries.txt
           /opt/google/chrome/chrome --version
       - name: Visit both households with synthetic saves
-        run: npx playwright test tests/browser/guest-friends.spec.js --project=${{ matrix.project }} --retries=0
+        run: npx playwright test tests/browser/guest-friends.spec.js tests/browser/garden-visits.spec.js tests/browser/companion-cards.spec.js tests/browser/friend-cages.spec.js tests/browser/save-protection.spec.js --project=${{ matrix.project }} --retries=0
       - uses: actions/upload-artifact@v4
         if: always()
         with:

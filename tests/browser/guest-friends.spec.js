@@ -1,8 +1,9 @@
+import assert from "node:assert/strict";
 import {test,expect} from '@playwright/test';
 import {createWorld,validateWorld} from '../../src/engine.js';
 
 const NOW=Date.UTC(2026,11,30);
-test.use({hasTouch:true,isMobile:true,deviceScaleFactor:1,reducedMotion:'reduce'});
+test.use({actionTimeout:12000,hasTouch:true,isMobile:true,deviceScaleFactor:1,reducedMotion:'reduce'});
 
 // Playwright provides a private context per test. Never replace an existing save.
 async function record(page,initial){
@@ -144,11 +145,35 @@ for(const [width,height] of [[320,568],[390,844]])test('guest friends: meet, be 
     await img.scrollIntoViewIfNeeded();
     await expect(img).toBeVisible();
     await expect.poll(()=>img.evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
+    const rect=await img.boundingBox();
+    expect(rect.width).toBeLessThanOrEqual(56);
+    expect(rect.height).toBeLessThanOrEqual(67);
+    expect(rect.width).toBeGreaterThanOrEqual(44);
   }
   await page.screenshot({path:info.outputPath('memories.png')});
+  await page.locator('[data-game-close-panel]:visible').first().tap();
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.tap();
+  await page.locator('#game-open-bird').tap();
+  await page.locator('[data-game-panel="profile"]:visible').first().tap();
+  await page.locator('[data-diary-bird="b1"][data-game-panel="diary"]').tap();
+  const personal=page.locator('[data-guest-visit-diary="b1"]');
+  await expect(personal.locator('[data-guest-diary-memory]')).toHaveCount(2);
+  await expect(personal).toContainText('オカメインコ');
+  await expect(personal).toContainText('文鳥');
+  await personal.locator('[data-guest-diary-memory]').first().scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('personal.png')});
   const after=await record(page);
   expect(after.guestFriendships).toEqual(saved.guestFriendships);
   expect(after.journal).toEqual(saved.journal);
+  await page.locator('[data-game-close-panel]:visible').first().tap();
+  await chooseHouse(page,'finches','visit');
+  const returning=page.locator('[data-guest-visit="finches"]');
+  await expect(returning).toContainText('麦のほ');
+  await tap(returning.locator('[data-guest-action=return]'));
+  await expect.poll(async()=>(await record(page)).guestFriendships.active).toBeNull();
+  const latest=await record(page);
+  expect(latest.guestFriendships.homes.finches[0].lastVisit).toEqual(saved.guestFriendships.homes.finches[0].lastVisit);
+
   expect(errors).toEqual([]);
 });
 
@@ -191,8 +216,19 @@ for(const [width,height] of [[308,568],[320,568],[390,844]])test('missing guest 
     await tap(garden.locator('[data-guest-cue="'+cue+'"]'));
     await tap(garden.locator('[data-guest-action=garden-play][data-guest-choice="'+choice+'"]'));
     await expect(garden.locator('[data-guest-action=garden-return]')).toBeVisible();
+    const invited=(await record(page)).guestFriendships;
     await page.setViewportSize({width:height,height:width});
+    const notice=page.locator('dialog.game-environment-notice[data-reason=orientation]');
+    if(info.project.name==='chrome'){
+      // Supported devices suspend the interaction in landscape; never force a tap behind the dialog.
+      await expect(notice).toBeVisible();
+      await expect(notice).toContainText('端末を縦に戻してください');
+      await page.screenshot({path:info.outputPath(key+'-orientation.png')});
+      await page.setViewportSize({width,height});
+      await expect(notice).toBeHidden();
+    }
     await labels(garden);
+    expect((await record(page)).guestFriendships).toEqual(invited);
     const leave=garden.locator('[data-guest-action=garden-return]');
     await leave.scrollIntoViewIfNeeded();
     await page.screenshot({path:info.outputPath(key+'-rotated.png')});
@@ -280,5 +316,38 @@ for(const {key,cue} of routes)test('a sick bird may always leave '+key,async({pa
   const after=await record(page);validateWorld(after);
   expect(after.guestFriendships.homes).toEqual(original.guestFriendships.homes);
   expect(lifeStatus(after,'b1').condition).toEqual(lifeStatus(original,'b1').condition);
+  expect(errors).toEqual([]);
+});
+
+for(const [width,height] of [[320,568],[390,844]])test('the bottom garden control leaves the meeting intact '+width,async({page},info)=>{
+  test.setTimeout(120000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.setViewportSize({width,height});
+  await page.addInitScript(now=>{
+    Date.now=()=>now;Math.random=()=>.99;
+    localStorage.setItem('buncho.music.v1','{"enabled":false}');
+    localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');
+  },NOW);
+  const original=createWorld(NOW,42);
+  original.settings.careSound=false;original.settings.motion=false;
+  validateWorld(original);
+  expect(original.birds[0].name).toBe('エド'); // same name, different bird and species
+  await page.goto('');await record(page,original);await page.goto('game/');await ready(page);
+
+  await chooseHouse(page,'finches','meet');
+  const garden=page.locator('[data-guest-garden=finches]');
+  await tap(garden.locator('[data-guest-cue=little-song]'));
+  const folded=page.locator('[data-guest-action=fold]');
+  await expect(garden.locator('[data-guest-action=garden-play]')).toHaveCount(3);
+  const before=await record(page);
+  await folded.scrollIntoViewIfNeeded();
+  await expect(page.locator('.game-scene-controls-toggle')).toBeHidden();
+  await page.screenshot({path:info.outputPath('garden-fold.png')});
+  await tap(folded);
+  await expect(page.locator('[data-guest-sheet]')).toHaveCount(0);
+  const read=await record(page);
+  expect(read.encounters.garden.open).toBe(true);
+  expect(read.guestFriendships).toEqual(before.guestFriendships);
+  expect(read.guestFriendships.homes.finches[0].invitation).toBeNull();
   expect(errors).toEqual([]);
 });

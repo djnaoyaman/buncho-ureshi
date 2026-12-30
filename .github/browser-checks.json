@@ -1,5 +1,5 @@
 {
-  "base": "eb8f82bec2a6af4f6bad5a488c4f949d6242bce1",
+  "base": "b425a56b06f83d2bb7e91602c3def0419afc70c1",
   "tests": [
     "tests/browser/guest-friends.spec.js",
     "tests/browser/garden-visits.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/friend-cages.spec.js",
     "tests/browser/save-protection.spec.js"
   ],
-  "reason": "庭の2か所と友達一覧から3羽に会い、2軒の招待、遊び、帰宅、再読込、再訪を320pxと390pxで通す。既存の庭、同行者、文鳥宅、セーブ保護もChromeとWebKitで再検査。 直前の隔離候補から、帰宅履歴・生存期間・見守る姿勢・日記・画像欠損と画面回転を確認する。正式PRは直前のmainが基点。"
+  "reason": "庭の2か所と友達一覧、個別と全体の日記、写真代替、体調変化、横向き時、帰宅と再訪を合成セーブで照合。庭・同行者・文鳥宅・保存の既存検査も維持。"
 }
