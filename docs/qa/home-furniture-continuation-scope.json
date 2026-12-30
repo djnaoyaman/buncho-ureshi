@@ -1,0 +1,70 @@
+{
+  "baseCommit": "7881df4c933a6f2d091fb6f13c6f31a2261cca1d",
+  "reason": "Continue the individual furniture choice only into a matching existing owned bath, wooden ladder, or natural branch activity; ignore stale/forged/unsupported/rest results. Same individual, no saved transaction or new state fields.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "9aa111fc4d2e003e2169917ea104ee61ac37ec50240e1c19357dcfbc57cea87d",
+      "after": "9742c1fb2d5cc63e3b072233d2f6c104cc8d2209823a943d4b23f5e72c4a5966"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "function naturalPerchFrame(b,spot){",
+        "after": "function naturalPerchFrame(b,spot,item=roomPiece('natural')){"
+      },
+      {
+        "before": "    const item=roomPiece('natural');\n    return `<div data-natural-frame",
+        "after": "    return `<div data-natural-frame"
+      },
+      {
+        "before": "  function useHomeLadder(button){",
+        "after": "  function beginHomeLadder(context){\n      homeFurnitureTurn=null;homeSwing=null;homeBoat=null;homeDew=null;homeRain=null;homeBath=null;\n      homeLadder={key:context.key,worldId:world.worldId,revision:world.revision,step:0,pose:'right',settled:false,reply:'下の 段に ちょこん。'};\n  }\n  function useHomeLadder(button){"
+      },
+      {
+        "before": "    if(key==='open'&&!activeHomeLadder(b)){\n      homeFurnitureTurn=null;homeSwing=null;homeBoat=null;homeDew=null;homeRain=null;homeBath=null;\n      homeLadder={key:context.key,worldId:world.worldId,revision:world.revision,step:0,pose:'right',settled:false,reply:'下の 段に ちょこん。'};",
+        "after": "    if(key==='open'&&!activeHomeLadder(b)){\n      beginHomeLadder(context);"
+      },
+      {
+        "before": "  function useHomeBath(button){",
+        "after": "  function beginHomeBath(context){\n      homeFurnitureTurn=null;homeSwing=null;homeLadder=null;homeBoat=null;homeDew=null;homeRain=null;\n      homeBath={key:context.key,worldId:world.worldId,revision:world.revision,choice:null};\n  }\n  function useHomeBath(button){"
+      },
+      {
+        "before": "    if(key==='open'&&!activeHomeBath(b)){\n      homeFurnitureTurn=null;homeSwing=null;homeLadder=null;homeBoat=null;homeDew=null;homeRain=null;\n      homeBath={key:context.key,worldId:world.worldId,revision:world.revision,choice:null};",
+        "after": "    if(key==='open'&&!activeHomeBath(b)){\n      beginHomeBath(context);"
+      },
+      {
+        "before": "return {options,key:JSON.stringify([world.worldId,world.revision,b.id,fieldViewRequest,careGeneration,currentSet(world)])};",
+        "after": "return {options,key:JSON.stringify([world.worldId,world.revision,b.id,b.bornTick,fieldViewRequest,careGeneration,currentSet(world)])};"
+      },
+      {
+        "before": "  function homeFurnitureControls(b){",
+        "after": "  // Continue only into a real existing activity for the object this bird chose.\n  // Unknown toy or perch variants must not borrow another furnishing's game.\n  function homeFurnitureContinuation(b,choice){\n    if(!choice?.slot||b?.needs.energy<60||b?.needs.food<60)return null;\n    if(choice.slot==='bath'){\n      const context=homeBathContext(b);\n      return context?.item.id===choice.itemId?{kind:'bath',...context}:null;\n    }\n    if(choice.slot==='toy'){\n      const context=homeLadderContext(b);\n      return context?.item.id===choice.itemId?{kind:'ladder',...context}:null;\n    }\n    if(choice.slot==='perch'&&choice.itemId===roomPicks.get('natural')[0]&&naturalReady(b)){\n      const item=world.decor.inventory.find(i=>i.id===choice.itemId&&i.slot==='perch');\n      return item&&world.decor.equipped.perch===item.id?{kind:'branch',item}:null;\n    }\n    return null;\n  }\n  function homeFurnitureControls(b){"
+      },
+      {
+        "before": "    const choice=picks.length===2?homeFurnitureChoice(world,b,picks):null;\n    const disabled=",
+        "after": "    const choice=picks.length===2?homeFurnitureChoice(world,b,picks):null;\n    const continuation=homeFurnitureContinuation(b,choice);\n    const disabled="
+      },
+      {
+        "before": "    const scene=choice? `<div data-home-furniture-result=",
+        "after": "    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ'}[continuation?.kind];\n    const nextButton=continuation?`<button type=\"button\" data-home-furniture-action=\"follow\" data-home-furniture-play=\"${continuation.kind}\" data-home-furniture-destination=\"${escape(continuation.item.id)}\" style=\"min-height:44px;white-space:normal\" ${disabled}>${nextLabel}</button>`:'';\n    const branch=turn?.spot&&continuation?.kind==='branch'?`<div data-home-furniture-natural=\"${escape(continuation.item.id)}\" data-home-furniture-natural-bird=\"${escape(b.id)}\" style=\"display:grid;gap:5px;min-width:0\">\n      ${naturalPerchFrame(b,turn.spot,continuation.item)}\n      <div class=\"game-talk-choices\" role=\"group\" aria-label=\"えだの 場所\">\n        ${[['tip','ほそい さき'],['root','ふとい ところ']].map(([spot,label])=>`<button type=\"button\" data-home-furniture-action=\"${spot}\" data-home-furniture-destination=\"${escape(continuation.item.id)}\" aria-pressed=\"${turn.spot===spot}\" style=\"min-height:44px\" ${disabled}>${label}</button>`).join('')}\n      </div><button type=\"button\" data-home-furniture-action=\"back\" style=\"min-height:44px\" ${disabled}>どっち？に もどる</button></div>`:'';\n    const scene=branch|| (choice? `<div data-home-furniture-result="
+      },
+      {
+        "before": "      <button type=\"button\" data-home-furniture-action=\"again\" style=\"min-height:44px\" ${disabled}>べつの ふたつを みせる</button></div>`:'';",
+        "after": "      ${nextButton}<button type=\"button\" data-home-furniture-action=\"again\" style=\"min-height:44px\" ${disabled}>べつの ふたつを みせる</button></div>`:'');"
+      },
+      {
+        "before": "    }else if(action==='close'&&turn)homeFurnitureTurn=null;\n    else if(action==='pick'&&turn&&turn.picks.length<2){",
+        "after": "    }else if(action==='close'&&turn)homeFurnitureTurn=null;\n    else if(action==='follow'&&turn?.picks.length===2&&!turn.spot){\n      const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice);\n      if(!next||button.dataset.homeFurniturePlay!==next.kind||button.dataset.homeFurnitureDestination!==next.item.id)return;\n      if(next.kind==='bath')beginHomeBath(next);\n      else if(next.kind==='ladder')beginHomeLadder(next);\n      else turn.spot='root';\n      render();\n      const target=root.querySelector(next.kind==='bath'?'[data-home-bath-action=near]':\n        next.kind==='ladder'?'[data-home-ladder-action=invite]':'[data-home-furniture-natural] [data-home-furniture-action=tip]');\n      target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});return;\n    }else if(['tip','root','back'].includes(action)&&turn?.spot){\n      const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice);\n      if(next?.kind!=='branch'||!button.closest('[data-home-furniture-natural]')||\n        action!=='back'&&button.dataset.homeFurnitureDestination!==next.item.id)return;\n      turn.spot=action==='back'?null:action;\n      render();\n      const target=root.querySelector(action==='back'?'[data-home-furniture-result]':'[data-home-furniture-natural] [data-home-furniture-action=\"'+action+'\"]');\n      target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});return;\n    }\n    else if(action==='pick'&&turn&&turn.picks.length<2){"
+      },
+      {
+        "before": "if(alive&&(homeSwing||homeLadder||homeBath)&&root.contains(details)&&details.matches('details[data-game-details=\"sheet-talk\"]')&&!details.open){homeSwing=null;homeLadder=null;homeBath=null;render();}",
+        "after": "if(alive&&(homeSwing||homeLadder||homeBath||homeFurnitureTurn)&&root.contains(details)&&details.matches('details[data-game-details=\"sheet-talk\"]')&&!details.open){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;render();}"
+      },
+      {
+        "before": "function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play]'))render();void poll(true);}}",
+        "after": "function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-item]'))render();void poll(true);}}"
+      }
+    ]
+  }
+}

@@ -106,6 +106,7 @@ for(const width of [320,390])test('same furniture pair shows the actual selected
  await box.locator('[data-home-furniture-action=again]').click();
  await pick(box,toy).click();await pick(box,perch).click();
  const alternative=box.locator('[data-home-furniture-result=toy]');
+ await expect(alternative.locator('[data-home-furniture-action=follow]')).toHaveCount(0);
  await expect(alternative.locator('[data-home-furniture-shown="'+toy+'"] [data-home-furniture-bird]')).toHaveAttribute('data-home-furniture-bird',first.id);
  await page.locator('.game-bird-sheet [data-bird-step="1"]').click();
  await expect(page.locator('#game-care-pet')).toHaveAttribute('data-care-bird-id',second.id);
@@ -125,6 +126,7 @@ test('a tired resident rests between the actual objects and can leave without wr
  const before=await record(page),count=await page.evaluate(()=>window.furnitureChoiceWrites);
  const result=await choose(box,bath,toy);
  await expect(result).toHaveAttribute('data-home-furniture-result','rest');
+ await expect(result.locator('[data-home-furniture-action=follow]')).toHaveCount(0);
  await expect(result.locator('[data-home-furniture-bird]')).toHaveAttribute('data-home-furniture-bird',first.id);
  await expect(result.locator('[data-home-furniture-bird]')).toHaveAttribute('data-home-furniture-pose','rest');
  await expect(result.locator('[data-home-furniture-shown] [data-home-furniture-bird]')).toHaveCount(0);
@@ -132,4 +134,102 @@ test('a tired resident rests between the actual objects and can leave without wr
  await page.locator('#game-open-bird').click();
  const reopened=await openTalk(page);await expect(openButton(reopened)).toBeVisible();
  expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);
+});
+
+function equipped(w,id){
+ const [slot,color,tier]=id.split('-');
+ if(!w.decor.inventory.some(item=>item.id===id))w.decor.inventory.push({id,slot,color,tier});
+ w.decor.equipped[slot]=id;
+}
+for(const width of [320,390])test('follow only the furniture this bird chose, then actually play '+width,async({page},info)=>{
+ const {w,first,second}=fixture();
+ w.decor.lifetimePoints=160;
+ const bath='bath-rose-cozy',toy='toy-sky-lovely',perch='perch-mint-cozy';
+ for(const id of [bath,toy,perch])equipped(w,id);
+ validateWorld(w);
+ const serialized=serializeWorld(w);
+ expect(serializeWorld(parseSave(serialized))).toBe(serialized);
+ const box=await open(page,w,width),before=await record(page),count=await page.evaluate(()=>window.furnitureChoiceWrites);
+ const talk=page.locator('.game-bird-sheet[open] .game-sheet-talk'),follow=box.locator('[data-home-furniture-action=follow]');
+ const action=key=>box.locator('[data-home-furniture-action="'+key+'"]');
+ const rest=()=>expect(openButton(box)).toBeVisible();
+ const exact=async()=>{expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);};
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await choose(box,bath,perch);await expect(follow).toHaveAttribute('data-home-furniture-play','bath');
+ await expect(follow).toHaveAttribute('data-home-furniture-destination',bath);
+ await follow.scrollIntoViewIfNeeded();expect((await follow.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ // Forged destination, type, and stale view cannot open another activity.
+ for(const [attr,wrong] of [['data-home-furniture-destination',toy],['data-home-furniture-play','ladder']]){
+  await follow.evaluate((el,{attr,wrong})=>{const old=el.getAttribute(attr);el.setAttribute(attr,wrong);el.click();el.setAttribute(attr,old);},{attr,wrong});
+  await expect(talk.locator('[data-bath-play],[data-ladder-play]')).toHaveCount(0);
+ }
+ await follow.evaluate(el=>{const box=el.closest('[data-home-furniture-key]'),old=box.dataset.homeFurnitureKey;box.dataset.homeFurnitureKey='stale';el.click();box.dataset.homeFurnitureKey=old;});
+ await expect(talk.locator('[data-bath-play]')).toHaveCount(0);
+ await follow.click();
+ const bathPlay=talk.locator('[data-bath-play]'),bathBird=bathPlay.locator('[data-bath-bird]'),bathAct=k=>talk.locator('[data-home-bath-action="'+k+'"]');
+ await expect(bathPlay).toBeVisible();await expect(bathAct('near')).toBeFocused();
+ await expect(bathBird).toHaveAttribute('data-bath-bird',first.id);
+ await expect(bathPlay.locator('image[href$="bath-oval-rose-v8.webp"]')).toHaveAttribute('data-photo-image','ready');
+ await bathAct('near').click();await expect(bathPlay.locator('[data-bath-splash]')).toHaveCount(1);
+ expect(await bathBird.evaluate(el=>el.style.left)).toBe('50%');
+ await bathAct('far').click();await expect(bathPlay.locator('[data-bath-splash]')).toHaveCount(0);
+ expect(await bathBird.evaluate(el=>el.style.left)).toBe('76%');
+ expect(await bathBird.evaluate(el=>el.getAnimations().length)).toBe(0);
+ await bathAct('close').click();await rest();await exact();
+ // Pick a different pair: the very same bird chooses the ladder when water isn't offered.
+ await choose(box,toy,perch);await expect(follow).toHaveAttribute('data-home-furniture-play','ladder');
+ await expect(follow).toHaveAttribute('data-home-furniture-destination',toy);
+ await follow.click();const ladder=talk.locator('[data-ladder-play]'),ladderAct=k=>talk.locator('[data-home-ladder-action="'+k+'"]');
+ await expect(ladderAct('invite')).toBeFocused();
+ await expect(ladder.locator('[data-ladder-bird]')).toHaveAttribute('data-ladder-bird',first.id);
+ await expect(ladder.locator('image[href$="ladder-v6.webp"]')).toHaveAttribute('data-photo-image','ready');
+ await ladderAct('invite').click();await expect(ladder.locator('[data-ladder-scene]')).toHaveAttribute('data-ladder-scene','1');
+ await ladderAct('wait').click();await expect(ladder.locator('[data-ladder-bird]')).toHaveAttribute('data-room-pose','preen');
+ await ladderAct('close').click();await exact();
+ // Same name, another ID: the quiet bird actually chooses and uses its branch.
+ await page.locator('.game-bird-sheet [data-bird-step="1"]').click();
+ await expect(page.locator('#game-care-pet')).toHaveAttribute('data-care-bird-id',second.id);
+ await openTalk(page);await choose(box,bath,perch);
+ await expect(follow).toHaveAttribute('data-home-furniture-play','branch');
+ await expect(follow).toHaveAttribute('data-home-furniture-destination',perch);
+ await follow.click();const branch=box.locator('[data-home-furniture-natural]');
+ await expect(branch).toHaveAttribute('data-home-furniture-natural',perch);
+ await expect(branch).toHaveAttribute('data-home-furniture-natural-bird',second.id);
+ await expect(action('tip')).toBeFocused();
+ await expect(branch.locator('[data-natural-frame]')).toHaveAttribute('data-natural-frame','root');
+ await expect(branch.locator('[data-natural-bird]')).toHaveAttribute('data-natural-pose','preen');
+ await action('tip').click();await expect(branch.locator('[data-natural-frame]')).toHaveAttribute('data-natural-frame','tip');
+ await expect(branch.locator('[data-natural-bird]')).toHaveAttribute('data-natural-pose','tilt');
+ await expect(action('tip')).toHaveAttribute('aria-pressed','true');
+ expect(await branch.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await info.attach('chosen-branch-play',{body:await page.screenshot(),contentType:'image/png'});
+ await action('back').click();await expect(follow).toBeVisible();await expect(box.locator('[data-home-furniture-result]')).toBeFocused();
+ await follow.click();await expect(branch).toBeVisible();
+ // Closing the disclosure clears even a live branch turn, not just its DOM.
+ await talk.locator(':scope > summary').click();await expect(talk).not.toHaveAttribute('open','');
+ await openTalk(page);await rest();await expect(branch).toHaveCount(0);
+ await exact();expect(errors).toEqual([]);
+});
+
+test('new equipment invalidates the old choice, and unimplemented perches do not borrow another game',async({page})=>{
+ const {w,first,second}=fixture();
+ const bath='bath-rose-cozy',perch='perch-mint-cozy',replacement='perch-sky-cozy';
+ w.decor.lifetimePoints=160;for(const id of [bath,perch,replacement])equipped(w,id);
+ equipped(w,perch);validateWorld(w);
+ const box=await open(page,w,390);
+ await page.locator('.game-bird-sheet [data-bird-step="1"]').click();
+ await expect(page.locator('#game-care-pet')).toHaveAttribute('data-care-bird-id',second.id);
+ await openTalk(page);await choose(box,bath,perch);
+ const follow=box.locator('[data-home-furniture-action=follow]');
+ await expect(follow).toHaveAttribute('data-home-furniture-destination',perch);
+ const newer=structuredClone(w);equipped(newer,replacement);newer.revision++;
+ validateWorld(newer);await record(page,newer);
+ await expect(follow).toHaveCount(0);
+ const count=await page.evaluate(()=>window.furnitureChoiceWrites);
+ await openTalk(page);await choose(box,bath,replacement);
+ await expect(box.locator('[data-home-furniture-result=perch]')).toBeVisible();
+ await expect(follow).toHaveCount(0);
+ await expect(box.locator('[data-home-furniture-natural]')).toHaveCount(0);
+ expect(await record(page)).toEqual(newer);
+ expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);
 });

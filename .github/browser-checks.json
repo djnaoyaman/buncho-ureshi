@@ -1,9 +1,11 @@
 {
-  "base": "6a594ff68a49e1d907feb4c09576e0676839c39d",
+  "base": "7881df4c933a6f2d091fb6f13c6f31a2261cca1d",
   "tests": [
     "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/home-care-response.spec.js",
-    "tests/browser/room-companion.spec.js"
+    "tests/browser/room-companion.spec.js",
+    "tests/browser/fork-perch-photo.spec.js",
+    "tests/browser/photo-furniture.spec.js"
   ],
-  "reason": "Two actually equipped furnishings offered to the current household finch; individual choices, quiet refusal, actual item and bird ID, stale markup, 320/390, reduced motion and exact synthetic save/no writes. Existing home care, toy/play, furniture comparison and mini-game regressions in Chrome and WebKit. Preserve the complete bidirectional keyboard Tab order, add the new furniture entry and assert it is excluded while the disclosure is closed."
+  "reason": "One explicit follow-up enters only the chosen current bath, wooden ladder, or installed natural branch. Exact individual and object, near/far and wait/invite and branch-position differences, unsupported/rest, stale/forged/closed turn, reduced motion, 320/390, unchanged full synthetic world/no writes. Regress previous home care, room play, real furnishings and original branch/photo variants in Chrome and WebKit; existing Node gates unchanged."
 }
