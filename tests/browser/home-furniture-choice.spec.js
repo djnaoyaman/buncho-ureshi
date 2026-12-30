@@ -490,6 +490,15 @@ for(const width of [320,390])test('returning former resident actually chooses an
  await expect(a).toHaveAttribute('data-home-pair-role','water');await expect(b).toHaveAttribute('data-home-pair-role','wait');
  await expect(pairActors(pair,ordinary.id)).toHaveCount(0);
  await expect(pairAction(pair,'pair-garden')).toHaveCount(0);
+ // Even a forged garden command on a live, correctly keyed pair must not
+ // turn a visiting former resident into a garden attendee or save a trip.
+ await pairAction(pair,'pair-wait').evaluate((el,id)=>{
+  const old=el.dataset.homeFurnitureAction;
+  Object.assign(el.dataset,{homeFurnitureAction:'pair-garden',homeFurnitureGuide:id,homeFurniturePlace:'mizukagami',homeFurnitureObservation:'ripple'});
+  el.click();el.dataset.homeFurnitureAction=old;
+  for(const key of ['homeFurnitureGuide','homeFurniturePlace','homeFurnitureObservation'])delete el.dataset[key];
+ },first.id);
+ await expect(page.locator('.finch-garden')).toHaveCount(0);await exact();
  await pairAction(pair,'pair-wait').click();
  await expect(a).toHaveAttribute('data-home-pair-role','wait');await expect(b).toHaveAttribute('data-home-pair-role','water');
  expect(await b.evaluate(el=>el.getAnimations().length)).toBe(0);await exact();
