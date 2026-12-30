@@ -1,11 +1,12 @@
 {
-  "base": "688e2bc69ebdf563354de8ba4afd634443c828ef",
+  "base": "c3c116a58d726f6d443aabcc19428723d58b8631",
   "tests": [
     "tests/browser/guest-friends.spec.js",
     "tests/browser/garden-visits.spec.js",
     "tests/browser/companion-cards.spec.js",
     "tests/browser/friend-cages.spec.js",
-    "tests/browser/save-protection.spec.js"
+    "tests/browser/save-protection.spec.js",
+    "tests/browser/studio.spec.js"
   ],
-  "reason": "日記の比較から同じ相手と庭に戻る隔離試験。既存の訪問・帰宅・同行者・保存5仕様を維持。専用の合成UI検査は trial.cjs で両ブラウザを使用。"
+  "reason": "隔離試験。日記と訪問の既存5仕様を保持し工房の作品・保存・操作を対象に加える。合成データで日記から工房への受け渡し、確認、取消、復元、画像出力、競合と容量不足をChromeとWebKitの双方で検査。"
 }

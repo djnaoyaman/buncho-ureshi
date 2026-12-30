@@ -1,0 +1,197 @@
+--- a/src/game.js
++++ b/src/game.js
+@@ -32,7 +32,7 @@
+ import {friendCage,friendCagePositions} from './friend-cages.js';
+ import {renderPreservationBox,saveWarning,saveProblemText} from './preservation-box.js';
+ import {renderConsultationLetter} from './consultation-letter.js';
+-import {gardenMemoryOptions,memoryTrailToken,compareGardenMemories,memoryTrailOutingProposal} from './garden-memory-trail.js';
++import {savedPairWaterObservation,gardenMemoryOptions,memoryTrailToken,compareGardenMemories,memoryTrailOutingProposal} from './garden-memory-trail.js';
+ import {renderGuestVisitDiary} from './guest-visit-diary.js';
+ import {bindGuestArtFallbacks} from './guest-ui.js';
+ import { renderDiaryPaper, populateFullDiary, gameCardSeed } from './diary-paper.js';
+@@ -5676,6 +5676,9 @@
+         const art=soloWaterArtMemory(entry)&&roomArtMemoryReference(w,entry)?`<button type="button" data-game-event-art="${id}" style="min-height:44px">この日の えを かく</button>`:'';
+         return `<li><details id="game-water-diary-${id}" data-water-diary-card="${id}" data-game-details="water-diary-${id}"><summary style="min-height:44px;overflow-wrap:anywhere">${diaryDiscoveryBirdLabel(bird,all)}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class="game-small"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${play}${art}${waterDiaryFamily(w,entry,base)}</details></li>`;
+       }
++      const anchor=birdId||entry.ids[0];
++      const canDraw=entry.ids.includes(anchor)&&!w.guestFriendships?.active&&w.field.place!=='friend'&&!w.encounters.raptor.active;
++      const paint=canDraw?`<div role="group" aria-label="あの日の 絵を かく" data-water-paint="${escape(anchor)}" data-world="${escape(w.worldId)}" data-rev="${w.revision}" data-view="${fieldViewRequest}" style="display:flex;flex-wrap:wrap;gap:6px;margin-block:10px"><strong style="flex-basis:100%">どっちを 絵にする？</strong><button type="button" data-water-focus="water" style="min-height:46px;white-space:normal">水べの けしき</button><button type="button" data-water-focus="birds" style="min-height:46px;white-space:normal">ふたりの きろく</button></div>`:'';
+       const ready=waterDiaryReady(w,birds);
+       const replay=ready&&waterDiaryPlay?.worldId===w.worldId&&waterDiaryPlay.entryId===entry.id?waterDiaryPlay.choice:null;
+       const button=(value,label)=>`<button type="button" data-water-diary-play="${value}" aria-pressed="${replay===value}" style="min-height:44px;white-space:normal">${label}</button>`;
+@@ -5683,9 +5686,26 @@
+       const reunion=friendWaterReunion(w,entry);
+       const outing=reunion?`<div role="group" aria-label="${diaryDiscoveryBirdLabel(reunion[0],all)}と また いっしょに にわへ" style="margin:.45rem 0"><p class="game-small"><strong>また いっしょに にわへ</strong></p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem">${Object.entries(friendGardenOptions).map(([place,{label}])=>`<button type="button" data-water-diary-outing="${place}" data-outing-world="${escape(w.worldId)}" data-outing-revision="${w.revision}" style="min-height:44px;min-width:0;white-space:normal">${label}</button>`).join('')}</div></div>`:'';
+       const controls=ready?`<p class="game-small"><strong>ふたりで もういちど</strong></p><div class="game-talk-choices">${button('ripple','水の わを つくる')}${button('mirror','水を そっと のぞく')}</div>`:'<p class="game-small">この日の しぐさを ここで 見られるよ。</p>';
+-      return `<li><details id="game-water-diary-${id}" data-water-diary-card="${id}" data-game-details="water-diary-${id}"><summary style="min-height:44px;overflow-wrap:anywhere">${birds.map(bird=>diaryDiscoveryBirdLabel(bird,all)).join('と')}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class="game-small"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${outing||controls}${replay?`<div data-water-diary-now tabindex="-1"><p class="game-small"><strong>いまの ${companionWaterScenes[replay]}</strong></p>${renderWaterComparison(birds,replay,{base})}</div>`:''}${waterDiaryFamily(w,entry,base)}${saved}</details></li>`;
++      return `<li><details id="game-water-diary-${id}" data-water-diary-card="${id}" data-game-details="water-diary-${id}"><summary style="min-height:44px;overflow-wrap:anywhere">${birds.map(bird=>diaryDiscoveryBirdLabel(bird,all)).join('と')}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class="game-small"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${outing||controls}${replay?`<div data-water-diary-now tabindex="-1"><p class="game-small"><strong>いまの ${companionWaterScenes[replay]}</strong></p>${renderWaterComparison(birds,replay,{base})}</div>`:''}${paint}${waterDiaryFamily(w,entry,base)}${saved}</details></li>`;
+     }).join('')}</ol></section>`;
+   }
++  async function paintWaterDiary(button){
++    const card=button.closest('details[data-water-diary-card][open]'),panelEl=button.closest('[data-water-paint]');
++    if(!card||!panelEl||store.mode==='memory')return;
++    const {world:worldId,rev,view,waterPaint:subjectId}=panelEl.dataset;
++    const eventId=card.dataset.waterDiaryCard,focus=button.dataset.waterFocus,bird=diaryBirdId();
++    const current=()=>alive&&panel==='diary'&&!sheetOpen&&!fieldPending&&!economyPending&&!document.hidden&&
++      !document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&!button.disabled&&
++      !world.guestFriendships?.active&&world.field.place!=='friend'&&!world.encounters.raptor.active&&
++      card.open&&root.contains(card)&&card.contains(button)&&card.dataset.waterDiaryCard===eventId&&
++      worldId===world.worldId&&rev===String(world.revision)&&view===String(fieldViewRequest)&&
++      bird===diaryBirdId()&&(!bird||bird===subjectId)&&focus===button.dataset.waterFocus&&['water','birds'].includes(focus);
++    if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;
++    const row=savedPairWaterObservation(world,memoryTrailToken(world),eventId);
++    if(!row?.participants.some(p=>p.id===subjectId))return;
++    cancelCareEffects();
++    goArt({source:'game',event:'pair-water-card',selection:{worldId,revision:world.revision,subjectId,eventId,focus}});
++  }
+   async function revisitDiaryWater(button){
+     const card=button.closest('details[data-water-diary-card][open]');
+     const first=button.dataset.waterFamilyOuting,place=first?'mizukagami':button.dataset.waterDiaryOuting;
+@@ -6868,6 +6888,7 @@
+     if(button.matches('[data-water-diary-outing],[data-water-family-outing]')){await revisitDiaryWater(button);return;}
+     if(button.matches('[data-parent-water-days],[data-parent-water-day-id]')){chooseParentWaterDay(button);return;}
+     if(button.hasAttribute('data-parent-water-diary-play')){playParentWaterDiary(button);return;}
++    if(button.hasAttribute('data-water-focus')){await paintWaterDiary(button);return;}
+     if(button.hasAttribute('data-trail-pick')){await pickTrail(button);return;}
+     if(button.hasAttribute('data-water-diary-play')){playWaterDiary(button);return;}
+     if(button.matches('[data-diary-glade-toggle],[data-diary-glade-peer],[data-diary-glade-go]')){await chooseDiaryGladeOuting(button);return;}
+--- a/src/studio.js
++++ b/src/studio.js
+@@ -229,9 +229,14 @@
+  const seenPhotos=new Set();
+  const safePhotos=(Array.isArray(photos)?photos:[]).filter(p=>{if(!isRecord(p)||p.artAllowed!==true||!boundedText(p.id,100)||!p.id||seenPhotos.has(p.id)||!boundedText(p.author,512)||!p.author||!boundedText(p.license,32)||!/^(CC0|CC BY (2\.0|3\.0|4\.0))$/.test(p.license)||!boundedText(p.source,2048)||!boundedText(p.licenseUrl,2048)||!safeURL(p.source)||!safeURL(p.licenseUrl)||!sourceURL(p.src)||['title','credit','modifications','alt'].some(k=>p[k]!==undefined&&!boundedText(p[k],1024)))return false;seenPhotos.add(p.id);return true;}).map(p=>({...p,src:sourceURL(p.src),author:plain(p.author),license:plain(p.license),credit:plain(p.credit),source:safeURL(p.source),licenseUrl:safeURL(p.licenseUrl)}));
+  const photoMap=new Map(safePhotos.map(p=>[p.id,p])),images=new Map();
++ const incomingWater=seed?.event==='pair-water-card'&&seed.source==='game';
++ const waterSelection=incomingWater?seed.selection:null;
++ if(incomingWater)seed=null;
++ const readRaw=()=>{try{return localStorage.getItem(STORE);}catch{return undefined;}};
++ let expectedRaw,waterPending=null,waterClosed=false,checkingWater=false;
+  let state=makeStudioTemplate(seed?2:0,seed),invalidSaved=false,restored=false;
+  let activeSeed=seed,pendingCard=null,protectDraft=!!seed;
+- try{const raw=localStorage.getItem(STORE);if(raw!==null){const saved=typeof raw==='string'&&raw.length<=MAX_SAVE_CHARS?JSON.parse(raw):null;if(validateStudioState(saved,safePhotos.map(p=>p.id))){
++ try{const raw=expectedRaw=localStorage.getItem(STORE);if(raw!==null){const saved=typeof raw==='string'&&raw.length<=MAX_SAVE_CHARS?JSON.parse(raw):null;if(validateStudioState(saved,safePhotos.map(p=>p.id))){
+   // Keep the existing draft and its exact stored bytes until the visitor
+   // explicitly chooses the new memorial. No save-format migration.
+   if(seed){pendingCard=state;activeSeed=null;}
+@@ -298,10 +303,19 @@
+  brandImage.onerror=()=>{if(!destroyed)tell('ロゴを読み込めません。通信を確かめて、もう一度開いてください。');};
+  brandImage.src=new URL(BRAND_ASSET,document.baseURI).href;
+ 
+- function persist(){if(invalidSaved)return;try{localStorage.setItem(STORE,JSON.stringify(state));}catch{tell('この端末では自動保存できません。「画像をつくる・保存」で残してください。');}}
++ function persist(){
++   if(invalidSaved){tell('元の作品を残しています。今の絵はPNGで保存できます。');return false;}
++   try{
++     if(incomingWater&&(expectedRaw===undefined||readRaw()!==expectedRaw)){
++       tell('別の画面の作品を残しました。今の絵はPNGで保存できます。');return false;
++     }
++     const raw=JSON.stringify(state);
++     localStorage.setItem(STORE,raw);expectedRaw=raw;return true;
++   }catch{tell('この端末では自動保存できません。「画像をつくる・保存」で残してください。');return false;}
++ }
+  function remember(){undo.push(clone(state));if(undo.length>HISTORY)undo.shift();redo=[];}
+- function invalidate(){revision++;prepared=null;preparedRoom=null;el('export-panel').hidden=true;if(exportURL){URL.revokeObjectURL(exportURL);exportURL=null;}}
+- function edit(fn,msg='作品を変えました。'){if(drag)finishDrag({pointerId:drag.pointer});remember();fn();noteEdit();invalidate();refresh();persist();tone('change');tell(msg);}
++ function invalidate(){if(incomingWater&&!waterClosed)discardWater();revision++;prepared=null;preparedRoom=null;el('export-panel').hidden=true;if(exportURL){URL.revokeObjectURL(exportURL);exportURL=null;}}
++ function edit(fn,msg='作品を変えました。'){if(drag)finishDrag({pointerId:drag.pointer});remember();fn();noteEdit();invalidate();refresh();const savedOK=persist();tone('change');if(savedOK)tell(msg);}
+  function label(o){if(o.kind==='photo')return photoMap.get(o.photoId)?.alt||'文鳥の写真';if(o.kind==='text')return 'ことば「'+o.text+'」';return {bird:(o.birdName?o.birdName+' · ':'')+({white:'白文鳥',sakura:'桜文鳥',silver:'シルバー文鳥',cinnamon:'シナモン文鳥',juvenile:'幼鳥'}[o.birdColor]||'文鳥')+' · '+({egg:'卵',chick:'ひな',juvenile:'幼鳥',adult:'成鳥'}[o.birdStage||'adult'])+'のイラスト',branch:'葉の枝',leaf:'ひとひらの葉',flower:'花',ribbon:'曲線の帯',medallion:'花のメダリオン',egg:'たまご',nest:'巣'}[o.kind]||'素材';}
+  function getImage(pid){if(images.has(pid))return images.get(pid);const p=photoMap.get(pid);if(!p)return null;const img=new Image();img.decoding='async';img.onload=()=>{if(!destroyed)draw();};img.onerror=()=>{if(!destroyed)tell('読み込めない写真があります。通信を確かめて、もう一度開いてください。');};img.src=p.src;images.set(pid,img);return img;}
+  function creditLines(c){
+@@ -330,6 +344,8 @@
+   L.lines.forEach((t,i)=>c.fillText(t,50,L.H-L.footer+57+i*14));if(!L.lines.length)c.fillText('オリジナルの文鳥・植物イラスト。作品は端末内で制作され、投稿・送信されません。',50,L.H-L.footer+57);return L;
+  }
+  function refresh(){
++  const words=q('[data-water-transcript]');
++  if(words)words.hidden=!state.items.some(it=>it.id.startsWith('c-water-'+waterSelection.eventId+'-'+waterSelection.focus+'-'));
+   draw();const o=current();el('layers').replaceChildren();state.items.forEach((it,i)=>{const option=document.createElement('option');option.value=it.id;option.textContent=(i+1)+'. '+label(it);el('layers').append(option);});if(o)el('layers').value=o.id;
+   el('selected').textContent=o?label(o):'そざいをえらんでね';el('size').value=o?.w||280;el('rotation').value=o?.r||0;el('color').value=o?.color||STUDIO_PALETTES[state.palette][3];el('tint').value=o?.tint||0;
+   el('size-value').textContent=o?Math.round(o.w/10)+'%':'';el('rotation-value').textContent=o?o.r+'°':'';el('tint-value').textContent=o?.kind==='photo'?Math.round(o.tint*100)+'%':'';
+@@ -374,11 +390,67 @@
+  for(const [name,delta]of [['back',-1],['front',1]])on(btn(name),'click',()=>{const index=state.items.findIndex(o=>o.id===selected),next=clamp(index+delta,0,state.items.length-1);if(index>=0&&index!==next)edit(()=>{[state.items[index],state.items[next]]=[state.items[next],state.items[index]];},'重なり順を変えました。');});
+  on(btn('duplicate'),'click',()=>{if(current())add({...clone(current()),id:uid(),x:clamp(current().x+.05,0,1),y:clamp(current().y+.05,0,1)});});
+  on(btn('delete'),'click',()=>{if(current())edit(()=>{state.items=state.items.filter(o=>o.id!==selected);selected=state.items.at(-1)?.id??null;},'素材を消しました。「もどす」で戻せます。');});
+- on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('undo');tell('ひとつ前にもどりました。');});
+- on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('add');tell('やりなおしました。');});
++ on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();const savedOK=persist();tone('undo');if(savedOK)tell('ひとつ前にもどりました。');});
++ on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();const savedOK=persist();tone('add');if(savedOK)tell('やりなおしました。');});
+  const closeCardChoice=()=>{pendingCard=null;el('incoming-card').hidden=true;canvas.focus({preventScroll:true});};
++ function discardWater(){
++   waterClosed=true;waterPending=null;
++   el('incoming-card').hidden=true;
++ }
++ function here(){return !destroyed&&root.isConnected&&!waterClosed;}
++ async function previewWater(){
++   const token=revision;
++   try{
++     const api=await import('./water-workshop.js');
++     const selection={...waterSelection},photoIds=[...photoMap.keys()];
++     const pending=api.preparePairWaterCard(await api.readWaterDiary(),selection,photoIds);
++     if(!here()||revision!==token)return;
++     if(!pending||expectedRaw===undefined||expectedRaw!==readRaw())throw new Error();
++     waterPending={api,pending,selection,token,raw:expectedRaw};
++     const box=el('incoming-card'),paragraph=box.querySelector('p');
++     paragraph.style.cssText='white-space:pre-line;overflow-wrap:anywhere;font-size:16px;line-height:1.5';
++     paragraph.textContent=(selection.focus==='water'?'水べの けしき':'ふたりの きろく')+'を 絵にする？';
++     btn('use-card').textContent='この絵を かく';
++     btn('keep-work').textContent='今のままにする';
++     box.hidden=false;
++     tell('「もどす」で 今の作品に もどれるよ。');
++   }catch{if(here()){discardWater();tell('今の絵は そのまま。日記を ひらいて もう一度 えらんでね。');}}
++ }
++ async function useWater(){
++   if(checkingWater||!waterPending||!here())return;
++   const request=waterPending,{api,pending,selection,token,raw}=request;
++   const valid=()=>here()&&waterPending===request&&revision===token&&!document.hidden&&!drag&&
++     el('title').value===state.title&&!el('text').value;
++   if(!valid()){tell('動かしている素材や、書きかけのことばを 確かめてね。');return;}
++   checkingWater=true;
++   try{
++     await navigator.locks.request(STORE,async()=>{
++       if(!valid())return;
++       const w=await api.readWaterDiary();
++       if(!valid())return;
++       const result=api.decidePairWaterCard(w,pending,{selection,action:'use-card',photoIds:[...photoMap.keys()],
++         dragActive:!!drag,previewRaw:raw,currentRaw:readRaw(),currentStudioState:state});
++       if(result.kind!=='apply-via-native-edit'||readRaw()!==raw)throw new Error();
++       if(result.persistence==='png-only-preserve-raw')invalidSaved=true;
++       discardWater();
++       edit(()=>{state=clone(result.state);selected=state.items.at(-1)?.id??null;},'あの日の 絵が できたよ。「もどす」で 前の作品に もどれるよ。');
++       const words=document.createElement('div');
++       words.dataset.waterTranscript='';words.style.cssText='font-size:16px;line-height:1.5;overflow-wrap:anywhere';
++       for(const line of [...result.transcript.map(b=>[b.name,b.number,b.reaction].filter(Boolean).join('　')),result.note]){
++         const p=document.createElement('p');p.textContent=line;words.append(p);
++       }
++       el('status').after(words);canvas.focus({preventScroll:true});
++     });
++   }catch{if(here()){discardWater();tell('作品か 日記が 変わったかも。今の絵は そのままにしたよ。');}}
++   finally{checkingWater=false;}
++ }
++ if(incomingWater){
++   on(window,'pagehide',discardWater);
++   on(btn('keep-work'),'click',()=>{if(!here())return;discardWater();canvas.focus({preventScroll:true});tell('今の作品を続けよう。');});
++ }
+  on(btn('keep-work'),'click',()=>{if(!pendingCard)return;closeCardChoice();tell('今の作品を続けよう。');});
+  on(btn('use-card'),'click',()=>{
++  if(incomingWater){void useWater();return;}
+   if(!pendingCard)return;
+   const card=pendingCard;activeSeed=seed;closeCardChoice();
+   edit(()=>{state=card;selected=state.items.at(-1)?.id??null;},'記念カードをつくりました。前の作品は「もどす」で戻せます。');
+@@ -388,7 +460,7 @@
+  function hit(p){const L=layout();return [...state.items].reverse().find(o=>{const d=position(o,L),a=-o.r*Math.PI/180,x=p.x-d.x,y=p.y-d.y;return Math.abs(x*Math.cos(a)-y*Math.sin(a))<=d.w/2+12&&Math.abs(x*Math.sin(a)+y*Math.cos(a))<=d.h/2+12;});}
+  on(canvas,'pointerdown',e=>{if(e.button>0||drag)return;const p=point(e),o=hit(p);if(!o){selected=null;refresh();return;}selected=o.id;if(o.kind==='text')el('text').value=o.text;refresh();const L=layout(),pos=position(o,L);drag={pointer:e.pointerId,itemId:o.id,start:clone(state),x:p.x,y:p.y,ox:pos.x/1000,oy:(pos.y-L.top)/L.height,moved:false};canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});e.preventDefault();});
+  on(canvas,'pointermove',e=>{if(!drag||drag.pointer!==e.pointerId)return;const o=state.items.find(o=>o.id===drag.itemId);if(!o)return;const p=point(e),L=layout();if(Math.hypot(p.x-drag.x,p.y-drag.y)<=3&&!drag.moved)return;const x=clamp(drag.ox+(p.x-drag.x)/1000,0,1),y=clamp(drag.oy+(p.y-drag.y)/L.height,0,1);if(o.x===x&&o.y===y)return;drag.moved=true;o.x=x;o.y=y;invalidate();draw();});
+- function finishDrag(e,cancel=false){if(!drag||e.pointerId!==drag.pointer)return;const finished=drag;drag=null;if(cancel){state=finished.start;invalidate();refresh();tell('移動を取り消しました。');}else if(finished.moved){noteEdit();undo.push(finished.start);if(undo.length>HISTORY)undo.shift();redo=[];invalidate();refresh();persist();tone('move');tell('素材を動かしました。');}if(canvas.hasPointerCapture?.(finished.pointer))canvas.releasePointerCapture(finished.pointer);}
++ function finishDrag(e,cancel=false){if(!drag||e.pointerId!==drag.pointer)return;const finished=drag;drag=null;if(cancel){state=finished.start;invalidate();refresh();tell('移動を取り消しました。');}else if(finished.moved){noteEdit();undo.push(finished.start);if(undo.length>HISTORY)undo.shift();redo=[];invalidate();refresh();const savedOK=persist();tone('move');if(savedOK)tell('素材を動かしました。');}if(canvas.hasPointerCapture?.(finished.pointer))canvas.releasePointerCapture(finished.pointer);}
+  on(canvas,'pointerup',e=>finishDrag(e));on(canvas,'pointercancel',e=>finishDrag(e,true));on(canvas,'lostpointercapture',e=>{if(drag)finishDrag(e,true);});
+  on(canvas,'keydown',e=>{const map={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Delete:'delete',Backspace:'delete'};if(map[e.key]){e.preventDefault();btn(map[e.key]).click();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();btn(e.shiftKey?'redo':'undo').click();}});
+  async function loadNeeded(){await Promise.all([brandImage,...(state.background>=8?[getArtBackground(state.background)]:[]),...[...new Set(state.items.filter(o=>o.kind==='photo').map(o=>o.photoId))].map(getImage)].map(img=>new Promise((resolve,reject)=>{if(!img){reject(new Error('photo'));return;}let timer,settled=false;const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);img.removeEventListener('load',loaded);img.removeEventListener('error',failed);signal.removeEventListener('abort',cancelled);error?reject(new Error(img===brandImage&&error==='photo'?'brand':error)):resolve();},loaded=()=>{if(!img.naturalWidth){finish('photo');return;}try{Promise.resolve(typeof img.decode==='function'?img.decode():undefined).then(()=>finish(),()=>finish('photo'));}catch{finish('photo');}},failed=()=>finish('photo'),cancelled=()=>finish('cancelled');timer=setTimeout(()=>finish('timeout'),15000);signal.addEventListener('abort',cancelled,{once:true});if(signal.aborted){cancelled();return;}if(img.complete)loaded();else{img.addEventListener('load',loaded,{once:true});img.addEventListener('error',failed,{once:true});}})));}
+@@ -440,8 +512,9 @@
+  on(btn('mute'),'click',()=>{muted=!muted;applyStudioMasterGain(master,audio,muted,volume);btn('mute').setAttribute('aria-pressed',String(muted));btn('mute').textContent=muted?'音をもどす':'ミュート';el('audio-status').textContent=muted?'すべての音をミュートしました。':'ミュートを解除しました。';});
+  on(btn('sfx'),'click',()=>{if(!sfx&&!audioReady())return;sfx=!sfx;btn('sfx').setAttribute('aria-pressed',String(sfx));btn('sfx').textContent=sfx?'操作音を消す':'操作音をつける';el('audio-status').textContent=sfx?'操作に合わせた合成音が鳴ります。':'操作音を消しました。';tone('add');});
+  on(document,'visibilitychange',()=>{if(document.hidden){stopMusic();if(audio)audio.suspend().catch(()=>{});}else if(audio&&sfx)audio.resume().catch(()=>{});});
+- refresh();if(!restored)persist();
++ refresh();if(!restored&&!incomingWater)persist();
+  el('incoming-card').hidden=!pendingCard;
++ if(incomingWater)void previewWater();
+  if(invalidSaved)tell('以前の保存を読み込めませんでした。元のデータは上書きせず残しています。今の作品はPNGで保存できます。「作り直す」を確認すると端末の保存を置き換えます。');else if(pendingCard)tell('前の作品を残しています。記念カードにするかえらんでね。');else if(seed)tell('ゲームの記念カードをつくりました。');
+  return()=>{destroyed=true;abort.abort();if(musicTimer)clearInterval(musicTimer);if(audio)audio.close().catch(()=>{});if(exportURL)URL.revokeObjectURL(exportURL);images.forEach(img=>{img.onload=null;img.onerror=null;});artBackgroundImages.forEach(img=>{img.onload=null;img.onerror=null;});};
+ }
