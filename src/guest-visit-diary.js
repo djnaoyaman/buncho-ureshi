@@ -86,6 +86,6 @@ export function renderGuestVisitDiary(world,birdId=null){
     <h4>庭で 出会った 友だちのおうち</h4>
     <p class="game-small">おうちごとに、さいごに あそんだ日の きろく。</p>
     <ol class="game-diary" style="overflow-wrap:anywhere">${rows.slice(0,4).map(row).join('')}</ol>
-    ${rows.length>4?`<details><summary>ほかの子の きろくも みる</summary><ol class="game-diary" style="overflow-wrap:anywhere">${rows.slice(4).map(row).join('')}</ol></details>`:''}
+    ${rows.length>4?`<details data-game-details="guest-diary-rest"><summary>つづきの きろくも みる</summary><ol class="game-diary" style="overflow-wrap:anywhere">${rows.slice(4).map(row).join('')}</ol></details>`:''}
   </section>`;
 }

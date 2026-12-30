@@ -80,3 +80,38 @@ for(const [key,h] of Object.entries(GUEST_HOMES))for(const p of h.plays)for(cons
   assert.notEqual(welcome[0],welcome[1]); 
  });
 }
+
+import {gardenById} from '../src/data/gardens.js';
+import {guestVisitDiaryProjection} from '../src/guest-visit-diary.js';
+for(const [key,h] of Object.entries(GUEST_HOMES))for(const first of h.cues){
+ test(key+' can follow the other friend or topic after '+first.id+' without replacing the invitation or diary',()=>{
+  const s=scope(key,'quiet'),{ui}=s;
+  const scene=()=>gardenGuestSheet(s.w,ui,gameBirdSvg,key);
+  s.act('meet',{guestDestination:key});ui.panel='outdoors';
+  s.act('meet',{guestCue:first.id});
+  assert.ok(scene().includes(gardenById(h.gardenId).name));
+  assert.equal(scene().match(/data-guest-action="garden-play"/g).length,3);
+  s.act('garden-play',{guestCue:first.id,guestChoice:'play'});
+  assert.ok(encounterSystem.leaveGarden(s.w,economyToken(s.w)).changed);
+  ui.panel='friends';s.act('visit',{guestDestination:key});ui.panel='friend-visit';
+  s.act('home-play',{guestPlay:first.playId,guestChoice:'together'});s.act('return');
+  const book=()=>s.w.guestFriendships.homes[key][0],old=structuredClone(book()), diary=guestVisitDiaryProjection(s.w);
+  assert.equal(diary.length,1);
+  for(const target of [h.cues.find(c=>c.id!==first.id),first]){
+   assert.ok(encounterSystem.enterGarden(s.w,economyToken(s.w),'b1').changed);
+   if(s.w.encounters.garden.id!==h.gardenId)assert.ok(encounterSystem.selectGarden(s.w,h.gardenId,economyToken(s.w)).changed);
+   ui.panel='outdoors';s.act('approach');
+   assert.ok(scene().includes('data-guest-cue="'+target.id+'" data-guest-choice="watch"'));
+   assert.equal(scene().match(/data-guest-action="garden-play"/g).length,4);
+   s.act('garden-play',{guestCue:target.id,guestChoice:'watch'});
+   assert.equal(book().lastGarden.speakerId,target.speakerId);
+   assert.equal(guestMoment(s.w,s.w.guestFriendships,key,ui,'garden').playId,target.playId);
+   assert.deepEqual(book().invitation,old.invitation);
+   assert.deepEqual(book().meeting,old.meeting);
+   assert.deepEqual(book().lastVisit,old.lastVisit);
+   assert.deepEqual(guestVisitDiaryProjection(s.w),diary);
+   assert.ok(scene().includes('また'));
+   assert.ok(encounterSystem.leaveGarden(s.w,economyToken(s.w)).changed);
+  }
+ });
+}

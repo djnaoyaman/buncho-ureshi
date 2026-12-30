@@ -55,7 +55,9 @@ function stage(home,visit,resident,play,moment){
  </div>`;
 }
 function section(where,home,status,heading,html){
- return `<style>body:has([data-guest-sheet]) .game-scene-controls-toggle{display:none!important}</style><section data-guest-${where}="${home.id}" data-guest-stage="${status}" aria-label="${heading}" style="box-sizing:border-box;width:100%;max-width:440px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;overflow-wrap:anywhere;border-radius:20px;padding:12px;color:#513f33;background:#fffaf0">
+ return `<style>body:has([data-guest-sheet]) .game-scene-controls-toggle{display:none!important}
+  .game-panel-overlay[data-scene=true]:has([data-guest-sheet])>.game-overlay-head{top:calc(6px + env(safe-area-inset-top,0px))!important;bottom:auto!important}
+  .game-panel-overlay:has([data-guest-sheet]) .finch-garden:not(:has(.finch-crow-notice,.finch-raptor-scale-scene,.finch-crow-scale-scene)) :is(.finch-garden-dock,.finch-garden-selector){visibility:hidden!important;pointer-events:none!important}</style><section data-guest-${where}="${home.id}" data-guest-stage="${status}" aria-label="${heading}" style="box-sizing:border-box;width:100%;max-width:440px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;overflow-wrap:anywhere;border-radius:20px;padding:12px;color:#513f33;background:#fffaf0">
   <h4 style="margin:0;color:#513f33;font-size:1.1rem;line-height:1.45;text-align:center">${heading}</h4>${html}</section>`;
 }
 const reactions={
@@ -84,12 +86,21 @@ export function guestGardenHTML(w,s,ui,residentHTML){
   body+=line(g.stage==='met'?reactions[cue.id][1]:`「${name}、また 会えたね！」`);
   const reply=(id,text,color)=>button(key,'garden-play',text,`data-guest-cue="${cue.id}" data-guest-choice="${id}"`,color);
   body+=reply('play',reactions[cue.id][2])+`<div style="${grid}">${reply('chat','おはなしする','#f7d4c5')}${reply('watch',h.plays.find(p=>p.id===cue.playId).watch,'#e2ecdf')}</div>`;
+  // Only on a later outing. Keep the first invitation and the last home visit.
+  if(g.previous){
+   const other=g.cues.find(c=>c.id!==cue.id);
+   const watch={'little-song':'きびの 歌を きく','swaying-stalks':'あわと 麦のほを みる',whistle:'エドの 口ぶえを きく',windmill:'エドと 風車を みる'};
+   body+=button(key,'garden-play',watch[other.id],`data-guest-cue="${other.id}" data-guest-choice="watch"`,'#e2ecdf');
+  }
  }else{
-  body+=result(moment,name)+line(pair?`あわ「${name}、今度は うちに おいでよ」<br>きび「三羽で 並べる 枝が あるんだ！」`:
+  const returning=g.firstMeeting.gardenVisit!==g.previous.gardenVisit&&s.homes[key].find(b=>b.birdId===g.birdId)?.invitation?.gardenVisit!==g.previous.gardenVisit;
+  body+=result(moment,name);
+  if(returning)body+=line(pair?'きびと あわ「うちでも また あそぼうね」':'エド「また うちに おいでよ」');
+  else body+=line(pair?`あわ「${name}、今度は うちに おいでよ」<br>きび「三羽で 並べる 枝が あるんだ！」`:
    `エド「${name}、うちに おいでよ。窓ぎわに 小さな 風車が あるんだ」`);
-  body+=line('おうちに 帰ったら「友達のおうち」から 会いに 行けるよ。')+button(key,'garden-return','おうちに 帰る');
+  body+=line('あとでも「友達のおうち」から 会えるよ。')+button(key,'garden-return','友達のおうちを えらぶ');
  }
- return section('garden',h,g.stage,h.spot+'の '+(pair?'きびと あわ':'エド'),body);
+ return section('garden',h,g.stage,gardenById(h.gardenId).name+'の '+(pair?'きびと あわ':'エド'),body);
 }
 
 // Only recall what the last saved choice proves, including for a quiet companion.

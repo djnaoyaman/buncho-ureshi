@@ -31,6 +31,21 @@ async function tap(button){
   expect(box.height).toBeGreaterThanOrEqual(44);
   await button.tap();
 }
+async function checkGarden(page,card){
+  const name=await page.locator('#finch-garden-title').innerText();
+  expect(name.trim()).not.toBe('');
+  await expect(card.locator('h4')).toContainText(name.trim());
+  const exit=page.locator('.game-overlay-head [data-game-close-panel][data-home-icon]');
+  await expect(exit).toBeVisible();
+  await expect(exit).toHaveAccessibleName('おうちへ');
+  const pane=page.locator('[data-guest-sheet]');
+  await expect.poll(async()=>{
+    const a=await pane.boundingBox(),b=await exit.boundingBox();
+    return !!a&&!!b&&b.y>=0&&b.y+b.height<=a.y;
+  }).toBe(true);
+  await expect(page.locator('.finch-garden-dock')).toBeHidden();
+  await expect(card.locator('[data-guest-action=garden-return]')).toHaveText('友達のおうちを えらぶ');
+}
 async function openList(page){
   const list=page.locator('.game-friend-houses');
   if(!await list.isVisible()){
@@ -97,6 +112,7 @@ for(const [width,height] of [[320,568],[390,844]])test('guest friends: meet, be 
     await portraits(outdoors,actors);
     await expect(page.locator(".game-scene-controls-toggle")).toBeHidden();
     const leave=outdoors.locator('[data-guest-action=garden-return]');
+    await checkGarden(page,outdoors);
     await leave.scrollIntoViewIfNeeded();
     await page.screenshot({path:info.outputPath(key+'-invitation.png')});
     await tap(leave);
@@ -216,6 +232,7 @@ for(const [width,height] of [[308,568],[320,568],[390,844]])test('missing guest 
     await tap(garden.locator('[data-guest-cue="'+cue+'"]'));
     await tap(garden.locator('[data-guest-action=garden-play][data-guest-choice="'+choice+'"]'));
     await expect(garden.locator('[data-guest-action=garden-return]')).toBeVisible();
+    await checkGarden(page,garden);
     const invited=(await record(page)).guestFriendships;
     await page.setViewportSize({width:height,height:width});
     const notice=page.locator('dialog.game-environment-notice[data-reason=orientation]');
@@ -349,5 +366,66 @@ for(const [width,height] of [[320,568],[390,844]])test('the bottom garden contro
   expect(read.encounters.garden.open).toBe(true);
   expect(read.guestFriendships).toEqual(before.guestFriendships);
   expect(read.guestFriendships.homes.finches[0].invitation).toBeNull();
+  const observe=page.locator('[data-garden-details=observe]');
+  await expect(observe).toBeVisible();
+  if(!await observe.evaluate(e=>e.open))await observe.locator(':scope > summary').tap();
+  await tap(observe.locator('[data-guest-action=approach]'));
+  await expect(garden.locator('[data-guest-action=garden-play]')).toHaveCount(3);
+  expect((await record(page)).guestFriendships).toEqual(before.guestFriendships);
+  await page.locator('.game-overlay-head [data-game-close-panel][data-home-icon]').tap();
+  await expect.poll(async()=>(await record(page)).encounters.garden.open).toBe(false);
+  expect((await record(page)).guestFriendships).toEqual(before.guestFriendships);
+  expect(errors).toEqual([]);
+});
+
+for(const {key,cue,first,next} of routes)test('reunion can follow a new topic and keep the old invitation '+key,async({page},info)=>{
+  const width=320,height=568;
+  test.setTimeout(120000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.setViewportSize({width,height});
+  await page.addInitScript(now=>{
+    Date.now=()=>now;Math.random=()=>.99;
+    localStorage.setItem('buncho.music.v1','{"enabled":false}');
+    localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');
+  },NOW);
+  const original=createWorld(NOW,42);
+  original.settings.careSound=false;original.settings.motion=false;
+  validateWorld(original);
+  expect(original.birds[0].name).toBe('エド'); // same name, different bird and species
+
+  enter(original,key);
+  action(original,key,'meet',{cueId:cue})(original);
+  action(original,key,'garden-play',{cueId:cue,choice:'play'})(original);
+  leave(original);
+  action(original,key,'start-visit')(original);
+  action(original,key,'home-play',{playId:first,choice:'together'})(original);
+  action(original,key,'return')(original);
+  const before=structuredClone(original.guestFriendships.homes[key][0]);
+  expect(before.lastVisit.playId).toBe(first);
+  enter(original,key);validateWorld(original);
+  await page.goto('');await record(page,original);await page.goto('game/');await ready(page);
+  await page.locator('.game-scene-controls-toggle').click();
+  await page.locator('.game-field-nav [data-game-panel=outdoors]').click();
+  const observe=page.locator('[data-garden-details=observe]');
+  await observe.locator(':scope > summary').tap();
+  await tap(observe.locator('[data-guest-action=approach]'));
+  const other=GUEST_HOMES[key].cues.find(c=>c.playId===next);
+  const panel=page.locator('[data-guest-garden="'+key+'"]');
+  await expect(panel.locator('[data-guest-action=garden-play]')).toHaveCount(4);
+  const follow=panel.locator('[data-guest-choice=watch][data-guest-cue="'+other.id+'"]');
+  await follow.scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath(key+'-reunion.png')});
+  await tap(follow);
+  await checkGarden(page,panel);
+  const current=async()=>(await record(page)).guestFriendships.homes[key][0];
+  await expect.poll(current).toMatchObject({lastGarden:{cueId:other.id,choice:'watch',speakerId:other.speakerId}});
+  const after=await current();
+  expect(after.invitation).toEqual(before.invitation);
+  expect(after.meeting).toEqual(before.meeting);
+  expect(after.lastVisit).toEqual(before.lastVisit);
+  await tap(panel.locator('[data-guest-action=garden-return]'));
+  await expect(page.locator('.game-friend-houses')).toBeVisible();
+  await page.reload();await ready(page);
+  expect(await current()).toEqual(after);
   expect(errors).toEqual([]);
 });
