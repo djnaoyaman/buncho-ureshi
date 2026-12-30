@@ -271,7 +271,9 @@ for(const width of [320,390])test('two birds independently choose actual furnish
  await expect(pair.locator('[data-home-pair-item="'+bath+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',first.id);
  await expect(pair.locator('[data-home-pair-item="'+toy+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',second.id);
  await expect(pairAction(pair,'pair-wait')).toHaveCount(0);
- await expect(pairAction(pair,'pair-garden')).toHaveCount(0);
+ await expect(pairAction(pair,'pair-garden')).toHaveCount(1);
+ await expect(pairAction(pair,'pair-garden')).toHaveAttribute('data-home-furniture-guide',first.id);
+ await expect(pairAction(pair,'pair-garden')).toHaveAttribute('data-home-furniture-place','mizukagami');
  const watch=pair.locator('[data-home-furniture-watch="'+second.id+'"]'),original=await b.getAttribute('data-home-pair-pose');
  await watch.click();await expect(b).not.toHaveAttribute('data-home-pair-pose',original);await expect(watch).toHaveAttribute('aria-pressed','true');
  await expect(a).toHaveAttribute('data-home-pair-role','bath');
@@ -349,6 +351,7 @@ test('a cautious bird can choose the same basin without being pressed into a sha
  await expect(pair.locator('[data-home-pair-space] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',second.id);
  await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-role','space');
  await expect(pair).toContainText('すこし はなれて みてる。');await expect(pairAction(pair,'pair-wait')).toHaveCount(0);
+ await expect(pairAction(pair,'pair-garden')).toHaveCount(0);
  await expect(pair.locator('[data-home-furniture-watch="'+second.id+'"]')).toHaveCount(0);
  await pair.locator('[data-home-furniture-watch="'+first.id+'"]').click();
  await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-role','space');
