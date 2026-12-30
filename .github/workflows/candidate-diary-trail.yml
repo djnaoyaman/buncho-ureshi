@@ -24,10 +24,12 @@ jobs:
       - run: |
           echo "ff0ba0291627c6c48b8f2d6eaf06e3feceafe52f045817490fa795961ca1d6d8  src/game.js" | sha256sum -c -
           echo "eac98806694f107dea81ad0d609ed90b241a36f21b6d71272a3eba8eb56e019a  src/studio.js" | sha256sum -c -
-          git apply C-game.patch
-          git apply C-water.patch
-          git apply B-perch.patch
-          git apply safe-draft.patch
+          echo "df66de0730b54b4c172c3747c218786816a8fe774065f842c411c902e1b5e3fb  src/app.js" | sha256sum -c -
+          git apply --check integration.patch
+          git apply integration.patch
+          node --check src/app.js
+          node --check scripts/build.mjs
+          node --test tests/studio-draft-exit.test.js
           node --test tests/home-perch-guest-guard.test.js tests/studio-draft-gate.test.js
           node --test tests/home-perch-discovery.test.js tests/home-perch-discovery-ui.test.js tests/home-perch-rest-entry.test.js tests/guest-perch-rest-entry.test.js
           node --check src/studio.js
@@ -44,7 +46,12 @@ jobs:
           ldd /opt/google/chrome/chrome > /tmp/chrome-libraries.txt
           ! grep -q 'not found' /tmp/chrome-libraries.txt
           /opt/google/chrome/chrome --version
+      - name: Test native editor navigation and guard decisions
+        run: |
+          node tests/studio-draft-exit-browser.cjs ${{ matrix.project }}
+          node exit.cjs ${{ matrix.project }}
       - name: Test simultaneous draft writes and rollback with synthetic data
+        if: success() || failure()
         run: node tabs.cjs ${{ matrix.project }}
       - name: Compare two memories and revisit either with a synthetic world
         if: success() || failure()
@@ -77,6 +84,53 @@ jobs:
             perch-*.png
             panel*.png
             water-*.png
+            error*.png
+          if-no-files-found: warn
+          retention-days: 7
+  room-checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chrome, webkit]
+        suite: [check, album, swing]
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: |
+          echo "ff0ba0291627c6c48b8f2d6eaf06e3feceafe52f045817490fa795961ca1d6d8  src/game.js" | sha256sum -c -
+          echo "eac98806694f107dea81ad0d609ed90b241a36f21b6d71272a3eba8eb56e019a  src/studio.js" | sha256sum -c -
+          echo "df66de0730b54b4c172c3747c218786816a8fe774065f842c411c902e1b5e3fb  src/app.js" | sha256sum -c -
+          git apply --check integration.patch
+          git apply integration.patch
+          node --check src/app.js
+          node --check scripts/build.mjs
+          node --check src/game.js
+      - name: Install actual Chrome
+        if: matrix.project == 'chrome'
+        run: |
+          curl --fail --location --retry 2 --max-time 120 https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb --output /tmp/google-chrome.deb
+          dpkg-deb --extract /tmp/google-chrome.deb /
+          ldd /opt/google/chrome/chrome > /tmp/chrome-libraries.txt
+          ! grep -q 'not found' /tmp/chrome-libraries.txt
+          /opt/google/chrome/chrome --version
+      - name: Inspect room, album and turns with original and missing images
+        run: node ${{ matrix.suite }}.cjs ${{ matrix.project }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rooms-${{ matrix.project }}-${{ matrix.suite }}
+          path: |
+            check-*.png
+            photo-*.png
+            swing-*.png
             error*.png
           if-no-files-found: warn
           retention-days: 7

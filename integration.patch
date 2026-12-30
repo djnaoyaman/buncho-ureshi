@@ -1,0 +1,825 @@
+--- a/src/game.js
++++ b/src/game.js
+@@ -1,3 +1,8 @@
++import {startPerchDiscovery,answerPerchDiscovery} from './home-perch-discovery.js';
++import {renderPerchDiscoveryOffer,renderPerchDiscoveryPanel,bindPerchDiscoveryPhoto} from './home-perch-discovery-ui.js';
++import {capturePerchRestNotice,bindPerchRestNoticeToSheet,perchRestSheetOffer} from './home-perch-rest-entry.js';
++import {paintLovely,photoVersion} from './lovely.js';
++import {drinkAnchor} from './drink-anchor.js';
+ import {FRIEND_VISIT_MEMORY,friendGardenBirds,friendWaterReunion,friendHomeHost,friendVisitBirds,friendVisitGame,rememberFriendVisit,savedFriendVisit} from './engine.js';
+ import {COMPANION_WATER_MEMORY,PARENT_WATER_MEMORY,companionWaterMemoryKey,parentWaterSourceKey,parentWaterAnswers,parentWaterReplies,companionWaterScenes,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionGardenReply,companionHomeReply,companionReady,companionGladeCanObserve,companionFamilyChildren,companionFamilyReply,companionFamilyRecall,validCompanionMemory,storedCompanionFamilyMemory,companionWaterObservation,companionWaterReply,soloWaterArtMemory} from './garden-companion-memory.js';
+ import {ECONOMY_RULES} from './economy.js';
+@@ -32,6 +37,7 @@
+ import {friendCage,friendCagePositions} from './friend-cages.js';
+ import {renderPreservationBox,saveWarning,saveProblemText} from './preservation-box.js';
+ import {renderConsultationLetter} from './consultation-letter.js';
++import {savedPairWaterObservation,gardenMemoryOptions,memoryTrailToken,compareGardenMemories,memoryTrailOutingProposal} from './garden-memory-trail.js';
+ import {renderGuestVisitDiary} from './guest-visit-diary.js';
+ import {bindGuestArtFallbacks} from './guest-ui.js';
+ import { renderDiaryPaper, populateFullDiary, gameCardSeed } from './diary-paper.js';
+@@ -168,6 +174,8 @@
+     const outside=world.encounters.garden.open;
+     document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-music-scene',{detail:{worldId:world.worldId,gardenId:outside?world.encounters.garden.id:null,paused:world.paused,encounter:world.encounters.raptor?.active?'raptor':outside&&(crowMusicWarning||crowScene(world)?.phase==='visiting')?'crow':null}}));
+   }
++  let restNotice=null,perchTurn=null,disposePerch=null;
++  function clearPerch(){restNotice=null;perchTurn=null;disposePerch?.();disposePerch=null;}
+   let sheetOpen=false, sheetReturn=null, welcomeFocusKey=null,welcomeReadingKey=null;
+   let homeNoticeSweeps=[],homeNoticeSweepUntil=0;
+   let adoptionDialogToken=null,adoptionBusy=false;
+@@ -814,7 +822,7 @@
+   let pollFlight=null, pendingCareIntent=null, homeGoodbyePending=false;
+   const careSoundEnabled = () => soundChoice ?? explicitSound ?? true;
+   function cancelCareEffects() {
+-    clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;artGesture=null;artReplay=null;clearCareFeedback();
++    clearPerch();clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;artGesture=null;artReplay=null;clearCareFeedback();
+   }
+   function clearCareFeedback(){
+     signalReply=null;firstCareExchange=null;memoryGarden=null;clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);careGesture=null;careFeedback=null;
+@@ -830,6 +838,7 @@
+     if(homeBath&&(homeBath.worldId!==w.worldId||homeBath.revision!==w.revision))homeBath=null;
+     if(homeFurnitureTurn&&(homeFurnitureTurn.worldId!==w.worldId||homeFurnitureTurn.revision!==w.revision))homeFurnitureTurn=null;
+     if(homeResponse&&(homeResponse.worldId!==w.worldId||homeResponse.revision!==w.revision))clearHomeResponse();
++    if(w.worldId!==world.worldId||w.revision!==world.revision)clearPerch();
+     if(noticeObservationTurn&&(w.worldId!==world.worldId||w.revision!==world.revision))noticeObservationTurn=null;
+     const changedProtagonist=getProtagonistId(world)!==getProtagonistId(w),replacedWorld=world.worldId!==w.worldId;
+     if(findBird(world,selected)?.name!==findBird(w,selected)?.name){lastReply='';replyBird=null;}
+@@ -1346,6 +1355,75 @@
+       <div class="game-talk-choices" role="group" aria-label="どこを みる？">${plan.options.map(option=>`<button type="button" ${attrs} data-observation-choice="${option.id}" aria-pressed="${reply?.choiceId===option.id}" style="min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}>${escape(option.label)}</button>`).join('')}</div>
+       <button type="button" ${close} style="min-height:44px" ${disabled}>${source==='furniture'?'どっち？に もどる':'おしまい'}</button>
+     </div>`;
++  }
++  function perchAllowed(){
++    return alive&&panel==='garden'&&!fieldPending&&!economyPending&&!homeGoodbyePending&&!error&&!careRub&&
++      !document.hidden&&!document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&!currentHomeResponse()&&
++      !noticeObservationTurn&&!homeSwing&&!homeLadder&&!homeBath&&!homeBoat&&!homeDew&&!homeRain&&!world.guestFriendships?.active;
++  }
++  function captureRest(b){
++    if(!b||!perchAllowed()||homeFurnitureTurn)return null;
++    const room=root.querySelector('.game-room'),node=room?.querySelector('[data-game-scene-select][data-bird-id="'+b.id+'"]');
++    const perch=room?.querySelector('[data-equipped-slot=perch]');
++    if(!canObserveRoom(room,node)||!perch||!node.getClientRects().length||!perch.getClientRects().length)return null;
++    const clip=root.querySelector('.game-main').getBoundingClientRect();
++    return capturePerchRestNotice(world,b,{phase:'room',allowed:true,selectedBirdId:selected,renderedBirdId:node.dataset.birdId,
++      renderedPerchId:perch.dataset.equippedItem,parentViewKey:JSON.stringify([fieldViewRequest,careGeneration,currentSet(world)]),
++      clip:{left:Math.max(0,clip.left),top:Math.max(0,clip.top),right:Math.min(innerWidth,clip.right),bottom:Math.min(innerHeight,clip.bottom)},
++      birdRect:node.getBoundingClientRect(),perchRect:perch.getBoundingClientRect()});
++  }
++  function perchSheetView(notice){
++    return {phase:'sheet',allowed:!!(sheetOpen&&perchAllowed()&&!homeFurnitureTurn),selectedBirdId:selected,
++      parentViewKey:notice.parentViewKey,sheetKey:JSON.stringify([fieldViewRequest,careGeneration,currentSet(world)])};
++  }
++  function perchContext(b,source){
++    if(!perchAllowed()||!sheetOpen||selected!==b?.id)return null;
++    if(source==='resting'){
++      if(!restNotice||noticeObservationContext(b))return null;
++      const offer=perchRestSheetOffer(world,b,perchSheetView(restNotice),restNotice);
++      if(!offer)return null;
++      const context={source,resting:offer.observedRest,viewKey:offer.viewKey},plan=startPerchDiscovery(world,b,context);
++      return plan&&plan.itemId===offer.itemId?{plan,context,turn:perchTurn}:null;
++    }
++    const t=homeFurnitureTurn;
++    if(!t||t.picks.length!==2||t.peerKey||t.spot||t.tap||t.observation||t.key!==homeFurnitureContext(b)?.key)return null;
++    const next=homeFurnitureContinuation(b,homeFurnitureChoice(world,b,t.picks),t.picks);
++    return next?.kind==='perch'&&(!t.perch||t.perch.key===next.plan.key)?{...next,turn:t.perch}:null;
++  }
++  function perchPanel(b,plan,reply,disabled=false){
++    return renderPerchDiscoveryPanel(b,plan,reply,{birdSvg,assetBase:GAME_ART+'furniture/',disabled,
++      fallbackArt:id=>{const item=world.decor.inventory.find(i=>i.id===id);return item?itemArt(item,0):'';}});
++  }
++  function perchRestScene(b){
++    const info=perchContext(b,'resting');
++    if(!info){perchTurn=null;return '';}
++    if(info.turn?.key===info.plan.key)return perchPanel(b,info.plan,info.turn.reply);
++    return renderPerchDiscoveryOffer(info.plan);
++  }
++  async function usePerch(button){
++    const scene=button.closest('[data-perch-discovery]'),source=scene?.dataset.perchSource||button.dataset.perchSource||'resting';
++    const {perchAction:action,perchChoice:choice}=button.dataset;
++    const key=(scene||button).dataset.perchKey,first=perchContext(chosen(),source);
++    const valid=()=>{
++      const info=perchContext(chosen(),source);
++      return info&&info.plan.key===key&&info.turn===first?.turn&&root.contains(button)&&!button.disabled&&button.getClientRects().length&&
++        button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&button.dataset.perchAction===action&&button.dataset.perchChoice===choice&&
++        (scene?scene===button.closest('[data-perch-discovery]')&&scene.dataset.perchKey===key&&scene.dataset.perchSource===source&&
++         scene.dataset.perchDiscovery===info.plan.itemId&&scene.dataset.perchBird===selected&&info.turn?.key===key:
++         action==='open'&&!info.turn&&(button.dataset.perchSource||'resting')===source&&button.dataset.perchKey===key&&button.dataset.perchItem===info.plan.itemId);
++    };
++    if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;
++    const set=next=>{if(source==='resting')perchTurn=next;else homeFurnitureTurn.perch=next;};
++    if(action==='open'&&!scene)set({key,reply:null});
++    else if(action==='close'&&scene)set(null);
++    else if(action==='choice'&&scene){
++      const reply=answerPerchDiscovery(world,chosen(),first.context,key,choice);
++      if(!reply)return;
++      set({key,reply});
++    }else return;
++    render();
++    const el=root.querySelector(action!=='close'?'[data-perch-discovery] [role=status]':source==='resting'?'[data-perch-action=open]':'[data-home-furniture-result]');
++    el?.focus({preventScroll:true});el?.scrollIntoView({block:'nearest',behavior:'instant'});
+   }
+   function noticeObservationContext(b){
+     if(!alive||!sheetOpen||panel!=='garden'||selected!==b?.id||document.hidden||
+@@ -1712,11 +1790,13 @@
+     const pair=canContinue?pairGuideReturnFor(b):null;
+     const water=canContinue&&!pair?waterReturnFor(b):null;
+     const glade=canContinue&&!pair?gladeReturnFor(b):null;
+-    return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${fromDiary?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${siblingReunion}${sharing}${pair?renderPairGuideReturn(pair):glade?renderGladeReturn(b,glade):water?renderWaterReturn(b,water)+waterPaperOffer(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${rainAvailable(b)?rainPlay(b,homeRain,true):''}${canLookAtHome(b)?dewPlay(b,homeDew,true):''}${canBoatAtHome(b)?boatPlay(b,homeBoat?.turn,true):''}${homeSwingControls(b)}${homeLadderControls(b)}${homeBathControls(b)}${homeFurnitureControls(b)}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
++    return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${fromDiary?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${siblingReunion}${sharing}${pair?renderPairGuideReturn(pair):glade?renderGladeReturn(b,glade):water?renderWaterReturn(b,water)+waterPaperOffer(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${rainAvailable(b)?rainPlay(b,homeRain,true):''}${canLookAtHome(b)?dewPlay(b,homeDew,true):''}${canBoatAtHome(b)?boatPlay(b,homeBoat?.turn,true):''}${homeSwingControls(b)}${homeLadderControls(b)}${homeBathControls(b)}${perchRestScene(b)}${homeFurnitureControls(b)}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
+   }
+   function openBirdSheet(birdId,welcomeKey=null,discovery=null,homeExchange=null,companionMemory=null,growth=null){
+     if(!welcomeKey&&!discovery&&!homeExchange&&!companionMemory&&!growth&&panel==='garden'&&world.field.place==='home'&&birdId===getProtagonistId(world))firstGuide.observe();
++    const rest=!welcomeKey&&!discovery&&!homeExchange&&!companionMemory&&!growth&&birdId===selected&&captureRest(chosen());
+     fieldViewRequest++;cancelCareEffects();selected=birdId;sheetOpen=true;
++    if(rest)restNotice=bindPerchRestNoticeToSheet(world,chosen(),perchSheetView(rest),rest);
+     sheetReturn={birdId,worldId:world.worldId,discovery,homeExchange,companionMemory,growth};
+     if(welcomeKey)sheetReturn.welcome={key:welcomeKey,revision:world.revision,generation:careGeneration};
+     lastReply='';setMessage('');render();
+@@ -1911,7 +1991,7 @@
+   function focusPanel(){const surface=root.querySelector('.game-panel-overlay[open] .game-panel')||root.querySelector('.game-panel');const heading=surface?.querySelector(panel==='decorate'?'[data-decor-filter][aria-pressed=true]':'h3')||surface;if(heading){if(heading.tagName!=='BUTTON')heading.tabIndex=-1;heading.focus({preventScroll:true});}}
+   const itemColor=item=>DECOR_COLORS.find(c=>c.id===item?.color)||DECOR_COLORS[0];
+   const itemTier=item=>DECOR_TIERS.find(t=>t.id===item?.tier)||DECOR_TIERS[0];
+-  const itemArt=(item,finishVersion=9)=>roomPrint(item,furnitureSvg(item.slot,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1),finishVersion);
++  const itemArt=(item,finishVersion=16)=>roomPrint(item,furnitureSvg(item.slot,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1),finishVersion);
+   const itemName=item=>rainKeys.includes(roomKey(item.id))?roomPicks.get(roomKey(item.id))[1]:item.id===dewId?'まるまどの しずく':item.id===boatId?'白いこぶねの 水あびばち':item.id==='paper-aqua-cozy'||item.id==='paper-sky-cozy'?roomPicks.get(roomKey(item.id))[1]+'の ゆか':
+     roomMotifs[item.id]&&item.slot==='swing'?roomPicks.get(roomKey(item.id))[1]+'のブランコ':`${itemColor(item).label}の${furnitureFormName(item.slot,itemColor(item).hex)}・${itemTier(item).label}`;
+   function fieldTitle(){return world.field.place==='park'?'みんなの文鳥公園':world.field.place==='friend'?`${birdName(world,world.field.hostId)}のおうち`:`${birdName(world,getProtagonistId(world))}たちのおうち`;}
+@@ -2408,6 +2488,36 @@
+     image.setAttribute('visibility',loaded?'visible':'hidden');
+     fallback.setAttribute('display',loaded?'none':'inline');
+     if(image.nextElementSibling?.hasAttribute('data-photo-active'))image.nextElementSibling.setAttribute('display',loaded?'inline':'none');
++    // The v13 branch starts at SVG y=85.4..86.0. In the 3:2 photo,
++    // 10% + (86/200 * .74 * 1.5) = 57.73%. Let toes meet the surface.
++    // The original vector branch and every older photo keep their own baseline.
++    if(['v13','v16'].includes(image.parentElement?.dataset.photoFurniture)){
++      const piece=image.closest('[data-photo-piece^="perch-"]');
++      const actor=piece?.closest('[data-photo-frame]')?.querySelector('[data-photo-subject]');
++      if(actor)actor.style.top=loaded?'58%':'56%';
++      const hanging=image.closest('[data-photo-piece^="swing-"],[data-photo-piece^="toy-"]');
++      if(hanging?.closest('[data-photo-frame]'))hanging.style.top=loaded?'0.5%':'-4%';
++    }
++    if(['v11','v15'].includes(image.parentElement?.dataset.photoFurniture)){
++      const scene=image.closest('[data-wish-scene][data-pose="peck"]');
++      const actor=scene?.lastElementChild,bird=actor?.querySelector('.game-sprite');
++      if(bird&&scene.dataset.wishScene.startsWith('water-')){
++        const anchor=drinkAnchor({id:scene.dataset.wishScene,asset:image.getAttribute('href')?.split('/').pop(),
++          stage:bird.dataset.stage,color:bird.dataset.color,status:loaded?'ready':'failed',version:image.parentElement.dataset.photoFurniture==='v15'?15:11});
++        scene.querySelector('[data-drink-perch]')?.remove();
++        if(anchor){
++          const {width,left,bottom,dx,dy,flip,ledge}=anchor;
++          const perch=document.createElement('span');
++          perch.dataset.drinkPerch='';
++          perch.style.cssText=`position:absolute;left:0;top:${ledge.top}%;width:${ledge.width}%;height:${ledge.height}%;border-radius:0 8px 8px 0;background:linear-gradient(#ba834e,#ecc389 29%,#c18d56 58%,#805432);pointer-events:none`;
++          scene.prepend(perch);
++          actor.style.width=width+"%";actor.style.left=left+'%';actor.style.bottom=bottom+'%';
++          actor.style.transform=`translate(${dx}%,${dy}%) scaleX(${flip})`;
++        }else{
++          actor.style.width="29%";actor.style.left='38%';actor.style.bottom='18%';actor.style.transform='scaleX(-1)';
++        }
++      }
++    }
+     if(image.parentElement?.dataset.photoFurniture==='v9'){
+       const pivot=image.closest('[data-swing-pivot]');
+       if(pivot&&image.getAttribute('href')?.endsWith('/swing-cream-cozy-v9.webp')){
+@@ -2829,7 +2939,10 @@
+  return open+fixture+`<g data-photo-furniture="v${finishVersion}"><g data-photo-fallback="">${body}</g><image data-photo-image="pending" visibility="hidden" href="${assetBase}${entry.file}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="${aspect}"/><g data-photo-active="" display="none">${feedGeometry?.rims??''}${newGrains}${motion?`<path class="game-home-water" d="${glint}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".8"/>`:''}</g></g>${scatter}</svg>`;
+ }
+ 
+-  function roomPrint(item,svg,finishVersion=9){
++  function roomPrint(item,svg,finishVersion=16){
++    if(Number.isInteger(finishVersion)&&finishVersion>=10&&finishVersion<=16){
++      return paintLovely(item,roomPrint(item,svg,9),GAME_ART+"furniture/",finishVersion);
++    }
+     if(finishVersion===9)return renderFurnitureBatch(item,roomPrint(item,svg,8),GAME_ART+"furniture/",9);
+     if(finishVersion===8)return renderFurnitureBatch(item,roomPrint(item,svg,7),GAME_ART+"furniture/",8);
+     if(finishVersion===7)return renderFurnitureBatch(item,roomPrint(item,svg,6),GAME_ART+"furniture/",7);
+@@ -2986,7 +3099,7 @@
+   function seatShot(pair,place){
+     const {host,guest,perch,toy}=pair;
+     const p={host:photoKey(host),guest:photoKey(guest),hostStage:host.stage,guestStage:guest.stage,
+-      hostColor:host.color,guestColor:guest.color,perch,toy,place,tick:world.tick,finishVersion:perch===forkPairId?4:NEXT_FURNITURE[perch]||NEXT_FURNITURE[toy]?7:BATCH_FURNITURE[perch]||BATCH_FURNITURE[toy]?6:toy==='toy-rose-cozy'?5:4,
++      hostColor:host.color,guestColor:guest.color,perch,toy,place,tick:world.tick,finishVersion:perch===forkPairId?4:photoVersion([perch,toy],NEXT_FURNITURE[perch]||NEXT_FURNITURE[toy]?7:BATCH_FURNITURE[perch]||BATCH_FURNITURE[toy]?6:toy==='toy-rose-cozy'?5:4),
+       pose:place==='middle'?'left':place==='pause'||guest.preference==='探検'?'tilt':'right'};
+     if(perch===forkPairId){
+       const action=place==='watch'?'watch':'call',choices=forkPairChoices(host,guest,action);
+@@ -3130,7 +3243,7 @@
+       ${art('swing','width:27%;left:1%;top:-4%')}
+       ${art('toy','width:24%;left:'+(room.gap==='near'?59:75)+'%;top:-4%')}
+       ${art('perch','width:74%;left:13%;top:10%')}
+-      <span style="position:absolute;display:grid;left:50%;top:56%;width:${size}%;transform:translate(-54%,-97.5%)">${birdSvg(bird.color,bird.stage,bird.pose)}</span>
++      <span data-photo-subject style="position:absolute;display:grid;left:50%;top:56%;width:${size}%;transform:translate(-54%,-97.5%)">${birdSvg(bird.color,bird.stage,bird.pose)}</span>
+     </div>`;
+   }
+   const naturalReady=b=>b?.home==='resident'&&photoStages.includes(b.stage)&&isAlive(world,b)&&growthHomeAvailable()&&
+@@ -3196,7 +3309,7 @@
+   }
+   function branchShot(b,session){
+     const pose=session.action?gentleHomeReply(b,session.action)[0]:session.pose;
+-    return {bird:photoKey(b),stage:b.stage,color:b.color,pose,action:session.action||null,tick:world.tick,gap:placedLeafGap(),finishVersion:photoSlotIds.some(s=>V9_FURNITURE[world.decor.equipped[s]])?9:photoSlotIds.some(s=>NEXT_FURNITURE[world.decor.equipped[s]])?7:photoSlotIds.some(s=>BATCH_FURNITURE[world.decor.equipped[s]])?6:world.decor.equipped.toy==='toy-rose-cozy'?5:4,
++    return {bird:photoKey(b),stage:b.stage,color:b.color,pose,action:session.action||null,tick:world.tick,gap:placedLeafGap(),finishVersion:photoVersion(photoSlotIds.map(s=>world.decor.equipped[s]),photoSlotIds.some(s=>V9_FURNITURE[world.decor.equipped[s]])?9:photoSlotIds.some(s=>NEXT_FURNITURE[world.decor.equipped[s]])?7:photoSlotIds.some(s=>BATCH_FURNITURE[world.decor.equipped[s]])?6:world.decor.equipped.toy==='toy-rose-cozy'?5:4),
+       ...Object.fromEntries(photoSlotIds.map(slot=>[slot,world.decor.equipped[slot]]))};
+   }
+   async function useBranchPhoto(button){
+@@ -3439,6 +3552,12 @@
+       if(item&&plan?.itemId===item.id)return {kind:'observation',item,context:observationContext,plan};
+       return null;
+     }
++    if(choice.slot==='perch'&&!world.guestFriendships?.active){
++      const context={source:'furniture',picks,viewKey:homeFurnitureContext(b)?.key};
++      const plan=startPerchDiscovery(world,b,context);
++      const item=plan&&world.decor.inventory.find(i=>i.id===plan.itemId&&i.id===choice.itemId);
++      if(item)return {kind:'perch',item,context,plan};
++    }
+     if(choice.slot==='perch'&&choice.itemId===roomPicks.get('natural')[0]&&naturalReady(b)){
+       const item=world.decor.inventory.find(i=>i.id===choice.itemId&&i.slot==='perch');
+       return item&&world.decor.equipped.perch===item.id?{kind:'branch',item}:null;
+@@ -3568,8 +3687,8 @@
+     const label=slot=>({bath:'水あびばち',toy:'おもちゃ',perch:'止まり木'})[slot];
+     const pose=choice?birdSvg(b.color,b.stage,choice.pose):'';
+     const candidate=id=>context.options.find(item=>item.id===id);
+-    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ',tap:'コツンで あそぶ',observation:'おもちゃを よく みる'}[continuation?.kind];
+-    const nextButton=continuation?`<button type="button" data-home-furniture-action="follow" data-home-furniture-play="${continuation.kind}" data-home-furniture-destination="${escape(continuation.item.id)}" style="min-height:44px;white-space:normal" ${disabled}>${nextLabel}</button>`:'';
++    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ',tap:'コツンで あそぶ',observation:'おもちゃを よく みる',perch:'止まり木を いっしょに みる'}[continuation?.kind];
++    const nextButton=continuation?.kind==='perch'?`<button type="button" data-perch-source="furniture" data-perch-action="open" data-perch-key="${escape(continuation.plan.key)}" data-perch-item="${escape(continuation.plan.itemId)}" style="min-height:46px;white-space:normal" ${disabled}>${nextLabel}</button>`:continuation?`<button type="button" data-home-furniture-action="follow" data-home-furniture-play="${continuation.kind}" data-home-furniture-destination="${escape(continuation.item.id)}" style="min-height:44px;white-space:normal" ${disabled}>${nextLabel}</button>`:'';
+     const branch=turn?.spot&&continuation?.kind==='branch'?`<div data-home-furniture-natural="${escape(continuation.item.id)}" data-home-furniture-natural-bird="${escape(b.id)}" style="display:grid;gap:5px;min-width:0">
+       ${naturalPerchFrame(b,turn.spot,continuation.item)}
+       <div class="game-talk-choices" role="group" aria-label="えだの 場所">
+@@ -3586,7 +3705,8 @@
+       const plan=homeFurniturePair(b,picks,peer);
+       return `<button type="button" data-home-furniture-action="pair" data-home-furniture-peer="${escape(plan.key)}" style="min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}>${diaryDiscoveryBirdLabel(peer,world.birds)}・${colorName[peer.color]}${peer.home==='visitor'?'（あそびに 来た子）':''}にも みせる</button>`;
+     }).join('')}</div>`:'';
+-    const scene=observation||toy||branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result="${choice.slot||'rest'}" role="status" tabindex="-1" style="display:grid;gap:5px;min-width:0">
++    const perch=continuation?.kind==='perch'&&turn.perch?.key===continuation.plan.key&&!pair?perchPanel(b,continuation.plan,turn.perch.reply,!!disabled):'';
++    const scene=perch||observation||toy||branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result="${choice.slot||'rest'}" role="status" tabindex="-1" style="display:grid;gap:5px;min-width:0">
+       <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:end">
+       ${picks.map(id=>{const item=candidate(id),picked=choice.itemId===id;return `<div data-home-furniture-shown="${escape(id)}" style="display:grid;justify-items:center;min-width:0;align-items:end">
+       ${picked?`<span data-home-furniture-bird="${escape(b.id)}" data-home-furniture-pose="${choice.pose}" style="display:block;width:56px;max-width:100%">${pose}</span>`:''}
+@@ -3643,7 +3763,7 @@
+       homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;homeRain=null;noticeObservationTurn=null;
+       homeFurnitureTurn={key:context.key,worldId:world.worldId,revision:world.revision,picks:[]};
+     }else if(action==='close'&&turn)homeFurnitureTurn=null;
+-    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.peerKey){
++    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.perch&&!turn.peerKey){
+       const pair=homeFurniturePairPeer(b,turn.picks,button.dataset.homeFurniturePeer);
+       if(!pair)return;
+       turn.peerKey=pair.key;turn.swap=false;turn.watch=null;
+@@ -3655,9 +3775,9 @@
+       else if(action==='pair-wait'&&pair.mode==='water')turn.swap=!turn.swap;
+       else if(action==='pair-watch'&&pair.mode!=='water'&&pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot&&!pair.distance[i]))turn.watch=button.dataset.homeFurnitureWatch;
+       else return;
+-    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.peerKey){
++    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.perch&&!turn.peerKey){
+       const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice,turn.picks);
+-      if(!next||button.dataset.homeFurniturePlay!==next.kind||button.dataset.homeFurnitureDestination!==next.item.id)return;
++      if(!next||next.kind==='perch'||button.dataset.homeFurniturePlay!==next.kind||button.dataset.homeFurnitureDestination!==next.item.id)return;
+       if(next.kind==='bath')beginHomeBath(next);
+       else if(next.kind==='ladder')beginHomeLadder(next);
+       else if(next.kind==='tap')turn.tap={first:tapPersonality(b,next.item.id).first};
+@@ -3726,6 +3846,7 @@
+   }
+   // Motion never advances a turn; home and shop have separate state.
+   function swingCast(b,trial){
++    if(world.guestFriendships?.active)return null;
+     const ready=x=>x.home==='resident'&&x.action.kind!=='nest'&&photoStages.includes(x.stage)&&
+       isAlive(world,x)&&!lifeStatus(world,x)?.condition&&x.needs.energy>=60&&x.needs.food>=60;
+     if(world.field.place!=='home'||world.encounters.garden.open||world.encounters.raptor?.active||
+@@ -5675,6 +5796,9 @@
+         const art=soloWaterArtMemory(entry)&&roomArtMemoryReference(w,entry)?`<button type="button" data-game-event-art="${id}" style="min-height:44px">この日の えを かく</button>`:'';
+         return `<li><details id="game-water-diary-${id}" data-water-diary-card="${id}" data-game-details="water-diary-${id}"><summary style="min-height:44px;overflow-wrap:anywhere">${diaryDiscoveryBirdLabel(bird,all)}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class="game-small"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${play}${art}${waterDiaryFamily(w,entry,base)}</details></li>`;
+       }
++      const anchor=birdId||entry.ids[0];
++      const canDraw=entry.ids.includes(anchor)&&!w.guestFriendships?.active&&w.field.place!=='friend'&&!w.encounters.raptor.active;
++      const paint=canDraw?`<div role="group" aria-label="あの日の 絵を かく" data-water-paint="${escape(anchor)}" data-world="${escape(w.worldId)}" data-rev="${w.revision}" data-view="${fieldViewRequest}" style="display:flex;flex-wrap:wrap;gap:6px;margin-block:10px"><strong style="flex-basis:100%">どっちを 絵にする？</strong><button type="button" data-water-focus="water" style="min-height:46px;white-space:normal">水べの けしき</button><button type="button" data-water-focus="birds" style="min-height:46px;white-space:normal">ふたりの きろく</button></div>`:'';
+       const ready=waterDiaryReady(w,birds);
+       const replay=ready&&waterDiaryPlay?.worldId===w.worldId&&waterDiaryPlay.entryId===entry.id?waterDiaryPlay.choice:null;
+       const button=(value,label)=>`<button type="button" data-water-diary-play="${value}" aria-pressed="${replay===value}" style="min-height:44px;white-space:normal">${label}</button>`;
+@@ -5682,8 +5806,25 @@
+       const reunion=friendWaterReunion(w,entry);
+       const outing=reunion?`<div role="group" aria-label="${diaryDiscoveryBirdLabel(reunion[0],all)}と また いっしょに にわへ" style="margin:.45rem 0"><p class="game-small"><strong>また いっしょに にわへ</strong></p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem">${Object.entries(friendGardenOptions).map(([place,{label}])=>`<button type="button" data-water-diary-outing="${place}" data-outing-world="${escape(w.worldId)}" data-outing-revision="${w.revision}" style="min-height:44px;min-width:0;white-space:normal">${label}</button>`).join('')}</div></div>`:'';
+       const controls=ready?`<p class="game-small"><strong>ふたりで もういちど</strong></p><div class="game-talk-choices">${button('ripple','水の わを つくる')}${button('mirror','水を そっと のぞく')}</div>`:'<p class="game-small">この日の しぐさを ここで 見られるよ。</p>';
+-      return `<li><details id="game-water-diary-${id}" data-water-diary-card="${id}" data-game-details="water-diary-${id}"><summary style="min-height:44px;overflow-wrap:anywhere">${birds.map(bird=>diaryDiscoveryBirdLabel(bird,all)).join('と')}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class="game-small"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${outing||controls}${replay?`<div data-water-diary-now tabindex="-1"><p class="game-small"><strong>いまの ${companionWaterScenes[replay]}</strong></p>${renderWaterComparison(birds,replay,{base})}</div>`:''}${waterDiaryFamily(w,entry,base)}${saved}</details></li>`;
++      return `<li><details id="game-water-diary-${id}" data-water-diary-card="${id}" data-game-details="water-diary-${id}"><summary style="min-height:44px;overflow-wrap:anywhere">${birds.map(bird=>diaryDiscoveryBirdLabel(bird,all)).join('と')}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class="game-small"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${outing||controls}${replay?`<div data-water-diary-now tabindex="-1"><p class="game-small"><strong>いまの ${companionWaterScenes[replay]}</strong></p>${renderWaterComparison(birds,replay,{base})}</div>`:''}${paint}${waterDiaryFamily(w,entry,base)}${saved}</details></li>`;
+     }).join('')}</ol></section>`;
++  }
++  async function paintWaterDiary(button){
++    const card=button.closest('details[data-water-diary-card][open]'),panelEl=button.closest('[data-water-paint]');
++    if(!card||!panelEl||store.mode==='memory')return;
++    const {world:worldId,rev,view,waterPaint:subjectId}=panelEl.dataset;
++    const eventId=card.dataset.waterDiaryCard,focus=button.dataset.waterFocus,bird=diaryBirdId();
++    const current=()=>alive&&panel==='diary'&&!sheetOpen&&!fieldPending&&!economyPending&&!document.hidden&&
++      !document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&!button.disabled&&
++      !world.guestFriendships?.active&&world.field.place!=='friend'&&!world.encounters.raptor.active&&
++      card.open&&root.contains(card)&&card.contains(button)&&card.dataset.waterDiaryCard===eventId&&
++      worldId===world.worldId&&rev===String(world.revision)&&view===String(fieldViewRequest)&&
++      bird===diaryBirdId()&&(!bird||bird===subjectId)&&focus===button.dataset.waterFocus&&['water','birds'].includes(focus);
++    if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;
++    const row=savedPairWaterObservation(world,memoryTrailToken(world),eventId);
++    if(!row?.participants.some(p=>p.id===subjectId))return;
++    cancelCareEffects();
++    goArt({source:'game',event:'pair-water-card',selection:{worldId,revision:world.revision,subjectId,eventId,focus}});
+   }
+   async function revisitDiaryWater(button){
+     const card=button.closest('details[data-water-diary-card][open]');
+@@ -6110,9 +6251,80 @@
+     const buttons=Object.entries(growthChoices).map(([id,label])=>`<button type="button" data-diary-growth-choice="${id}" aria-pressed="${id===choice}" style="min-height:44px;min-width:0;white-space:normal">${label}</button>`).join('');
+     return `<details data-game-details="diary-growth-${escape(bird.id)}" data-diary-growth-key="${escape(key)}" class="game-reply" style="margin:.6rem 0;padding:.6rem"><summary style="min-height:44px;padding:.5rem 0">ちいさいころと くらべる</summary><p class="game-small" style="margin:0 0 .25rem">日記の すがたで、しぐさを 想像して あそぼう。</p><div role="group" aria-label="ふたつの ころに おなじ ことを する" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem">${buttons}</div><div data-diary-growth-result="${choice??''}" tabindex="-1" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.4rem">${portrait(past,pastReply.label,pastReply[choice])}${portrait(bird.stage,'いま',nowReply[choice])}</div>${choice&&growthHomeAvailable()?'<button type="button" data-diary-growth-home style="min-height:44px">おうちで やってみる</button>':''}</details>`;
+   }
++  // Local to this diary view. A comparison never creates a new journal event.
++  let trailPick=null;
++  function trailPlan(w,id,a,b,source,peer){
++    if(encounterController?.hasCrowPending()||w.guestFriendships?.active)return null;
++    const pair=compareGardenMemories(w,memoryTrailToken(w),id,a,b);
++    if(!pair||![pair.first,pair.second].some(r=>r.participants.some(p=>p.id===peer)))return null;
++    const trip=memoryTrailOutingProposal(w,memoryTrailToken(w),id,a,b,source,peer,Date.now());
++    if(!trip)return null;
++    const plan=Object.values(pairGuideChoices).find(p=>p.place===trip.place&&p.choice===trip.choice);
++    const lead=findBird(w,id),other=findBird(w,peer);
++    if(!lead||!other||[lead,other].some((bird,i)=>{
++      const rel=bird.relations[i?id:peer];
++      return bird.personality.caution>62&&(rel?.trust??0)<40&&(rel?.meetings??0)<3;
++    }))return null;
++    return pairGuideSafePlan(w,lead,other,plan);
++  }
++  function trailDiary(w,id){
++    const token=memoryTrailToken(w),rows=gardenMemoryOptions(w,token,id);
++    if(new Set(rows.map(r=>r.choice)).size<2)return '';
++    const pick=trailPick?.world===w.worldId&&trailPick.view===fieldViewRequest&&trailPick.id===id?trailPick:null;
++    const a=rows.find(r=>r.id===pick?.a),b=a&&rows.find(r=>r.id===pick.b&&r.choice!==a.choice);
++    const pair=b&&compareGardenMemories(w,token,id,a.id,b.id);
++    const roster=allBirds(w),name=p=>diaryDiscoveryBirdLabel(p,roster);
++    const when=r=>'ゲームの '+(1+Math.floor(r.tick/24))+'日目 '+r.tick%24+'時';
++    const btn=(key,label)=>'<button type="button" data-trail-pick="'+escape(key)+'" style="display:block;width:100%;min-height:46px;white-space:normal;overflow-wrap:anywhere;margin:5px 0">'+label+'</button>';
++    const choices=pair?'':rows.filter(r=>!a||r.choice!==a.choice).map(r=>btn(r.id,escape(r.label)+' <small>'+when(r)+'</small>')).join('');
++    const show=r=>'<div class="game-reply"><strong>'+escape(r.label)+'</strong> <small>'+when(r)+'</small>'+r.participants.map(p=>'<p style="overflow-wrap:anywhere">'+name(p)+'　'+escape(p.reaction)+'</p>').join('')+'</div>';
++    let body='';
++    if(pair){
++      body=show(pair.first)+show(pair.second)+'<p class="game-small">名前は いまのもの。しぐさは その日の きろく。</p>';
++      const peers=new Map([...a.participants,...b.participants].filter(p=>p.id!==id).map(p=>[p.id,p]));
++      for(const p of peers.values()){
++        for(const r of [a,b]){
++          const plan=trailPlan(w,id,a.id,b.id,r.id,p.id);
++          if(plan)body+=btn('go/'+r.id+'/'+p.id,name(p)+'と '+(plan.choice==='listen'?'葉の おとを きく':escape(plan.label)+'を 見にいく'));
++        }
++      }
++    }else body=(a?show(a):'')+'<p>'+(a?'もうひとつ えらぼう':'どれを 覚えてる？')+'</p>'+choices;
++    if(a)body+=btn('clear','えらびなおす');
++    return '<details data-game-details="trail-'+id+'" data-trail="'+id+'" data-trail-rev="'+w.revision+'" data-trail-world="'+escape(w.worldId)+'" data-trail-view="'+fieldViewRequest+'"><summary style="min-height:44px;padding:12px 0">庭の しぐさを 見くらべる</summary><div data-trail-body tabindex="-1">'+body+'</div></details>';
++  }
++  async function pickTrail(button){
++    const card=button.closest('details[data-trail]'),id=diaryBirdId(),view=fieldViewRequest;
++    const prior=trailPick,key=button.dataset.trailPick;
++    const pre=()=>alive&&panel==='diary'&&id&&diaryBirdId()===id&&view===fieldViewRequest&&
++      !sheetOpen&&!document.hidden&&!document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&
++      card?.open&&root.contains(card)&&card.contains(button)&&button.dataset.trailPick===key&&
++      card.dataset.trailWorld===world.worldId&&card.dataset.trail===id&&card.dataset.trailView===String(view)&&
++      trailPick===prior;
++    const valid=()=>pre()&&!fieldPending&&!economyPending&&!button.disabled&&card.dataset.trailRev===String(world.revision);
++    if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;
++    const rows=gardenMemoryOptions(world,memoryTrailToken(world),id);
++    const a=prior?.world===world.worldId&&prior.id===id&&prior.view===view&&rows.find(r=>r.id===prior.a);
++    if(key.startsWith('go/')){
++      if(!a||!prior.b)return;
++      const [,source,peer]=key.split('/');
++      const offer=w=>trailPlan(w,id,a.id,prior.b,source,peer),plan=offer(world);
++      if(plan)await commitHomePairGuide(button,id,peer,plan,pre,offer,'[data-trail] summary');
++      return;
++    }
++    if(key==='clear')trailPick=null;
++    else{
++      const row=rows.find(x=>x.id===key);
++      if(!row||a&&a.choice===row.choice)return;
++      trailPick={world:world.worldId,id,view,a:a?a.id:key,b:a?key:null};
++    }
++    render();
++    const focus=root.querySelector('[data-trail][open] [data-trail-body]');
++    focus?.focus({preventScroll:true});
++    focus?.scrollIntoView({block:'nearest',behavior:'instant'});
++  }
+   function diary(fullLoaded) {
+     const birdId=diaryBirdId();
+-    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+renderGuestVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
++    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+renderGuestVisitDiary(world,birdId)+trailDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
+     const otherMemories=friendVisitDiary(world)+renderGuestVisitDiary(world)+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);
+     return renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`})+(world.away.reports.length?`<details class="game-away-history" data-game-details="away-history"><summary>留守の小さな記録（直近7日）</summary><ul class="game-away-reports">${world.away.reports.map(r=>`<li><time datetime="${r.day}">${r.day}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul></details>`:'');
+   }
+@@ -6273,7 +6485,8 @@
+     const sheet=root.querySelector('.game-bird-sheet'),opening=sheetOpen&&!sheet.open;
+     const oldSheetScroll=sameView&&sheetOpen&&sheet.dataset.birdId===selected?sheet.scrollTop:0;
+     if(!sheetOpen||sheet.dataset.birdId!==selected)tapTurn=null;
+-    if(sheetOpen){sheet.dataset.birdId=selected;sheet.innerHTML=renderRaptorNotice(world)+birdSheet();if(opening)sheet.showModal();}else{if(sheet.open)sheet.close();sheet.innerHTML='';delete sheet.dataset.birdId;}
++    disposePerch?.();disposePerch=null;
++    if(sheetOpen){sheet.dataset.birdId=selected;sheet.innerHTML=renderRaptorNotice(world)+birdSheet();if(opening)sheet.showModal();disposePerch=bindPerchDiscoveryPhoto(sheet.querySelector('[data-perch-discovery]'));}else{if(sheet.open)sheet.close();sheet.innerHTML='';delete sheet.dataset.birdId;}
+     paintSaveNotice();
+     for(const [id,value] of Object.entries(drafts.get(draftKey())||{})){const input=root.querySelector(`#${id}`);if(input)input.value=value;}
+     root.querySelectorAll('details[data-game-details]').forEach(d=>{if(openDetails.has(d.dataset.gameDetails))d.open=true;});
+@@ -6796,6 +7009,8 @@
+     if(button.matches('[data-water-diary-outing],[data-water-family-outing]')){await revisitDiaryWater(button);return;}
+     if(button.matches('[data-parent-water-days],[data-parent-water-day-id]')){chooseParentWaterDay(button);return;}
+     if(button.hasAttribute('data-parent-water-diary-play')){playParentWaterDiary(button);return;}
++    if(button.hasAttribute('data-water-focus')){await paintWaterDiary(button);return;}
++    if(button.hasAttribute('data-trail-pick')){await pickTrail(button);return;}
+     if(button.hasAttribute('data-water-diary-play')){playWaterDiary(button);return;}
+     if(button.matches('[data-diary-glade-toggle],[data-diary-glade-peer],[data-diary-glade-go]')){await chooseDiaryGladeOuting(button);return;}
+     if(button.hasAttribute('data-relay-garden')){await visitFamilyRelayGarden(button);return;}
+@@ -7139,6 +7354,7 @@
+       root.querySelector('#'+button.id)?.focus({preventScroll:true});
+       return;
+     }
++    if(button.dataset.perchAction){await usePerch(button);return;}
+     if(button.dataset.noticeObservation){await useNoticeObservation(button);return;}
+     if(button.hasAttribute('data-tap-spot')){answerTap(button);return;}
+     if(button.dataset.gameToyInvitation){
+@@ -7457,7 +7673,7 @@
+     const details=event.target;
+     if(alive&&panel==='diary'&&root.contains(details)&&details.matches('.diary-paper details.game-full-diary[data-game-details]'))populateFullDiary(details,world,diaryArtReplay);
+     if(alive&&panel==='garden'&&root.contains(details)&&details.matches('details[data-game-details="navigation"]'))placeGemDrops();
+-    if(alive&&(homeSwing||homeLadder||homeBath||homeFurnitureTurn||noticeObservationTurn)&&root.contains(details)&&details.matches('details[data-game-details="sheet-talk"]')&&!details.open){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;render();}
++    if(alive&&(homeSwing||homeLadder||homeBath||homeFurnitureTurn||noticeObservationTurn||perchTurn)&&root.contains(details)&&details.matches('details[data-game-details="sheet-talk"]')&&!details.open){clearPerch();homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;render();}
+   };
+   root.addEventListener('toggle',openFullDiary,true);root.addEventListener('toggle',toggleWelcomeReports,true);root.addEventListener('toggle',openHomeComparison,true);
+   for(const type of ['click','keydown','input'])root.addEventListener(type,noteInteraction,true);
+@@ -7504,7 +7720,7 @@
+     await flight.promise;endingPlayer?.sync();syncFriendshipMovieOffer();
+   }
+   function rememberPresence(){if(!alive)return;const expected=world.worldId,at=Date.now();void store.transact(w=>{if(w.worldId===expected&&!familyTimeHeld(w)&&!crossesFamilyLifetime(w,at))notePresence(w,at);return w;}).catch(()=>{});}
+-  function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item], [data-toy-observation]'))render();void poll(true);}}
++  function observeVisibility(){if(document.hidden){clearPerch();homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item], [data-toy-observation]'))render();void poll(true);}}
+   function observePageShow(event){pagePresent=true;syncCareLife();updatePoses(true);if(event.persisted)void poll(true);}
+   document.addEventListener('visibilitychange',observeVisibility);
+   root.ownerDocument.defaultView.addEventListener('pagehide',rememberPresence);
+@@ -7537,7 +7753,7 @@
+     const committed=await mutate(fn,'',()=>alive,{bump:false,advanceCurrent:false,renderAfter:false});if(!committed)throw new Error('保存できませんでした。');return world;
+   },canPresent:canPresentEnding,onActive:value=>{if(value)cancelCareEffects();},onClose:session=>{if(!alive)return;if(session.friendship){syncFriendshipMovieOffer();if(document.activeElement===document.body)focusAfterFriendshipOffer(session.id);}else render();}});
+   let raptorController;
+-  const disposeGame=()=>{cancelResetTouch();for(const [type,handler] of resetTouchBindings)root.removeEventListener(type,handler);homeAutonomy.destroy();endingPlayer?.destroy();document.removeEventListener('visibilitychange',observeVisibility);root.ownerDocument.defaultView.removeEventListener('pagehide',rememberPresence);root.ownerDocument.defaultView.removeEventListener('pageshow',observePageShow);pendingGachaAudio?.close()?.catch(()=>{});drawMotion?.destroy();feedbackTimer.destroy();raptorController?.destroy();raptorReturnPrompt.destroy();captionObserver.disconnect();guideViewport.removeEventListener('resize',placeSceneCaption);guideViewport.visualViewport?.removeEventListener('resize',placeSceneCaption);const resultDialog=root.querySelector('.game-draw-result');if(resultDialog?.open)resultDialog.close();resultDialog?.remove();closeAdoptionDialog(false);closeIndependenceDialog(false);closeSuccessorDialog(false);encounterController?.destroy();encounterController=null;encounterRoot=null;document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:null,worldId:world.worldId}}));closeResetDialog(false);document.removeEventListener('buncho-world-action',worldAction);disposeRelations();root.ownerDocument.defaultView.removeEventListener('storage',syncCarePreference);document.removeEventListener('click',unlockCareCapture,true);root.ownerDocument.defaultView.removeEventListener('pagehide',cancelCareEffects);root.ownerDocument.defaultView.removeEventListener('pagehide',suspendAtmosphere);alive=false;importRequest++;soundRequest++;cancelCareEffects();audio.close();clearInterval(timer);clearInterval(poseTimer);root.ownerDocument.defaultView.removeEventListener('resize',resizeFamily);document.removeEventListener('visibilitychange',holdPoses);document.removeEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.removeEventListener?.('change',changeReducedMotion);poseLayout?.removeEventListener?.('change',reframePoses);compactLayout?.removeEventListener?.('change',reframeCompact);channel?.close();store.close();root.querySelector('.game-bird-sheet')?.close();for(const type of ['click','keydown','input'])root.removeEventListener(type,noteInteraction,true);root.removeEventListener('toggle',openFullDiary,true);root.removeEventListener('toggle',toggleWelcomeReports,true);root.removeEventListener('toggle',openHomeComparison,true);root.removeEventListener('cancel',sheetCancel,true);root.removeEventListener('keydown',menuKeydown);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);root.removeEventListener('input',rememberDraft);root.removeEventListener('pointerdown',pointerStart);root.removeEventListener('dragstart',preventHomeNativeDrag,true);root.removeEventListener('keydown',careRubKey);root.removeEventListener('lostpointercapture',lostCareRub);root.removeEventListener('load',careArtLoaded,true);root.removeEventListener('load',photoFurnitureState,true);root.removeEventListener('error',photoFurnitureState,true);root.ownerDocument.defaultView.removeEventListener('blur',blurCareRub);document.removeEventListener('pointermove',moveCareRub);document.removeEventListener('pointermove',moveHomeCamera);document.removeEventListener('pointerup',pointerEnd);document.removeEventListener('pointercancel',pointerEnd);clearTimeout(releaseTimer);pressedPointers.clear();drafts.clear();};
++  const disposeGame=()=>{clearPerch();cancelResetTouch();for(const [type,handler] of resetTouchBindings)root.removeEventListener(type,handler);homeAutonomy.destroy();endingPlayer?.destroy();document.removeEventListener('visibilitychange',observeVisibility);root.ownerDocument.defaultView.removeEventListener('pagehide',rememberPresence);root.ownerDocument.defaultView.removeEventListener('pageshow',observePageShow);pendingGachaAudio?.close()?.catch(()=>{});drawMotion?.destroy();feedbackTimer.destroy();raptorController?.destroy();raptorReturnPrompt.destroy();captionObserver.disconnect();guideViewport.removeEventListener('resize',placeSceneCaption);guideViewport.visualViewport?.removeEventListener('resize',placeSceneCaption);const resultDialog=root.querySelector('.game-draw-result');if(resultDialog?.open)resultDialog.close();resultDialog?.remove();closeAdoptionDialog(false);closeIndependenceDialog(false);closeSuccessorDialog(false);encounterController?.destroy();encounterController=null;encounterRoot=null;document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:null,worldId:world.worldId}}));closeResetDialog(false);document.removeEventListener('buncho-world-action',worldAction);disposeRelations();root.ownerDocument.defaultView.removeEventListener('storage',syncCarePreference);document.removeEventListener('click',unlockCareCapture,true);root.ownerDocument.defaultView.removeEventListener('pagehide',cancelCareEffects);root.ownerDocument.defaultView.removeEventListener('pagehide',suspendAtmosphere);alive=false;importRequest++;soundRequest++;cancelCareEffects();audio.close();clearInterval(timer);clearInterval(poseTimer);root.ownerDocument.defaultView.removeEventListener('resize',resizeFamily);document.removeEventListener('visibilitychange',holdPoses);document.removeEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.removeEventListener?.('change',changeReducedMotion);poseLayout?.removeEventListener?.('change',reframePoses);compactLayout?.removeEventListener?.('change',reframeCompact);channel?.close();store.close();root.querySelector('.game-bird-sheet')?.close();for(const type of ['click','keydown','input'])root.removeEventListener(type,noteInteraction,true);root.removeEventListener('toggle',openFullDiary,true);root.removeEventListener('toggle',toggleWelcomeReports,true);root.removeEventListener('toggle',openHomeComparison,true);root.removeEventListener('cancel',sheetCancel,true);root.removeEventListener('keydown',menuKeydown);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);root.removeEventListener('input',rememberDraft);root.removeEventListener('pointerdown',pointerStart);root.removeEventListener('dragstart',preventHomeNativeDrag,true);root.removeEventListener('keydown',careRubKey);root.removeEventListener('lostpointercapture',lostCareRub);root.removeEventListener('load',careArtLoaded,true);root.removeEventListener('load',photoFurnitureState,true);root.removeEventListener('error',photoFurnitureState,true);root.ownerDocument.defaultView.removeEventListener('blur',blurCareRub);document.removeEventListener('pointermove',moveCareRub);document.removeEventListener('pointermove',moveHomeCamera);document.removeEventListener('pointerup',pointerEnd);document.removeEventListener('pointercancel',pointerEnd);clearTimeout(releaseTimer);pressedPointers.clear();drafts.clear();};
+   failedMountCleanup=disposeGame;
+   timer=setInterval(poll,3000);render();document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-ready'));
+   raptorController=mountGardenRaptors(root,{onActiveTime:delta=>gardenAnalytics.active(delta),getWorld:()=>world,random:raptorRandom,predatorRandom,canStartCrowWarning:()=>encounterController?.canStartCrowWarning()||false,startCrowWarning:id=>encounterController?.startCrowWarning(id)||false,isAvailable:()=>!busy&&!endingPlayer?.active(),hasCrowPending:()=>encounterController?.hasCrowPending()||false,transact:async operation=>{
+--- a/src/studio.js
++++ b/src/studio.js
+@@ -1,3 +1,5 @@
++import {planStudioExit,chooseStudioExit} from './studio-draft-exit.js';
++import {createStudioDraftGate} from './studio-draft-gate.js';
+ import { ROOM_ART_KEY,validRoomArtMemory,studioRoomTheme,readRoomArt,writeRoomArt,clearRoomArt } from './room-art.js';
+ import { trackEvent } from './analytics.js';
+ import { BRAND_ASSET, BRAND_SIZE } from './visuals.js';
+@@ -229,9 +231,14 @@
+  const seenPhotos=new Set();
+  const safePhotos=(Array.isArray(photos)?photos:[]).filter(p=>{if(!isRecord(p)||p.artAllowed!==true||!boundedText(p.id,100)||!p.id||seenPhotos.has(p.id)||!boundedText(p.author,512)||!p.author||!boundedText(p.license,32)||!/^(CC0|CC BY (2\.0|3\.0|4\.0))$/.test(p.license)||!boundedText(p.source,2048)||!boundedText(p.licenseUrl,2048)||!safeURL(p.source)||!safeURL(p.licenseUrl)||!sourceURL(p.src)||['title','credit','modifications','alt'].some(k=>p[k]!==undefined&&!boundedText(p[k],1024)))return false;seenPhotos.add(p.id);return true;}).map(p=>({...p,src:sourceURL(p.src),author:plain(p.author),license:plain(p.license),credit:plain(p.credit),source:safeURL(p.source),licenseUrl:safeURL(p.licenseUrl)}));
+  const photoMap=new Map(safePhotos.map(p=>[p.id,p])),images=new Map();
++ const incomingWater=seed?.event==='pair-water-card'&&seed.source==='game';
++ const waterSelection=incomingWater?seed.selection:null;
++ if(incomingWater)seed=null;
++ const readRaw=()=>{try{return localStorage.getItem(STORE);}catch{return undefined;}};
++ let expectedRaw,waterPending=null,waterClosed=false,checkingWater=false;
+  let state=makeStudioTemplate(seed?2:0,seed),invalidSaved=false,restored=false;
+  let activeSeed=seed,pendingCard=null,protectDraft=!!seed;
+- try{const raw=localStorage.getItem(STORE);if(raw!==null){const saved=typeof raw==='string'&&raw.length<=MAX_SAVE_CHARS?JSON.parse(raw):null;if(validateStudioState(saved,safePhotos.map(p=>p.id))){
++ try{const raw=expectedRaw=localStorage.getItem(STORE);if(raw!==null){const saved=typeof raw==='string'&&raw.length<=MAX_SAVE_CHARS?JSON.parse(raw):null;if(validateStudioState(saved,safePhotos.map(p=>p.id))){
+   // Keep the existing draft and its exact stored bytes until the visitor
+   // explicitly chooses the new memorial. No save-format migration.
+   if(seed){pendingCard=state;activeSeed=null;}
+@@ -298,10 +305,97 @@
+  brandImage.onerror=()=>{if(!destroyed)tell('ロゴを読み込めません。通信を確かめて、もう一度開いてください。');};
+  brandImage.src=new URL(BRAND_ASSET,document.baseURI).href;
+ 
+- function persist(){if(invalidSaved)return;try{localStorage.setItem(STORE,JSON.stringify(state));}catch{tell('この端末では自動保存できません。「画像をつくる・保存」で残してください。');}}
+- function remember(){undo.push(clone(state));if(undo.length>HISTORY)undo.shift();redo=[];}
+- function invalidate(){revision++;prepared=null;preparedRoom=null;el('export-panel').hidden=true;if(exportURL){URL.revokeObjectURL(exportURL);exportURL=null;}}
+- function edit(fn,msg='作品を変えました。'){if(drag)finishDrag({pointerId:drag.pointer});remember();fn();noteEdit();invalidate();refresh();persist();tone('change');tell(msg);}
++ const gate=createStudioDraftGate({
++   initialRaw:expectedRaw,readRaw,
++   // In WebKit two queued writes can observe the same cached localStorage
++   // value even after the first lock is released. Claim intent before queuing.
++   // A competing tab waits for the same barrier but must never retry stale work.
++   requestLock:(name,fn)=>navigator.locks.request(name+'-intent',{ifAvailable:true},intent=>
++     navigator.locks.request(name,()=>intent?fn():{kind:'retain',reason:'stored-draft-changed'})),
++   writeRaw:raw=>{localStorage.setItem(STORE,raw);expectedRaw=raw;},
++   validateState:value=>validateStudioState(value,[...photoMap.keys()])
++ });
++ function warnDraft(reason){
++   if(reason==='invalid-prior-preserve'||invalidSaved)tell('元の作品を残しています。今の絵はPNGで保存できます。');
++   else if(reason==='stored-draft-changed')tell('別の画面の作品を残しました。今の絵はPNGで保存できます。');
++   else tell('自動保存できません。PNGで残せます。「画像をつくる・保存」を押してね。');
++ }
++ // Normal edits remain mounted until their last write is confirmed.
++ let pendingWrites=0,authored=!!seed&&!restored,requestId=0,attempt=null,epoch=0,typed=false;
++ let listening=false,skipUnload=false;
++ const exitBox=document.createElement('dialog');
++ exitBox.setAttribute('aria-label','作品の保存');
++ exitBox.style.cssText='width:min(90vw,22rem);max-height:85dvh;overflow:auto;border:0;border-radius:18px;padding:18px;color:#403328;background:#fffbf3';
++ exitBox.innerHTML='<p role="status"></p><div style="display:grid;gap:10px"><button type="button" data-stay autofocus>絵にもどる</button><button type="button" data-png>画像をつくる・保存</button><button type="button" data-leave>保存せずに移動する</button></div>';
++ root.append(exitBox);
++ for(const button of exitBox.querySelectorAll('button'))button.style.cssText='min-height:48px;font-size:16px;line-height:1.4;white-space:normal';
++ function snapshot(){
++   return {requestId,revision:epoch,authored,pendingWrites,applyingCard:checkingWater,
++     inputPending:el('title').value!==state.title||typed,dragPending:!!drag?.moved,
++     currentRaw:authored?JSON.stringify(state):null,storedRaw:readRaw(),
++     draftValid:authored&&validateStudioState(state,[...photoMap.keys()])===true};
++ }
++ function unload(e){
++   if(!skipUnload&&planStudioExit(snapshot()).kind!=='leave'){e.preventDefault();e.returnValue='';}
++ }
++ function syncUnload(){
++   const need=!destroyed&&!skipUnload&&planStudioExit(snapshot()).kind!=='leave';
++   if(need===listening)return;
++   if(need)window.addEventListener('beforeunload',unload);
++   else window.removeEventListener('beforeunload',unload);
++   listening=need;
++ }
++ function finishExit(allow){
++   const current=attempt;if(!current)return;
++   attempt=null;
++   if(exitBox.open)exitBox.close();
++   if(allow){
++     skipUnload=true;syncUnload();
++     current.go();
++     if(!destroyed)setTimeout(()=>{skipUnload=false;syncUnload();},1000);
++   }else current.cancel();
++ }
++ function checkExit(){
++   if(destroyed)return;
++   syncUnload();
++   if(!attempt)return;
++   const plan=planStudioExit(snapshot());
++   if(plan.kind==='leave'){finishExit(true);return;}
++   attempt.plan=plan;
++   exitBox.querySelector('p').textContent=plan.kind==='wait'?'絵を保存しています。終わったら移動するよ。':
++     plan.reason==='unfinished-edit'?'書きかけのことばや、動かしている素材があるよ。':
++     'この絵はまだ保存できていないよ。画像にして残せるよ。';
++   exitBox.querySelector('[data-png]').hidden=plan.kind==='wait'||plan.reason==='unfinished-edit';
++   if(!exitBox.open)exitBox.showModal();
++ }
++ function requestExit(go,cancel=()=>{}){
++   requestId++;attempt={go,cancel};checkExit();
++ }
++ on(exitBox,'cancel',e=>{e.preventDefault();finishExit(false);});
++ on(exitBox.querySelector('[data-stay]'),'click',()=>finishExit(false));
++ on(exitBox.querySelector('[data-png]'),'click',()=>{finishExit(false);btn('export').click();});
++ on(exitBox.querySelector('[data-leave]'),'click',()=>{
++   if(!attempt)return;
++   const consent={...attempt.plan,action:'leave-without-confirmed-save'};
++   if(chooseStudioExit(snapshot(),consent).kind==='leave')finishExit(true);
++   else checkExit();
++ });
++ on(window,'storage',event=>{if(event.key===STORE||event.key===null)checkExit();});
++ on(el('title'),'input',()=>{epoch++;syncUnload();});
++ on(el('text'),'input',()=>{epoch++;typed=!!el('text').value;syncUnload();});
++ function persist(explicitReset=false){
++   const token=revision;
++   if(invalidSaved){warnDraft('invalid-prior-preserve');checkExit();return false;}
++   const nextRaw=JSON.stringify(state);
++   pendingWrites++;syncUnload();
++   gate.submit({nextRaw,explicitReset,stillCurrent:()=>!destroyed&&root.isConnected}).then(result=>{
++     if(result.kind==='retain'&&!destroyed&&token===revision)warnDraft(result.reason);
++   }).finally(()=>{pendingWrites--;checkExit();});
++   return true;
++ }
++ function remember(){authored=true;undo.push(clone(state));if(undo.length>HISTORY)undo.shift();redo=[];}
++ function invalidate(){epoch++;if(incomingWater&&!waterClosed)discardWater();revision++;prepared=null;preparedRoom=null;el('export-panel').hidden=true;if(exportURL){URL.revokeObjectURL(exportURL);exportURL=null;}}
++ function edit(fn,msg='作品を変えました。',saveMode='auto'){if(drag)finishDrag({pointerId:drag.pointer});remember();fn();noteEdit();invalidate();refresh();const savedOK=saveMode==='handled'||persist(saveMode==='reset');tone('change');if(savedOK)tell(msg);}
+  function label(o){if(o.kind==='photo')return photoMap.get(o.photoId)?.alt||'文鳥の写真';if(o.kind==='text')return 'ことば「'+o.text+'」';return {bird:(o.birdName?o.birdName+' · ':'')+({white:'白文鳥',sakura:'桜文鳥',silver:'シルバー文鳥',cinnamon:'シナモン文鳥',juvenile:'幼鳥'}[o.birdColor]||'文鳥')+' · '+({egg:'卵',chick:'ひな',juvenile:'幼鳥',adult:'成鳥'}[o.birdStage||'adult'])+'のイラスト',branch:'葉の枝',leaf:'ひとひらの葉',flower:'花',ribbon:'曲線の帯',medallion:'花のメダリオン',egg:'たまご',nest:'巣'}[o.kind]||'素材';}
+  function getImage(pid){if(images.has(pid))return images.get(pid);const p=photoMap.get(pid);if(!p)return null;const img=new Image();img.decoding='async';img.onload=()=>{if(!destroyed)draw();};img.onerror=()=>{if(!destroyed)tell('読み込めない写真があります。通信を確かめて、もう一度開いてください。');};img.src=p.src;images.set(pid,img);return img;}
+  function creditLines(c){
+@@ -330,6 +424,8 @@
+   L.lines.forEach((t,i)=>c.fillText(t,50,L.H-L.footer+57+i*14));if(!L.lines.length)c.fillText('オリジナルの文鳥・植物イラスト。作品は端末内で制作され、投稿・送信されません。',50,L.H-L.footer+57);return L;
+  }
+  function refresh(){
++  const words=q('[data-water-transcript]');
++  if(words)words.hidden=!state.items.some(it=>it.id.startsWith('c-water-'+waterSelection.eventId+'-'+waterSelection.focus+'-'));
+   draw();const o=current();el('layers').replaceChildren();state.items.forEach((it,i)=>{const option=document.createElement('option');option.value=it.id;option.textContent=(i+1)+'. '+label(it);el('layers').append(option);});if(o)el('layers').value=o.id;
+   el('selected').textContent=o?label(o):'そざいをえらんでね';el('size').value=o?.w||280;el('rotation').value=o?.r||0;el('color').value=o?.color||STUDIO_PALETTES[state.palette][3];el('tint').value=o?.tint||0;
+   el('size-value').textContent=o?Math.round(o.w/10)+'%':'';el('rotation-value').textContent=o?o.r+'°':'';el('tint-value').textContent=o?.kind==='photo'?Math.round(o.tint*100)+'%':'';
+@@ -363,9 +459,9 @@
+  on(el('background'),'change',()=>edit(()=>state.background=Number(el('background').value),'背景を変えました。'));
+  on(el('format'),'change',()=>edit(()=>state.format=el('format').value,'作品のかたちを変えました。'));
+  on(btn('title'),'click',()=>edit(()=>state.title=clean(el('title').value),'タイトルを入れました。'));on(el('title'),'keydown',e=>{if(e.key==='Enter')btn('title').click();});
+- on(btn('text'),'click',()=>{const t=clean(el('text').value,48).trim();if(t)add(item('text',.5,.5,480,{text:t,color:STUDIO_PALETTES[state.palette][2]}));else tell('入れたいことばを書いてね。');});
++ on(btn('text'),'click',()=>{const t=clean(el('text').value,48).trim();if(t){typed=false;add(item('text',.5,.5,480,{text:t,color:STUDIO_PALETTES[state.palette][2]}));}else tell('入れたいことばを書いてね。');});
+  on(el('clip'),'change',()=>{if(current()?.kind==='photo')edit(()=>current().clip=el('clip').value,'写真を切り抜きました。');});
+- on(btn('apply-text'),'click',()=>{const t=clean(el('text').value,48).trim();if(current()?.kind==='text'&&t)edit(()=>current().text=t,'選んだことばを変えました。');else tell('変えたいことばを入力してね。');});
++ on(btn('apply-text'),'click',()=>{const t=clean(el('text').value,48).trim();if(current()?.kind==='text'&&t){typed=false;edit(()=>current().text=t,'選んだことばを変えました。');}else tell('変えたいことばを入力してね。');});
+  for(const [key,prop] of [['size','w'],['rotation','r'],['color','color'],['tint','tint']])on(el(key),'change',()=>{if(current())edit(()=>current()[prop]=prop==='color'?el(key).value:Number(el(key).value));});
+  const transform=(fn,msg)=>{if(current())edit(()=>fn(current()),msg);};
+  for(const [name,dx,dy]of [['left',-.035,0],['right',.035,0],['up',0,-.035],['down',0,.035]])on(btn(name),'click',()=>transform(o=>{o.x=clamp(o.x+dx,0,1);o.y=clamp(o.y+dy,0,1);},'場所を動かしました。'));
+@@ -374,21 +470,81 @@
+  for(const [name,delta]of [['back',-1],['front',1]])on(btn(name),'click',()=>{const index=state.items.findIndex(o=>o.id===selected),next=clamp(index+delta,0,state.items.length-1);if(index>=0&&index!==next)edit(()=>{[state.items[index],state.items[next]]=[state.items[next],state.items[index]];},'重なり順を変えました。');});
+  on(btn('duplicate'),'click',()=>{if(current())add({...clone(current()),id:uid(),x:clamp(current().x+.05,0,1),y:clamp(current().y+.05,0,1)});});
+  on(btn('delete'),'click',()=>{if(current())edit(()=>{state.items=state.items.filter(o=>o.id!==selected);selected=state.items.at(-1)?.id??null;},'素材を消しました。「もどす」で戻せます。');});
+- on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('undo');tell('ひとつ前にもどりました。');});
+- on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('add');tell('やりなおしました。');});
++ on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();const savedOK=persist();tone('undo');if(savedOK)tell('ひとつ前にもどりました。');});
++ on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();const savedOK=persist();tone('add');if(savedOK)tell('やりなおしました。');});
+  const closeCardChoice=()=>{pendingCard=null;el('incoming-card').hidden=true;canvas.focus({preventScroll:true});};
++ function discardWater(){
++   waterClosed=true;waterPending=null;
++   el('incoming-card').hidden=true;
++ }
++ function here(){return !destroyed&&root.isConnected&&!waterClosed;}
++ async function previewWater(){
++   const token=revision;
++   try{
++     const api=await import('./water-workshop.js');
++     const selection={...waterSelection},photoIds=[...photoMap.keys()];
++     const pending=api.preparePairWaterCard(await api.readWaterDiary(),selection,photoIds);
++     if(!here()||revision!==token)return;
++     if(!pending||expectedRaw===undefined||expectedRaw!==readRaw())throw new Error();
++     waterPending={api,pending,selection,token,raw:expectedRaw};
++     const box=el('incoming-card'),paragraph=box.querySelector('p');
++     paragraph.style.cssText='white-space:pre-line;overflow-wrap:anywhere;font-size:16px;line-height:1.5';
++     paragraph.textContent=(selection.focus==='water'?'水べの けしき':'ふたりの きろく')+'を 絵にする？';
++     btn('use-card').textContent='この絵を かく';
++     btn('keep-work').textContent='今のままにする';
++     box.hidden=false;
++     tell('「もどす」で 今の作品に もどれるよ。');
++   }catch{if(here()){discardWater();tell('今の絵は そのまま。日記を ひらいて もう一度 えらんでね。');}}
++ }
++ async function useWater(){
++   if(checkingWater||!waterPending||!here())return;
++   const request=waterPending,{api,pending,selection,token,raw}=request;
++   const valid=()=>here()&&waterPending===request&&revision===token&&!document.hidden&&!drag&&
++     el('title').value===state.title&&!el('text').value;
++   if(!valid()){tell('動かしている素材や、書きかけのことばを 確かめてね。');return;}
++   checkingWater=true;syncUnload();
++   try{
++     let result;
++     const decision=await gate.submit({requiredRaw:raw,stillCurrent:valid,prepare:async()=>{
++       const w=await api.readWaterDiary();
++       if(!valid())return null;
++       result=api.decidePairWaterCard(w,pending,{selection,action:'use-card',photoIds:[...photoMap.keys()],
++         dragActive:!!drag,previewRaw:raw,currentRaw:readRaw(),currentStudioState:state});
++       return result.kind==='apply-via-native-edit'?JSON.stringify(result.state):null;
++     }});
++     if(!valid())return;
++     if(result?.kind!=='apply-via-native-edit'||(decision.kind==='retain'&&
++        !['write-failed','invalid-prior-preserve'].includes(decision.reason)))throw new Error();
++     if(result.persistence==='png-only-preserve-raw')invalidSaved=true;
++     discardWater();
++     edit(()=>{state=clone(result.state);selected=state.items.at(-1)?.id??null;},'あの日の 絵が できたよ。「もどす」で 前の作品に もどれるよ。','handled');
++     if(decision.kind==='retain')warnDraft(decision.reason);
++       const words=document.createElement('div');
++       words.dataset.waterTranscript='';words.style.cssText='font-size:16px;line-height:1.5;overflow-wrap:anywhere';
++       for(const line of [...result.transcript.map(b=>[b.name,b.number,b.reaction].filter(Boolean).join('　')),result.note]){
++         const p=document.createElement('p');p.textContent=line;words.append(p);
++       }
++     el('status').after(words);canvas.focus({preventScroll:true});
++   }catch{if(here()){discardWater();tell('作品か 日記が 変わったかも。今の絵は そのままにしたよ。');}}
++   finally{checkingWater=false;checkExit();}
++ }
++ if(incomingWater){
++   on(window,'pagehide',discardWater);
++   on(btn('keep-work'),'click',()=>{if(!here())return;discardWater();canvas.focus({preventScroll:true});tell('今の作品を続けよう。');});
++ }
+  on(btn('keep-work'),'click',()=>{if(!pendingCard)return;closeCardChoice();tell('今の作品を続けよう。');});
+  on(btn('use-card'),'click',()=>{
++  if(incomingWater){void useWater();return;}
+   if(!pendingCard)return;
+   const card=pendingCard;activeSeed=seed;closeCardChoice();
+   edit(()=>{state=card;selected=state.items.at(-1)?.id??null;},'記念カードをつくりました。前の作品は「もどす」で戻せます。');
+  });
+- on(btn('reset'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!confirm('作品をまっさらにして、作り直しますか？\nやめると今の作品を残します。作り直したあとも「もどす」で戻せます。')){tell('作り直すのをやめました。作品はそのままです。');return;}invalidSaved=false;edit(()=>{state=makeStudioTemplate(0);state.items=[];state.title='わたしの文鳥アート';selected=null;},'まっさらな作品にしました。「もどす」で戻せます。');});
++ on(btn('reset'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!confirm('作品をまっさらにして、作り直しますか？\nやめると今の作品を残します。作り直したあとも「もどす」で戻せます。')){tell('作り直すのをやめました。作品はそのままです。');return;}invalidSaved=false;edit(()=>{state=makeStudioTemplate(0);state.items=[];state.title='わたしの文鳥アート';selected=null;},'まっさらな作品にしました。「もどす」で戻せます。','reset');});
+  function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*1000/r.width,y:(e.clientY-r.top)*canvas.height/r.height};}
+  function hit(p){const L=layout();return [...state.items].reverse().find(o=>{const d=position(o,L),a=-o.r*Math.PI/180,x=p.x-d.x,y=p.y-d.y;return Math.abs(x*Math.cos(a)-y*Math.sin(a))<=d.w/2+12&&Math.abs(x*Math.sin(a)+y*Math.cos(a))<=d.h/2+12;});}
+  on(canvas,'pointerdown',e=>{if(e.button>0||drag)return;const p=point(e),o=hit(p);if(!o){selected=null;refresh();return;}selected=o.id;if(o.kind==='text')el('text').value=o.text;refresh();const L=layout(),pos=position(o,L);drag={pointer:e.pointerId,itemId:o.id,start:clone(state),x:p.x,y:p.y,ox:pos.x/1000,oy:(pos.y-L.top)/L.height,moved:false};canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});e.preventDefault();});
+- on(canvas,'pointermove',e=>{if(!drag||drag.pointer!==e.pointerId)return;const o=state.items.find(o=>o.id===drag.itemId);if(!o)return;const p=point(e),L=layout();if(Math.hypot(p.x-drag.x,p.y-drag.y)<=3&&!drag.moved)return;const x=clamp(drag.ox+(p.x-drag.x)/1000,0,1),y=clamp(drag.oy+(p.y-drag.y)/L.height,0,1);if(o.x===x&&o.y===y)return;drag.moved=true;o.x=x;o.y=y;invalidate();draw();});
+- function finishDrag(e,cancel=false){if(!drag||e.pointerId!==drag.pointer)return;const finished=drag;drag=null;if(cancel){state=finished.start;invalidate();refresh();tell('移動を取り消しました。');}else if(finished.moved){noteEdit();undo.push(finished.start);if(undo.length>HISTORY)undo.shift();redo=[];invalidate();refresh();persist();tone('move');tell('素材を動かしました。');}if(canvas.hasPointerCapture?.(finished.pointer))canvas.releasePointerCapture(finished.pointer);}
++ on(canvas,'pointermove',e=>{if(!drag||drag.pointer!==e.pointerId)return;const o=state.items.find(o=>o.id===drag.itemId);if(!o)return;const p=point(e),L=layout();if(Math.hypot(p.x-drag.x,p.y-drag.y)<=3&&!drag.moved)return;const x=clamp(drag.ox+(p.x-drag.x)/1000,0,1),y=clamp(drag.oy+(p.y-drag.y)/L.height,0,1);if(o.x===x&&o.y===y)return;drag.moved=true;syncUnload();o.x=x;o.y=y;invalidate();draw();});
++ function finishDrag(e,cancel=false){if(!drag||e.pointerId!==drag.pointer)return;const finished=drag;drag=null;if(cancel){state=finished.start;invalidate();refresh();tell('移動を取り消しました。');}else if(finished.moved){authored=true;noteEdit();undo.push(finished.start);if(undo.length>HISTORY)undo.shift();redo=[];invalidate();refresh();const savedOK=persist();tone('move');if(savedOK)tell('素材を動かしました。');}if(canvas.hasPointerCapture?.(finished.pointer))canvas.releasePointerCapture(finished.pointer);syncUnload();}
+  on(canvas,'pointerup',e=>finishDrag(e));on(canvas,'pointercancel',e=>finishDrag(e,true));on(canvas,'lostpointercapture',e=>{if(drag)finishDrag(e,true);});
+  on(canvas,'keydown',e=>{const map={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Delete:'delete',Backspace:'delete'};if(map[e.key]){e.preventDefault();btn(map[e.key]).click();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();btn(e.shiftKey?'redo':'undo').click();}});
+  async function loadNeeded(){await Promise.all([brandImage,...(state.background>=8?[getArtBackground(state.background)]:[]),...[...new Set(state.items.filter(o=>o.kind==='photo').map(o=>o.photoId))].map(getImage)].map(img=>new Promise((resolve,reject)=>{if(!img){reject(new Error('photo'));return;}let timer,settled=false;const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);img.removeEventListener('load',loaded);img.removeEventListener('error',failed);signal.removeEventListener('abort',cancelled);error?reject(new Error(img===brandImage&&error==='photo'?'brand':error)):resolve();},loaded=()=>{if(!img.naturalWidth){finish('photo');return;}try{Promise.resolve(typeof img.decode==='function'?img.decode():undefined).then(()=>finish(),()=>finish('photo'));}catch{finish('photo');}},failed=()=>finish('photo'),cancelled=()=>finish('cancelled');timer=setTimeout(()=>finish('timeout'),15000);signal.addEventListener('abort',cancelled,{once:true});if(signal.aborted){cancelled();return;}if(img.complete)loaded();else{img.addEventListener('load',loaded,{once:true});img.addEventListener('error',failed,{once:true});}})));}
+@@ -440,8 +596,11 @@
+  on(btn('mute'),'click',()=>{muted=!muted;applyStudioMasterGain(master,audio,muted,volume);btn('mute').setAttribute('aria-pressed',String(muted));btn('mute').textContent=muted?'音をもどす':'ミュート';el('audio-status').textContent=muted?'すべての音をミュートしました。':'ミュートを解除しました。';});
+  on(btn('sfx'),'click',()=>{if(!sfx&&!audioReady())return;sfx=!sfx;btn('sfx').setAttribute('aria-pressed',String(sfx));btn('sfx').textContent=sfx?'操作音を消す':'操作音をつける';el('audio-status').textContent=sfx?'操作に合わせた合成音が鳴ります。':'操作音を消しました。';tone('add');});
+  on(document,'visibilitychange',()=>{if(document.hidden){stopMusic();if(audio)audio.suspend().catch(()=>{});}else if(audio&&sfx)audio.resume().catch(()=>{});});
+- refresh();if(!restored)persist();
++ refresh();if(!restored&&!incomingWater)persist();
+  el('incoming-card').hidden=!pendingCard;
++ if(incomingWater)void previewWater();
+  if(invalidSaved)tell('以前の保存を読み込めませんでした。元のデータは上書きせず残しています。今の作品はPNGで保存できます。「作り直す」を確認すると端末の保存を置き換えます。');else if(pendingCard)tell('前の作品を残しています。記念カードにするかえらんでね。');else if(seed)tell('ゲームの記念カードをつくりました。');
+- return()=>{destroyed=true;abort.abort();if(musicTimer)clearInterval(musicTimer);if(audio)audio.close().catch(()=>{});if(exportURL)URL.revokeObjectURL(exportURL);images.forEach(img=>{img.onload=null;img.onerror=null;});artBackgroundImages.forEach(img=>{img.onload=null;img.onerror=null;});};
+-}
++ syncUnload();
++ const dispose=()=>{destroyed=true;attempt=null;syncUnload();if(exitBox.open)exitBox.close();abort.abort();if(musicTimer)clearInterval(musicTimer);if(audio)audio.close().catch(()=>{});if(exportURL)URL.revokeObjectURL(exportURL);images.forEach(img=>{img.onload=null;img.onerror=null;});artBackgroundImages.forEach(img=>{img.onload=null;img.onerror=null;});};
++ return Object.assign(dispose,{requestExit});
++}
+--- a/src/app.js
++++ b/src/app.js
+@@ -156,7 +156,17 @@
+     main.focus({ preventScroll: true });
+   };
+ }
++let routeStep=history.state?.bunchoStep??0;
++let studioLocation=null,restoring=null;
++function guardedLeave(go,cancel) {
++  if(restoring)return;
++  if(teardown.requestExit)teardown.requestExit(go,cancel);
++  else go();
++}
+ function navigate(route, replace = false) {
++  guardedLeave(()=>commitNavigation(route,replace));
++}
++function commitNavigation(route, replace) {
+   const target = new URL(url(route), location.origin);
+   if ((target.pathname === url("game/")) !== documentGameInstallation || gameOnly(target) !== roomDocument) {
+     location[replace ? "replace" : "assign"](target.href);
+@@ -169,7 +179,7 @@
+   if (location.pathname + location.search !== path)
+     (replace ? history.replaceState : history.pushState).call(
+       history,
+-      {},
++      {bunchoStep:replace?routeStep:++routeStep},
+       "",
+       path,
+     );
+@@ -588,6 +598,7 @@
+         seed: studioSeed || (() => { try { return takeStudioTransfer(sessionStorage, BASE); } catch { return null; } })(),
+       }) || (() => {});
+     studioSeed = null;
++    studioLocation={href:location.href,step:routeStep};
+   } else if (route === "game/") {
+     const gameRoot = document.querySelector("#game-root");
+     teardown = mountGameEnvironment(gameRoot, { exitURL: url("encyclopedia/"), start() {
+@@ -715,7 +726,7 @@
+     try{
+       if(choice.dataset.measurementChoice==='stop')localStorage.setItem('buncho.analytics.disabled','1');
+       else localStorage.removeItem('buncho.analytics.disabled');
+-      window.location.reload();
++      guardedLeave(()=>window.location.reload());
+     }catch{choice.parentElement.querySelector('[role=status]').textContent='設定を保存できませんでした。ブラウザの保存設定を確かめてください。';}
+     return;
+   }
+@@ -746,6 +757,24 @@
+   }
+ });
+ window.addEventListener("popstate", () => {
++  const step=history.state?.bunchoStep??0;
++  if(restoring){
++    const expected=restoring;restoring=null;
++    if(location.href===expected.href){routeStep=expected.step;return;}
++  }
++  const target=location.href;
++  guardedLeave(()=>{
++    if(location.href!==target)return;
++    routeStep=step;
++    commitTraversal();
++  },()=>{
++    if(!studioLocation||location.href!==target)return;
++    const delta=studioLocation.step-step;
++    if(delta){restoring=studioLocation;history.go(delta);}
++    else history.replaceState(history.state,"",studioLocation.href);
++  });
++});
++function commitTraversal(){
+   if ((location.pathname === url("game/")) !== documentGameInstallation || gameOnly(new URL(location.href)) !== roomDocument) {
+     location.reload();
+     return;
+@@ -753,7 +782,7 @@
+   teardown();
+   teardown = () => {};
+   render(location.pathname.slice(BASE.length));
+-});
++}
+ applySettings();
+ render(
+   location.pathname.startsWith(BASE)
+--- a/scripts/build.mjs
++++ b/scripts/build.mjs
+@@ -19,7 +19,7 @@
+ const presentationVersion = createHash("sha256").update((await Promise.all(["analytics.js", "analytics-loader.js", "home.js", "app.js", "metadata.js", "studio.js", "room-art.js", "studio.css", "editorial-parallax.js", "editorial-photo-focus.js", "storage.js", "data/articles.js", "data/photos.js", "data/quizzes.js", "data/morphs.js", "data/morph-photos.js", "morph-ui.js", "morph-ui.css"].map(name => readFile(new URL("../src/" + name, import.meta.url))))).map(bytes => bytes.toString()).join("\n")).update(await readFile(new URL(import.meta.url))).digest("hex").slice(0, 12);
+ const metadataVersion = createHash("sha256").update(await readFile(new URL("../src/metadata.js", import.meta.url))).digest("hex").slice(0, 12);
+ const brandVersion = createHash("sha256").update(await readFile(new URL("../src/visuals.js", import.meta.url))).digest("hex").slice(0, 12);
+-const gameVersion = createHash("sha256").update((await Promise.all(["garden-companion-memory.js", "food-growth.js", "food-choice-ui.js", "game-scene-units.js", "garden-showcase.css", "garden-story-scenes.css", "garden-showcase.js", "garden-showcase-ui.js", "garden-event-status-ui.js", "garden-story-art-ui.js", "game-keepsake-card.css", "game-keepsake-bookmark.css", "garden-keepsake-layout.js", "garden-expedition.js", "garden-expedition-ui.js", "garden-leaf-event.js", "garden-leaf-event-ui.js", "collection-endings.js", "collection-ending-player.js", "game-next-goals.js", "care-rules.js", "home-scene.js", "home-autonomy.js", "home-autonomy-plan.js", "first-care-guide.js", "home-atmosphere.js", "home-care-response.js", "home-toy-observation.js", "guest-friend-reaction.js", "guest-friend-story-data.js", "guest-friend-story.js", "guest-home-route.js", "guest-journey.js", "guest-moment.js", "guest-ui.js", "guest-topic-reaction.js", "guest-visit-diary.js", "friend-sprites.js", "room-art.js", "away-reports.js", "away-session.js", "family-care.js", "care-guidance.js", "friend-cages.js", "gacha-machines.js", "gacha-motion.js", "world-birds.js", "game-environment.js", "game-feedback.js", "habitat-layout.js", "bird-poses.js", "data/pose-atlases.js", "garden-analytics.js", "garden-predator-clock.js", "garden-raptors.js", "garden-raptor-controller.js", "garden-raptor-ui.js", "garden-raptor-return-prompt.js", "data/raptor-species.js", "data/raptor-art.js", "garden-crows.js", "garden-crow-ui.js", "protagonist.js", "life-care.js", "life-care-ui.js", "caretaker-recruitment-ui.js", "memorial-designs.js", "memorial.css", "life-care.css", "caretaker-recruitment.css", "preservation-box.js", "preservation-box.css", "game.js", "life-menu-icons.js", "game-help.js", "game-help-guide.css", "encounters.js", "garden-visit-sessions.js", "garden-jog.js", "garden-jog-feedback.js", "garden35-migration.js", "data/garden35-music.js", "data/garden35-plan.js", "data/garden35-assets.js", "encounter-body-art.js", "encounter-controller.js", "encounter-pet-response.js", "pet-sounds.js", "data/pet-sound-pcm.js", "petting-clock.js", "encounter-media.js", "garden-bird-motion.js", "garden-actor-motion.js", "garden-actor-state.js", "garden-actor-flight.js", "data/garden-actor-terrain.js", "garden-actor-path.js", "garden-trail-adapter.js", "garden-trail-clearance.js", "garden-trail-lane.js", "garden-trail-runtime.js", "data/garden-trail-terrain.js", "garden-social-plan.js", "garden-terrain-plan.js", "garden-terrain-motion.js", "data/garden-motion-terrain.js", "encounter-ui.js", "encounter-ui.css", "garden-about-booklet.js", "garden-track-credit.js", "data/garden-track-credits.js", "garden-about-booklet.css", "garden-friend-cards.js", "garden-friend-card-art.js", "garden-friend-action-art.js", "garden-friend-cards.css", "garden-friends.js", "garden-companion-ui.js", "data/encounter-catalog.js", "data/gardens.js", "data/garden-assets.js", "economy.js", "game-chrome.js", "family-layout.js", "relationship-map.js", "relationship-map.css", "diary-paper.js", "diary-paper.css", "consultation-letter.js", "consultation-letter.css", "engine.js", "care-schedule.js", "bird-names.js", "game-store.js", "field-visuals.js", "furniture-forms.js", "furniture-styles.js", "game.css", "care-audio.js", "game-music.js", "game-music-ui.js", "game-music.css", "owner-profile.js", "owner-profile-data.js", "owner-peek.js", "owner-profile.css"].map(name => readFile(new URL("../src/" + name, import.meta.url))))).map(bytes=>bytes.toString()).join("\n")).update(await readFile(new URL(import.meta.url))).digest("hex").slice(0,12);
++const gameVersion = createHash("sha256").update((await Promise.all(["garden-companion-memory.js", "food-growth.js", "food-choice-ui.js", "game-scene-units.js", "garden-showcase.css", "garden-story-scenes.css", "garden-showcase.js", "garden-showcase-ui.js", "garden-event-status-ui.js", "garden-story-art-ui.js", "game-keepsake-card.css", "game-keepsake-bookmark.css", "garden-keepsake-layout.js", "garden-expedition.js", "garden-expedition-ui.js", "garden-leaf-event.js", "garden-leaf-event-ui.js", "collection-endings.js", "collection-ending-player.js", "game-next-goals.js", "care-rules.js", "home-scene.js", "home-autonomy.js", "home-autonomy-plan.js", "first-care-guide.js", "home-atmosphere.js", "home-care-response.js", "home-toy-observation.js", "home-perch-discovery.js", "home-perch-discovery-ui.js", "home-perch-rest-entry.js", "garden-memory-trail.js", "garden-pair-water-art.js", "garden-pair-water-card.js", "studio-draft-gate.js", "studio-draft-exit.js", "water-workshop.js", "lovely.js", "lovely-targets.js", "drink-anchor.js", "guest-friend-reaction.js", "guest-friend-story-data.js", "guest-friend-story.js", "guest-home-route.js", "guest-journey.js", "guest-moment.js", "guest-ui.js", "guest-topic-reaction.js", "guest-visit-diary.js", "friend-sprites.js", "room-art.js", "away-reports.js", "away-session.js", "family-care.js", "care-guidance.js", "friend-cages.js", "gacha-machines.js", "gacha-motion.js", "world-birds.js", "game-environment.js", "game-feedback.js", "habitat-layout.js", "bird-poses.js", "data/pose-atlases.js", "garden-analytics.js", "garden-predator-clock.js", "garden-raptors.js", "garden-raptor-controller.js", "garden-raptor-ui.js", "garden-raptor-return-prompt.js", "data/raptor-species.js", "data/raptor-art.js", "garden-crows.js", "garden-crow-ui.js", "protagonist.js", "life-care.js", "life-care-ui.js", "caretaker-recruitment-ui.js", "memorial-designs.js", "memorial.css", "life-care.css", "caretaker-recruitment.css", "preservation-box.js", "preservation-box.css", "game.js", "life-menu-icons.js", "game-help.js", "game-help-guide.css", "encounters.js", "garden-visit-sessions.js", "garden-jog.js", "garden-jog-feedback.js", "garden35-migration.js", "data/garden35-music.js", "data/garden35-plan.js", "data/garden35-assets.js", "encounter-body-art.js", "encounter-controller.js", "encounter-pet-response.js", "pet-sounds.js", "data/pet-sound-pcm.js", "petting-clock.js", "encounter-media.js", "garden-bird-motion.js", "garden-actor-motion.js", "garden-actor-state.js", "garden-actor-flight.js", "data/garden-actor-terrain.js", "garden-actor-path.js", "garden-trail-adapter.js", "garden-trail-clearance.js", "garden-trail-lane.js", "garden-trail-runtime.js", "data/garden-trail-terrain.js", "garden-social-plan.js", "garden-terrain-plan.js", "garden-terrain-motion.js", "data/garden-motion-terrain.js", "encounter-ui.js", "encounter-ui.css", "garden-about-booklet.js", "garden-track-credit.js", "data/garden-track-credits.js", "garden-about-booklet.css", "garden-friend-cards.js", "garden-friend-card-art.js", "garden-friend-action-art.js", "garden-friend-cards.css", "garden-friends.js", "garden-companion-ui.js", "data/encounter-catalog.js", "data/gardens.js", "data/garden-assets.js", "economy.js", "game-chrome.js", "family-layout.js", "relationship-map.js", "relationship-map.css", "diary-paper.js", "diary-paper.css", "consultation-letter.js", "consultation-letter.css", "engine.js", "care-schedule.js", "bird-names.js", "game-store.js", "field-visuals.js", "furniture-forms.js", "furniture-styles.js", "game.css", "care-audio.js", "game-music.js", "game-music-ui.js", "game-music.css", "owner-profile.js", "owner-profile-data.js", "owner-peek.js", "owner-profile.css"].map(name => readFile(new URL("../src/" + name, import.meta.url))))).map(bytes=>bytes.toString()).join("\n")).update(await readFile(new URL(import.meta.url))).digest("hex").slice(0,12);
+ const securityPolicy = "default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.google-analytics.com https://www.googletagmanager.com; media-src 'self' blob:; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
+ const secureLink = (href) => href?.replace(/^http:\/\/creativecommons\.org\//, "https://creativecommons.org/");
+ const dest = new URL("../dist/", import.meta.url);
+@@ -34,7 +34,7 @@
+ await optimizeEncounterImages(dest);
+ await buildGameInstallIcons(dest);
+ // A new app entry URL alone does not invalidate cached module dependencies.
+-for (const name of ["garden-companion-memory.js", "food-growth.js", "food-choice-ui.js", "game-environment.js", "garden-showcase.js", "garden-showcase-ui.js", "garden-event-status-ui.js", "garden-story-art-ui.js", "garden-keepsake-layout.js", "garden-expedition.js", "garden-expedition-ui.js", "garden-leaf-event.js", "garden-leaf-event-ui.js", "collection-endings.js", "collection-ending-player.js", "data/garden35-music.js", "data/encounter-catalog.js", "garden35-migration.js", "data/garden35-plan.js", "data/garden35-assets.js", "game-next-goals.js", "care-schedule.js", "care-rules.js", "home-scene.js", "home-autonomy.js", "home-autonomy-plan.js", "first-care-guide.js", "home-atmosphere.js", "home-care-response.js", "home-toy-observation.js", "guest-friend-reaction.js", "guest-friend-story-data.js", "guest-friend-story.js", "guest-home-route.js", "guest-journey.js", "guest-moment.js", "guest-ui.js", "guest-topic-reaction.js", "guest-visit-diary.js", "friend-sprites.js", "away-reports.js", "away-session.js", "family-care.js", "friend-cages.js", "care-guidance.js", "gacha-motion.js", "family-layout.js", "relationship-map.js", "bird-names.js", "life-care.js", "world-birds.js", "editorial-parallax.js", "bird-poses.js", "garden-analytics.js", "garden-predator-clock.js", "garden-raptors.js", "garden-raptor-controller.js", "garden-raptor-ui.js", "garden-raptor-return-prompt.js", "garden-crows.js", "garden-crow-ui.js", "protagonist.js", "life-care-ui.js", "caretaker-recruitment-ui.js", "memorial-designs.js", "app.js", "studio.js", "metadata.js", "engine.js", "game.js", "diary-paper.js", "game-help.js", "game-store.js", "field-visuals.js", "game-music.js", "game-music-ui.js", "encounters.js", "garden-visit-sessions.js", "encounter-controller.js", "encounter-pet-response.js", "pet-sounds.js", "data/pet-sound-pcm.js", "petting-clock.js", "encounter-media.js", "garden-bird-motion.js", "garden-actor-motion.js", "garden-actor-state.js", "garden-actor-flight.js", "data/garden-actor-terrain.js", "garden-actor-path.js", "garden-trail-adapter.js", "garden-trail-clearance.js", "garden-trail-lane.js", "garden-trail-runtime.js", "data/garden-trail-terrain.js", "garden-social-plan.js", "garden-terrain-plan.js", "garden-terrain-motion.js", "data/garden-motion-terrain.js", "encounter-ui.js", "garden-about-booklet.js", "garden-track-credit.js", "data/garden-track-credits.js", "garden-friend-cards.js", "garden-friend-card-art.js", "garden-friend-action-art.js", "garden-friends.js", "garden-companion-ui.js", "economy.js", "data/gardens.js", "owner-peek.js"]) {
++for (const name of ["garden-companion-memory.js", "food-growth.js", "food-choice-ui.js", "game-environment.js", "garden-showcase.js", "garden-showcase-ui.js", "garden-event-status-ui.js", "garden-story-art-ui.js", "garden-keepsake-layout.js", "garden-expedition.js", "garden-expedition-ui.js", "garden-leaf-event.js", "garden-leaf-event-ui.js", "collection-endings.js", "collection-ending-player.js", "data/garden35-music.js", "data/encounter-catalog.js", "garden35-migration.js", "data/garden35-plan.js", "data/garden35-assets.js", "game-next-goals.js", "care-schedule.js", "care-rules.js", "home-scene.js", "home-autonomy.js", "home-autonomy-plan.js", "first-care-guide.js", "home-atmosphere.js", "home-care-response.js", "home-toy-observation.js", "home-perch-discovery.js", "home-perch-discovery-ui.js", "home-perch-rest-entry.js", "garden-memory-trail.js", "garden-pair-water-art.js", "garden-pair-water-card.js", "studio-draft-gate.js", "studio-draft-exit.js", "water-workshop.js", "lovely.js", "lovely-targets.js", "drink-anchor.js", "guest-friend-reaction.js", "guest-friend-story-data.js", "guest-friend-story.js", "guest-home-route.js", "guest-journey.js", "guest-moment.js", "guest-ui.js", "guest-topic-reaction.js", "guest-visit-diary.js", "friend-sprites.js", "away-reports.js", "away-session.js", "family-care.js", "friend-cages.js", "care-guidance.js", "gacha-motion.js", "family-layout.js", "relationship-map.js", "bird-names.js", "life-care.js", "world-birds.js", "editorial-parallax.js", "bird-poses.js", "garden-analytics.js", "garden-predator-clock.js", "garden-raptors.js", "garden-raptor-controller.js", "garden-raptor-ui.js", "garden-raptor-return-prompt.js", "garden-crows.js", "garden-crow-ui.js", "protagonist.js", "life-care-ui.js", "caretaker-recruitment-ui.js", "memorial-designs.js", "app.js", "studio.js", "metadata.js", "engine.js", "game.js", "diary-paper.js", "game-help.js", "game-store.js", "field-visuals.js", "game-music.js", "game-music-ui.js", "encounters.js", "garden-visit-sessions.js", "encounter-controller.js", "encounter-pet-response.js", "pet-sounds.js", "data/pet-sound-pcm.js", "petting-clock.js", "encounter-media.js", "garden-bird-motion.js", "garden-actor-motion.js", "garden-actor-state.js", "garden-actor-flight.js", "data/garden-actor-terrain.js", "garden-actor-path.js", "garden-trail-adapter.js", "garden-trail-clearance.js", "garden-trail-lane.js", "garden-trail-runtime.js", "data/garden-trail-terrain.js", "garden-social-plan.js", "garden-terrain-plan.js", "garden-terrain-motion.js", "data/garden-motion-terrain.js", "encounter-ui.js", "garden-about-booklet.js", "garden-track-credit.js", "data/garden-track-credits.js", "garden-friend-cards.js", "garden-friend-card-art.js", "garden-friend-action-art.js", "garden-friends.js", "garden-companion-ui.js", "economy.js", "data/gardens.js", "owner-peek.js"]) {
+   const file = new URL("src/" + name, dest);
+   const code = (await readFile(file, "utf8"))
+     .replaceAll("./garden-actor-motion.js", `./garden-actor-motion.js?v=${gameVersion}`)
+@@ -85,6 +85,18 @@
+     .replaceAll("./metadata.js", `./metadata.js?v=${brandVersion}-${metadataVersion}-${presentationVersion}`)
+     .replaceAll("./game-help.js", `./game-help.js?v=${gameVersion}`)
+     .replaceAll("./home-care-response.js", `./home-care-response.js?v=${gameVersion}`)
++    .replaceAll("./home-perch-discovery.js", `./home-perch-discovery.js?v=${gameVersion}`)
++    .replaceAll("./home-perch-discovery-ui.js", `./home-perch-discovery-ui.js?v=${gameVersion}`)
++    .replaceAll("./home-perch-rest-entry.js", `./home-perch-rest-entry.js?v=${gameVersion}`)
++    .replaceAll("./garden-memory-trail.js", `./garden-memory-trail.js?v=${gameVersion}`)
++    .replaceAll("./garden-pair-water-art.js", `./garden-pair-water-art.js?v=${gameVersion}`)
++    .replaceAll("./garden-pair-water-card.js", `./garden-pair-water-card.js?v=${gameVersion}`)
++    .replaceAll("./studio-draft-exit.js", `./studio-draft-exit.js?v=${gameVersion}`)
++    .replaceAll("./studio-draft-gate.js", `./studio-draft-gate.js?v=${gameVersion}`)
++    .replaceAll("./water-workshop.js", `./water-workshop.js?v=${gameVersion}`)
++    .replaceAll("./lovely.js", `./lovely.js?v=${gameVersion}`)
++    .replaceAll("./lovely-targets.js", `./lovely-targets.js?v=${gameVersion}`)
++    .replaceAll("./drink-anchor.js", `./drink-anchor.js?v=${gameVersion}`)
+     .replaceAll("./home-toy-observation.js", `./home-toy-observation.js?v=${gameVersion}`)
+     .replaceAll("./guest-friend-reaction.js", `./guest-friend-reaction.js?v=${gameVersion}`)
+     .replaceAll("./guest-friend-story-data.js", `./guest-friend-story-data.js?v=${gameVersion}`)

@@ -1,5 +1,5 @@
 {
-  "base": "649c4a112db66c32d4d5f38c483f1dd7ddbcda99",
+  "base": "4f6d5b07ea4253b85a205d551b796b70ff66480a",
   "tests": [
     "tests/browser/guest-friends.spec.js",
     "tests/browser/garden-visits.spec.js",
@@ -12,5 +12,5 @@
     "tests/browser/room-companion.spec.js",
     "tests/browser/photo-furniture.spec.js"
   ],
-  "reason": "隔離試験。7種の止まり木について休息・家具選択・写真404と復帰、合成世界の不変を追加。日記と訪問の既存5仕様を保持し工房の作品・保存・操作を対象に加える。合成データで日記から工房への受け渡し、確認、取消、復元、画像出力、競合と容量不足をChromeとWebKitの双方で検査。"
+  "reason": "隔離試験。合成世界で訪問、日記、工房、休息を維持し、工房の通常編集や別タブと離脱時の保存・取消・履歴、家具135点の装備、画像欠損、写真、交代をChromeとWebKitで検査。候補の直接マージ・配信禁止。"
 }
