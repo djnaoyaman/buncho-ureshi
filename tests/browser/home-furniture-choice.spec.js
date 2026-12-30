@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
-import {createBird,validateWorld,serializeWorld,parseSave} from '../../src/engine.js';
+import {createBird,validateWorld,serializeWorld,parseSave,economyToken,travelTo} from '../../src/engine.js';
+import {encounterSystem} from '../../src/encounters.js';
 import {colorPlayWorld,COLOR_PLAY_NOW as NOW} from '../fixtures/color-play.js';
 import {homeFurnitureOptions,homeFurnitureChoice} from '../../src/home-care-response.js';
 function fixture(tired=false){
@@ -37,7 +38,13 @@ async function open(page,w,width){
   localStorage.setItem('buncho.music.v1','{"enabled":false}');
   localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');
   window.furnitureChoiceWrites=0;const put=IDBObjectStore.prototype.put;
-  IDBObjectStore.prototype.put=function(value,key){if(this.name==='world'&&key==='current')window.furnitureChoiceWrites++;return put.apply(this,arguments);};
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current'){
+    if(window.furnitureChoiceFailVisit&&value.encounters?.garden?.open){window.furnitureChoiceFailVisit=false;throw new DOMException('Synthetic failure','QuotaExceededError');}
+    window.furnitureChoiceWrites++;
+   }
+   return put.apply(this,arguments);
+  };
  },NOW);
  await page.goto('');await record(page,w);await page.goto('game/');
  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
@@ -264,6 +271,9 @@ for(const width of [320,390])test('two birds independently choose actual furnish
  await expect(pair.locator('[data-home-pair-item="'+bath+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',first.id);
  await expect(pair.locator('[data-home-pair-item="'+toy+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',second.id);
  await expect(pairAction(pair,'pair-wait')).toHaveCount(0);
+ await expect(pairAction(pair,'pair-garden')).toHaveCount(1);
+ await expect(pairAction(pair,'pair-garden')).toHaveAttribute('data-home-furniture-guide',first.id);
+ await expect(pairAction(pair,'pair-garden')).toHaveAttribute('data-home-furniture-place','mizukagami');
  const watch=pair.locator('[data-home-furniture-watch="'+second.id+'"]'),original=await b.getAttribute('data-home-pair-pose');
  await watch.click();await expect(b).not.toHaveAttribute('data-home-pair-pose',original);await expect(watch).toHaveAttribute('aria-pressed','true');
  await expect(a).toHaveAttribute('data-home-pair-role','bath');
@@ -316,6 +326,7 @@ test('rest is not a turn to switch, and a revised unavailable companion drops th
  await expect(pair.locator('[data-home-pair-rest] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',second.id);
  await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-pose','rest');
  await expect(pairAction(pair,'pair-wait')).toHaveCount(0);
+ await expect(pairAction(pair,'pair-garden')).toHaveCount(0);
  await expect(pair.locator('[data-home-furniture-watch="'+second.id+'"]')).toHaveCount(0);
  await pair.locator('[data-home-furniture-watch="'+first.id+'"]').click();
  await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-pose','rest');
@@ -340,8 +351,75 @@ test('a cautious bird can choose the same basin without being pressed into a sha
  await expect(pair.locator('[data-home-pair-space] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',second.id);
  await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-role','space');
  await expect(pair).toContainText('すこし はなれて みてる。');await expect(pairAction(pair,'pair-wait')).toHaveCount(0);
+ await expect(pairAction(pair,'pair-garden')).toHaveCount(0);
  await expect(pair.locator('[data-home-furniture-watch="'+second.id+'"]')).toHaveCount(0);
  await pair.locator('[data-home-furniture-watch="'+first.id+'"]').click();
  await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-role','space');
  expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);
+});
+
+for(const width of [320,390])test('same birds and guide choose a different garden from actual furniture '+width,async({page},info)=>{
+ test.setTimeout(90000);
+ const {w,first,second}=fixture(),bath='bath-rose-cozy',perch='perch-mint-cozy',toy='toy-peach-cozy';
+ for(const id of [bath,perch,toy])equipped(w,id);
+ w.decor.lifetimePoints=160;
+ second.preference='静かな枝';second.personality={curiosity:40,sociability:60,caution:20};
+ w.encounters.crow.lastArrivalAt=NOW-60000;
+ w.paused=true;w.settings.motion=false;
+ validateWorld(w);
+ expect(homeFurnitureChoice(w,first,[bath,perch]).itemId).toBe(bath);
+ expect(homeFurnitureChoice(w,first,[toy,perch]).itemId).toBe(perch);
+ let box=await open(page,w,width);
+ const garden=page.locator('.finch-garden'),details=garden.locator('details[data-garden-details=observe]');
+ const writes=()=>page.evaluate(()=>window.furnitureChoiceWrites);
+ for(const [picks,place,choice] of [[[bath,perch],'mizukagami','ripple'],[[toy,perch],'komorebi','listen']]){
+  const before=await record(page),count=await writes();
+  const pair=await joinFurniturePair(box,...picks);
+  const guide=pair.locator('[data-home-furniture-guide="'+first.id+'"]');
+  await expect(guide).toHaveAttribute('data-home-furniture-place',place);
+  await expect(guide).toHaveAttribute('data-home-furniture-observation',choice);
+  expect((await guide.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+  await guide.evaluate(el=>{const old=el.dataset.homeFurniturePlace;el.dataset.homeFurniturePlace='wrong';el.click();el.dataset.homeFurniturePlace=old;});
+  await expect(garden).toHaveCount(0);expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+  await guide.evaluate(el=>{const old=el.dataset.homeFurnitureObservation;el.dataset.homeFurnitureObservation='wrong';el.click();el.dataset.homeFurnitureObservation=old;});
+  await guide.evaluate(el=>{const old=el.dataset.homeFurniturePeer;el.dataset.homeFurniturePeer='stale';el.click();el.dataset.homeFurniturePeer=old;});
+  await expect(garden).toHaveCount(0);expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+  if(place==='mizukagami'){
+   await page.evaluate(()=>{window.furnitureChoiceFailVisit=true;});
+   await guide.click();
+   await expect(page.locator('.game-bird-sheet .game-warning[role=alert]')).toContainText('保存できませんでした');
+   await expect(guide).toBeEnabled();
+   await expect(garden).toHaveCount(0);expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+  }
+  await guide.click();
+  await expect(garden.locator('.finch-garden-stage[data-garden-id="'+place+'"]')).toBeVisible();
+  await expect(details).toHaveAttribute('open','');
+  const names=details.locator('[data-pair-guide]'),birds=names.locator('[data-guide-bird]');
+  await expect(names).toBeFocused();
+  await expect(birds.first()).toHaveAttribute('data-guide-bird',first.id);
+  await expect(birds.last()).toHaveAttribute('data-guide-bird',second.id);
+  const observation=details.locator('[data-companion-observation-key]');
+  await expect(observation.locator('[data-companion-observe="'+choice+'"]')).toHaveAttribute('aria-pressed','true');
+  if(place==='mizukagami')await expect(observation.locator('[data-companion-water-art]')).toHaveAttribute('data-companion-water-art',choice);
+  else await expect(observation.locator('[data-companion-observation-result]')).toHaveAttribute('data-companion-observation-result',choice);
+  await info.attach('furniture-garden-'+place,{body:await page.screenshot(),contentType:'image/png'});
+  const expected=structuredClone(before);
+  expect(encounterSystem.selectGarden(expected,place,economyToken(expected)).changed).toBe(true);
+  expected.encounters.gardenFriends.attendees=[first.id,second.id];
+  expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count+1);
+  travelTo(expected,'home');expect(encounterSystem.leaveGarden(expected,economyToken(expected)).changed).toBe(true);
+  await page.locator('[data-game-close-panel][data-home-icon]').click();
+  await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
+  expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count+2);
+  await page.locator('#game-open-bird').click();
+  const continuation=page.locator('.game-bird-sheet [data-pair-home]');
+  await expect(continuation).toHaveAttribute('data-pair-home-choice',choice);
+  const homeBirds=continuation.locator('[data-pair-home-bird]');
+  await expect(homeBirds.first()).toHaveAttribute('data-pair-home-bird',first.id);
+  await expect(homeBirds.last()).toHaveAttribute('data-pair-home-bird',second.id);
+  expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count+2);
+  await page.locator('#game-sheet-close').click();
+  if(place==='mizukagami'){await page.locator('#game-open-bird').click();box=await openTalk(page);}
+ }
 });

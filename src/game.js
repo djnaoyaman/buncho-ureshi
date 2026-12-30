@@ -2929,6 +2929,37 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     }
     return null;
   }
+  // A real furniture choice, not the bird's preference alone, leads to a garden.
+  function homeFurnitureGardenOffer(w,first,peer,picks,leadId){
+    if(!first||!peer||first.home!=='resident'||peer.home!=='resident'||first.id===peer.id||
+      !homeCompanionCandidates(w,first).some(bird=>bird.id===peer.id))return null;
+    const birds=[first,peer],choices=birds.map(bird=>homeFurnitureChoice(w,bird,picks));
+    if(choices.some(choice=>!choice?.slot)||birds.some((bird,i)=>{
+      const relation=bird.relations[birds[1-i].id];
+      return bird.personality.caution>62&&(relation?.trust??0)<40&&(relation?.meetings??0)<3;
+    }))return null;
+    const index=birds.findIndex(bird=>bird.id===leadId);
+    if(index<0)return null;
+    const lead=birds[index],choice=choices[index];
+    const plan=choice.slot==='bath'?pairGuideChoices[lead.preference==='水浴び'?'水浴び':'おしゃべり']:
+      choice.slot==='perch'&&choice.itemId===roomPicks.get('natural')[0]?
+        pairGuideChoices[lead.preference==='探検'?'探検':'静かな枝']:null;
+    return pairGuideSafePlan(w,lead,birds[1-index],plan);
+  }
+  function homeFurnitureGardenRetry(turn,leadId,place,choice){
+    return !!turn&&error==='この操作を保存できませんでした。'&&turn.gardenRetry===JSON.stringify([leadId,place,choice]);
+  }
+  function homeFurnitureGardenButtons(pair,picks,disabled,turn){
+    const [first,peer]=pair.birds,seen=new Set();
+    const buttons=pair.birds.map(lead=>{
+      const plan=homeFurnitureGardenOffer(world,first,peer,picks,lead.id);
+      if(!plan||seen.has(plan.place+'/'+plan.choice))return '';
+      seen.add(plan.place+'/'+plan.choice);
+      const retry=homeFurnitureGardenRetry(turn,lead.id,plan.place,plan.choice)&&!fieldPending&&!economyPending&&(!busy||pollFlight);
+      return `<button type="button" data-home-furniture-action="pair-garden" data-home-furniture-peer="${escape(pair.key)}" data-home-furniture-guide="${escape(lead.id)}" data-home-furniture-place="${plan.place}" data-home-furniture-observation="${plan.choice}" style="min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere" ${retry?'':disabled}>${diaryDiscoveryBirdLabel(lead,world.birds)}・${colorName[lead.color]}と ${plan.place==='mizukagami'?'水の にわ':'木の にわ'}へ<br>${plan.label}</button>`;
+    }).join('');
+    return buttons?`<div class="game-talk-choices" role="group" aria-label="えらんだ あそびから にわへ">${buttons}</div>`:'';
+  }
   function homeFurniturePairScene(pair,turn,picks,options,disabled){
     const {birds,choices,mode,key,distance}=pair;
     const label=bird=>diaryDiscoveryBirdLabel(bird,world.birds)+'・'+colorName[bird.color];
@@ -2966,6 +2997,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     return `<div data-home-furniture-result="${choices[0].slot||'rest'}" data-home-furniture-pair="${mode}" role="status" tabindex="-1" style="display:grid;gap:6px;min-width:0">
       ${scene}<div style="font-size:max(15px,.96rem);overflow-wrap:anywhere">${reply}</div>
       <div class="game-talk-choices" role="group" aria-label="ふたりを みまもる">${controls}</div>
+      ${homeFurnitureGardenButtons(pair,picks,disabled,turn)}
       ${button('pair-back','ひとりの あそびに もどる')}
       <button type="button" data-home-furniture-action="again" style="min-height:44px" ${disabled}>べつの ふたつを みせる</button></div>`;
   }
@@ -3010,9 +3042,11 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
   }
   async function useHomeFurniture(button){
     const box=button.closest('[data-home-furniture-key]'),expected=box?.dataset.homeFurnitureKey;
-    const attributes=['homeFurnitureAction','homeFurnitureItem','homeFurniturePlay','homeFurnitureDestination','homeFurniturePeer','homeFurnitureWatch'];
+    const attributes=['homeFurnitureAction','homeFurnitureItem','homeFurniturePlay','homeFurnitureDestination','homeFurniturePeer','homeFurnitureWatch','homeFurnitureGuide','homeFurniturePlace','homeFurnitureObservation'];
     const pressed=attributes.map(key=>button.dataset[key]);
-    const current=()=>alive&&!fieldPending&&!economyPending&&!error&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&
+    const retry=()=>button.dataset.homeFurnitureAction==='pair-garden'&&homeFurnitureGardenRetry(homeFurnitureTurn,
+      button.dataset.homeFurnitureGuide,button.dataset.homeFurniturePlace,button.dataset.homeFurnitureObservation);
+    const current=()=>alive&&!fieldPending&&!economyPending&&(!error||retry())&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&
       button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&button.getClientRects().length&&
       attributes.every((key,index)=>button.dataset[key]===pressed[index])&&
       expected&&box.dataset.homeFurnitureKey===expected&&homeFurnitureContext(chosen())?.key===expected;
@@ -3029,9 +3063,10 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       const pair=homeFurniturePairPeer(b,turn.picks,button.dataset.homeFurniturePeer);
       if(!pair)return;
       turn.peerKey=pair.key;turn.swap=false;turn.watch=null;
-    }else if(['pair-wait','pair-watch','pair-back'].includes(action)&&turn?.peerKey&&turn.picks.length===2&&!turn.spot){
+    }else if(['pair-wait','pair-watch','pair-back','pair-garden'].includes(action)&&turn?.peerKey&&turn.picks.length===2&&!turn.spot){
       const pair=homeFurniturePairPeer(b,turn.picks,turn.peerKey);
       if(!pair||button.dataset.homeFurniturePeer!==pair.key||!button.closest('[data-home-furniture-pair]'))return;
+      if(action==='pair-garden'){await followFurnitureGarden(button,pair,[...turn.picks]);return;}
       if(action==='pair-back'){delete turn.peerKey;delete turn.swap;delete turn.watch;}
       else if(action==='pair-wait'&&pair.mode==='water')turn.swap=!turn.swap;
       else if(action==='pair-watch'&&pair.mode!=='water'&&pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot&&!pair.distance[i]))turn.watch=button.dataset.homeFurnitureWatch;
@@ -5067,15 +5102,17 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     '探検':{place:'komorebi',choice:'look',label:'えだの ひかり'},
     '静かな枝':{place:'komorebi',choice:'listen',label:'ゆれる はっぱ'}
   };
-  function pairGuideOffer(w,lead,peer){
+  function pairGuideSafePlan(w,lead,peer,plan){
     const {garden,active,queue,raptor}=w.encounters;
     const ready=bird=>companionReady(w,bird)&&bird.needs.energy>=40&&bird.action.kind!=='nest';
     if(w.field.place!=='home'||garden.open||active||queue.length||raptor.active||
       !ready(lead)||!ready(peer)||lead.id===peer.id)return null;
-    const plan=pairGuideChoices[lead.preference];
     if(!plan)return null;
     const crow=crowAtOuting(w,plan.place,[lead.id,peer.id]);
     return crow?.retreat||crow?.phase==='visiting'?null:plan;
+  }
+  function pairGuideOffer(w,lead,peer){
+    return pairGuideSafePlan(w,lead,peer,pairGuideChoices[lead?.preference]);
   }
   function pairGuideButtons(bird,peer){
     const buttons=[[bird,peer],[peer,bird]].map(([lead,other])=>{
@@ -5097,14 +5134,38 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       root.querySelector('.game-bird-sheet[open] [data-home-compare][open]')?.dataset.homeCompare===first;
     if(fieldPending||careRub||!current()||busy&&(!await settlePresentationPoll()||!current())||fieldPending)return;
     const plan=pairGuideOffer(world,findBird(world,leadId),findBird(world,peerId));
-    if(plan?.choice!==choice)return;
-    const expected=economyToken(world);
+    if(!plan||plan.choice!==choice)return;
+    await commitHomePairGuide(button,leadId,peerId,plan,current,
+      w=>pairGuideOffer(w,findBird(w,leadId),findBird(w,peerId)),'[data-home-compare][open] [data-home-pair-guide]');
+  }
+  async function followFurnitureGarden(button,pair,picks){
+    const [first,peer]=pair.birds,leadId=button.dataset.homeFurnitureGuide;
+    const peerId=leadId===first.id?peer.id:first.id,worldId=world.worldId,view=fieldViewRequest,origin=sheetReturn;
+    const offer=w=>{
+      const a=findBird(w,first.id),b=findBird(w,peer.id);
+      if(!a||!b||a.bornTick!==first.bornTick||b.bornTick!==peer.bornTick||a.stage!==first.stage||b.stage!==peer.stage)return null;
+      return homeFurnitureGardenOffer(w,a,b,picks,leadId);
+    };
+    const plan=offer(world);
+    const current=()=>alive&&world.worldId===worldId&&sheetOpen&&panel==='garden'&&selected===first.id&&
+      fieldViewRequest===view&&sheetReturn===origin&&!document.hidden&&!document.body.dataset.gameViewBlocked&&
+      !endingPlayer?.active()&&!!root.querySelector('.game-bird-sheet[open] .game-sheet-talk[open]');
+    if(!plan||plan.place!==button.dataset.homeFurniturePlace||plan.choice!==button.dataset.homeFurnitureObservation||!current())return;
+    const turn=homeFurnitureTurn;
+    delete turn.gardenRetry;
+    await commitHomePairGuide(button,leadId,peerId,plan,current,offer,'[data-home-furniture-action=pair-garden]',()=>{
+      if(homeFurnitureTurn===turn&&turn.peerKey===pair.key)
+        turn.gardenRetry=JSON.stringify([leadId,plan.place,plan.choice]);
+    });
+  }
+  async function commitHomePairGuide(button,leadId,peerId,plan,current,offer,focusSelector,onFailure){
+    const worldId=world.worldId,choice=plan.choice,expected=economyToken(world);
     let trip,committed;
     fieldPending=true;button.disabled=true;
     try{
       committed=await mutate(w=>{
         if(w.worldId!==expected.worldId||w.revision!==expected.revision||encounterController?.hasCrowPending()||
-          pairGuideOffer(w,findBird(w,leadId),findBird(w,peerId))!==plan)return w;
+          offer(w)!==plan)return w;
         const next={...w,encounters:structuredClone(w.encounters)};
         const {place}=plan;
         if(!encounterSystem.selectGarden(next,place,expected).changed||next.encounters.active||next.encounters.queue.length)return w;
@@ -5115,9 +5176,10 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     }finally{fieldPending=false;if(button.isConnected)button.disabled=false;}
     if(!current())return;
     if(!committed||!trip){
+      if(!committed&&error==='この操作を保存できませんでした。')onFailure?.();
       if(committed)setMessage('いまは おうちで すごそう。');
       render();
-      root.querySelector('[data-home-compare][open] [data-home-pair-guide]')?.focus({preventScroll:true});
+      root.querySelector(focusSelector)?.focus({preventScroll:true});
       return;
     }
     fieldViewRequest++;cancelCareEffects();selected=leadId;sheetOpen=false;panel='outdoors';encounterMode='outdoors';setMessage('');
