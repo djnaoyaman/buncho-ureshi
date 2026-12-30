@@ -1,5 +1,5 @@
 {
-  "base": "7881df4c933a6f2d091fb6f13c6f31a2261cca1d",
+  "base": "76016b5023e1f31359d5945bc2da45861bafe2fc",
   "tests": [
     "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/home-care-response.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/fork-perch-photo.spec.js",
     "tests/browser/photo-furniture.spec.js"
   ],
-  "reason": "One explicit follow-up enters only the chosen current bath, wooden ladder, or installed natural branch. Exact individual and object, near/far and wait/invite and branch-position differences, unsupported/rest, stale/forged/closed turn, reduced motion, 320/390, unchanged full synthetic world/no writes. Regress previous home care, room play, real furnishings and original branch/photo variants in Chrome and WebKit; existing Node gates unchanged."
+  "reason": "Observe independent choices by two current resident birds on the same two equipped objects; same/different/rest, actual basin turn and position change, same-name IDs, invalid peer, unavailable and external revision, closed view, 320/390 reduced motion and whole synthetic world and IDB writes unchanged. Regress single-bird follow-through, original branch/photo, home care and room companion. Existing Node/MINA/publication gates unchanged."
 }
