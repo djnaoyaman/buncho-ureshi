@@ -2,7 +2,33 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const sha=source=>createHash('sha256').update(source).digest('hex');
-const readTapIdentityRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const readGuestHomesRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const guestHomes=JSON.parse(readGuestHomesRelease('docs/qa/guest-homes-scope.json'));
+assert.equal(guestHomes.baseCommit,'74ebd9588f0eacb8cd55553210c325d919fa05a6');
+assert.deepEqual(Object.keys(guestHomes.changedSource),['scripts/build.mjs', 'src/encounter-ui.js', 'src/engine.js', 'src/game.js']);
+assert.deepEqual(Object.keys(guestHomes.sourceEdits),Object.keys(guestHomes.changedSource));
+const beforeGuestHomes=new Map();
+for(const [file,edge] of Object.entries(guestHomes.changedSource)){
+ let source=readGuestHomesRelease(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=guestHomes.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeGuestHomes.set(file,Buffer.from(source));
+}
+function afterGuestHomes(file,prior){
+ const edge=guestHomes.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readGuestHomesRelease(file)),edge.after,file);
+ return edge.after;
+}
+const readTapIdentityRelease=file=>beforeGuestHomes.get(file)??readGuestHomesRelease(file);
 const tapIdentity=JSON.parse(readTapIdentityRelease('docs/qa/tap-identity-scope.json'));
 assert.equal(tapIdentity.baseCommit,'7fc3b61f7c96ffa849d1a0ff0046c188e4a7693c');
 assert.deepEqual(Object.keys(tapIdentity.changedSource),['src/game.js']);
@@ -4568,7 +4594,7 @@ export function afterMobileCare(file,prior){
  const edge=scope.changedSource[file];
  if(edge)assert.equal(edge.before,prior,file);
  const latest=afterLetter(file,edge?.after??prior);
- if(file!==homeSelectionFile)return afterTapIdentity(file,afterObservationInput(file,afterPartObservation(file,afterFurnitureToyGarden(file,afterFurnitureTap(file,afterReunionFurniture(file,afterSiblingWaterReunion(file,afterSiblingReunion(file,afterGrowthSibling(file,afterDiaryGladeOuting(file,afterPairGladeHome(file,afterPairGlade(file,afterFamilyRelayGarden(file,afterFurnitureGarden(file,afterFurniturePair(file,afterFurnitureContinuation(file,afterFurnitureChoice(file,afterGardenSignal(file,afterFamilyRelay(file,afterGrowthParent(file,afterHomeWaterArt(file,afterHomeWaterRecall(file,afterHomeBath(file,afterHomeLadder(file,afterHomeSwing(file,afterPhotoFurnitureFallback(file,afterNaturalPerchCatalog(file,afterNaturalPerch(file,afterFamilySwing(file,afterSharedBranch(file,afterRoomReceipt(file,afterRoomWish(file,afterRoomPair(file,afterRainPlay(file,afterDewWindow(file,afterBoatBath(file,afterBranchOrder(file,afterBranchAlbum(file,afterWaterPaper(file,afterCareMotionResume(file,afterToyObservation(file,afterToyTurn(file,afterLeafDistance(file,afterRoomCompanion(file,afterFamilyWaterHomeChoices(file,afterParentWaterToday(file,afterToyWatchSaveRead(file,afterParentWaterDays(file,afterSoloGardenArrival(file,afterSoloGladeHomecoming(file,afterHomePairGardenHomecoming(file,afterHomePairGardenGuide(file,afterHomePairDiarySafe(file,afterHomePairCues(file,afterGrowthDiaryHome(file,afterFamilyWatersideHome(file,afterSoloParentWater(file,afterSoloWatersideRecall(file,afterSoloSignalOuting(file,afterGladeReturn(file,afterFamilyGlade(file,afterParentWaterCompare(file,afterParentWaterMemory(file,afterParentWaterReply(file,afterParentWaterOuting(file,afterFriendWaterHome(file,afterWaterDiaryReunion(file,afterFriendWaterDiary(file,afterDiaryGrowthPlay(file,afterFriendGardenObservation(file,afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));
+ if(file!==homeSelectionFile)return afterGuestHomes(file,afterTapIdentity(file,afterObservationInput(file,afterPartObservation(file,afterFurnitureToyGarden(file,afterFurnitureTap(file,afterReunionFurniture(file,afterSiblingWaterReunion(file,afterSiblingReunion(file,afterGrowthSibling(file,afterDiaryGladeOuting(file,afterPairGladeHome(file,afterPairGlade(file,afterFamilyRelayGarden(file,afterFurnitureGarden(file,afterFurniturePair(file,afterFurnitureContinuation(file,afterFurnitureChoice(file,afterGardenSignal(file,afterFamilyRelay(file,afterGrowthParent(file,afterHomeWaterArt(file,afterHomeWaterRecall(file,afterHomeBath(file,afterHomeLadder(file,afterHomeSwing(file,afterPhotoFurnitureFallback(file,afterNaturalPerchCatalog(file,afterNaturalPerch(file,afterFamilySwing(file,afterSharedBranch(file,afterRoomReceipt(file,afterRoomWish(file,afterRoomPair(file,afterRainPlay(file,afterDewWindow(file,afterBoatBath(file,afterBranchOrder(file,afterBranchAlbum(file,afterWaterPaper(file,afterCareMotionResume(file,afterToyObservation(file,afterToyTurn(file,afterLeafDistance(file,afterRoomCompanion(file,afterFamilyWaterHomeChoices(file,afterParentWaterToday(file,afterToyWatchSaveRead(file,afterParentWaterDays(file,afterSoloGardenArrival(file,afterSoloGladeHomecoming(file,afterHomePairGardenHomecoming(file,afterHomePairGardenGuide(file,afterHomePairDiarySafe(file,afterHomePairCues(file,afterGrowthDiaryHome(file,afterFamilyWatersideHome(file,afterSoloParentWater(file,afterSoloWatersideRecall(file,afterSoloSignalOuting(file,afterGladeReturn(file,afterFamilyGlade(file,afterParentWaterCompare(file,afterParentWaterMemory(file,afterParentWaterReply(file,afterParentWaterOuting(file,afterFriendWaterHome(file,afterWaterDiaryReunion(file,afterFriendWaterDiary(file,afterDiaryGrowthPlay(file,afterFriendGardenObservation(file,afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));
  assert.equal(latest,homeSelectionEdge.before,file);
  assert.equal(sha(readBeforeGardenReturn(file)),homeSelectionEdge.after,file);
  assert.equal(homeSelectionEdge.after,gardenReturnEdge.before,file);
@@ -4577,7 +4603,7 @@ export function afterMobileCare(file,prior){
  assert.equal(sha(readBeforeWide(file)),outboundEdge.after,file);
  assert.equal(outboundEdge.after,wideOutboundEdge.before,file);
  assert.equal(sha(readBeforeWelcomeFold(file)),wideOutboundEdge.after,file);
- return afterTapIdentity(file,afterObservationInput(file,afterPartObservation(file,afterFurnitureToyGarden(file,afterFurnitureTap(file,afterReunionFurniture(file,afterSiblingWaterReunion(file,afterSiblingReunion(file,afterGrowthSibling(file,afterDiaryGladeOuting(file,afterPairGladeHome(file,afterPairGlade(file,afterFamilyRelayGarden(file,afterFurnitureGarden(file,afterFurniturePair(file,afterFurnitureContinuation(file,afterFurnitureChoice(file,afterGardenSignal(file,afterFamilyRelay(file,afterGrowthParent(file,afterHomeWaterArt(file,afterHomeWaterRecall(file,afterHomeBath(file,afterWelcomeFold(file,wideOutboundEdge.after))))))))))))))))))))))));
+ return afterGuestHomes(file,afterTapIdentity(file,afterObservationInput(file,afterPartObservation(file,afterFurnitureToyGarden(file,afterFurnitureTap(file,afterReunionFurniture(file,afterSiblingWaterReunion(file,afterSiblingReunion(file,afterGrowthSibling(file,afterDiaryGladeOuting(file,afterPairGladeHome(file,afterPairGlade(file,afterFamilyRelayGarden(file,afterFurnitureGarden(file,afterFurniturePair(file,afterFurnitureContinuation(file,afterFurnitureChoice(file,afterGardenSignal(file,afterFamilyRelay(file,afterGrowthParent(file,afterHomeWaterArt(file,afterHomeWaterRecall(file,afterHomeBath(file,afterWelcomeFold(file,wideOutboundEdge.after)))))))))))))))))))))))));
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;

@@ -1,18 +1,11 @@
 {
-  "base": "7fc3b61f7c96ffa849d1a0ff0046c188e4a7693c",
+  "base": "74ebd9588f0eacb8cd55553210c325d919fa05a6",
   "tests": [
-    "tests/browser/home-furniture-choice.spec.js",
-    "tests/browser/home-care-response.spec.js",
-    "tests/browser/room-companion.spec.js",
-    "tests/browser/family-relay.spec.js",
-    "tests/browser/photo-furniture.spec.js",
-    "tests/browser/leaf-shelf-photo.spec.js",
-    "tests/browser/ring-photo.spec.js"
+    "tests/browser/guest-friends.spec.js",
+    "tests/browser/garden-visits.spec.js",
+    "tests/browser/companion-cards.spec.js",
+    "tests/browser/friend-cages.spec.js",
+    "tests/browser/save-protection.spec.js"
   ],
-  "reason": "Formal checked_recovery from verified release 52753757164. Keep all seven browser specifications unchanged across both skipped pushes. Check quiet tap seat, turn, bird and scene identity before and after pending reads on both entry paths. Cover valid replies, back, forged inputs and all original photo, room and family regressions in Chrome and WebKit.",
-  "productionBase": "26ef677358d5416d9802f40ac6045d3dfb0189bc",
-  "unpublished": [
-    "fadb074ec3977fd6a36ff002f348f2452bd28c4b",
-    "7fc3b61f7c96ffa849d1a0ff0046c188e4a7693c"
-  ]
+  "reason": "庭の2か所と友達一覧から3羽に会い、2軒の招待、遊び、帰宅、再読込、再訪を320pxと390pxで通す。既存の庭、同行者、文鳥宅、セーブ保護もChromeとWebKitで再検査。"
 }
