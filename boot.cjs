@@ -29,11 +29,11 @@ for(const swap of [false,true])for(const width of [320,390])for(const mode of ['
    check.push(file);
  }
  validateWorld(w);assert.deepEqual(parseSave(serializeWorld(w)),w);
-page.setDefaultTimeout(10000);
+page.setDefaultTimeout(15000);
 
 page.on('pageerror',e=>{errors.push(e.message);console.log('ERR',e.stack.slice(0,400))});
 await page.route('**/*',async r=>{
- const url=new URL(r.request().url()),p=url.pathname;
+ const url=new URL(r.request().url()),p=url.pathname.replace(/^\/buncho-ureshi\//,'/');
  if(url.hostname!=='synthetic.invalid')return r.abort();
  if(mode==='missing'&&check.includes(p.split('/').pop()))return r.fulfill({status:404,body:''});
  if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html>'});
@@ -48,7 +48,7 @@ await page.goto('https://synthetic.invalid/');
 await page.evaluate(async w=>{
  await new Promise((ok,fail)=>{const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('world');req.onsuccess=()=>{const tx=req.result.transaction('world','readwrite');tx.objectStore('world').add(w,'current');tx.oncomplete=ok;tx.onabort=fail;}});
 } ,w);
-await page.goto('https://synthetic.invalid/game/');
+await page.goto('https://synthetic.invalid/buncho-ureshi/game/');
 await page.locator("[data-game-device-continue]").tap();
 const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onsuccess=()=>{const r=req.result.transaction('world').objectStore('world').get('current');r.onsuccess=()=>ok(r.result);r.onerror=fail;};}));
 

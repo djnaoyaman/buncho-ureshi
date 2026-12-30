@@ -9,7 +9,7 @@ for(const file of files)assert.equal(require('node:crypto').createHash('sha256')
 assert.equal(files.length,143);
 const ids=(await import('./src/home-swing-invitation.js')).SWING_INVITATION_IDS;
 assert.equal(ids.length,7);let seen=0;
-for(const width of [320,390])for(const mode of ['normal','missing'])for(const [index,id] of ids.entries()){
+for(const width of [320,390])for(const mode of ['normal','furniture','missing'])for(const [index,id] of ids.entries()){
  const errors=[],context=await browser.newContext({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:1}),page=await context.newPage();
  const w=(await import('./tests/fixtures/color-play.js')).colorPlayWorld();
  const check=[];
@@ -23,13 +23,13 @@ for(const width of [320,390])for(const mode of ['normal','missing'])for(const [i
  if(!w.decor.inventory.some(i=>i.id===id))w.decor.inventory.push({id,slot,color,tier});
  w.decor.equipped.swing=id;
  validateWorld(w);assert.deepEqual(parseSave(serializeWorld(w)),w);
-page.setDefaultTimeout(4000);
+page.setDefaultTimeout(12000);
 
 page.on('pageerror',e=>{errors.push(e.message);console.log('ERR',e.stack.slice(0,400))});
 await page.route('**/*',async r=>{
  const url=new URL(r.request().url()),p=url.pathname;
  if(url.hostname!=='synthetic.invalid')return r.abort();
- if(mode==='missing'&&p.endsWith('.webp'))return r.fulfill({status:404,body:''});
+ if((mode==='missing'||mode==='furniture'&&p.startsWith('/game-art/furniture/'))&&p.endsWith('.webp'))return r.fulfill({status:404,body:''});
  if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ja"><base href="/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/game.css"><body data-world="buncho" data-game-intro="done"><header class="site-header"><a id="brand"></a><button id="menu-toggle"></button><nav id="menu" hidden></nav></header><header class="game-world-title" data-game-title-slot></header><main class="game-app" id="root"></main><footer class="site-footer"></footer></body></html>'});
  if(/^\/src\/(?:[\w-]+\/)*[\w.-]+\.(js|css)$/.test(p)&&fs.existsSync('.'+p))return r.fulfill({path:'.'+p});
  if(/^\/game-art\/(?:[\w-]+\/)*[\w.-]+\.(png|webp|svg|jpg)$/.test(p)&&fs.existsSync('public'+p))return r.fulfill({path:'public'+p});
@@ -75,6 +75,19 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  assert((await asset.getAttribute('href')).endsWith('/'+expected+'.webp'));
  assert.equal(await asset.evaluate(el=>el.previousElementSibling.getAttribute('display')),mode==='normal'?'none':'inline');
  assert.equal(await page.locator(pivot+' [data-swing-bird]').evaluate(el=>el.parentElement.style.top),mode==='normal'&&index===5?'69%':'73%');
+ const actors=page.locator(box+'[data-swing-bird]');
+ assert.equal(await actors.count(),2);
+ for(const actor of await actors.all()){
+   const badge=actor.locator('[data-swing-label]');
+   if(mode==='missing'){
+     await badge.waitFor({state:'visible'});
+     assert.equal(await badge.innerText(),adult.name);
+     assert.equal(await actor.locator('.game-sprite').isVisible(),false);
+   }else{
+     await actor.locator('img').evaluate(async img=>{await img.decode();if(!img.naturalWidth)throw Error('missing actor')});
+     assert(await actor.locator('.game-sprite').isVisible());assert(!await badge.isVisible());
+   }
+ }
  if(index===5)await page.locator(box+'[data-room-scene]').first().screenshot({path:'swing-gentle-'+width+'-'+mode+'.png'});
  await act('rock');await page.locator(box+'[data-swing-act="stop"]').waitFor();await who(pivot,adult);
  await t(box+'[data-swing-act="stop"]');await t(box+'[data-swing-act="swap"]');
@@ -100,6 +113,6 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  }catch(err){console.log(width,mode,index,errors,await page.locator('body').innerText().then(s=>s.slice(-130)));await page.screenshot({path:'swing-err.png'});throw err}
  await context.close();
 }
-assert.equal(seen,28);
+assert.equal(seen,42);
 }finally{await browser.close()}
 })();

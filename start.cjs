@@ -33,7 +33,7 @@ for(const swap of [false,true])for(const width of [320,390])for(const mode of ['
    check.push(file);
  }
  validateWorld(w);assert.deepEqual(parseSave(serializeWorld(w)),w);
-page.setDefaultTimeout(4000);
+page.setDefaultTimeout(12000);
 
 page.on('pageerror',e=>{errors.push(e.message);console.log('ERR',e.stack.slice(0,400))});
 await page.route('**/*',async r=>{

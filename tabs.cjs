@@ -3,7 +3,7 @@ const fs=require('fs'),assert=require('node:assert/strict'),key='buncho-ureshi-s
 (async()=>{
 const browser=await engine.launch(project==='chrome'?{channel:'chrome'}:{});
 try{
- for(const mode of ['ordinary-ordinary','ordinary-water','water-ordinary','water-water','cancel','dispose','burst','reset-conflict',...Array(6).fill(['ordinary-ordinary','water-ordinary']).flat()]){
+ for(const mode of ['ime-water','ime-cancel-water','ordinary-ordinary','ordinary-water','water-ordinary','water-water','cancel','dispose','burst','reset-conflict',...Array(6).fill(['ordinary-ordinary','water-ordinary']).flat()]){
  const ctx=await browser.newContext({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
  const {world:w,selection}= (await import('./fixtures/studio-native-fixture.js')).nativeFixture();
  const errors=[];ctx.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));ctx.setDefaultTimeout(6500);
@@ -24,7 +24,7 @@ try{
   window.addEventListener('storage',e=>{if(e.key===key)window.writes.push(e.newValue)});return raw;
  },{key,w});
  const raw=()=>keeper.evaluate(k=>localStorage.getItem(k),key);
- const kinds=mode.split('-');if(['cancel','dispose'].includes(mode))kinds[0]='water';
+ const kinds=mode.split('-');if(mode.startsWith('ime-')||['cancel','dispose'].includes(mode))kinds[0]='water';
  for(const [i,p] of [a,b].entries()){
   const water=kinds[i]==='water';
   await p.evaluate(async({water,selection})=>{
@@ -44,18 +44,31 @@ try{
    }
  };
  await act(a,0);await waitForQueue(1);
- if(mode==='cancel')await a.locator('[data-action="keep-work"]').tap();
+ const composition=type=>a.locator('[data-studio="title"]').evaluate((el,type)=>el.dispatchEvent(new CompositionEvent(type,{bubbles:true})),type);
+ if(mode.startsWith('ime-')){
+   await composition('compositionstart');
+   if(mode==='ime-cancel-water')await composition('compositionend');
+ }else if(mode==='cancel')await a.locator('[data-action="keep-work"]').tap();
  else if(mode==='dispose')await a.evaluate(()=>window.disposeStudio());
  else if(mode==='burst'){
    await act(a,1);await a.locator('[data-action="undo"]').tap();
  }else if(mode==='reset-conflict'){
    b.once('dialog',d=>d.accept());await b.locator('[data-action="reset"]').tap();
  }else await act(b,1);
- if(!['cancel','dispose','burst'].includes(mode))await waitForQueue(2);
+ if(!mode.startsWith('ime-')&&!['cancel','dispose','burst'].includes(mode))await waitForQueue(2);
  assert.equal(await raw(),prior);
  await keeper.evaluate(()=>window.releaseDraft());
  await keeper.evaluate(k=>navigator.locks.request(k,()=>true),key);
- if(mode==='cancel'||mode==='dispose')assert.equal(await raw(),prior);
+ if(mode.startsWith('ime-')){
+   await keeper.evaluate(k=>navigator.locks.request(k+'-intent',()=>true),key);
+   assert.equal(await raw(),prior);
+   assert.equal(await keeper.evaluate(()=>window.writes.length),0);
+   assert.equal(await a.locator('[data-water-transcript]').count(),0);
+   if(mode==='ime-water')await composition('compositionend');
+   await act(a,0);await a.locator('[data-water-transcript]').waitFor({state:'visible'});
+   await keeper.waitForFunction(()=>window.writes.length===1);
+   assert.equal(JSON.parse(await raw()).background,4);
+ }else if(mode==='cancel'||mode==='dispose')assert.equal(await raw(),prior);
  else{
    const count=mode==='burst'?3:1;
    await keeper.waitForFunction(n=>window.writes.length>=n,count);
