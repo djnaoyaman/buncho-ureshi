@@ -278,3 +278,81 @@ for(const equalPreference of [false,true])test('woodland pair keeps each bird’
  await expect(page.locator('#game-companion-diary-'+parentEntry.id)).toBeFocused();
  expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count+2);
 });
+
+for(const width of [320,390])test('an individual woodland diary leads to a new pair discovery at '+width,async({page},info)=>{
+ test.setTimeout(90000);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const {w,grand,parent,child,stranger,source}=fixture();
+ const mate=w.birds.find(b=>b.id===parent.parents.find(id=>id!==grand.id));
+ for(const b of w.birds)b.personality={curiosity:60,sociability:60,caution:20};
+ stranger.stage='adult';stranger.preference='おしゃべり';child.preference='水浴び';
+ mate.needs.energy=59;
+ parent.personality={curiosity:30,sociability:30,caution:90};
+ if(parent.relations[grand.id]){parent.relations[grand.id].trust=0;parent.relations[grand.id].meetings=0;}
+ w.paused=true;w.settings.motion=false;validateWorld(w);
+ await start(page,w,width);await diary(page);
+ const item=page.locator('#game-companion-diary-'+source.id),card=item.locator('[data-diary-glade-outing]');
+ const toggle=card.locator('[data-diary-glade-toggle]'),peer=id=>card.locator('[data-diary-glade-peer="'+id+'"]');
+ const go=choice=>card.locator('[data-diary-glade-go="'+choice+'"]');
+ const before=await record(page),writes=()=>page.evaluate(()=>window.relayWrites),count=await writes();
+ await expect(item).toContainText(source.result);
+ await expect(toggle).toHaveAttribute('aria-expanded','false');
+ await expect(card.locator('[data-diary-glade-peer]')).toHaveCount(0);
+ await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await expect(peer(grand.id)).toHaveCount(0);
+ await expect(peer(mate.id)).toHaveCount(0);await expect(peer(parent.id)).toHaveCount(0);
+ await expect(peer(child.id)).toContainText('番号 '+child.id.slice(1));
+ await expect(peer(stranger.id)).toContainText('番号 '+stranger.id.slice(1));
+ expect((await peer(child.id).boundingBox()).height).toBeGreaterThanOrEqual(44);
+ expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await peer(child.id).click();await expect(go('listen')).toBeFocused();
+ await expect(go('listen')).toContainText('日記と おなじ');await expect(go('look')).toContainText('べつの 発見');
+ await expect(go('listen')).toHaveAttribute('data-diary-glade-with',child.id);
+ await peer(stranger.id).click();await expect(go('listen')).toHaveAttribute('data-diary-glade-with',stranger.id);
+ // Both same-named birds can be chosen, but a forged source or old selected peer cannot depart.
+ for(const [attr,value] of [['data-diary-glade-source','stale'],['data-diary-glade-with',child.id],['data-diary-glade-lead',stranger.id],['data-diary-glade-go','mirror']]){
+  await go('listen').evaluate((el,[attr,value])=>{const old=el.getAttribute(attr);el.setAttribute(attr,value);el.click();el.setAttribute(attr,old);},[attr,value]);
+  await expect(page.locator('.finch-garden')).toHaveCount(0);
+  expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+ }
+ await card.evaluate(el=>{const old=el.dataset.diaryGladeRevision;el.dataset.diaryGladeRevision='-1';el.querySelector('[data-diary-glade-go]').click();el.dataset.diaryGladeRevision=old;});
+ await expect(page.locator('.finch-garden')).toHaveCount(0);
+ const chosen=width===320?stranger:child,choice=width===320?'listen':'look';
+ if(chosen===child)await peer(child.id).click();
+ await expect(go(choice)).toHaveAttribute('data-diary-glade-with',chosen.id);
+ expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+ await info.attach('diary-pair-choice-'+width,{body:await page.screenshot(),contentType:'image/png'});
+ if(width===320){
+  await page.evaluate(()=>{window.relayFailVisit=true;});
+  await go(choice).click();
+  await expect(page.locator('.game-panel-overlay[open] .game-overlay-message')).toContainText('保存できませんでした');
+  await expect(go(choice)).toBeEnabled();await expect(go(choice)).toHaveAttribute('data-diary-glade-with',chosen.id);
+  expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+ }
+ await go(choice).click();
+ const garden=page.locator('.finch-garden'),scope=garden.locator('[data-companion-observation-key]');
+ await expect(garden.locator('.finch-garden-stage[data-garden-id=komorebi]')).toBeVisible();
+ await expect(scope.locator('[data-pair-guide]')).toBeFocused();
+ await expect(scope.locator('[data-companion-observation-result]')).toHaveAttribute('data-companion-observation-result',choice);
+ const tile=id=>scope.locator('[data-companion-glade-bird="'+id+'"]');
+ await expect(tile(grand.id)).toHaveAttribute('data-companion-glade-pose',companionGardenReply(grand,choice)[0]);
+ await expect(tile(chosen.id)).toHaveAttribute('data-companion-glade-pose',companionGardenReply(chosen,choice)[0]);
+ await expect(scope.locator('[data-companion-glade-bird]')).toHaveCount(2);
+ const expected=structuredClone(before);
+ expect(encounterSystem.selectGarden(expected,'komorebi',economyToken(expected)).changed).toBe(true);
+ expected.encounters.gardenFriends.attendees=[grand.id,chosen.id];
+ expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count+1);
+ travelTo(expected,'home');expect(encounterSystem.leaveGarden(expected,economyToken(expected)).changed).toBe(true);
+ await page.locator('[data-game-close-panel][data-home-icon]').click();
+ await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
+ await page.locator('#game-open-bird').click();
+ const home=page.locator('.game-bird-sheet [data-pair-home]');
+ await expect(home).toHaveAttribute('data-pair-home-choice',choice);
+ await home.locator('[data-pair-home-starter-choice="'+chosen.id+'"]').click();
+ await expect(home).toHaveAttribute('data-pair-home-starter',chosen.id);
+ await home.locator('[data-pair-home-answer=copy]').click();
+ await expect(home.locator('[data-pair-home-bird="'+grand.id+'"]')).toHaveAttribute('data-pair-home-pose',companionGardenReply(chosen,choice)[0]);
+ const after=await record(page);
+ expect(after).toEqual(expected);expect(after.journal.find(e=>e.id===source.id)).toEqual(source);
+ expect(await writes()).toBe(count+2);
+});
