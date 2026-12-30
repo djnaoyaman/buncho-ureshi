@@ -308,7 +308,13 @@ for(const width of [320,390])test('returning siblings compare their actual pre-d
  expect(shared?.ids).toEqual([sibling.id,child.id]);expect(shared.data.stages).toEqual(['juvenile','juvenile']);
  expect(falsePeer?.id).toBeTruthy();expect(solo?.id).toBeTruthy();
  travelTo(w,'home');expect(encounterSystem.leaveGarden(w,token()).changed).toBe(true);
- advanceTicks(w,growthDuration(child));
+ // Let both grow naturally in a quiet synthetic world; the fixture must not
+ // independently form a new couple with a visitor before approved departure.
+ const until=growthDuration(child);
+ for(let tick=0;tick<until;tick++){
+  for(const bird of w.birds)bird.needs.energy=25;
+  advanceTicks(w,1);
+ }
  expect(child.stage).toBe('adult');expect(sibling.stage).toBe('adult');
  prepare();w.paused=true;w.settings.motion=false;
  const independence=acceptIndependence(w,[child.id],token(),NOW);
