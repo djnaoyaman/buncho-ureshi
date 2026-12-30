@@ -63,7 +63,13 @@ try{
    const name=sel+' [data-perch-choice="'+o.id+'"]';
    await t(name);
    assert.equal(await page.locator(name).getAttribute('aria-pressed'),'true');
-   await ready();labels.push(await panel.locator('[role=status]').innerText());
+   await ready();
+   if(mode==='missing')assert.ok(await panel.evaluate(el=>{
+     const bird=el.querySelector('[data-perch-side]'),furniture=bird.nextElementSibling;
+     const facing=el.querySelector('[data-perch-pose]').dataset.perchPose;
+     return facing==='left'?bird.getBoundingClientRect().left>furniture.getBoundingClientRect().right:bird.getBoundingClientRect().right<furniture.getBoundingClientRect().left;
+   }));
+   labels.push(await panel.locator('[role=status]').innerText());
    assert.deepEqual(await save(),before);
    await panel.scrollIntoViewIfNeeded();
    await page.screenshot({path:stem+'-'+o.id+'.png'});

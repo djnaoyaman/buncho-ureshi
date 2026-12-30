@@ -40,8 +40,8 @@ export function renderPerchDiscoveryPanel(bird,plan,reply,{birdSvg,fallbackArt,a
    <img data-perch-photo data-perch-expected="${escape(src)}" src="${escape(src)}" width="${w}" height="${h}" alt="" draggable="false" decoding="sync" style="position:absolute;visibility:hidden;left:${percent(left)};top:${percent(top)};width:${percent(width)};height:${percent(height)};object-fit:fill">
    <span data-perch-photo-actor data-perch-pose="${g.pose}" hidden style="position:absolute;${coord(...g.feet)};width:${actorWidth}%;transform:translate(-54%,-97.5%);pointer-events:none">${actor}</span>
    ${g.focus?`<span data-perch-focus hidden style="position:absolute;${coord(...g.focus)};width:16px;height:16px;box-sizing:border-box;transform:translate(-50%,-50%);border:2px dashed #72501d;border-radius:50%;pointer-events:none"></span>`:''}
-   <div data-perch-fallback style="position:absolute;inset:8%;align-items:center;justify-content:center;gap:10px;display:flex">
-    <span style="width:25%;min-width:0;flex-shrink:0">${actor}</span><span style="width:62%;min-width:0">${fallbackArt(plan.itemId)}</span>
+   <div data-perch-fallback style="position:absolute;inset:8%;align-items:center;justify-content:center;gap:10px;display:flex;flex-direction:${g.pose==='left'?'row-reverse':'row'}">
+    <span data-perch-side="${g.pose==='left'?'right':'left'}" style="width:25%;min-width:0;flex-shrink:0;position:relative"><span style="position:absolute;bottom:0;left:20%;width:60%;height:6%;background:#84623940;border-radius:50%"></span>${actor}</span><span style="width:62%;min-width:0">${fallbackArt(plan.itemId)}</span>
    </div>
   </div>
   <p role="status" tabindex="-1" style="min-width:0;margin:0;font-size:max(15px,.96rem);line-height:1.5;overflow-wrap:anywhere"><span data-perch-ready-caption hidden>${label}</span><span data-perch-safe-caption>${safeLabel}</span></p>

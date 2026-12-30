@@ -47,14 +47,19 @@ function profile(b){
 }
 function planFor(world,bird,context){
  if(!world||!bird||!context||!validKey(context.viewKey)||
-    !world.birds?.includes(bird)||bird.home!=='resident'||world.field?.place!=='home'||
+    !world.birds?.includes(bird)||bird.home!=='resident'||!['adult','juvenile'].includes(bird.stage)||
+    world.field?.place!=='home'||world.field.hostId!==null||world.guestFriendships?.active||
     world.encounters?.garden?.open||world.encounters?.raptor?.active||
     world.encounters?.active||world.encounters?.queue?.length||
-    bird.needs?.energy<60||bird.needs?.food<60||!homeSignal(world,bird))return null;
+    !Number.isFinite(bird.needs?.energy)||!Number.isFinite(bird.needs?.food)||
+    bird.needs.energy<60||bird.needs.food<60||!homeSignal(world,bird))return null;
  const itemId=world.decor?.equipped?.perch;
  if(!Object.hasOwn(perches,itemId))return null;
- const item=world.decor.inventory.find(i=>i.id===itemId&&i.slot==='perch'&&i.tier==='cozy'&&i.color===itemId.split('-')[1]);
- if(!item)return null;
+ // Match the rest-entry bridge: exactly one installed item with this ID.
+ // The save remains read-only even if an invalid synthetic projection arrives.
+ const items=world.decor?.inventory?.filter(i=>i.id===itemId);
+ if(items?.length!==1||items[0].slot!=='perch'||items[0].tier!=='cozy'||
+    items[0].color!==itemId.split('-')[1])return null;
  let picks=null;
  if(context.source==='furniture'){
   if(!Array.isArray(context.picks)||context.picks.length!==2)return null;
