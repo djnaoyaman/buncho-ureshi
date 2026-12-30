@@ -142,3 +142,152 @@ test('while images are delayed, original shapes remain visible and no user focus
   expect(await record(page)).toEqual(before);
  }finally{release();}
 });
+
+import {bumpRevision,createBird,travelTo} from '../../src/engine.js';
+import {poseGeometry} from '../../src/bird-poses.js';
+const v9Slots={
+ water:['rose','sky','lavender','peach','cream'],
+ greens:['rose','sky','lemon','lavender','peach','aqua'],
+ shellgrit:['rose','sky','lemon','lavender','peach','cream','aqua'],
+ swing:['cream','aqua'],paper:['rose','lemon','cream']
+};
+const v9Ids=Object.entries(v9Slots).flatMap(([slot,colors])=>colors.map(color=>slot+'-'+color+'-cozy'));
+async function installV9(page,w,ids){
+ for(const id of ids){
+  const [slot,color,tier]=id.split('-');
+  if(!w.decor.inventory.some(i=>i.id===id))w.decor.inventory.push({id,slot,color,tier});
+  w.decor.equipped[slot]=id;
+ }
+ bumpRevision(w);validateWorld(w);await record(page,w);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ expect(await record(page)).toEqual(w);
+}
+async function v9Ready(parent,id,failed=false){
+ const group=parent.locator('[data-photo-furniture=v9]');
+ await expect(group).toHaveCount(1);
+ if(failed)return assertFallback(group,id+'-v9.webp');
+ const img=group.locator('image');
+ await expect(img).toHaveAttribute('href',new RegExp('/'+id+'-v9\\.webp$'));
+ await expect(img).toHaveAttribute('data-photo-image','ready');
+ await expect(img).toHaveAttribute('visibility','visible');
+ await expect(group.locator('[data-photo-fallback]')).toHaveAttribute('display','none');
+ await expect(img).toBeVisible();
+}
+const breakV9=page=>page.route(/\/game-art\/furniture\/[^/]+-v9\.webp$/,r=>r.fulfill({status:404,body:''}));
+for(const [width,height] of [[320,568],[390,844]]){
+ for(const failed of [false,true])test('v9 catalog and in-room preview preserve exact save '+width+' fallback '+failed,async({page},info)=>{
+  test.setTimeout(120000);
+  if(failed)await breakV9(page);
+  const w=await openRoom(page,width,height);
+  await installV9(page,w,v9Ids);
+  for(const slot of Object.keys(v9Slots)){
+   const id=w.decor.equipped[slot];
+   await v9Ready(page.locator('.game-room [data-equipped-item="'+id+'"]'),id,failed);
+  }
+  await page.screenshot({path:info.outputPath('room-'+width+'-'+failed+'.png')});
+  await decor(page);
+  for(const [slot,colors] of Object.entries(v9Slots)){
+   await page.locator('[data-decor-slot='+slot+']').tap();
+   for(const color of colors){
+    const id=slot+'-'+color+'-cozy',card=page.locator('[data-decor-preview="'+id+'"]');
+    await v9Ready(card,id,failed);await card.tap();
+    const scene=page.locator('[data-preview-item="'+id+'"] .game-preview-room [data-equipped-item="'+id+'"]');
+    await v9Ready(scene,id,failed);
+    if(['water','greens','shellgrit'].includes(slot))await expect(scene.locator('[data-scene-fixture=wall]')).toHaveCount(1);
+   }
+  }
+  expect(await record(page)).toEqual(w);
+ });
+ test('v9 water surface meets actual peck at '+width,async({page},info)=>{
+  const w=await openRoom(page,width,height);
+  const b=w.birds[0];
+  if(width===320){b.stage='juvenile';b.growthPace='legacy';await installV9(page,w,[]);}
+  await decor(page);
+  await page.locator('[data-wish=open]').tap();
+  await page.locator('[data-wish=slot][data-item=water]').tap();
+  const g=poseGeometry(b.color,b.stage,'peck'),young=b.stage==='juvenile';
+  const [px,py]=g.clip.reduce((p,q)=>(young?q[0]>p[0]:q[0]<p[0])?q:p);
+  const tip=Math.min(1,g.window.left+g.window.width*px/100),dy=g.window.top+g.window.height*py/100;
+  for(const [i,color] of v9Slots.water.entries()){
+   const id='water-'+color+'-cozy';
+   await page.locator('[data-wish-options] [data-item="'+id+'"]').tap();
+   await page.locator('[data-wish=watch]').tap();
+   const scene=page.locator('[data-wish-scene="'+id+'"][data-pose=peck]');
+   await v9Ready(scene,id);
+   const sprite=scene.locator('.game-sprite[data-pose=peck]');
+   const bird=await sprite.boundingBox(),art=await scene.locator('svg').boundingBox();
+   const [wx,wy]=[[100,76.63],[100,84.81],[92.92,72.2],[100,89.46],[97.16,73.92]][i];
+   expect(Math.abs(bird.x+bird.width*(young?tip:1-tip)-art.x-art.width*wx/200)).toBeLessThan(2);
+   expect(Math.abs(bird.y+bird.height*dy-art.y-art.height*wy/180)).toBeLessThan(2);
+   const ledge=await scene.locator('[data-drink-perch]').boundingBox();
+   const feet=bird.x+bird.width*(young ? .54 : .46);
+   expect(ledge.x).toBeLessThan(feet);
+   expect(ledge.x+ledge.width).toBeGreaterThan(feet+bird.width*.15);
+   expect(Math.abs(bird.y+bird.height*.975-ledge.y)).toBeLessThan(2);
+   await scene.screenshot({path:info.outputPath('drink-'+width+'-'+color+'.png')});
+  }
+  expect(await record(page)).toEqual(w);
+ });
+ for(const color of ['cream','aqua'])for(const failed of [false,true])test('v9 swing seat '+color+' through gentle turn at '+width+' fallback '+failed,async({page},info)=>{
+  if(failed)await breakV9(page);
+  const w=await openRoom(page,width,height,width===320);
+  if(width===320){w.birds[0].stage='juvenile';w.birds[0].growthPace='legacy';}
+  const id='swing-'+color+'-cozy';await installV9(page,w,[id]);await decor(page);
+  await page.locator('[data-room-try=currentSwing]').tap();
+  const pivot=page.locator('[data-swing-pivot]');
+  for(const [act,angle] of [['start',width===320?7:16],['stop',0]]){
+   await page.locator('[data-swing-act='+act+']').tap();
+   await expect(pivot).toHaveAttribute('data-swing-pivot',String(angle));
+   await v9Ready(pivot,id,failed);
+   const seat=pivot.locator('[data-swing-bird=b1]').locator('..');
+   expect(await seat.evaluate(n=>n.style.top)).toBe(failed||color==='aqua'?'73%':'69%');
+   const offset=await pivot.locator('[data-swing-bird=b1]').evaluate(el=>{
+    const m=new DOMMatrixReadOnly(getComputedStyle(el).transform);
+    return -m.m42/parseFloat(getComputedStyle(el).height);
+   });
+   expect(offset).toBeCloseTo(width===320 ? .925 : .96,2);
+   expect(await pivot.evaluate(n=>n.getAnimations().length)).toBe(0);
+   await page.locator('[data-room-scene=swing]').screenshot({path:info.outputPath('seat-'+color+'-'+width+'-'+angle+'-'+failed+'.png')});
+  }
+  expect(await record(page)).toEqual(w);
+ });
+}
+for(const id of v9Ids.filter(id=>/^(paper|swing)-/.test(id)))test('v9 new and revisited branch photo '+id,async({page})=>{
+ const w=await openRoom(page,390,844);
+ await installV9(page,w,[id]);await decor(page);
+ const b=w.birds[0],key=JSON.stringify([w.worldId,b.id,b.bornTick]);
+ const old={bird:key,stage:'juvenile',color:b.color,pose:'right',action:null,tick:w.tick,gap:null,finishVersion:8,
+   ...Object.fromEntries(['perch','toy','paper','swing'].map(s=>[s,w.decor.equipped[s]]))};
+ const read=async(write,stage)=>page.evaluate(({key,old,write,stage})=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open('buncho-room-photos-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('branch');req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{const db=req.result,tx=db.transaction('branch',write?'readwrite':'readonly'),store=tx.objectStore('branch'),k=key+'/'+stage;
+   const query=write?store.add(old,k):store.get(k);tx.oncomplete=()=>{db.close();resolve(query.result);};tx.onerror=tx.onabort=()=>reject(tx.error);};
+ }),{key,old,write,stage});
+ await read(true,'juvenile');
+ const act=k=>page.locator('[data-branch-photo='+k+']');
+ const shot=page.locator('[data-photo-frame] [data-photo-piece="'+id+'"]');
+ await act('open').tap();await expect(shot).toBeVisible();
+ await expect(shot.locator('[data-photo-furniture=v9]')).toHaveCount(0);
+ await act('now').tap();await v9Ready(shot,id);
+ await act('keep').tap();await expect(page.locator('[data-photo-view=then]')).toBeVisible();
+ await v9Ready(shot,id);expect((await read(false,'adult')).finishVersion).toBe(9);
+ await act('close').tap();
+ await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await decor(page);await act('open').tap();
+ await expect(page.locator('[data-photo-view=then]')).toBeVisible();
+ await act('adult').tap();await v9Ready(shot,id);
+ await act('juvenile').tap();await expect(shot.locator('[data-photo-furniture=v9]')).toHaveCount(0);
+ expect(await read(false,'juvenile')).toEqual(old);expect(await record(page)).toEqual(w);
+});
+test('v9 exact IDs never replace a friend’s furniture',async({page})=>{
+ const w=await openRoom(page,390,844);
+ const host=createBird(w,{name:'テスト',home:'visitor',stage:'adult'});
+ travelTo(w,'friend',host.id);await installV9(page,w,v9Ids);
+ const cage=page.locator('.game-room[data-field=friend][data-friend-camera] .game-habitat img');
+ await expect(cage).toHaveAttribute('src',/friend-cages\/cage-0[1-9]-v1\.webp$/);
+ await expect.poll(()=>cage.evaluate(n=>n.naturalWidth)).toBeGreaterThan(0);
+ await expect(page.locator('.game-room [data-equipped-item]')).toHaveCount(0);
+ await expect(page.locator('.game-room [data-photo-furniture=v9]')).toHaveCount(0);
+ expect(await record(page)).toEqual(w);
+});

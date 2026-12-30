@@ -1841,7 +1841,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function focusPanel(){const surface=root.querySelector('.game-panel-overlay[open] .game-panel')||root.querySelector('.game-panel');const heading=surface?.querySelector(panel==='decorate'?'[data-decor-filter][aria-pressed=true]':'h3')||surface;if(heading){if(heading.tagName!=='BUTTON')heading.tabIndex=-1;heading.focus({preventScroll:true});}}
   const itemColor=item=>DECOR_COLORS.find(c=>c.id===item?.color)||DECOR_COLORS[0];
   const itemTier=item=>DECOR_TIERS.find(t=>t.id===item?.tier)||DECOR_TIERS[0];
-  const itemArt=(item,finishVersion=8)=>roomPrint(item,furnitureSvg(item.slot,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1),finishVersion);
+  const itemArt=(item,finishVersion=9)=>roomPrint(item,furnitureSvg(item.slot,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1),finishVersion);
   const itemName=item=>rainKeys.includes(roomKey(item.id))?roomPicks.get(roomKey(item.id))[1]:item.id===dewId?'まるまどの しずく':item.id===boatId?'白いこぶねの 水あびばち':item.id==='paper-aqua-cozy'||item.id==='paper-sky-cozy'?roomPicks.get(roomKey(item.id))[1]+'の ゆか':
     roomMotifs[item.id]&&item.slot==='swing'?roomPicks.get(roomKey(item.id))[1]+'のブランコ':`${itemColor(item).label}の${furnitureFormName(item.slot,itemColor(item).hex)}・${itemTier(item).label}`;
   function fieldTitle(){return world.field.place==='park'?'みんなの文鳥公園':world.field.place==='friend'?`${birdName(world,world.field.hostId)}のおうち`:`${birdName(world,getProtagonistId(world))}たちのおうち`;}
@@ -2336,6 +2336,40 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     image.setAttribute('visibility',loaded?'visible':'hidden');
     fallback.setAttribute('display',loaded?'none':'inline');
     if(image.nextElementSibling?.hasAttribute('data-photo-active'))image.nextElementSibling.setAttribute('display',loaded?'inline':'none');
+    if(image.parentElement?.dataset.photoFurniture==='v9'){
+      const pivot=image.closest('[data-swing-pivot]');
+      if(pivot&&image.getAttribute('href')?.endsWith('/swing-cream-cozy-v9.webp')){
+        const seat=pivot.querySelector('[data-swing-bird]')?.parentElement;
+        if(seat)seat.style.top=loaded?'69%':'73%';
+      }
+      const scene=image.closest('[data-wish-scene][data-pose="peck"]');
+      const water=scene&&V9_FURNITURE[scene.dataset.wishScene]?.water;
+      if(water){
+        const actor=scene.lastElementChild,bird=actor.querySelector('.game-sprite');
+        const young=bird?.dataset.stage==='juvenile';
+        const frame=bird&&poseGeometry(bird.dataset.color,bird.dataset.stage,'peck');
+        if(frame?.window&&loaded){
+          // Place the native peck tip on this bowl's surface. Young birds face right.
+          const v=frame.window;
+          const [px,py]=frame.clip.reduce((p,q)=>(young?q[0]>p[0]:q[0]<p[0])?q:p);
+          const tip=Math.min(1,v.left+px*v.width/100);
+          // Behind the cup, extend a perch to the atlas foot contact (459,975).
+          // Use scene proportions so scrolling and resizes never require a layout read.
+          const ledge=scene.querySelector('[data-drink-perch]')||document.createElement('span');
+          const foot=54+41*water[0]/200+29*(young ? .54-tip : tip-.54);
+          const height=100-2.55*41*(180-water[1])/200+2.55*29/.85*(.975-v.top-py*v.height/100);
+          ledge.dataset.drinkPerch='';
+          ledge.style.cssText=`position:absolute;left:0;top:${height}%;width:${foot+8}%;height:7%;border-radius:0 8px 8px 0;background:linear-gradient(#ba834e,#ecc389 29%,#c18d56 58%,#805432);box-shadow:0 2px 2px #56371226;pointer-events:none`;
+          scene.prepend(ledge);
+          actor.style.left=(54+41*water[0]/200)+'%';
+          actor.style.bottom=(2.55*41*(180-water[1])/200)+'%';
+          actor.style.transform=`translate(${-100*(young?tip:1-tip)}%,${100*(1-v.top)-py*v.height}%) scaleX(${young?1:-1})`;
+        }else if(!loaded){
+          scene.querySelector('[data-drink-perch]')?.remove();
+          actor.style.left='38%';actor.style.bottom='18%';actor.style.transform='scaleX(-1)';
+        }
+      }
+    }
     const ladder=image.closest('[data-ladder-scene]');
     if(ladder){
       const actor=ladder.querySelector('[data-ladder-bird]');
@@ -2457,9 +2491,244 @@ function carePhotoGrains(body,item){
  const double=item.id==='feed-cream-cozy',n=double?2:1,count=matches.length/n;
  return '<g data-photo-grains="">'+Array.from({length:n},(_,j)=>'<g data-photo-grain-cup="'+j+'"'+(double?' transform="translate('+(j?75:-12)+' 38) scale(.62)"':'')+'>'+matches.slice(j*count,(j+1)*count).join('')+'</g>').join('')+'</g>';
 }
+// V9 extends only newly photographed exact IDs. Historical v0–8 stay untouched.
+const V9_FURNITURE=Object.freeze({
+ "water-rose-cozy":{
+  "file":"water-rose-cozy-v9.webp",
+  "box":[
+   30,
+   44.75,
+   140,
+   106.25
+  ],
+  "water":[
+   100,
+   76.63,
+   22.4
+  ]
+ },
+ "water-sky-cozy":{
+  "file":"water-sky-cozy-v9.webp",
+  "box":[
+   26,
+   59.07,
+   148,
+   91.93
+  ],
+  "water":[
+   100,
+   84.81,
+   23.68
+  ]
+ },
+ "water-lavender-cozy":{
+  "file":"water-lavender-cozy-v9.webp",
+  "box":[
+   41,
+   11.99,
+   118,
+   140.01
+  ],
+  "water":[
+   92.92,
+   72.2,
+   16.52
+  ]
+ },
+ "water-peach-cozy":{
+  "file":"water-peach-cozy-v9.webp",
+  "box":[
+   17,
+   56.32,
+   166,
+   94.68
+  ],
+  "water":[
+   100,
+   89.46,
+   29.88
+  ]
+ },
+ "water-cream-cozy":{
+  "file":"water-cream-cozy-v9.webp",
+  "box":[
+   29,
+   37.65,
+   142,
+   113.35
+  ],
+  "water":[
+   97.16,
+   73.92,
+   21.3
+  ]
+ },
+ "greens-rose-cozy":{
+  "file":"greens-rose-cozy-v9.webp",
+  "box":[
+   51,
+   21.19,
+   98,
+   132.81
+  ]
+ },
+ "greens-sky-cozy":{
+  "file":"greens-sky-cozy-v9.webp",
+  "box":[
+   56,
+   22.5,
+   88,
+   131.5
+  ]
+ },
+ "greens-lemon-cozy":{
+  "file":"greens-lemon-cozy-v9.webp",
+  "box":[
+   46,
+   11.95,
+   108,
+   142.05
+  ]
+ },
+ "greens-lavender-cozy":{
+  "file":"greens-lavender-cozy-v9.webp",
+  "box":[
+   30,
+   28.55,
+   140,
+   125.45
+  ]
+ },
+ "greens-peach-cozy":{
+  "file":"greens-peach-cozy-v9.webp",
+  "box":[
+   26,
+   35.46,
+   148,
+   118.54
+  ]
+ },
+ "greens-aqua-cozy":{
+  "file":"greens-aqua-cozy-v9.webp",
+  "box":[
+   28,
+   60.26,
+   144,
+   93.74
+  ]
+ },
+ "shellgrit-rose-cozy":{
+  "file":"shellgrit-rose-cozy-v9.webp",
+  "box":[
+   34,
+   42.35,
+   132,
+   108.65
+  ]
+ },
+ "shellgrit-sky-cozy":{
+  "file":"shellgrit-sky-cozy-v9.webp",
+  "box":[
+   22,
+   50.87,
+   156,
+   100.13
+  ]
+ },
+ "shellgrit-lemon-cozy":{
+  "file":"shellgrit-lemon-cozy-v9.webp",
+  "box":[
+   28,
+   27.21,
+   144,
+   123.79
+  ]
+ },
+ "shellgrit-lavender-cozy":{
+  "file":"shellgrit-lavender-cozy-v9.webp",
+  "box":[
+   21,
+   53.3,
+   158,
+   97.7
+  ]
+ },
+ "shellgrit-peach-cozy":{
+  "file":"shellgrit-peach-cozy-v9.webp",
+  "box":[
+   41,
+   44.12,
+   118,
+   106.88
+  ]
+ },
+ "shellgrit-cream-cozy":{
+  "file":"shellgrit-cream-cozy-v9.webp",
+  "box":[
+   17,
+   52.57,
+   166,
+   98.43
+  ]
+ },
+ "shellgrit-aqua-cozy":{
+  "file":"shellgrit-aqua-cozy-v9.webp",
+  "box":[
+   63,
+   39.84,
+   74,
+   111.16
+  ]
+ },
+ "swing-cream-cozy":{
+  "file":"swing-cream-cozy-v9.webp",
+  "box":[
+   30,
+   4.18,
+   140,
+   149.82
+  ]
+ },
+ "swing-aqua-cozy":{
+  "file":"swing-aqua-cozy-v9.webp",
+  "box":[
+   25.5,
+   5.38,
+   149,
+   148.62
+  ]
+ },
+ "paper-rose-cozy":{
+  "file":"paper-rose-cozy-v9.webp",
+  "box":[
+   13,
+   34.56,
+   174,
+   110.44
+  ]
+ },
+ "paper-lemon-cozy":{
+  "file":"paper-lemon-cozy-v9.webp",
+  "box":[
+   25,
+   42.41,
+   150,
+   102.59
+  ]
+ },
+ "paper-cream-cozy":{
+  "file":"paper-cream-cozy-v9.webp",
+  "box":[
+   13,
+   33.53,
+   174,
+   111.47
+  ]
+ }
+});
 function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
- const entry=finishVersion===8?CARE_FURNITURE[item?.id]:finishVersion===7?NEXT_FURNITURE[item?.id]:BATCH_FURNITURE[item?.id];
- if(!entry||![6,7,8].includes(finishVersion)||!legacySvg.endsWith('</svg>'))return legacySvg;
+ const entry=finishVersion===9?V9_FURNITURE[item?.id]:finishVersion===8?CARE_FURNITURE[item?.id]:finishVersion===7?NEXT_FURNITURE[item?.id]:BATCH_FURNITURE[item?.id];
+ if(!entry||![6,7,8,9].includes(finishVersion)||!legacySvg.endsWith('</svg>'))return legacySvg;
  const start=legacySvg.indexOf('</defs>');
  if(start<0)return legacySvg;
  const open=legacySvg.slice(0,start+7);
@@ -2483,12 +2752,13 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
  const [x,y,width,height]=feedGeometry?.box??entry.box;
  const aspect=feedGeometry||item.id==='perch-sky-cozy'?'none':'xMidYMax meet';
  const newGrains=feeder?carePhotoGrains(body,item):'';
- const waterGlint=finishVersion===8&&entry.water?entry.water:null;
+ const waterGlint=(finishVersion===8||finishVersion===9)&&entry.water?entry.water:null;
  const glint=waterGlint?`M${waterGlint[0]-waterGlint[2]/2} ${waterGlint[1]}q${waterGlint[2]/2}-3 ${waterGlint[2]} 0`:'M88 100q12-3 24 0';
  return open+fixture+`<g data-photo-furniture="v${finishVersion}"><g data-photo-fallback="">${body}</g><image data-photo-image="pending" visibility="hidden" href="${assetBase}${entry.file}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="${aspect}"/><g data-photo-active="" display="none">${feedGeometry?.rims??''}${newGrains}${motion?`<path class="game-home-water" d="${glint}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".8"/>`:''}</g></g>${scatter}</svg>`;
 }
 
-  function roomPrint(item,svg,finishVersion=8){
+  function roomPrint(item,svg,finishVersion=9){
+    if(finishVersion===9)return renderFurnitureBatch(item,roomPrint(item,svg,8),GAME_ART+"furniture/",9);
     if(finishVersion===8)return renderFurnitureBatch(item,roomPrint(item,svg,7),GAME_ART+"furniture/",8);
     if(finishVersion===7)return renderFurnitureBatch(item,roomPrint(item,svg,6),GAME_ART+"furniture/",7);
     if(finishVersion===6)return renderFurnitureBatch(item,roomPrint(item,svg,5),GAME_ART+"furniture/",6);
@@ -2854,7 +3124,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
   }
   function branchShot(b,session){
     const pose=session.action?gentleHomeReply(b,session.action)[0]:session.pose;
-    return {bird:photoKey(b),stage:b.stage,color:b.color,pose,action:session.action||null,tick:world.tick,gap:placedLeafGap(),finishVersion:photoSlotIds.some(s=>NEXT_FURNITURE[world.decor.equipped[s]])?7:photoSlotIds.some(s=>BATCH_FURNITURE[world.decor.equipped[s]])?6:world.decor.equipped.toy==='toy-rose-cozy'?5:4,
+    return {bird:photoKey(b),stage:b.stage,color:b.color,pose,action:session.action||null,tick:world.tick,gap:placedLeafGap(),finishVersion:photoSlotIds.some(s=>V9_FURNITURE[world.decor.equipped[s]])?9:photoSlotIds.some(s=>NEXT_FURNITURE[world.decor.equipped[s]])?7:photoSlotIds.some(s=>BATCH_FURNITURE[world.decor.equipped[s]])?6:world.decor.equipped.toy==='toy-rose-cozy'?5:4,
       ...Object.fromEntries(photoSlotIds.map(slot=>[slot,world.decor.equipped[slot]]))};
   }
   async function useBranchPhoto(button){
@@ -3403,7 +3673,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const angle=rock?(shy?7:16):0;
     const riderPose=rock?(shy?'tilt':'right'):state.stopped?'preen':'right';
     const watchPose=rock?'tilt':state.stopped?'preen':'left';
-    const actor=(bird,pose,width)=>`<span data-swing-bird="${escape(bird.id)}" data-room-pose="${pose}" style="position:absolute;display:grid;width:${width}%;left:50%;transform:translate(-50%,-96%)">${birdSvg(bird.color,bird.stage,pose)}</span>`;
+    const actor=(bird,pose,width)=>`<span data-swing-bird="${escape(bird.id)}" data-room-pose="${pose}" style="position:absolute;display:grid;width:${width}%;left:50%;transform:translate(-50%,-96%)${bird===rider&&bird.stage==='juvenile'&&/^(?:swing-cream-cozy|swing-aqua-cozy)$/.test(slot('swing')?.id)?' translateY(3.5%)':''}">${birdSvg(bird.color,bird.stage,pose)}</span>`;
     const word=rock?'とめる':state.stopped?'もういちど':'ゆらす';
     const turn=rock?(shy?'そよ、そよ。':'びゅーん！'):state.stopped?'ふわっ。羽づくろい。':'ちょこん。';
     return `<div data-swing-play style="width:100%;min-width:0;display:grid;gap:4px">
