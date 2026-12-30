@@ -5,7 +5,7 @@
  import { ROOM_ART_KEY,validRoomArtMemory,studioRoomTheme,readRoomArt,writeRoomArt,clearRoomArt } from './room-art.js';
  import { trackEvent } from './analytics.js';
  import { BRAND_ASSET, BRAND_SIZE } from './visuals.js';
-@@ -303,19 +304,29 @@
+@@ -303,19 +304,33 @@
   brandImage.onerror=()=>{if(!destroyed)tell('ロゴを読み込めません。通信を確かめて、もう一度開いてください。');};
   brandImage.src=new URL(BRAND_ASSET,document.baseURI).href;
  
@@ -20,7 +20,11 @@
 -   }catch{tell('この端末では自動保存できません。「画像をつくる・保存」で残してください。');return false;}
 + const gate=createStudioDraftGate({
 +   initialRaw:expectedRaw,readRaw,
-+   requestLock:(name,fn)=>navigator.locks.request(name,fn),
++   // In WebKit two queued writes can observe the same cached localStorage
++   // value even after the first lock is released. Claim intent before queuing.
++   // A competing tab waits for the same barrier but must never retry stale work.
++   requestLock:(name,fn)=>navigator.locks.request(name+'-intent',{ifAvailable:true},intent=>
++     navigator.locks.request(name,()=>intent?fn():{kind:'retain',reason:'stored-draft-changed'})),
 +   writeRaw:raw=>{localStorage.setItem(STORE,raw);expectedRaw=raw;},
 +   validateState:value=>validateStudioState(value,[...photoMap.keys()])
 + });
@@ -45,7 +49,7 @@
   function label(o){if(o.kind==='photo')return photoMap.get(o.photoId)?.alt||'文鳥の写真';if(o.kind==='text')return 'ことば「'+o.text+'」';return {bird:(o.birdName?o.birdName+' · ':'')+({white:'白文鳥',sakura:'桜文鳥',silver:'シルバー文鳥',cinnamon:'シナモン文鳥',juvenile:'幼鳥'}[o.birdColor]||'文鳥')+' · '+({egg:'卵',chick:'ひな',juvenile:'幼鳥',adult:'成鳥'}[o.birdStage||'adult'])+'のイラスト',branch:'葉の枝',leaf:'ひとひらの葉',flower:'花',ribbon:'曲線の帯',medallion:'花のメダリオン',egg:'たまご',nest:'巣'}[o.kind]||'素材';}
   function getImage(pid){if(images.has(pid))return images.get(pid);const p=photoMap.get(pid);if(!p)return null;const img=new Image();img.decoding='async';img.onload=()=>{if(!destroyed)draw();};img.onerror=()=>{if(!destroyed)tell('読み込めない写真があります。通信を確かめて、もう一度開いてください。');};img.src=p.src;images.set(pid,img);return img;}
   function creditLines(c){
-@@ -424,23 +435,27 @@
+@@ -424,23 +439,27 @@
     if(!valid()){tell('動かしている素材や、書きかけのことばを 確かめてね。');return;}
     checkingWater=true;
     try{
@@ -83,7 +87,7 @@
     }catch{if(here()){discardWater();tell('作品か 日記が 変わったかも。今の絵は そのままにしたよ。');}}
     finally{checkingWater=false;}
   }
-@@ -455,7 +470,7 @@
+@@ -455,7 +474,7 @@
    const card=pendingCard;activeSeed=seed;closeCardChoice();
    edit(()=>{state=card;selected=state.items.at(-1)?.id??null;},'記念カードをつくりました。前の作品は「もどす」で戻せます。');
   });
