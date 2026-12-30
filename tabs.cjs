@@ -3,7 +3,7 @@ const fs=require('fs'),assert=require('node:assert/strict'),key='buncho-ureshi-s
 (async()=>{
 const browser=await engine.launch(project==='chrome'?{channel:'chrome'}:{});
 try{
- for(const mode of ['ordinary-ordinary','ordinary-water','water-ordinary','water-water','cancel','dispose','burst','reset-conflict']){
+ for(const mode of ['ordinary-ordinary','ordinary-water','water-ordinary','water-water','cancel','dispose','burst','reset-conflict',...Array(6).fill(['ordinary-ordinary','water-ordinary']).flat()]){
  const ctx=await browser.newContext({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
  const {world:w,selection}= (await import('./fixtures/studio-native-fixture.js')).nativeFixture();
  const errors=[];ctx.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));ctx.setDefaultTimeout(6500);
