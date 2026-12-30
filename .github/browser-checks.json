@@ -1,11 +1,9 @@
 {
-  "base": "d3e90d77b9ef632cefd7060fe9971e0c97e2896c",
+  "base": "6a594ff68a49e1d907feb4c09576e0676839c39d",
   "tests": [
-    "tests/browser/garden-friend-signal.spec.js",
-    "tests/browser/garden-friends-cards.spec.js",
-    "tests/browser/garden-social.spec.js",
-    "tests/browser/garden-panel-persistence.spec.js",
-    "tests/browser/companion-family-memory.spec.js"
+    "tests/browser/home-furniture-choice.spec.js",
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/room-companion.spec.js"
   ],
-  "reason": "User chooses who initiates and receives a two-way gesture from a real household attendee and saved visiting garden regular; tired rest, stale/hidden/absent identities, exact synthetic save and no writes. Existing friend cards, pair motion, panel continuity and companion family regressions on Chrome and WebKit."
+  "reason": "Two actually equipped furnishings offered to the current household finch; individual choices, quiet refusal, actual item and bird ID, stale markup, 320/390, reduced motion and exact synthetic save/no writes. Existing home care, toy/play, furniture comparison and mini-game regressions in Chrome and WebKit."
 }

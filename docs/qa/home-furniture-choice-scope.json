@@ -1,0 +1,80 @@
+{
+  "baseCommit": "6a594ff68a49e1d907feb4c09576e0676839c39d",
+  "reason": "Present two actual equipped furnishings; individual preference/readiness yields a visual choice or rest. Presentation only; no simulation, saves, rewards, clock or RNG.",
+  "changedSource": {
+    "src/home-care-response.js": {
+      "before": "50d0ed63152350f649eb5591592f4905b182c71b3afcf765048c18ac5f5ecc90",
+      "after": "609dd73b0054890b4daff80ff6071c44d1a7c5254eb93e5a7eb7f3ccf9afc469"
+    },
+    "src/game.js": {
+      "before": "e7b0df5d553f791dde4c286ebc0ed6a66f7a84c777acf352353dc3772d9470be",
+      "after": "9aa111fc4d2e003e2169917ea104ee61ac37ec50240e1c19357dcfbc57cea87d"
+    }
+  },
+  "sourceEdits": {
+    "src/home-care-response.js": [
+      {
+        "before": "// The equipped object and the bird's readiness may change before the child joins.",
+        "after": "// Offer real, installed furnishings, without writing a care action or save.\nconst homeFurnitureSlots=Object.freeze(['bath','toy','perch']);\nexport function homeFurnitureOptions(world,bird){\n if(!homeSignal(world,bird)||world.encounters?.garden?.open||world.encounters?.raptor?.active)return [];\n const items=homeFurnitureSlots.map(slot=>world.decor.inventory.find(item=>\n  item.slot===slot&&item.id===world.decor.equipped[slot])).filter(Boolean);\n return items.length>=2?items:[];\n}\nexport function homeFurnitureChoice(world,bird,picks){\n const options=homeFurnitureOptions(world,bird);\n if(!Array.isArray(picks)||picks.length!==2||picks[0]===picks[1])return null;\n const candidates=picks.map(id=>options.find(item=>item.id===id));\n if(candidates.some(item=>!item))return null;\n if(bird.needs.energy<60)return {slot:null,pose:'rest',line:'ふわっ。いまは ひとやすみ。'};\n const {curiosity,sociability,caution}=bird.personality;\n const shy=caution>Math.max(curiosity,sociability),toy=homeToyReaction(world,bird);\n const score=item=>item.slot==='bath'?(bird.preference==='水浴び'?100:shy?5:25+curiosity/5):\n  item.slot==='perch'?(bird.preference==='静かな枝'||shy?100:20+caution/5):\n  toy?.action==='talk'||toy?.action==='explore'?80:\n  bird.preference==='探検'&&!shy?55:15;\n // A tie follows a fixed furnishing order, not the child's tap order.\n const chosen=[...candidates].sort((a,b)=>score(b)-score(a)||homeFurnitureSlots.indexOf(a.slot)-homeFurnitureSlots.indexOf(b.slot))[0];\n if(shy&&chosen.slot!=='perch'&&score(chosen)<40)return {slot:null,pose:'rest',line:'ちらっ。いまは ここから ながめるね。'};\n const pose=chosen.slot==='bath'?(bird.preference==='水浴び'?'preen':bird.stage==='juvenile'?'right':'tilt'):\n  chosen.slot==='perch'?'rest':toy?.pose||'tilt';\n const line=chosen.slot==='bath'?(bird.preference==='水浴び'?'ぱしゃっ。水の そばが いいな。':'水の ふちを のぞいたよ。'):\n  chosen.slot==='perch'?'えだへ ぴょん。ここで ゆっくり。':\n  toy?.action==='talk'?'ぴぴっ。おとが 気になるね。':toy?.action==='explore'?'きょろっ。おもちゃを 見にいくよ。':'おもちゃを そっと ながめるよ。';\n return {slot:chosen.slot,itemId:chosen.id,pose,line};\n}\n// The equipped object and the bird's readiness may change before the child joins."
+      }
+    ],
+    "src/game.js": [
+      {
+        "before": "homeToyInterest,inviteHomeToyFromInterest,homeArtPlan",
+        "after": "homeToyInterest,inviteHomeToyFromInterest,homeFurnitureOptions,homeFurnitureChoice,homeArtPlan"
+      },
+      {
+        "before": "  let signalReply=null,signalLead=null,firstCareExchange=null,memoryGarden=null;",
+        "after": "  let signalReply=null,signalLead=null,firstCareExchange=null,memoryGarden=null,homeFurnitureTurn=null;"
+      },
+      {
+        "before": "clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;homeBath=null;artGesture=null;artReplay=null;clearCareFeedback();",
+        "after": "clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;artGesture=null;artReplay=null;clearCareFeedback();"
+      },
+      {
+        "before": "    if(homeBath&&(homeBath.worldId!==w.worldId||homeBath.revision!==w.revision))homeBath=null;",
+        "after": "    if(homeBath&&(homeBath.worldId!==w.worldId||homeBath.revision!==w.revision))homeBath=null;\n    if(homeFurnitureTurn&&(homeFurnitureTurn.worldId!==w.worldId||homeFurnitureTurn.revision!==w.revision))homeFurnitureTurn=null;"
+      },
+      {
+        "before": "${homeBathControls(b)}${talkControls(b)}",
+        "after": "${homeBathControls(b)}${homeFurnitureControls(b)}${talkControls(b)}"
+      },
+      {
+        "before": "  // Motion never advances a turn; home and shop have separate state.",
+        "after": "  // A tiny, read-only choice between two real furnishings in this bird's room.\n  function homeFurnitureContext(b){\n    if(!alive||!sheetOpen||panel!=='garden'||selected!==b?.id||!growthHomeAvailable()||\n      document.hidden||document.body.dataset.gameViewBlocked||endingPlayer?.active())return null;\n    const options=homeFurnitureOptions(world,b);\n    if(!options.length)return null;\n    return {options,key:JSON.stringify([world.worldId,world.revision,b.id,fieldViewRequest,careGeneration,currentSet(world)])};\n  }\n  function homeFurnitureControls(b){\n    const context=homeFurnitureContext(b);\n    if(!context)return '';\n    const turn=homeFurnitureTurn?.key===context.key?homeFurnitureTurn:null,picks=turn?.picks||[];\n    const choice=picks.length===2?homeFurnitureChoice(world,b,picks):null;\n    const disabled=busy||fieldPending||economyPending||error?'disabled':'';\n    const label=slot=>({bath:'水あびばち',toy:'おもちゃ',perch:'止まり木'})[slot];\n    const pose=choice?birdSvg(b.color,b.stage,choice.pose):'';\n    const candidate=id=>context.options.find(item=>item.id===id);\n    const scene=choice? `<div data-home-furniture-result=\"${choice.slot||'rest'}\" role=\"status\" tabindex=\"-1\" style=\"display:grid;gap:5px;min-width:0\">\n      <div aria-hidden=\"true\" style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:end\">\n      ${picks.map(id=>{const item=candidate(id),picked=choice.itemId===id;return `<div data-home-furniture-shown=\"${escape(id)}\" style=\"display:grid;justify-items:center;min-width:0;align-items:end\">\n      ${picked?`<span data-home-furniture-bird=\"${escape(b.id)}\" data-home-furniture-pose=\"${choice.pose}\" style=\"display:block;width:56px;max-width:100%\">${pose}</span>`:''}\n      <span style=\"display:block;width:90px;max-width:100%\">${itemArt(item)}</span><small>${label(item.slot)}</small></div>`;}).join('')}\n      ${!choice.slot?`<span data-home-furniture-bird=\"${escape(b.id)}\" data-home-furniture-pose=\"rest\" style=\"grid-column:1/-1;display:block;width:56px;justify-self:center\">${pose}</span>`:''}\n      </div><span style=\"font-size:max(15px,.96rem);overflow-wrap:anywhere\">${escape(b.name)}、${choice.line}</span>\n      <button type=\"button\" data-home-furniture-action=\"again\" style=\"min-height:44px\" ${disabled}>べつの ふたつを みせる</button></div>`:'';\n    return `<section data-home-furniture-key=\"${escape(context.key)}\" aria-label=\"どっちで あそぶ？\" style=\"display:grid;gap:5px;max-width:335px;width:100%;margin:auto\">\n      ${turn? `<p class=\"game-small\">${choice?'':picks.length?'もうひとつ えらんでね。':'ふたつ えらんで、どっちを 見るか まってみよう。'}</p>\n      ${choice?scene:`<div class=\"game-talk-choices\">${context.options.map(item=>`<button type=\"button\" data-home-furniture-action=\"pick\" data-home-furniture-item=\"${escape(item.id)}\" aria-pressed=\"${picks.includes(item.id)}\" style=\"min-height:44px\" ${disabled}>${label(item.slot)}</button>`).join('')}</div>`}\n      <button type=\"button\" data-home-furniture-action=\"close\" style=\"min-height:44px\" ${disabled}>おしまい</button>`:\n      `<button type=\"button\" data-home-furniture-action=\"open\" style=\"min-height:44px;width:100%\" ${disabled}>どっちで あそぶ？</button>`}\n    </section>`;\n  }\n  function useHomeFurniture(button){\n    if(!alive||busy||fieldPending||economyPending||error||careRub||document.hidden||!root.contains(button)||\n       !button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')||!button.getClientRects().length)return;\n    const b=chosen(),context=homeFurnitureContext(b),box=button.closest('[data-home-furniture-key]');\n    if(!context||box?.dataset.homeFurnitureKey!==context.key)return;\n    const action=button.dataset.homeFurnitureAction,turn=homeFurnitureTurn?.key===context.key?homeFurnitureTurn:null;\n    if(action==='open'&&!turn||action==='again'&&turn?.picks.length===2){\n      homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;homeRain=null;\n      homeFurnitureTurn={key:context.key,worldId:world.worldId,revision:world.revision,picks:[]};\n    }else if(action==='close'&&turn)homeFurnitureTurn=null;\n    else if(action==='pick'&&turn&&turn.picks.length<2){\n      const id=button.dataset.homeFurnitureItem;\n      if(!context.options.some(item=>item.id===id))return;\n      turn.picks=turn.picks.includes(id)?turn.picks.filter(value=>value!==id):[...turn.picks,id];\n    }else return;\n    render();\n    const section=root.querySelector('[data-home-furniture-key]'),result=section?.querySelector('[data-home-furniture-result]');\n    const target=result||section?.querySelector(action==='close'?'[data-home-furniture-action=open]':\n      action==='pick'?'[data-home-furniture-item]:not([aria-pressed=true])':'[data-home-furniture-item]');\n    target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});\n  }\n  // Motion never advances a turn; home and shop have separate state."
+      },
+      {
+        "before": "    if(button.dataset.homeBathAction){useHomeBath(button);return;}",
+        "after": "    if(button.dataset.homeBathAction){useHomeBath(button);return;}\n    if(button.dataset.homeFurnitureAction){useHomeFurniture(button);return;}"
+      },
+      {
+        "before": "${turn? `<p class=\"game-small\">${choice?'':picks.length?'もうひとつ えらんでね。':'ふたつ えらんで、どっちを 見るか まってみよう。'}</p>",
+        "after": "${turn? `${choice?'':`<p class=\"game-small\">${picks.length?'もうひとつ えらんでね。':'ふたつ えらんで、どっちを 見るか まってみよう。'}</p>`}"
+      },
+      {
+        "before": "if(key==='open'&&home){homeSwing=null;homeLadder=null;homeBath=null;homeRain=null;homeDew=null;homeBoat=",
+        "after": "if(key==='open'&&home){homeFurnitureTurn=null;homeSwing=null;homeLadder=null;homeBath=null;homeRain=null;homeDew=null;homeBoat="
+      },
+      {
+        "before": "homeSwing=null;homeLadder=null;homeBath=null;homeRain=null;homeBoat=null;\n      homeDew=",
+        "after": "homeFurnitureTurn=null;homeSwing=null;homeLadder=null;homeBath=null;homeRain=null;homeBoat=null;\n      homeDew="
+      },
+      {
+        "before": "homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;\n      homeRain=",
+        "after": "homeFurnitureTurn=null;homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;\n      homeRain="
+      },
+      {
+        "before": "homeBoat=null;homeDew=null;homeRain=null;homeLadder=null;homeBath=null;\n      homeSwing=",
+        "after": "homeFurnitureTurn=null;homeBoat=null;homeDew=null;homeRain=null;homeLadder=null;homeBath=null;\n      homeSwing="
+      },
+      {
+        "before": "homeSwing=null;homeBoat=null;homeDew=null;homeRain=null;homeBath=null;\n      homeLadder=",
+        "after": "homeFurnitureTurn=null;homeSwing=null;homeBoat=null;homeDew=null;homeRain=null;homeBath=null;\n      homeLadder="
+      },
+      {
+        "before": "homeSwing=null;homeLadder=null;homeBoat=null;homeDew=null;homeRain=null;\n      homeBath=",
+        "after": "homeFurnitureTurn=null;homeSwing=null;homeLadder=null;homeBoat=null;homeDew=null;homeRain=null;\n      homeBath="
+      }
+    ]
+  }
+}

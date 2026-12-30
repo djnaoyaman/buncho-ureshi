@@ -359,6 +359,36 @@ export function homeToyInterest(world,bird){
  const plan=homeToyChoice(world,bird);
  return plan?{...plan,interest:plan.action==='rest'?'watch':'approach'}:null;
 }
+// Offer real, installed furnishings, without writing a care action or save.
+const homeFurnitureSlots=Object.freeze(['bath','toy','perch']);
+export function homeFurnitureOptions(world,bird){
+ if(!homeSignal(world,bird)||world.encounters?.garden?.open||world.encounters?.raptor?.active)return [];
+ const items=homeFurnitureSlots.map(slot=>world.decor.inventory.find(item=>
+  item.slot===slot&&item.id===world.decor.equipped[slot])).filter(Boolean);
+ return items.length>=2?items:[];
+}
+export function homeFurnitureChoice(world,bird,picks){
+ const options=homeFurnitureOptions(world,bird);
+ if(!Array.isArray(picks)||picks.length!==2||picks[0]===picks[1])return null;
+ const candidates=picks.map(id=>options.find(item=>item.id===id));
+ if(candidates.some(item=>!item))return null;
+ if(bird.needs.energy<60)return {slot:null,pose:'rest',line:'ふわっ。いまは ひとやすみ。'};
+ const {curiosity,sociability,caution}=bird.personality;
+ const shy=caution>Math.max(curiosity,sociability),toy=homeToyReaction(world,bird);
+ const score=item=>item.slot==='bath'?(bird.preference==='水浴び'?100:shy?5:25+curiosity/5):
+  item.slot==='perch'?(bird.preference==='静かな枝'||shy?100:20+caution/5):
+  toy?.action==='talk'||toy?.action==='explore'?80:
+  bird.preference==='探検'&&!shy?55:15;
+ // A tie follows a fixed furnishing order, not the child's tap order.
+ const chosen=[...candidates].sort((a,b)=>score(b)-score(a)||homeFurnitureSlots.indexOf(a.slot)-homeFurnitureSlots.indexOf(b.slot))[0];
+ if(shy&&chosen.slot!=='perch'&&score(chosen)<40)return {slot:null,pose:'rest',line:'ちらっ。いまは ここから ながめるね。'};
+ const pose=chosen.slot==='bath'?(bird.preference==='水浴び'?'preen':bird.stage==='juvenile'?'right':'tilt'):
+  chosen.slot==='perch'?'rest':toy?.pose||'tilt';
+ const line=chosen.slot==='bath'?(bird.preference==='水浴び'?'ぱしゃっ。水の そばが いいな。':'水の ふちを のぞいたよ。'):
+  chosen.slot==='perch'?'えだへ ぴょん。ここで ゆっくり。':
+  toy?.action==='talk'?'ぴぴっ。おとが 気になるね。':toy?.action==='explore'?'きょろっ。おもちゃを 見にいくよ。':'おもちゃを そっと ながめるよ。';
+ return {slot:chosen.slot,itemId:chosen.id,pose,line};
+}
 // The equipped object and the bird's readiness may change before the child joins.
 export function inviteHomeToyFromInterest(world,birdId,choice,token){
  const empty={gemAward:0,goldAward:0,careChanged:false},expected=economyToken(world);
