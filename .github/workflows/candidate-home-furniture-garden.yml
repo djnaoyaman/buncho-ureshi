@@ -1,0 +1,95 @@
+name: Candidate Home Furniture Garden Byte Audit
+on:
+  push:
+    branches: [candidate/home-furniture-garden-20261230]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: |
+          node --check src/home-care-response.js
+          node --check src/game.js
+          node --check tests/browser/home-furniture-choice.spec.js
+          node --input-type=module -e "import './tests/fixtures/mobile-care-scope.js'"
+      - run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createBird,validateWorld,serializeWorld,parseSave} from './src/engine.js';
+          import {colorPlayWorld} from './tests/fixtures/color-play.js';
+          import {homeFurnitureOptions as options,homeFurnitureChoice as choice} from './src/home-care-response.js';
+          const w=colorPlayWorld(),first=w.birds[0],second=createBird(w,{home:'resident',stage:'adult',name:first.name,color:'silver'});
+          for(const b of [first,second]){b.needs.food=85;b.needs.energy=85;b.action={kind:'rest',target:null,startedTick:w.tick};}
+          first.preference='水浴び';first.personality={curiosity:75,sociability:60,caution:20};
+          second.preference='静かな枝';second.personality={curiosity:40,sociability:35,caution:90};
+          const toy='toy-sky-cozy';
+          if(!w.decor.inventory.some(i=>i.id===toy))w.decor.inventory.push({id:toy,slot:'toy',color:'sky',tier:'cozy'});
+          w.decor.equipped.toy=toy;const {bath,perch}=w.decor.equipped;
+          validateWorld(w);const serialized=serializeWorld(w);assert.equal(serializeWorld(parseSave(serialized)),serialized);
+          assert.deepEqual(options(w,first).map(x=>x.id),[bath,toy,perch]);
+          assert.equal(choice(w,first,[bath,perch]).itemId,bath);
+          assert.equal(choice(w,second,[bath,perch]).itemId,perch);
+          assert.equal(choice(w,first,[toy,perch]).itemId,toy);
+          assert.deepEqual(choice(w,first,[bath,perch]),choice(w,first,[perch,bath]));
+          assert.equal(choice(w,first,[toy,'unknown']),null);assert.equal(choice(w,{...first},[toy,perch]),null);
+          assert.equal(serializeWorld(w),serialized);
+          first.needs.energy=30;assert.equal(choice(w,first,[toy,perch]).pose,'rest');
+          first.needs.food=30;assert.deepEqual(options(w,first),[]);
+          console.log('HOME_FURNITURE_CHOICE_SYNTHETIC_PASS');
+          JS
+      - run: |
+          node scripts/prepare-ending02.mjs
+          node scripts/prepare-ending04.mjs
+          node scripts/build.mjs
+          node scripts/game-startup.mjs
+          node scripts/game-entry-bundle.mjs
+      - run: |
+          node --input-type=module <<'JS'
+          import {readFile, readdir} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          const hash=b=>createHash('sha256').update(b).digest('hex');
+          const b=JSON.parse(await readFile('site/game-protected-baseline.json','utf8'));
+          const changed={},missing={},added={};
+          for(const [p,h] of Object.entries(b.files)){
+           try{const actual=hash(await readFile('dist/'+p));if(actual!==h)changed[p]=actual}
+           catch(e){if(e.code!=='ENOENT')throw e;missing[p]=h}
+          }
+          for(const f of await readdir('dist/game-fast/src')){
+           const p='game-fast/src/'+f;
+           if(f.endsWith('.js')&&!Object.hasOwn(b.files,p))added[p]=hash(await readFile('dist/'+p));
+          }
+          console.log('CANDIDATE_BYTE_DELTA '+JSON.stringify({changed,missing,added}));
+          for(const [p,h] of Object.entries(missing)){
+           if(!/^game-fast\/src\/chunk-[A-Z0-9]+\.js$/.test(p))throw Error('Unexpected missing protected file '+p);
+           const r=await fetch('https://djnaoyaman.github.io/buncho-ureshi/'+p);
+           if(!r.ok)throw Error('Previous public chunk status '+r.status);
+           const bytes=Buffer.from(await r.arrayBuffer());
+           if(hash(bytes)!==h)throw Error('Previous public chunk hash mismatch '+p);
+           const encoded=bytes.toString('base64');
+           console.log('VERIFIED_OLD_CHUNK '+p+' '+h+' '+encoded.length);
+           for(let i=0;i<encoded.length;i+=4096)console.log('CHUNK_PART '+p+' '+i+' '+encoded.slice(i,i+4096));
+          }
+          JS
+  preview-new-webkit:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: |
+          node scripts/prepare-ending02.mjs
+          node scripts/prepare-ending04.mjs
+          node scripts/build.mjs
+          node scripts/game-startup.mjs
+          node scripts/game-entry-bundle.mjs
+      - run: npx playwright test tests/browser/home-furniture-choice.spec.js --project=webkit

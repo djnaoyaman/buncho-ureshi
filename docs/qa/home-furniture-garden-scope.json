@@ -1,0 +1,58 @@
+{
+  "baseCommit": "4960e1b923dd09ed6edf6be7685d207172e57186",
+  "reason": "Furniture that the same resident pair actually chooses changes the real garden and first observation; preserve rest/wary distance; reuse official pair-guide transaction and return without new save data.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "fc3e3153de0244ea2bd7acc7e1c31e2a97799ac55c8131a97f840ae3cf4bb90d",
+      "after": "f3562587ef1006ddb85a6742afe9201b2ef6f5560e754502765a0a4ed4c5db93"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "  function homeFurniturePairScene(pair,turn,picks,options,disabled){",
+        "after": "  // A real furniture choice, not the bird's preference alone, leads to a garden.\n  function homeFurnitureGardenOffer(w,first,peer,picks,leadId){\n    if(!first||!peer||first.home!=='resident'||peer.home!=='resident'||first.id===peer.id||\n      !homeCompanionCandidates(w,first).some(bird=>bird.id===peer.id))return null;\n    const birds=[first,peer],choices=birds.map(bird=>homeFurnitureChoice(w,bird,picks));\n    if(choices.some(choice=>!choice?.slot)||birds.some((bird,i)=>{\n      const relation=bird.relations[birds[1-i].id];\n      return bird.personality.caution>62&&(relation?.trust??0)<40&&(relation?.meetings??0)<3;\n    }))return null;\n    const index=birds.findIndex(bird=>bird.id===leadId);\n    if(index<0)return null;\n    const lead=birds[index],choice=choices[index];\n    const plan=choice.slot==='bath'?pairGuideChoices[lead.preference==='水浴び'?'水浴び':'おしゃべり']:\n      choice.slot==='perch'&&choice.itemId===roomPicks.get('natural')[0]?\n        pairGuideChoices[lead.preference==='探検'?'探検':'静かな枝']:null;\n    return pairGuideSafePlan(w,lead,birds[1-index],plan);\n  }\n  function homeFurnitureGardenButtons(pair,picks,disabled){\n    const [first,peer]=pair.birds,seen=new Set();\n    const buttons=pair.birds.map(lead=>{\n      const plan=homeFurnitureGardenOffer(world,first,peer,picks,lead.id);\n      if(!plan||seen.has(plan.place+'/'+plan.choice))return '';\n      seen.add(plan.place+'/'+plan.choice);\n      return `<button type=\"button\" data-home-furniture-action=\"pair-garden\" data-home-furniture-peer=\"${escape(pair.key)}\" data-home-furniture-guide=\"${escape(lead.id)}\" data-home-furniture-place=\"${plan.place}\" data-home-furniture-observation=\"${plan.choice}\" style=\"min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere\" ${disabled}>${diaryDiscoveryBirdLabel(lead,world.birds)}・${colorName[lead.color]}と ${plan.place==='mizukagami'?'水の にわ':'木の にわ'}へ<br>${plan.label}</button>`;\n    }).join('');\n    return buttons?`<div class=\"game-talk-choices\" role=\"group\" aria-label=\"えらんだ あそびから にわへ\">${buttons}</div>`:'';\n  }\n  function homeFurniturePairScene(pair,turn,picks,options,disabled){"
+      },
+      {
+        "before": "      ${button('pair-back','ひとりの あそびに もどる')}",
+        "after": "      ${homeFurnitureGardenButtons(pair,picks,disabled)}\n      ${button('pair-back','ひとりの あそびに もどる')}"
+      },
+      {
+        "before": "'homeFurniturePeer','homeFurnitureWatch'];",
+        "after": "'homeFurniturePeer','homeFurnitureWatch','homeFurnitureGuide','homeFurniturePlace','homeFurnitureObservation'];"
+      },
+      {
+        "before": "['pair-wait','pair-watch','pair-back'].includes(action)",
+        "after": "['pair-wait','pair-watch','pair-back','pair-garden'].includes(action)"
+      },
+      {
+        "before": "      if(action==='pair-back'){delete turn.peerKey;delete turn.swap;delete turn.watch;}",
+        "after": "      if(action==='pair-garden'){await followFurnitureGarden(button,pair,[...turn.picks]);return;}\n      if(action==='pair-back'){delete turn.peerKey;delete turn.swap;delete turn.watch;}"
+      },
+      {
+        "before": "  function pairGuideOffer(w,lead,peer){\n",
+        "after": "  function pairGuideSafePlan(w,lead,peer,plan){\n"
+      },
+      {
+        "before": "    const plan=pairGuideChoices[lead.preference];\n    if(!plan)return null;",
+        "after": "    if(!plan)return null;"
+      },
+      {
+        "before": "  function pairGuideButtons(bird,peer){",
+        "after": "  function pairGuideOffer(w,lead,peer){\n    return pairGuideSafePlan(w,lead,peer,pairGuideChoices[lead?.preference]);\n  }\n  function pairGuideButtons(bird,peer){"
+      },
+      {
+        "before": "    if(plan?.choice!==choice)return;\n    const expected=economyToken(world);",
+        "after": "    if(!plan||plan.choice!==choice)return;\n    await commitHomePairGuide(button,leadId,peerId,plan,current,\n      w=>pairGuideOffer(w,findBird(w,leadId),findBird(w,peerId)),'[data-home-compare][open] [data-home-pair-guide]');\n  }\n  async function followFurnitureGarden(button,pair,picks){\n    const [first,peer]=pair.birds,leadId=button.dataset.homeFurnitureGuide;\n    const peerId=leadId===first.id?peer.id:first.id,worldId=world.worldId,view=fieldViewRequest,origin=sheetReturn;\n    const offer=w=>{\n      const a=findBird(w,first.id),b=findBird(w,peer.id);\n      if(!a||!b||a.bornTick!==first.bornTick||b.bornTick!==peer.bornTick||a.stage!==first.stage||b.stage!==peer.stage)return null;\n      return homeFurnitureGardenOffer(w,a,b,picks,leadId);\n    };\n    const plan=offer(world);\n    const current=()=>alive&&world.worldId===worldId&&sheetOpen&&panel==='garden'&&selected===first.id&&\n      fieldViewRequest===view&&sheetReturn===origin&&!document.hidden&&!document.body.dataset.gameViewBlocked&&\n      !endingPlayer?.active()&&!!root.querySelector('.game-bird-sheet[open] .game-sheet-talk[open]');\n    if(!plan||plan.place!==button.dataset.homeFurniturePlace||plan.choice!==button.dataset.homeFurnitureObservation||!current())return;\n    await commitHomePairGuide(button,leadId,peerId,plan,current,offer,'[data-home-furniture-action=pair-garden]');\n  }\n  async function commitHomePairGuide(button,leadId,peerId,plan,current,offer,focusSelector){\n    const worldId=world.worldId,choice=plan.choice,expected=economyToken(world);"
+      },
+      {
+        "before": "          pairGuideOffer(w,findBird(w,leadId),findBird(w,peerId))!==plan)return w;",
+        "after": "          offer(w)!==plan)return w;"
+      },
+      {
+        "before": "      root.querySelector('[data-home-compare][open] [data-home-pair-guide]')?.focus({preventScroll:true});",
+        "after": "      root.querySelector(focusSelector)?.focus({preventScroll:true});"
+      }
+    ]
+  }
+}

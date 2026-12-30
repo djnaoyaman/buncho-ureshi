@@ -1,5 +1,5 @@
 {
-  "base": "76016b5023e1f31359d5945bc2da45861bafe2fc",
+  "base": "4960e1b923dd09ed6edf6be7685d207172e57186",
   "tests": [
     "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/home-care-response.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/fork-perch-photo.spec.js",
     "tests/browser/photo-furniture.spec.js"
   ],
-  "reason": "Observe independent choices by two current resident birds on the same two equipped objects; same/different/rest and wary distance, actual basin turn and position change, same-name IDs, invalid peer, unavailable and external revision, closed view, 320/390 reduced motion and whole synthetic world and IDB writes unchanged. Regress single-bird follow-through, original branch/photo, home care and room companion. Existing Node/MINA/publication gates unchanged."
+  "reason": "Actual equipped water bowl or natural branch chosen by the exact resident pair changes the visit and first observation with the same guide; both IDs, return recap, zero presentation writes, exactly lawful outbound/return save and wary/rest immunity, 320/390 reduced motion. Regress existing pair guide, singleton play, room/photo and original browser gates."
 }
