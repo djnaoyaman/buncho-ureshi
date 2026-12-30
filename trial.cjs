@@ -25,7 +25,7 @@ await page.evaluate(async w=>{
 const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onsuccess=()=>{const r=req.result.transaction('world').objectStore('world').get('current');r.onsuccess=()=>ok(r.result);r.onerror=fail;};}));
 const t=async s=>{const b=page.locator(s).first();await b.scrollIntoViewIfNeeded();await b.tap();};
 try{
- if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await t('.game-scene-controls-toggle');
+ if(await page.locator('.game-scene-controls-toggle').count()&&await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await t('.game-scene-controls-toggle');
  await t('#game-open-bird');await t('[data-game-panel="profile"]:visible');await t('[data-diary-bird="b1"][data-game-panel="diary"]');
  await t('[data-trail] summary');
  const before=await save();
