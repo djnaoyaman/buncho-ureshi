@@ -1,4 +1,4 @@
-import {companionClues,companionGardenReply,companionWaterReply,companionWaterScenes,parentWaterAnswers,parentWaterReplies,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
+import {companionReady,companionClues,companionGardenReply,companionWaterReply,companionWaterScenes,parentWaterAnswers,parentWaterReplies,storedCompanionWaterMemory,storedCompanionMemory} from './garden-companion-memory.js';
 import {renderFriendshipMovieCard} from './collection-ending-player.js';
 import {actorTerrainFor} from './data/garden-actor-terrain.js';
 import {allBirds} from './world-birds.js';
@@ -301,7 +301,66 @@ function renderFamilyGlade({parent,child,remembered,pose,choice},base){
  return `<section data-family-glade aria-label="子が 木の そばを あんない"><p class="finch-bookmark-title" style="overflow-wrap:anywhere">${esc(child.name)}が 親を あんない</p><div class="finch-garden-actions" role="group" aria-label="どっちを 見つける？" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible">${buttons}</div>${result}</section>`;
 }
 
-export function renderFinchGarden(w,{system=encounterSystem,base='/buncho-ureshi/',selectedBirdId=null,crowWarning=null,companionDraft=null,companionMessage='',expeditionCelebration=null,showcaseCelebration=null,familyGuide=null,guideChoice=null,companionObservation=null,companionChoice=null,companionWaterBird=null,friendObservation=null,familyWater=null,familyGlade=null,now=Date.now()}={}){
+// The exact current outing, never the projected fallback roster or a known/departed reference.
+export function gardenFriendSignalContext(w,selectedBirdId){
+ const {garden:g,gardenFriends:s,active,queue,raptor}=w.encounters;
+ if(w.field.place!=='home'||!g.open||active||queue.length||raptor?.active)return null;
+ const visit=s.visits.find(v=>v.gardenId===g.id&&v.visit===g.visits[g.id]);
+ if(!visit)return null;
+ const attendees=s.attendees.map(id=>w.birds.find(b=>b.id===id)).filter(b=>companionReady(w,b));
+ const bird=attendees.find(b=>b.id===selectedBirdId)||attendees[0];
+ const friends=s.regulars.filter(f=>visit.friendIds.includes(f.id));
+ if(!bird||!friends.length)return null;
+ const resting=bird.needs.energy<40||bird.needs.food<40||bird.action.kind==='nest';
+ const name=w.birds.some(b=>b.id!==bird.id&&b.name===bird.name)||friends.some(f=>f.name===bird.name)
+  ?bird.name+'（'+bird.id+'）':bird.name;
+ return {bird,name,friends,resting,key:JSON.stringify([w.worldId,g.id,visit.visit,bird.id,bird.preference,resting])};
+}
+const houseSignal={
+ '探検':['right','くるっと ふりむいて、あそびに さそった。'],
+ '水浴び':['preen','羽を ふわっと ひろげて、あいずを した。'],
+ 'おしゃべり':['left','小さく「ピッ、ピッ」と よんだ。'],
+ '静かな枝':['rest','えだに とまって、となりを そっと あけた。']
+};
+const friendSignal={
+ watch:{lead:['tilt','首を かしげて、なにかを 見つけた。'],reply:['left','さそわれた ほうを、じっと 見つめた。']},
+ play:{lead:['right','くるっと むいて、あそびに さそった。'],reply:['peck','くちばしで トン、と こたえた。']},
+ chat:{lead:['left','「ピピッ」と 小さく よんだ。'],reply:['right','そちらを むいて「ピッ」と こたえた。']}
+};
+const houseAnswer={
+ '探検':{watch:['left','いっしょに さがして、見つけた！'],play:['peck','トン、と まねして あそんだ。'],chat:['right','声の ほうへ くるっと むいた。']},
+ '水浴び':{watch:['tilt','羽を とめて いっしょに のぞいた。'],play:['right','羽を ふるっと ゆらして こたえた。'],chat:['left','声を きいて そっと ふりむいた。']},
+ 'おしゃべり':{watch:['left','見つけたものへ 小さく「ピッ」。'],play:['tilt','リズムに あわせて 首を かしげた。'],chat:['right','「ピピッ」と おへんじを した。']},
+ '静かな枝':{watch:['left','となりで おなじ ほうを 見た。'],play:['rest','あそぶ 友だちを そっと 見ていた。'],chat:['tilt','じっと 耳を すませた。']}
+};
+/** A voluntary, two-way encounter; choices have no save, time, RNG, or reward effect. */
+export function gardenFriendSignalExchange(context,friendId,choice){
+ const f=context?.friends.find(friend=>friend.id===friendId);
+ if(!f||!(context.resting?choice==='rest':choice==='house'||choice==='friend'))return null;
+ const {bird,name}=context,preference=Object.hasOwn(houseSignal,bird.preference)?bird.preference:'静かな枝';
+ const regular=friendSignal[f.favorite];
+ if(!regular)return null;
+ const house=(reply,role)=>({id:bird.id,name,color:bird.color,stage:bird.stage,role,pose:reply[0],line:reply[1]});
+ const friend=(reply,role)=>({id:f.id,name:f.name,color:f.appearance.color,stage:'adult',role,pose:reply[0],line:reply[1]});
+ if(choice==='rest')return [house(['rest','となりで ひとやすみ。'],'rest'),friend(['rest','そっと そばに いてくれた。'],'rest')];
+ return choice==='house'?[house(houseSignal[preference],'lead'),friend(regular.reply,'reply')]
+  :[friend(regular.lead,'lead'),house(houseAnswer[preference][f.favorite],'reply')];
+}
+function renderGardenFriendSignal(context,selection,friendId,base){
+ const friend=context?.friends.find(f=>f.id===friendId);
+ if(!friend)return '';
+ const choice=selection?.key===context.key&&selection.friendId===friendId?selection.choice:null;
+ const exchange=choice?gardenFriendSignalExchange(context,friendId,choice):null;
+ const choices=context.resting?[['rest','となりで やすむ']]:[['house','うちの子から あいず'],['friend','友だちを まつ']];
+ const buttons=choices.map(([id,label])=>`<button type="button" data-friend-signal-choice="${id}" aria-pressed="${!!exchange&&choice===id}" style="min-height:44px;white-space:normal;overflow-wrap:anywhere">${label}</button>`).join('');
+ const result=exchange?`<div data-friend-signal-result="${choice}" tabindex="-1" role="status" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem">${exchange.map(beat=>{
+  const portrait=renderGardenBirdSprite(beat.color,beat.id,{base,stage:beat.stage,pose:beat.pose}).replace('data-garden-bird-id=','data-companion-observation-portrait=');
+  return `<div data-friend-signal-bird="${esc(beat.id)}" data-friend-signal-role="${beat.role}" data-friend-signal-pose="${beat.pose}"><span aria-hidden="true" style="display:block;width:48px;margin:auto">${portrait}</span><p class="finch-garden-empty" style="margin:0;text-align:left;overflow-wrap:anywhere"><strong>${esc(beat.name)}</strong><br>${esc(beat.line)}</p></div>`;
+ }).join('')}</div>`:'';
+ return `<section data-friend-signal-key="${esc(context.key)}" style="margin-top:.65rem"><p class="finch-bookmark-title">${esc(context.name)}と あいず</p><div class="finch-garden-actions" style="display:grid;grid-template-columns:repeat(${choices.length},minmax(0,1fr));margin:.15rem 0" role="group" aria-label="${esc(friend.name)}と あいず">${buttons}</div>${result}</section>`;
+}
+
+export function renderFinchGarden(w,{system=encounterSystem,base='/buncho-ureshi/',selectedBirdId=null,crowWarning=null,companionDraft=null,companionMessage='',expeditionCelebration=null,showcaseCelebration=null,familyGuide=null,guideChoice=null,companionObservation=null,companionChoice=null,companionWaterBird=null,friendObservation=null,familyWater=null,familyGlade=null,friendSignalContext=null,friendSignalSelection=null,now=Date.now()}={}){
  const g=w.encounters.garden,place=gardenById(g.id),scenes=[['grass','草を観察する'],['water','水辺を観察する'],['branch','枝を見上げる'],['song','歌を聴く'],['quiet','ひとやすみ']];
  const crow=crowScene(w,now),friends=crow?.retreat?[]:gardenFriendRoster(w,g.id);
  const encounterNotice=g.open?renderGardenEncounterNotice(w,{now,system}):'';
@@ -323,6 +382,7 @@ export function renderFinchGarden(w,{system=encounterSystem,base='/buncho-ureshi
     portraitFile: `${f.birdId && w.birds.find(b => b.id === f.birdId)?.stage === 'juvenile' ? 'juvenile-' : ''}${f.color}.webp`,
     memories: f.memories.slice(-3),
     recollection: leafFriendRecollection(w,f.friendId),
+    signalHtml: renderGardenFriendSignal(friendSignalContext,friendSignalSelection,f.friendId,base),
     actions: place.actions.map(([kind, label]) => ({kind, label, disabled: false, disabledReason: ''}))
   }))
 })}${renderCompanionSettings(w,{draft:companionDraft,message:companionMessage,base,readableDock:g.open})}${renderGardenAboutBooklet({themeId:place.music.themeId,base,readableDock:g.open,name:place.name,description:place.description,landform:place.landform,art:(place.background.releaseReady||place.background.trialAvailable)?(()=>{const a=place.background.landscape||place.background;return {src:new URL(base,'https://booklet.invalid/').pathname+a.src.replace(/\.png$/,'.screen.webp')+'?v='+a.sha256.slice(0,12),width:a.width,height:a.height,alt:place.description};})():null})}</div></section>`;

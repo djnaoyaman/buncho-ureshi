@@ -1,0 +1,74 @@
+{
+  "baseCommit": "d3e90d77b9ef632cefd7060fe9971e0c97e2896c",
+  "reason": "Let a genuine household attendee and a regular in the exact saved current visit exchange signals in either order, or rest; no new world writes, rewards, randomness, or clocks.",
+  "changedSource": {
+    "src/encounter-ui.js": {
+      "before": "e9b7fbdc56fe79164cbe2daf896ab6c16630dbaf5db6729750456a5dcf765ab5",
+      "after": "dd00a2ec8899bfc2a4417268e0528fd3cec25ef80e864c657b4a7260829cc064"
+    },
+    "src/garden-friend-cards.js": {
+      "before": "7be2e8c1e149e0bea008e66b870da72b1945d326d82e5b802e42e8e5414462d1",
+      "after": "5a3cc34a96d0620bcb4306174fe9c9d79091e6913073391525ef6f14bb6e3d3d"
+    },
+    "src/encounter-controller.js": {
+      "before": "97c2371d04da9d78438c94ff1a3ac6ed6f428a2aafd6d3a809afc9b773aca5b2",
+      "after": "2cb0357457971838ec0215f7bffa385636906732a1efeeb246a197b923aeeec4"
+    }
+  },
+  "sourceEdits": {
+    "src/encounter-ui.js": [
+      {
+        "before": "import {companionClues,companionGardenReply,",
+        "after": "import {companionReady,companionClues,companionGardenReply,"
+      },
+      {
+        "before": "export function renderFinchGarden(w,{",
+        "after": "// The exact current outing, never the projected fallback roster or a known/departed reference.\nexport function gardenFriendSignalContext(w,selectedBirdId){\n const {garden:g,gardenFriends:s,active,queue,raptor}=w.encounters;\n if(w.field.place!=='home'||!g.open||active||queue.length||raptor?.active)return null;\n const visit=s.visits.find(v=>v.gardenId===g.id&&v.visit===g.visits[g.id]);\n if(!visit)return null;\n const attendees=s.attendees.map(id=>w.birds.find(b=>b.id===id)).filter(b=>companionReady(w,b));\n const bird=attendees.find(b=>b.id===selectedBirdId)||attendees[0];\n const friends=s.regulars.filter(f=>visit.friendIds.includes(f.id));\n if(!bird||!friends.length)return null;\n const resting=bird.needs.energy<40||bird.needs.food<40||bird.action.kind==='nest';\n const name=w.birds.some(b=>b.id!==bird.id&&b.name===bird.name)||friends.some(f=>f.name===bird.name)\n  ?bird.name+'（'+bird.id+'）':bird.name;\n return {bird,name,friends,resting,key:JSON.stringify([w.worldId,g.id,visit.visit,bird.id,bird.preference,resting])};\n}\nconst houseSignal={\n '探検':['right','くるっと ふりむいて、あそびに さそった。'],\n '水浴び':['preen','羽を ふわっと ひろげて、あいずを した。'],\n 'おしゃべり':['left','小さく「ピッ、ピッ」と よんだ。'],\n '静かな枝':['rest','えだに とまって、となりを そっと あけた。']\n};\nconst friendSignal={\n watch:{lead:['tilt','首を かしげて、なにかを 見つけた。'],reply:['left','さそわれた ほうを、じっと 見つめた。']},\n play:{lead:['right','くるっと むいて、あそびに さそった。'],reply:['peck','くちばしで トン、と こたえた。']},\n chat:{lead:['left','「ピピッ」と 小さく よんだ。'],reply:['right','そちらを むいて「ピッ」と こたえた。']}\n};\nconst houseAnswer={\n '探検':{watch:['left','いっしょに さがして、見つけた！'],play:['peck','トン、と まねして あそんだ。'],chat:['right','声の ほうへ くるっと むいた。']},\n '水浴び':{watch:['tilt','羽を とめて いっしょに のぞいた。'],play:['right','羽を ふるっと ゆらして こたえた。'],chat:['left','声を きいて そっと ふりむいた。']},\n 'おしゃべり':{watch:['left','見つけたものへ 小さく「ピッ」。'],play:['tilt','リズムに あわせて 首を かしげた。'],chat:['right','「ピピッ」と おへんじを した。']},\n '静かな枝':{watch:['left','となりで おなじ ほうを 見た。'],play:['rest','あそぶ 友だちを そっと 見ていた。'],chat:['tilt','じっと 耳を すませた。']}\n};\n/** A voluntary, two-way encounter; choices have no save, time, RNG, or reward effect. */\nexport function gardenFriendSignalExchange(context,friendId,choice){\n const f=context?.friends.find(friend=>friend.id===friendId);\n if(!f||!(context.resting?choice==='rest':choice==='house'||choice==='friend'))return null;\n const {bird,name}=context,preference=Object.hasOwn(houseSignal,bird.preference)?bird.preference:'静かな枝';\n const regular=friendSignal[f.favorite];\n if(!regular)return null;\n const house=(reply,role)=>({id:bird.id,name,color:bird.color,stage:bird.stage,role,pose:reply[0],line:reply[1]});\n const friend=(reply,role)=>({id:f.id,name:f.name,color:f.appearance.color,stage:'adult',role,pose:reply[0],line:reply[1]});\n if(choice==='rest')return [house(['rest','となりで ひとやすみ。'],'rest'),friend(['rest','そっと そばに いてくれた。'],'rest')];\n return choice==='house'?[house(houseSignal[preference],'lead'),friend(regular.reply,'reply')]\n  :[friend(regular.lead,'lead'),house(houseAnswer[preference][f.favorite],'reply')];\n}\nfunction renderGardenFriendSignal(context,selection,friendId,base){\n const friend=context?.friends.find(f=>f.id===friendId);\n if(!friend)return '';\n const choice=selection?.key===context.key&&selection.friendId===friendId?selection.choice:null;\n const exchange=choice?gardenFriendSignalExchange(context,friendId,choice):null;\n const choices=context.resting?[['rest','となりで やすむ']]:[['house','うちの子から あいず'],['friend','友だちを まつ']];\n const buttons=choices.map(([id,label])=>`<button type=\"button\" data-friend-signal-choice=\"${id}\" aria-pressed=\"${!!exchange&&choice===id}\" style=\"min-height:44px;white-space:normal;overflow-wrap:anywhere\">${label}</button>`).join('');\n const result=exchange?`<div data-friend-signal-result=\"${choice}\" tabindex=\"-1\" role=\"status\" style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem\">${exchange.map(beat=>{\n  const portrait=renderGardenBirdSprite(beat.color,beat.id,{base,stage:beat.stage,pose:beat.pose}).replace('data-garden-bird-id=','data-companion-observation-portrait=');\n  return `<div data-friend-signal-bird=\"${esc(beat.id)}\" data-friend-signal-role=\"${beat.role}\" data-friend-signal-pose=\"${beat.pose}\"><span aria-hidden=\"true\" style=\"display:block;width:48px;margin:auto\">${portrait}</span><p class=\"finch-garden-empty\" style=\"margin:0;text-align:left;overflow-wrap:anywhere\"><strong>${esc(beat.name)}</strong><br>${esc(beat.line)}</p></div>`;\n }).join('')}</div>`:'';\n return `<section data-friend-signal-key=\"${esc(context.key)}\" style=\"margin-top:.65rem\"><p class=\"finch-bookmark-title\">${esc(context.name)}と あいず</p><div class=\"finch-garden-actions\" style=\"display:grid;grid-template-columns:repeat(${choices.length},minmax(0,1fr));margin:.15rem 0\" role=\"group\" aria-label=\"${esc(friend.name)}と あいず\">${buttons}</div>${result}</section>`;\n}\n\nexport function renderFinchGarden(w,{"
+      },
+      {
+        "before": "friendObservation=null,familyWater=null,familyGlade=null,now=Date.now()",
+        "after": "friendObservation=null,familyWater=null,familyGlade=null,friendSignalContext=null,friendSignalSelection=null,now=Date.now()"
+      },
+      {
+        "before": "    recollection: leafFriendRecollection(w,f.friendId),",
+        "after": "    recollection: leafFriendRecollection(w,f.friendId),\n    signalHtml: renderGardenFriendSignal(friendSignalContext,friendSignalSelection,f.friendId,base),"
+      }
+    ],
+    "src/garden-friend-cards.js": [
+      {
+        "before": " }).join('')}</div></div></article>`;",
+        "after": " }).join('')}</div>${f.signalHtml||''}</div></article>`;"
+      }
+    ],
+    "src/encounter-controller.js": [
+      {
+        "before": "import {friendGardenOptions,",
+        "after": "import {gardenFriendSignalContext,gardenFriendSignalExchange,friendGardenOptions,"
+      },
+      {
+        "before": "guideSelection=null,companionObservation=null;",
+        "after": "guideSelection=null,companionObservation=null,friendSignalSelection=null;"
+      },
+      {
+        "before": "  const currentFamilyGuide=w=>",
+        "after": "  const currentFriendSignal=w=>gardenInterfaceBlocked()||gardenWarning(w)?null:gardenFriendSignalContext(w,getSelectedBirdId());\n  const currentFamilyGuide=w=>"
+      },
+      {
+        "before": "    const familyGuide=currentFamilyGuide(w);",
+        "after": "    const friendSignalContext=currentFriendSignal(w);\n    if(friendSignalSelection?.key!==friendSignalContext?.key||!friendSignalContext?.friends.some(f=>f.id===friendSignalSelection?.friendId))friendSignalSelection=null;\n    const familyGuide=currentFamilyGuide(w);"
+      },
+      {
+        "before": "friendObservation:currentFriendObservation(w),familyWater,familyGlade}",
+        "after": "friendObservation:currentFriendObservation(w),familyWater,familyGlade,friendSignalContext,friendSignalSelection}"
+      },
+      {
+        "before": "    if(button.hasAttribute('data-family-glade-choice')){",
+        "after": "    if(button.hasAttribute('data-friend-signal-choice')){\n      const w=getWorld(),context=currentFriendSignal(w),choice=button.dataset.friendSignalChoice;\n      const signal=button.closest('[data-friend-signal-key]'),card=signal?.closest('[data-friend-card]'),view=card?.closest('.finch-garden');\n      const friendId=card?.dataset.friendCard;\n      if(!context||!signal||!root.contains(signal)||!card?.closest('details[data-garden-details=friends][open]')||\n        signal.dataset.friendSignalKey!==context.key||view?.dataset.gardenWorld!==w.worldId||\n        Number(view.dataset.gardenRevision)!==w.revision||!gardenFriendSignalExchange(context,friendId,choice))return;\n      friendSignalSelection={key:context.key,friendId,choice};render();\n      const fresh=[...root.querySelectorAll('[data-friend-card]')].find(n=>n.dataset.friendCard===friendId);\n      fresh?.querySelector('[data-friend-signal-result]')?.focus({preventScroll:true});\n      fresh?.querySelector('[data-friend-signal-result]')?.scrollIntoView({block:'nearest',behavior:'instant'});\n      return;\n    }\n    if(button.hasAttribute('data-family-glade-choice')){"
+      },
+      {
+        "before": "    guideSelection=null;\n    if(!alive||busy)return false;",
+        "after": "    guideSelection=null;friendSignalSelection=null;\n    if(!alive||busy)return false;"
+      }
+    ]
+  }
+}
