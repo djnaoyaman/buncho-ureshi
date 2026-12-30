@@ -1,0 +1,25 @@
+{
+  "baseCommit": "7fc3b61f7c96ffa849d1a0ff0046c188e4a7693c",
+  "changedSource": {
+    "src/game.js": {
+      "before": "a9b9657474c2fa2072f4c051cd28fe212226663afbea0046911f1c578f73a5a8",
+      "after": "fe25221e3c5e53bf3f27cce4bdb78722831c3b3e3887f1977d0e2ba1585ee1a2"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "    const observation=button.closest('[data-toy-observation]');",
+        "after": "    // The tap scene can be replaced or restored while a read poll settles.\n    const tapAction=button.dataset.homeFurnitureAction;\n    const tapScene=()=>tapAction==='tap-back'?button.previousElementSibling:button.closest('[data-home-furniture-tap]');\n    const tapping=tapAction==='tap'||tapAction==='tap-back';\n    const tapped=tapping&&tapScene(),tapTurn=tapping&&homeFurnitureTurn?.tap;\n    const validTap=()=>{\n      if(!tapping)return true;\n      if(!tapTurn||tapTurn!==homeFurnitureTurn?.tap||!tapped||tapped!==tapScene())return false;\n      const d=tapped.dataset;\n      return !!d.homeFurnitureTap&&d.homeFurnitureTap===button.dataset.homeFurnitureDestination&&\n        d.homeFurnitureTapBird===chosen()?.id&&d.tapPhase===(tapTurn.result?'reply':'call')&&\n        d.tapSeat===String(tapTurn.result?.seat??tapTurn.first);\n    };\n    const observation=button.closest('[data-toy-observation]');"
+      },
+      {
+        "before": "      validObservation()&&attributes.every(",
+        "after": "      validTap()&&validObservation()&&attributes.every("
+      },
+      {
+        "before": "scene?scene.dataset.observationKey===key&&scene.dataset.observationSource==='noticed'",
+        "after": "scene?scene===button.closest('[data-toy-observation]')&&scene.dataset.toyObservation===now.plan.itemId&&scene.dataset.observationKey===key&&scene.dataset.observationSource==='noticed'"
+      }
+    ]
+  }
+}

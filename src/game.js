@@ -1365,7 +1365,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       return now&&info&&now.plan.key===info.plan.key&&now.states===info.states&&key===now.plan.key&&
         box&&root.contains(button)&&button.closest('.game-bird-sheet[open]')?.dataset.birdId===selected&&button.getClientRects().length&&
         !button.disabled&&button.dataset.noticeObservation===action&&button.dataset.observationChoice===choice&&
-        (scene?scene.dataset.observationKey===key&&scene.dataset.observationSource==='noticed':button.dataset.observationKey===key);
+        (scene?scene===button.closest('[data-toy-observation]')&&scene.dataset.toyObservation===now.plan.itemId&&scene.dataset.observationKey===key&&scene.dataset.observationSource==='noticed':button.dataset.observationKey===key);
     };
     if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;
     if(action==='open'&&!scene){
@@ -3265,6 +3265,19 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const pressed=attributes.map(key=>button.dataset[key]);
     // A read poll may finish after the clicked scene has changed or been restored.
     // Reject a stale scene at press time as well as after the await.
+    // The tap scene can be replaced or restored while a read poll settles.
+    const tapAction=button.dataset.homeFurnitureAction;
+    const tapScene=()=>tapAction==='tap-back'?button.previousElementSibling:button.closest('[data-home-furniture-tap]');
+    const tapping=tapAction==='tap'||tapAction==='tap-back';
+    const tapped=tapping&&tapScene(),tapTurn=tapping&&homeFurnitureTurn?.tap;
+    const validTap=()=>{
+      if(!tapping)return true;
+      if(!tapTurn||tapTurn!==homeFurnitureTurn?.tap||!tapped||tapped!==tapScene())return false;
+      const d=tapped.dataset;
+      return !!d.homeFurnitureTap&&d.homeFurnitureTap===button.dataset.homeFurnitureDestination&&
+        d.homeFurnitureTapBird===chosen()?.id&&d.tapPhase===(tapTurn.result?'reply':'call')&&
+        d.tapSeat===String(tapTurn.result?.seat??tapTurn.first);
+    };
     const observation=button.closest('[data-toy-observation]');
     const observationKey=observation?.dataset.observationKey;
     const observationItem=observation?.dataset.toyObservation;
@@ -3277,7 +3290,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       button.dataset.homeFurnitureGuide,button.dataset.homeFurniturePlace,button.dataset.homeFurnitureObservation);
     const current=()=>alive&&!fieldPending&&!economyPending&&!homeGoodbyePending&&(!error||retry())&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&
       button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&button.getClientRects().length&&
-      validObservation()&&attributes.every((key,index)=>button.dataset[key]===pressed[index])&&
+      validTap()&&validObservation()&&attributes.every((key,index)=>button.dataset[key]===pressed[index])&&
       expected&&box.dataset.homeFurnitureKey===expected&&homeFurnitureContext(chosen())?.key===expected;
     // An ordinary read poll must not leave the displayed control disabled or
     // silently lose a tap. A changed save/view still invalidates the old key.
