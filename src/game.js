@@ -3004,7 +3004,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
   // A tiny, read-only choice between two real furnishings in this bird's room.
   function homeFurnitureContext(b){
     if(!alive||!sheetOpen||panel!=='garden'||selected!==b?.id||!growthHomeAvailable()||
-      document.hidden||document.body.dataset.gameViewBlocked||endingPlayer?.active())return null;
+      homeGoodbyePending||document.hidden||document.body.dataset.gameViewBlocked||endingPlayer?.active())return null;
     const options=homeFurnitureOptions(world,b);
     if(!options.length)return null;
     return {options,key:JSON.stringify([world.worldId,world.revision,b.id,b.bornTick,fieldViewRequest,careGeneration,currentSet(world)])};
@@ -3028,16 +3028,17 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     return null;
   }
   // Same real furnishings, independent choices. This is an observation, not a
-  // world action or a relationship award. A visitor or busy bird cannot join.
+  // world action or a relationship award. Only a ready former resident may
+  // join a resident as a visitor; ordinary visitors and busy birds cannot.
   function homeFurniturePairOptions(b,picks){
     if(!homeFurnitureChoice(world,b,picks))return [];
-    return homeCompanionCandidates(world,b).filter(peer=>peer.home==='resident'&&
-      !!homeFurnitureChoice(world,peer,picks)).sort((a,c)=>
+    return homeCompanionCandidates(world,b).filter(peer=>
+      !!homeFurnitureChoice(world,peer,picks,b)).sort((a,c)=>
       Number(c.parents.includes(b.id)||b.parents.includes(c.id))-Number(a.parents.includes(b.id)||b.parents.includes(a.id)));
   }
   function homeFurniturePair(b,picks,peer){
     if(!peer)return null;
-    const choices=[homeFurnitureChoice(world,b,picks),homeFurnitureChoice(world,peer,picks)];
+    const choices=[homeFurnitureChoice(world,b,picks),homeFurnitureChoice(world,peer,picks,b)];
     if(choices.some(choice=>!choice))return null;
     const birds=[b,peer],wary=birds.map((bird,i)=>{
       const relation=bird.relations[birds[1-i].id];
@@ -3048,7 +3049,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       same&&choices[0].slot==='bath'?'water':same?'same':'different';
     const distance=wary.map(value=>mode==='space'&&value);
     const key=JSON.stringify([world.worldId,world.revision,fieldViewRequest,careGeneration,
-      ...birds.map(bird=>[bird.id,bird.bornTick,bird.stage]),picks,choices.map(choice=>[choice.itemId,choice.pose]),mode,distance]);
+      ...birds.map(bird=>[bird.id,bird.bornTick,bird.stage,bird.home,bird.arrivedTick]),picks,choices.map(choice=>[choice.itemId,choice.pose]),mode,distance]);
     return {key,birds,choices,mode,distance};
   }
   function homeFurniturePairPeer(b,picks,key){
@@ -3152,7 +3153,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const peers=choice&&!pair?homeFurniturePairOptions(b,picks):[];
     const peerButtons=peers.length?`<div class="game-talk-choices" role="group" aria-label="もういちわにも みせる">${peers.map(peer=>{
       const plan=homeFurniturePair(b,picks,peer);
-      return `<button type="button" data-home-furniture-action="pair" data-home-furniture-peer="${escape(plan.key)}" style="min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}>${diaryDiscoveryBirdLabel(peer,world.birds)}・${colorName[peer.color]}にも みせる</button>`;
+      return `<button type="button" data-home-furniture-action="pair" data-home-furniture-peer="${escape(plan.key)}" style="min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}>${diaryDiscoveryBirdLabel(peer,world.birds)}・${colorName[peer.color]}${peer.home==='visitor'?'（あそびに 来た子）':''}にも みせる</button>`;
     }).join('')}</div>`:'';
     const scene=branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result="${choice.slot||'rest'}" role="status" tabindex="-1" style="display:grid;gap:5px;min-width:0">
       <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:end">
@@ -3175,7 +3176,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const pressed=attributes.map(key=>button.dataset[key]);
     const retry=()=>button.dataset.homeFurnitureAction==='pair-garden'&&homeFurnitureGardenRetry(homeFurnitureTurn,
       button.dataset.homeFurnitureGuide,button.dataset.homeFurniturePlace,button.dataset.homeFurnitureObservation);
-    const current=()=>alive&&!fieldPending&&!economyPending&&(!error||retry())&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&
+    const current=()=>alive&&!fieldPending&&!economyPending&&!homeGoodbyePending&&(!error||retry())&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&
       button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&button.getClientRects().length&&
       attributes.every((key,index)=>button.dataset[key]===pressed[index])&&
       expected&&box.dataset.homeFurnitureKey===expected&&homeFurnitureContext(chosen())?.key===expected;

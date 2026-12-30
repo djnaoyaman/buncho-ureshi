@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {createBird,validateWorld,serializeWorld,parseSave,economyToken,travelTo} from '../../src/engine.js';
+import {createBird,validateWorld,serializeWorld,parseSave,economyToken,travelTo,acceptIndependence,inviteIndependentFamily,dismissHomeFriend} from '../../src/engine.js';
 import {encounterSystem} from '../../src/encounters.js';
 import {colorPlayWorld,COLOR_PLAY_NOW as NOW} from '../fixtures/color-play.js';
 import {homeFurnitureOptions,homeFurnitureChoice} from '../../src/home-care-response.js';
@@ -422,4 +422,98 @@ for(const width of [320,390])test('same birds and guide choose a different garde
   await page.locator('#game-sheet-close').click();
   if(place==='mizukagami'){await page.locator('#game-open-bird').click();box=await openTalk(page);}
  }
+});
+
+function reunionFurnitureFixture(){
+ const {w,first,second,bath,perch,toy}=fixture();
+ // Use the actual six-resident independence rule, not a forged depart row.
+ const fillers=Array.from({length:4},(_,i)=>createBird(w,{home:'resident',stage:'adult',name:'おるすばん'+i}));
+ for(const b of fillers){
+  b.needs.food=85;b.needs.energy=85;
+  b.action={kind:'talk',target:null,startedTick:w.tick};
+ }
+ second.preference='水浴び';second.personality={curiosity:40,sociability:35,caution:50};
+ expect(acceptIndependence(w,[second.id],economyToken(w),NOW).changed).toBe(true);
+ expect(inviteIndependentFamily(w,second.id,economyToken(w)).ready).toBe(true);
+ expect(second.home).toBe('visitor');expect(second.action.kind).toBe('visit');
+ const ordinary=createBird(w,{home:'visitor',stage:'adult',name:second.name,color:second.color});
+ ordinary.needs.food=85;ordinary.needs.energy=85;
+ ordinary.action={kind:'visit',target:null,startedTick:w.tick};
+ validateWorld(w);
+ return {w,first,guest:second,ordinary,bath,perch,toy};
+}
+test('returning former resident is only eligible with a ready real resident anchor',()=>{
+ const {w,first,guest,ordinary,bath,perch,toy}=reunionFurnitureFixture();
+ const before=serializeWorld(w);
+ expect(homeFurnitureOptions(w,guest)).toEqual([]);
+ expect(homeFurnitureChoice(w,guest,[bath,perch])).toBeNull();
+ expect(homeFurnitureChoice(w,ordinary,[bath,perch],first)).toBeNull();
+ expect(homeFurnitureChoice(w,guest,[bath,perch],ordinary)).toBeNull();
+ expect(homeFurnitureChoice(w,guest,[bath,perch],{...first})).toBeNull();
+ expect(homeFurnitureChoice(w,{...guest},[bath,perch],first)).toBeNull();
+ expect(homeFurnitureChoice(w,guest,[bath,perch],first)).toMatchObject({slot:'bath',itemId:bath,pose:'preen'});
+ expect(homeFurnitureChoice(w,guest,[toy,perch],first)).toMatchObject({slot:'perch',itemId:perch,pose:'rest'});
+ expect(serializeWorld(w)).toBe(before);
+ const copy=structuredClone(w),resident=copy.birds.find(b=>b.id===first.id),visitor=copy.birds.find(b=>b.id===guest.id);
+ visitor.needs.energy=30;
+ expect(homeFurnitureChoice(copy,visitor,[bath,perch],resident)).toMatchObject({slot:null,pose:'rest'});
+ visitor.needs.food=30;
+ expect(homeFurnitureChoice(copy,visitor,[bath,perch],resident)).toBeNull();
+ visitor.needs.food=85;visitor.action={kind:'visit',target:resident.id,startedTick:copy.tick};
+ expect(homeFurnitureChoice(copy,visitor,[bath,perch],resident)).toBeNull();
+ visitor.action={kind:'talk',target:null,startedTick:copy.tick};
+ expect(homeFurnitureChoice(copy,visitor,[bath,perch],resident)).toBeNull();
+ visitor.action={kind:'rest',target:null,startedTick:copy.tick};
+ expect(homeFurnitureChoice(copy,visitor,[bath,perch],resident)).toMatchObject({slot:null});
+ expect(dismissHomeFriend(copy,visitor.id,economyToken(copy),NOW).changed).toBe(true);
+ expect(homeFurnitureChoice(copy,visitor,[bath,perch],resident)).toBeNull();
+});
+for(const width of [320,390])test('returning former resident actually chooses and takes turns without changing the save '+width,async({page},info)=>{
+ test.setTimeout(90000);
+ const {w,first,guest,ordinary,bath,perch,toy}=reunionFurnitureFixture();
+ const box=await open(page,w,width),before=await record(page),writes=()=>page.evaluate(()=>window.furnitureChoiceWrites);
+ const count=await writes();expect(before).toEqual(w);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const exact=async()=>{expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);};
+ await choose(box,bath,perch);
+ const join=pairAction(box,'pair');
+ await expect(join).toHaveCount(1);await expect(join).toContainText('あそびに 来た子');
+ const key=JSON.parse(await join.getAttribute('data-home-furniture-peer'));
+ expect(key).toContainEqual([guest.id,guest.bornTick,guest.stage,guest.home,guest.arrivedTick]);
+ expect(key.flat()).not.toContain(ordinary.id);
+ await join.evaluate(el=>{const old=el.dataset.homeFurniturePeer;el.dataset.homeFurniturePeer='stale';el.click();el.dataset.homeFurniturePeer=old;});
+ await expect(box.locator('[data-home-furniture-pair]')).toHaveCount(0);
+ await join.click();
+ const pair=box.locator('[data-home-furniture-pair]'),a=pairActors(pair,first.id),b=pairActors(pair,guest.id);
+ await expect(pair).toHaveAttribute('data-home-furniture-pair','water');
+ await expect(pair.locator('[data-home-pair-water]')).toHaveAttribute('data-home-pair-water',bath);
+ await expect(a).toHaveAttribute('data-home-pair-role','water');await expect(b).toHaveAttribute('data-home-pair-role','wait');
+ await expect(pairActors(pair,ordinary.id)).toHaveCount(0);
+ await expect(pairAction(pair,'pair-garden')).toHaveCount(0);
+ await pairAction(pair,'pair-wait').click();
+ await expect(a).toHaveAttribute('data-home-pair-role','wait');await expect(b).toHaveAttribute('data-home-pair-role','water');
+ expect(await b.evaluate(el=>el.getAnimations().length)).toBe(0);await exact();
+ await pairAction(pair,'again').click();await pick(box,toy).click();await pick(box,perch).click();await join.click();
+ await expect(pair).toHaveAttribute('data-home-furniture-pair','different');
+ await expect(pair.locator('[data-home-pair-item="'+toy+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',first.id);
+ await expect(pair.locator('[data-home-pair-item="'+perch+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',guest.id);
+ const original=await b.getAttribute('data-home-pair-pose');
+ await pair.locator('[data-home-furniture-watch="'+guest.id+'"]').click();
+ await expect(b).not.toHaveAttribute('data-home-pair-pose',original);
+ await expect(pairAction(pair,'pair-garden')).toHaveCount(0);
+ expect(await pair.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ for(const btn of await pair.locator('button').all()){const size=await btn.boundingBox();expect(size.height).toBeGreaterThanOrEqual(44);expect(size.width).toBeGreaterThanOrEqual(44);}
+ await info.attach('real-reunion-furniture',{body:await page.screenshot(),contentType:'image/png'});await exact();
+ const tired=structuredClone(before);tired.birds.find(x=>x.id===guest.id).needs.energy=30;tired.revision++;
+ validateWorld(tired);await record(page,tired);await expect(pair).toHaveCount(0);
+ await openTalk(page);await choose(box,bath,perch);await join.click();
+ await expect(pair).toHaveAttribute('data-home-furniture-pair','rest');
+ await expect(b).toHaveAttribute('data-home-pair-role','rest');await expect(pairAction(pair,'pair-wait')).toHaveCount(0);
+ await expect(pairAction(pair,'pair-garden')).toHaveCount(0);
+ expect(await record(page)).toEqual(tired);expect(await writes()).toBe(count+1);
+ const departed=structuredClone(tired);
+ expect(dismissHomeFriend(departed,guest.id,economyToken(departed),NOW).changed).toBe(true);
+ await record(page,departed);await expect(pair).toHaveCount(0);
+ await openTalk(page);await choose(box,bath,perch);await expect(join).toHaveCount(0);
+ expect(await record(page)).toEqual(departed);expect(await writes()).toBe(count+2);expect(errors).toEqual([]);
 });

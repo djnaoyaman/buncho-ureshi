@@ -3,7 +3,7 @@ import {expeditionObservations,homeDiscoveryMemory,familyDiscoveryMemory} from '
 import {allBirds} from './world-birds.js';
 import {lifeStatus} from './life-care.js';
 import {COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,COMPANION_WATER_MEMORY,companionFamilyRecall,companionWaterScenes,validCompanionWaterMemory,soloWaterArtMemory,companionReady} from './garden-companion-memory.js';
-import {talkToBird,economyToken,homeToyReaction,homeCompanionCandidates,bumpRevision} from './engine.js';
+import {talkToBird,economyToken,homeToyReaction,homeCompanionCandidates,familyReunionOffer,bumpRevision} from './engine.js';
 /** Ephemeral receipt of a completed action, never an instruction to the engine.
  * Caller supplies only transaction results after a successful durable commit. */
 export function homeCareResponse(world,result,{kind=result?.kind,birdId=result?.birdId,saved=false,contact=false}={}){
@@ -361,14 +361,26 @@ export function homeToyInterest(world,bird){
 }
 // Offer real, installed furnishings, without writing a care action or save.
 const homeFurnitureSlots=Object.freeze(['bath','toy','perch']);
-export function homeFurnitureOptions(world,bird){
- if(!homeSignal(world,bird)||world.encounters?.garden?.open||world.encounters?.raptor?.active)return [];
+// A proved former resident can join a resident's read-only choice, including
+// the ordinary visit pose immediately after an explicit reunion. Do not widen
+// the standalone signal, care or outing eligibility of any visitor.
+function homeFurnitureVisitor(world,bird,resident){
+ return bird?.home==='visitor'&&bird.stage==='adult'&&world.birds.includes(bird)&&
+  resident?.home==='resident'&&homeSignal(world,resident)&&
+  eligible(world,bird)&&['rest','visit'].includes(bird.action.kind)&&
+  bird.action.target===null&&bird.needs.food>=60&&
+  familyReunionOffer(world,bird.id)?.ready===true&&
+  homeCompanionCandidates(world,resident).includes(bird);
+}
+export function homeFurnitureOptions(world,bird,resident=null){
+ if(world.encounters?.garden?.open||world.encounters?.raptor?.active||
+    !(homeSignal(world,bird)||homeFurnitureVisitor(world,bird,resident)))return [];
  const items=homeFurnitureSlots.map(slot=>world.decor.inventory.find(item=>
   item.slot===slot&&item.id===world.decor.equipped[slot])).filter(Boolean);
  return items.length>=2?items:[];
 }
-export function homeFurnitureChoice(world,bird,picks){
- const options=homeFurnitureOptions(world,bird);
+export function homeFurnitureChoice(world,bird,picks,resident=null){
+ const options=homeFurnitureOptions(world,bird,resident);
  if(!Array.isArray(picks)||picks.length!==2||picks[0]===picks[1])return null;
  const candidates=picks.map(id=>options.find(item=>item.id===id));
  if(candidates.some(item=>!item))return null;
