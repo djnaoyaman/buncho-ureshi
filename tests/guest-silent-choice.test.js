@@ -31,6 +31,10 @@ const scope=(key,profile)=>{
   w=clone(r.world);ui.view++;
  }};
 };
+const cueArt=html=>{
+ const mark=html.match(/<svg viewBox="0 0 48 72"[^>]*>(.*?)<\/svg>/s);
+ assert.ok(mark);return mark[1];
+};
 const residentHTML=(html)=>html.match(/<span class="game-sprite"[^>]*data-pose="([^"]+)"[^>]*>/)?.[1];
 for(const [key,h] of Object.entries(GUEST_HOMES))for(const p of h.plays)for(const profile of Object.keys(profiles)){
  test(key+' '+p.id+' '+profile+' visible quiet/watch/play choices and next visit',()=>{
@@ -40,7 +44,7 @@ for(const [key,h] of Object.entries(GUEST_HOMES))for(const p of h.plays)for(cons
   s.act('meet',{guestDestination:key});ui.panel='outdoors';
   s.act('meet',{guestCue:spec.cue});
   assert.ok(renderGarden().includes('>'+spec.watch+'</button>'),'garden topic-specific watch label');
-  const before=s.w, profilesRendered=[];
+  const before=s.w, profilesRendered=[],gardenSigns=[];
   for(const choice of ['watch','chat','play']){
    s.w=before; s.act('garden-play',{guestCue:spec.cue,guestChoice:choice});
    const saved=serializeWorld(s.w),m=guestMoment(s.w,s.w.guestFriendships,key,ui,'garden'),a=m.actors.find(a=>a.role==='resident'),html=renderGarden();
@@ -50,18 +54,21 @@ for(const [key,h] of Object.entries(GUEST_HOMES))for(const p of h.plays)for(cons
    if(profile==='quiet'){assert.equal(a.pose,key==='finches'?'left':'right');assert.equal(a.gesture,'look-from-here')}
    else if(choice==='watch')assert.equal(a.pose,['song','call'].includes(spec.kind)?'rest':key==='finches'?'left':'right','watch posture matches listening or looking');
    else assert.notEqual(a.pose,'rest');
+   if(choice!=='chat')gardenSigns.push(cueArt(html));
    profilesRendered.push([a.foot.x,a.pose]);
   }
+  assert.notEqual(gardenSigns[0],gardenSigns[1],'watch and play have distinct silent cues');
   if(profile==='quiet')assert.equal(new Set(profilesRendered.map(JSON.stringify)).size,1);
   else assert.equal(new Set(profilesRendered.map(JSON.stringify)).size,3,'chat/play/watch can be told apart without readback');
   assert.ok(encounterSystem.leaveGarden(s.w,economyToken(s.w)).changed);
   ui.panel='friends'; const invited=s.w;
-  const welcome=[];
+  const welcome=[],homeSigns=[];
   for(const choice of ['watch','together']){
    s.w=invited;s.act('visit',{guestDestination:key});ui.panel='friend-visit';
    assert.ok(renderVisit().includes('>'+p[choice]+'</button>'));
    s.act('home-play',{guestPlay:p.id,guestChoice:choice});
    const saved=serializeWorld(s.w),m=guestMoment(s.w,s.w.guestFriendships,key,ui,'visit'),a=m.actors.find(a=>a.role==='resident');
+   homeSigns.push(cueArt(renderVisit()));
    assert.equal(m.cue.kind,spec.kind);assert.equal(residentHTML(renderVisit()),a.pose);
    assert.equal(serializeWorld(s.w),saved);
    if(profile==='quiet')assert.equal(a.gesture,'look-from-here');
@@ -69,6 +76,7 @@ for(const [key,h] of Object.entries(GUEST_HOMES))for(const p of h.plays)for(cons
    s.act('return');ui.panel='friends';s.act('visit',{guestDestination:key});ui.panel='friend-visit';
    welcome.push(renderVisit());s.act('return');ui.panel='friends';
   }
+  assert.deepEqual(homeSigns,gardenSigns,'repeat the chosen visual cue at home');
   assert.notEqual(welcome[0],welcome[1]); 
  });
 }

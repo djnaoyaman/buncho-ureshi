@@ -19,12 +19,18 @@ function button(key,action,text,fields='',color='var(--play-yellow,#f7e3b1)'){
 }
 
 // Every cue has a visual equivalent, including when sound and motion are off.
-function cueSign(play){
+function cueSign(play,choice){
+ const together=choice==='play'||choice==='together';
  const pinwheel=play==='windmill-observation',stalk=play==='stalk-observation';
  const sign=pinwheel?`<path d="M24 25v47" stroke="#8c5931" stroke-width="4"/>${['#d96550','#e9a934','#648e87','#4e798d'].map((c,i)=>`<g transform="rotate(${i*90} 24 25)"><path fill="${c}" d="M24 25L4 6h20q14 7 0 19Z"/><path fill="#fff" opacity=".52" d="M24 25L4 6q11 1 20 19Z"/></g>`).join('')}<circle cx="24" cy="25" r="4" fill="#ffefab"/>`:
   stalk?`<path d="M30 74Q28 49 20 6M28 61Q23 45 5 43Q16 60 28 61M28 52Q33 37 45 34Q39 50 28 52" fill="#7c9344" stroke="#637846" stroke-width="2"/><g fill="#eac260" stroke="#a77736" transform="rotate(-10 21 27)">${[0,1,2,3].map(i=>`<path d="M21 ${43-8*i}q-10 -2 -10 -12q10 1 10 12q10 -2 10 -12q-10 1 -10 12"/>`).join('')}<ellipse cx="21" cy="10" rx="3" ry="7"/></g>`:
   '<path fill="#965033" d="M11 19L38 12V42c0 9-16 12-16 3q0-7 12-7V23l-19 5v21c0 9-16 12-16 3q0-7 12-7Z"/>';
- return `<svg viewBox="0 0 48 72" width="48" height="72" style="position:absolute;left:${pinwheel||play==='whistle-echo'?39:54}%;bottom:26%;width:12%;height:auto;filter:drop-shadow(0 0 2px #fff)">${sign}</svg>`;
+ // Keep a cautious bird's chosen distance. Change only the shared object.
+ let shown=sign;
+ if(pinwheel&&together)shown+='<circle cx="18" cy="12" r="4.5" fill="#fff" stroke="#593b26" stroke-width="2"/>';
+ else if(stalk&&together)shown=`<g transform="translate(48 0) scale(-1 1)">${sign}</g>`;
+ else if(!pinwheel&&!stalk&&choice==='watch')shown='<path fill="#965033" d="M24 13q17 5 16 21l-12-6v21c0 12-21 13-21 3q0-10 17-9Z"/>';
+ return `<svg viewBox="0 0 48 72" width="48" height="72" style="position:absolute;left:${pinwheel||play==='whistle-echo'?39:54}%;bottom:26%;width:12%;height:auto;filter:drop-shadow(0 0 2px #fff)">${shown}</svg>`;
 }
 
 // Keep toes together on the foreground perch. The .79 anchor on Ed's
@@ -44,7 +50,7 @@ function stage(home,visit,resident,play,moment){
  return `<div aria-hidden="true" style="position:relative;aspect-ratio:360/145;isolation:isolate;overflow:hidden;border-radius:14px;background:#ede4d1;pointer-events:none">
   <div style="position:absolute;inset:-5px;background:url('${bg}') center ${visit?'55':'68'}%/cover;filter:blur(1.2px);opacity:.79"></div>
   <div style="position:absolute;top:73%;width:100%;height:9%;background:linear-gradient(#f3d39488,transparent 55%,#63351bbc),url('${art}furniture/natural-wood-v1.webp') center/cover,#b88552;box-shadow:0 4px 4px #472b2738"></div>
-  ${cueSign(play)}${sprites}
+  ${cueSign(play,moment?.choice)}${sprites}
   <span style="position:absolute;display:block;left:${x/3.6}%;top:74%;width:17%;transform:translate(${-100*SPRITE_CONTACT.x}%,${-100*SPRITE_CONTACT.y}%);line-height:0">${resident||''}</span>
  </div>`;
 }
