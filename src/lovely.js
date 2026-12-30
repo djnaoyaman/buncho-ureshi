@@ -217,3 +217,10 @@ export function paintLovely(item,svg,base,version){
  if(!e||version<e.version||e.slot!==item.slot||e.color!==item.color||e.tier!==item.tier)return svg;
  return painters[e.version-10]({item,legacySvg:svg,mapping:{entries:[e]},base,finishVersion:e.version});
 }
+
+export function feedContact(id,asset,version,status){
+ const e=Object.hasOwn(table,id)&&table[id];
+ if(!e||e.slot!=='feed'||e.version!==version||e.file!==asset)return null;
+ const [x,y,rx]=status==='ready'?e.geometry.grainCups[0]:e.geometry.rawGrain;
+ return [x-rx*.48,y];
+}

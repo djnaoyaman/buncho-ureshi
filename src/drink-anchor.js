@@ -1,3 +1,4 @@
+import {feedContact} from './lovely.js';
 import {poseGeometry} from './bird-poses.js';
 import {targets} from './lovely-targets.js';
 
@@ -7,7 +8,9 @@ const vectorWater={mint:[82,133],rose:[85,102],sky:[85,94],lemon:[83,140],
 
 export function drinkAnchor({id,asset,stage,color,pose='peck',status,version}){
  const p=Object.hasOwn(targets,id)&&targets[id];
- if(!p||p.file!==asset||version!==(id.endsWith('-special')?15:11)||!['ready','failed'].includes(status)||pose!=='peck'||
+ const feed=feedContact(id,asset,version,status);
+ if(!feed&&(!p||p.file!==asset||version!==(id.endsWith('-special')?15:11)))return null;
+ if(!['ready','failed'].includes(status)||pose!=='peck'||
     !['juvenile','adult'].includes(stage)||!['white','sakura','silver','cinnamon'].includes(color))return null;
  const young=stage==='juvenile',f=poseGeometry(color,stage,pose);
  if(!f?.window||!f.clip?.length)return null;
@@ -17,7 +20,7 @@ export function drinkAnchor({id,asset,stage,color,pose='peck',status,version}){
  if(!edge.length)return null;
  const [x,y]=edge.reduce((a,b)=>b[1]>a[1]?b:a);
  const v=f.window,tx=v.left+x*v.width/100,ty=v.top+y*v.height/100;
- const [cx,cy]=status==='ready'?p.drinkContact:vectorWater[id.split('-')[1]];
+ const [cx,cy]=feed??(status==='ready'?p.drinkContact:vectorWater[id.split('-')[1]]);
  const left=54+41*cx/200,bottom=2.55*41*(180-cy)/200;
  // Keep the top of the bird within the scene at taller vessels.
  const width=Math.min(29,(100-bottom-2)*.85/2.55/(ty-v.top));

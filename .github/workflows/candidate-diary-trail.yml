@@ -29,6 +29,7 @@ jobs:
           git apply integration.patch
           node --check src/app.js
           node --check scripts/build.mjs
+          node --test tests/bowl-contact.test.js
           node --test tests/studio-draft-exit.test.js
           node --test tests/home-perch-guest-guard.test.js tests/studio-draft-gate.test.js
           node --test tests/home-perch-discovery.test.js tests/home-perch-discovery-ui.test.js tests/home-perch-rest-entry.test.js tests/guest-perch-rest-entry.test.js
@@ -92,7 +93,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [chrome, webkit]
-        suite: [check, album, swing]
+        suite: [check, album, swing, bowl]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -129,6 +130,7 @@ jobs:
           name: rooms-${{ matrix.project }}-${{ matrix.suite }}
           path: |
             check-*.png
+            bowl-*.png
             photo-*.png
             swing-*.png
             error*.png
