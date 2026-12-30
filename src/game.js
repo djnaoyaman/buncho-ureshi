@@ -17,6 +17,7 @@ import {createHomeAutonomy} from './home-autonomy.js';
 import {homeAtmosphere,homeIdlePose} from './home-atmosphere.js';
 import {GAME_VIEW_EVENT} from './game-environment.js';
 import {homeSignal,firstCarePlaySignal,homeMemorySignal,homeMemoryGarden,homeWaterRecallDestination,homeFamilySignal,homeCareResponse,homeResponsePose,nameCallReply,petCareReply,inviteHomePlay,homePlayRecall,homeToyChoice,homeToyDirection,homeToyInterest,inviteHomeToyFromInterest,homeFurnitureOptions,homeFurnitureChoice,homeArtPlan,inviteHomeArt,homeArtGaze,homeArtInterest,roomArtMemoryReference,roomArtMemory,homeArtCompanions,homeArtComparison,inviteHomeArtTogether,inviteHomeArtFromGaze,canReplayArtGesture,replayArtGesture} from './home-care-response.js';
+import {startToyObservation,answerToyObservation} from './home-toy-observation.js';
 import {renderNextEnjoyments} from './game-next-goals.js';
 import {renderFoodChoice} from './food-choice-ui.js';
 import {FOOD_CATALOG} from './food-growth.js';
@@ -805,7 +806,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let pollFlight=null, pendingCareIntent=null, homeGoodbyePending=false;
   const careSoundEnabled = () => soundChoice ?? explicitSound ?? true;
   function cancelCareEffects() {
-    clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;artGesture=null;artReplay=null;clearCareFeedback();
+    clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;artGesture=null;artReplay=null;clearCareFeedback();
   }
   function clearCareFeedback(){
     signalReply=null;firstCareExchange=null;memoryGarden=null;clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);careGesture=null;careFeedback=null;
@@ -821,6 +822,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(homeBath&&(homeBath.worldId!==w.worldId||homeBath.revision!==w.revision))homeBath=null;
     if(homeFurnitureTurn&&(homeFurnitureTurn.worldId!==w.worldId||homeFurnitureTurn.revision!==w.revision))homeFurnitureTurn=null;
     if(homeResponse&&(homeResponse.worldId!==w.worldId||homeResponse.revision!==w.revision))clearHomeResponse();
+    if(noticeObservationTurn&&(w.worldId!==world.worldId||w.revision!==world.revision))noticeObservationTurn=null;
     const changedProtagonist=getProtagonistId(world)!==getProtagonistId(w),replacedWorld=world.worldId!==w.worldId;
     if(findBird(world,selected)?.name!==findBird(w,selected)?.name){lastReply='';replyBird=null;}
     if (world.worldId !== w.worldId) { playedMemorySignals.clear();friendshipMovieOffers.clear();if(!resetPending)closeResetDialog(false);sheetOpen=false;sheetReturn=null;poseClock.reset();drafts.clear();nameSuggestionOrigins.clear();previewItem=null;drawResult=null;lastReply='';replyBird=null;cancelCareEffects();soundRequest++;soundChoice=null; }
@@ -1195,7 +1197,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     'toy-rose-cozy':['あかい輪','きいろの輪','みどりの輪'],
     'toy-peach-cozy':['みどりの葉','きいろの葉']
   };
-  let tapTurn=null,settledTap=null;
+  let tapTurn=null,settledTap=null,noticeObservationTurn=null;
   function tapPersonality(b,id){
     const labels=tapToys[id];
     const {caution,curiosity,sociability}=b.personality;
@@ -1314,6 +1316,73 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     render();
     root.querySelector(plan.result?'[data-tap-spot="'+plan.result.seat+'"]':'[data-tap-toy] [role=status]')?.focus({preventScroll:true});
   }
+  // Read-only two-part observation of the actual fitted toy. No action,
+  // reaction history, sound, seed, inventory or save writes are introduced.
+  const observationWidths={'flower-mobile-v7.webp':234,'loops-mobile-v7.webp':363,'blocks-mobile-v7.webp':102,'rattan-mobile-v7.webp':151};
+  function toyObservationScene(b,plan,reply,source,disabled=''){
+    const item=world.decor.inventory.find(i=>i.id===plan.itemId&&i.slot==='toy');
+    if(!item)return '';
+    const frame=reply||plan.initial,w=observationWidths[plan.asset]*136/480,x=145-w/2,y=5;
+    const marker=reply?reply.photoFocus:null;
+    const backup=itemArt(item,6).replace('<svg ','<svg x="92" y="7" width="106" height="135" ');
+    const photo=photoFurnitureImage(plan.asset,`x="${x}" y="${y}" width="${w}" height="136"`);
+    const attrs=source==='furniture'?`data-home-furniture-action="observe" data-home-furniture-destination="${escape(plan.itemId)}"`:'data-notice-observation="choice"';
+    const close=source==='furniture'?`data-home-furniture-action="observe-back" data-home-furniture-destination="${escape(plan.itemId)}"`:'data-notice-observation="close"';
+    return `<div data-toy-observation="${escape(plan.itemId)}" data-observation-key="${escape(plan.key)}" data-observation-source="${source}" style="display:grid;gap:6px;min-width:0">
+      <div aria-hidden="true" style="position:relative;overflow:hidden;aspect-ratio:1.5;background:linear-gradient(#e1efdf,#fff0cd);border-radius:14px">
+        <svg viewBox="0 0 200 145" style="width:100%;height:100%"><g data-photo-fallback="">${backup}</g>${photo}
+          ${marker?`<g data-photo-active="" display="none"><ellipse data-observation-focus cx="${x+marker[0]*w}" cy="${y+marker[1]*136}" rx="${marker[2]*w}" ry="${marker[3]*136}" fill="none" stroke="#72501d" stroke-width="2" stroke-dasharray="4 3"/></g>`:''}</svg>
+        <span data-observation-pose="${frame.pose}" data-observation-seat="${frame.seat}" style="position:absolute;left:${frame.position[0]*100}%;top:${frame.position[1]*100}%;transform:translate(-50%,-76%);width:${frame.seat==='perch'?22:27}%;max-width:68px;pointer-events:none">${birdSvg(b.color,b.stage,frame.pose)}</span>
+      </div>
+      <p role="status" tabindex="-1" style="margin:0;font-size:max(15px,.96rem);overflow-wrap:anywhere">${reply?escape(reply.observation)+'<br>'+escape(b.name)+'、'+escape(reply.line):escape(plan.prompt)}</p>
+      <div class="game-talk-choices" role="group" aria-label="どこを みる？">${plan.options.map(option=>`<button type="button" ${attrs} data-observation-choice="${option.id}" aria-pressed="${reply?.choiceId===option.id}" style="min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}>${escape(option.label)}</button>`).join('')}</div>
+      <button type="button" ${close} style="min-height:44px" ${disabled}>${source==='furniture'?'どっち？に もどる':'おしまい'}</button>
+    </div>`;
+  }
+  function noticeObservationContext(b){
+    if(!alive||!sheetOpen||panel!=='garden'||selected!==b?.id||document.hidden||
+      document.body.dataset.gameViewBlocked||fieldPending||economyPending||homeGoodbyePending||error||careRub||
+      endingPlayer?.active()||currentHomeResponse()||homeFurnitureTurn||homeSwing||homeLadder||homeBath||homeBoat||homeDew||homeRain)return null;
+    const states=toyLookStates();
+    if(states.get(b.id)!=='noticed')return null;
+    const context={source:'noticed',noticed:true,viewKey:JSON.stringify([world.worldId,b.id,b.bornTick,fieldViewRequest,careGeneration,currentSet(world)])};
+    const plan=startToyObservation(world,b,context);
+    return plan?{context,plan,states}:null;
+  }
+  function noticeObservationScene(b,turn){
+    const info=noticeObservationContext(b);
+    if(!info){noticeObservationTurn=null;return '';}
+    const active=turn?.key===info.plan.key&&turn.states===info.states?turn:null;
+    if(turn&&!active)noticeObservationTurn=null;
+    if(!active)return `<button type="button" data-notice-observation="open" data-observation-key="${escape(info.plan.key)}" style="min-height:44px">${escape(info.plan.title)}を いっしょに みる</button>`;
+    return toyObservationScene(b,info.plan,active.reply,'noticed');
+  }
+  async function useNoticeObservation(button){
+    const b=chosen(),info=noticeObservationContext(b),action=button.dataset.noticeObservation,choice=button.dataset.observationChoice;
+    const box=button.closest('[data-home-toy-invitation]'),scene=button.closest('[data-toy-observation]'),key=scene?.dataset.observationKey||button.dataset.observationKey;
+    const current=()=>{
+      const now=noticeObservationContext(chosen());
+      return now&&info&&now.plan.key===info.plan.key&&now.states===info.states&&key===now.plan.key&&
+        box&&root.contains(button)&&button.closest('.game-bird-sheet[open]')?.dataset.birdId===selected&&button.getClientRects().length&&
+        !button.disabled&&button.dataset.noticeObservation===action&&button.dataset.observationChoice===choice&&
+        (scene?scene.dataset.observationKey===key&&scene.dataset.observationSource==='noticed':button.dataset.observationKey===key);
+    };
+    if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;
+    if(action==='open'&&!scene){
+      noticeObservationTurn={key,states:info.states,reply:null};
+    }else if(noticeObservationTurn?.key===key&&noticeObservationTurn.states===info.states&&scene?.dataset.toyObservation===info.plan.itemId){
+      if(action==='close'){
+        noticeObservationTurn=null;
+      }else if(action==='choice'){
+        const reply=answerToyObservation(world,chosen(),info.context,key,choice);
+        if(!reply)return;
+        noticeObservationTurn={key,states:info.states,reply};
+      }else return;
+    }else return;
+    render();
+    const target=root.querySelector(action==='close'?'[data-notice-observation=open]':'[data-toy-observation][data-observation-source=noticed] [role=status]');
+    target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
   function roomToyOffer(bird){
     if(panel!=='garden'||world.field.place!=='home'||toyLookStates().get(bird.id)!=='noticed')return '';
     const plan=homeToyInterest(world,bird);
@@ -1322,7 +1391,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const observation=gap&&world.birds.filter(b=>b.home==='resident').length===1?
       trialResponse(world,bird,'leaf',gap)[2]:plan.name+'を '+(ready?'近くで 見たいみたい。':'そっと 見てるよ。');
     const game=tapPlan(bird);
-    return `<section data-home-toy-invitation aria-label="おもちゃに きづいたよ"><p class="game-small">${escape(observation)}</p>${game?tapScene(bird,game):''}<div class="game-talk-choices"><button type="button" data-game-toy-invitation="join">${ready?'いっしょに あそぶ':'そばに いる'}</button><button type="button" data-game-toy-invitation="watch">そっと見守る</button></div></section>`;
+    return `<section data-home-toy-invitation aria-label="おもちゃに きづいたよ"><p class="game-small">${escape(observation)}</p>${game?tapScene(bird,game):noticeObservationScene(bird,noticeObservationTurn)}<div class="game-talk-choices"><button type="button" data-game-toy-invitation="join">${ready?'いっしょに あそぶ':'そばに いる'}</button><button type="button" data-game-toy-invitation="watch">そっと見守る</button></div></section>`;
   }
   function signalFor(b){
     if(!sheetOpen||panel!=='garden'||b.id!==selected||error||fieldPending||document.hidden||
@@ -3012,7 +3081,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
   }
   // Continue only into a real existing activity for the object this bird chose.
   // Unknown toy or perch variants must not borrow another furnishing's game.
-  function homeFurnitureContinuation(b,choice){
+  function homeFurnitureContinuation(b,choice,picks){
     if(!choice?.slot||b?.needs.energy<60||b?.needs.food<60)return null;
     if(choice.slot==='bath'){
       const context=homeBathContext(b);
@@ -3023,6 +3092,9 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       if(context?.item.id===choice.itemId)return {kind:'ladder',...context};
       const item=world.decor.inventory.find(i=>i.id===choice.itemId&&i.slot==='toy');
       if(item&&world.decor.equipped.toy===item.id&&Object.hasOwn(tapToys,item.id)&&homeToyInterest(world,b))return {kind:'tap',item};
+      const observationContext={source:'furniture',picks,viewKey:homeFurnitureContext(b)?.key};
+      const plan=startToyObservation(world,b,observationContext);
+      if(item&&plan?.itemId===item.id)return {kind:'observation',item,context:observationContext,plan};
       return null;
     }
     if(choice.slot==='perch'&&choice.itemId===roomPicks.get('natural')[0]&&naturalReady(b)){
@@ -3149,12 +3221,12 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     if(!context)return '';
     const turn=homeFurnitureTurn?.key===context.key?homeFurnitureTurn:null,picks=turn?.picks||[];
     const choice=picks.length===2?homeFurnitureChoice(world,b,picks):null;
-    const continuation=homeFurnitureContinuation(b,choice);
+    const continuation=homeFurnitureContinuation(b,choice,picks);
     const disabled=(busy&&!pollFlight)||fieldPending||economyPending||error?'disabled':'';
     const label=slot=>({bath:'水あびばち',toy:'おもちゃ',perch:'止まり木'})[slot];
     const pose=choice?birdSvg(b.color,b.stage,choice.pose):'';
     const candidate=id=>context.options.find(item=>item.id===id);
-    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ',tap:'コツンで あそぶ'}[continuation?.kind];
+    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ',tap:'コツンで あそぶ',observation:'おもちゃを よく みる'}[continuation?.kind];
     const nextButton=continuation?`<button type="button" data-home-furniture-action="follow" data-home-furniture-play="${continuation.kind}" data-home-furniture-destination="${escape(continuation.item.id)}" style="min-height:44px;white-space:normal" ${disabled}>${nextLabel}</button>`:'';
     const branch=turn?.spot&&continuation?.kind==='branch'?`<div data-home-furniture-natural="${escape(continuation.item.id)}" data-home-furniture-natural-bird="${escape(b.id)}" style="display:grid;gap:5px;min-width:0">
       ${naturalPerchFrame(b,turn.spot,continuation.item)}
@@ -3164,6 +3236,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const toy=turn?.tap&&continuation?.kind==='tap'?`<div style="display:grid;gap:5px;min-width:0">
       ${tapScene(b,{...tapPersonality(b,continuation.item.id),...turn.tap},false,true,disabled)}
       <button type="button" data-home-furniture-action="tap-back" data-home-furniture-destination="${escape(continuation.item.id)}" style="min-height:44px" ${disabled}>どっち？に もどる</button></div>`:'';
+    const observation=turn?.observation&&continuation?.kind==='observation'&&turn.observation.key===continuation.plan.key?toyObservationScene(b,continuation.plan,turn.observation.reply,'furniture',disabled):'';
     const pair=turn?.peerKey?homeFurniturePairPeer(b,picks,turn.peerKey):null;
     if(turn?.peerKey&&!pair){delete turn.peerKey;delete turn.swap;delete turn.watch;}
     const peers=choice&&!pair?homeFurniturePairOptions(b,picks):[];
@@ -3171,7 +3244,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       const plan=homeFurniturePair(b,picks,peer);
       return `<button type="button" data-home-furniture-action="pair" data-home-furniture-peer="${escape(plan.key)}" style="min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}>${diaryDiscoveryBirdLabel(peer,world.birds)}・${colorName[peer.color]}${peer.home==='visitor'?'（あそびに 来た子）':''}にも みせる</button>`;
     }).join('')}</div>`:'';
-    const scene=toy||branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result="${choice.slot||'rest'}" role="status" tabindex="-1" style="display:grid;gap:5px;min-width:0">
+    const scene=observation||toy||branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result="${choice.slot||'rest'}" role="status" tabindex="-1" style="display:grid;gap:5px;min-width:0">
       <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:end">
       ${picks.map(id=>{const item=candidate(id),picked=choice.itemId===id;return `<div data-home-furniture-shown="${escape(id)}" style="display:grid;justify-items:center;min-width:0;align-items:end">
       ${picked?`<span data-home-furniture-bird="${escape(b.id)}" data-home-furniture-pose="${choice.pose}" style="display:block;width:56px;max-width:100%">${pose}</span>`:''}
@@ -3188,7 +3261,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
   }
   async function useHomeFurniture(button){
     const box=button.closest('[data-home-furniture-key]'),expected=box?.dataset.homeFurnitureKey;
-    const attributes=['homeFurnitureAction','homeFurnitureItem','homeFurniturePlay','homeFurnitureDestination','homeFurniturePeer','homeFurnitureWatch','homeFurnitureGuide','homeFurniturePlace','homeFurnitureObservation','homeFurnitureTapSpot'];
+    const attributes=['homeFurnitureAction','homeFurnitureItem','homeFurniturePlay','homeFurnitureDestination','homeFurniturePeer','homeFurnitureWatch','homeFurnitureGuide','homeFurniturePlace','homeFurnitureObservation','homeFurnitureTapSpot','observationChoice'];
     const pressed=attributes.map(key=>button.dataset[key]);
     const retry=()=>button.dataset.homeFurnitureAction==='pair-garden'&&homeFurnitureGardenRetry(homeFurnitureTurn,
       button.dataset.homeFurnitureGuide,button.dataset.homeFurniturePlace,button.dataset.homeFurnitureObservation);
@@ -3201,15 +3274,15 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;
     const b=chosen(),context=homeFurnitureContext(b);
     const action=button.dataset.homeFurnitureAction,turn=homeFurnitureTurn?.key===context.key?homeFurnitureTurn:null;
-    if(action==='open'&&!turn||action==='again'&&turn?.picks.length===2&&!turn.tap){
-      homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;homeRain=null;
+    if(action==='open'&&!turn||action==='again'&&turn?.picks.length===2&&!turn.tap&&!turn.observation){
+      homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;homeRain=null;noticeObservationTurn=null;
       homeFurnitureTurn={key:context.key,worldId:world.worldId,revision:world.revision,picks:[]};
     }else if(action==='close'&&turn)homeFurnitureTurn=null;
-    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.peerKey){
+    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.peerKey){
       const pair=homeFurniturePairPeer(b,turn.picks,button.dataset.homeFurniturePeer);
       if(!pair)return;
       turn.peerKey=pair.key;turn.swap=false;turn.watch=null;
-    }else if(['pair-wait','pair-watch','pair-back','pair-garden'].includes(action)&&turn?.peerKey&&turn.picks.length===2&&!turn.spot&&!turn.tap){
+    }else if(['pair-wait','pair-watch','pair-back','pair-garden'].includes(action)&&turn?.peerKey&&turn.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation){
       const pair=homeFurniturePairPeer(b,turn.picks,turn.peerKey);
       if(!pair||button.dataset.homeFurniturePeer!==pair.key||!button.closest('[data-home-furniture-pair]'))return;
       if(action==='pair-garden'){await followFurnitureGarden(button,pair,[...turn.picks]);return;}
@@ -3217,20 +3290,35 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       else if(action==='pair-wait'&&pair.mode==='water')turn.swap=!turn.swap;
       else if(action==='pair-watch'&&pair.mode!=='water'&&pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot&&!pair.distance[i]))turn.watch=button.dataset.homeFurnitureWatch;
       else return;
-    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.peerKey){
-      const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice);
+    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.peerKey){
+      const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice,turn.picks);
       if(!next||button.dataset.homeFurniturePlay!==next.kind||button.dataset.homeFurnitureDestination!==next.item.id)return;
       if(next.kind==='bath')beginHomeBath(next);
       else if(next.kind==='ladder')beginHomeLadder(next);
       else if(next.kind==='tap')turn.tap={first:tapPersonality(b,next.item.id).first};
+      else if(next.kind==='observation')turn.observation={key:next.plan.key,reply:null};
       else turn.spot='root';
       render();
       const target=root.querySelector(next.kind==='bath'?'[data-home-bath-action=near]':
         next.kind==='ladder'?'[data-home-ladder-action=invite]':next.kind==='tap'?
-          '[data-home-furniture-tap] [data-home-furniture-tap-spot="'+turn.tap.first+'"]':'[data-home-furniture-natural] [data-home-furniture-action=tip]');
+          '[data-home-furniture-tap] [data-home-furniture-tap-spot="'+turn.tap.first+'"]':next.kind==='observation'?'[data-toy-observation][data-observation-source=furniture] [role=status]':'[data-home-furniture-natural] [data-home-furniture-action=tip]');
+      target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});return;
+    }else if(['observe','observe-back'].includes(action)&&turn?.observation&&!turn.spot&&!turn.tap&&!turn.peerKey&&turn.picks.length===2){
+      const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice,turn.picks);
+      const scene=button.closest('[data-toy-observation]');
+      if(next?.kind!=='observation'||scene?.dataset.observationKey!==next.plan.key||
+        scene.dataset.observationSource!=='furniture'||turn.observation.key!==next.plan.key||button.dataset.homeFurnitureDestination!==next.item.id)return;
+      if(action==='observe-back')delete turn.observation;
+      else{
+        const reply=answerToyObservation(world,b,next.context,next.plan.key,button.dataset.observationChoice);
+        if(!reply)return;
+        turn.observation={key:next.plan.key,reply};
+      }
+      render();
+      const target=root.querySelector(action==='observe-back'?'[data-home-furniture-result]':'[data-toy-observation][data-observation-source=furniture] [role=status]');
       target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});return;
     }else if(['tap','tap-back'].includes(action)&&turn?.tap&&!turn.spot&&!turn.peerKey&&turn.picks.length===2){
-      const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice);
+      const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice,turn.picks);
       if(next?.kind!=='tap'||button.dataset.homeFurnitureDestination!==next.item.id)return;
       const plan={...tapPersonality(b,next.item.id),...turn.tap};
       if(action==='tap-back'){
@@ -3252,7 +3340,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
         '[data-home-furniture-tap] [data-home-furniture-tap-spot="'+turn.tap.first+'"]':'[data-home-furniture-tap] [role=status]');
       target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});return;
     }else if(['tip','root','back'].includes(action)&&turn?.spot){
-      const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice);
+      const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice,turn.picks);
       if(next?.kind!=='branch'||!button.closest('[data-home-furniture-natural]')||
         action!=='back'&&button.dataset.homeFurnitureDestination!==next.item.id)return;
       turn.spot=action==='back'?null:action;
@@ -5702,6 +5790,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
   function help() {if(carePracticeStep!==null)return renderCarePractice(carePracticeStep);return renderGameHelp({carePractice:true,holidayCoverageKnown:!careWindow(world.careSchedule.seenAt).coverageMessage})+(world.field.place==='home'?'<div class="game-first-care-entry"><button type="button" data-first-care="replay">さいしょの おせわを みる</button></div>':'');}
   function render() {
     if(!alive||!root.isConnected)return;
+    if(noticeObservationTurn&&!noticeObservationContext(chosen()))noticeObservationTurn=null;
     if(homeSwing&&!activeHomeSwing(chosen()))homeSwing=null;
     if(homeLadder&&!activeHomeLadder(chosen()))homeLadder=null;
     if(homeBath&&!activeHomeBath(chosen()))homeBath=null;
@@ -6670,6 +6759,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       root.querySelector('#'+button.id)?.focus({preventScroll:true});
       return;
     }
+    if(button.dataset.noticeObservation){await useNoticeObservation(button);return;}
     if(button.hasAttribute('data-tap-spot')){answerTap(button);return;}
     if(button.dataset.gameToyInvitation){
       const birdId=selected,view=fieldViewRequest,choice=button.dataset.gameToyInvitation;
@@ -6684,11 +6774,12 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
           states.get(birdId)!=='noticed'||homeToyInterest(world,chosen())?.choice!==plan.choice)return;
       }
       if(choice==='watch'){
-        states.set(birdId,'done');signalLead=roomSignal(chosen());render();
+        noticeObservationTurn=null;states.set(birdId,'done');signalLead=roomSignal(chosen());render();
         root.querySelector('#game-sheet-close')?.focus({preventScroll:true});
         return;
       }
       if(button.dataset.gameToyInvitation!=='join')return;
+      noticeObservationTurn=null;
       const talk=root.querySelector('.game-bird-sheet .game-sheet-talk');
       if(talk)talk.open=true;
       const joined=await talkAction('おもちゃを いっしょに見よう',false,plan.choice,null,null,'toy-interest');
@@ -6986,7 +7077,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const details=event.target;
     if(alive&&panel==='diary'&&root.contains(details)&&details.matches('.diary-paper details.game-full-diary[data-game-details]'))populateFullDiary(details,world,diaryArtReplay);
     if(alive&&panel==='garden'&&root.contains(details)&&details.matches('details[data-game-details="navigation"]'))placeGemDrops();
-    if(alive&&(homeSwing||homeLadder||homeBath||homeFurnitureTurn)&&root.contains(details)&&details.matches('details[data-game-details="sheet-talk"]')&&!details.open){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;render();}
+    if(alive&&(homeSwing||homeLadder||homeBath||homeFurnitureTurn||noticeObservationTurn)&&root.contains(details)&&details.matches('details[data-game-details="sheet-talk"]')&&!details.open){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;render();}
   };
   root.addEventListener('toggle',openFullDiary,true);root.addEventListener('toggle',toggleWelcomeReports,true);root.addEventListener('toggle',openHomeComparison,true);
   for(const type of ['click','keydown','input'])root.addEventListener(type,noteInteraction,true);
@@ -7033,7 +7124,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     await flight.promise;endingPlayer?.sync();syncFriendshipMovieOffer();
   }
   function rememberPresence(){if(!alive)return;const expected=world.worldId,at=Date.now();void store.transact(w=>{if(w.worldId===expected&&!familyTimeHeld(w)&&!crossesFamilyLifetime(w,at))notePresence(w,at);return w;}).catch(()=>{});}
-  function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item]'))render();void poll(true);}}
+  function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item], [data-toy-observation]'))render();void poll(true);}}
   function observePageShow(event){pagePresent=true;syncCareLife();updatePoses(true);if(event.persisted)void poll(true);}
   document.addEventListener('visibilitychange',observeVisibility);
   root.ownerDocument.defaultView.addEventListener('pagehide',rememberPresence);
