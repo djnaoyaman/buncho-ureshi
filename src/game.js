@@ -2910,15 +2910,17 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     if(!peer)return null;
     const choices=[homeFurnitureChoice(world,b,picks),homeFurnitureChoice(world,peer,picks)];
     if(choices.some(choice=>!choice))return null;
-    const birds=[b,peer],wary=birds.some((bird,i)=>{
+    const birds=[b,peer],wary=birds.map((bird,i)=>{
       const relation=bird.relations[birds[1-i].id];
       return bird.personality.caution>62&&(relation?.trust??0)<40&&(relation?.meetings??0)<3;
     });
-    const mode=choices.every(choice=>choice.slot==='bath')&&!wary?'water':
-      choices.some(choice=>!choice.slot)?'rest':choices[0].itemId===choices[1].itemId?'same':'different';
+    const same=choices[0].slot&&choices[0].itemId===choices[1].itemId;
+    const mode=choices.some(choice=>!choice.slot)?'rest':same&&wary.some(Boolean)?'space':
+      same&&choices[0].slot==='bath'?'water':same?'same':'different';
+    const distance=wary.map(value=>mode==='space'&&value);
     const key=JSON.stringify([world.worldId,world.revision,fieldViewRequest,careGeneration,
-      ...birds.map(bird=>[bird.id,bird.bornTick,bird.stage]),picks,choices.map(choice=>[choice.itemId,choice.pose]),mode]);
-    return {key,birds,choices,mode};
+      ...birds.map(bird=>[bird.id,bird.bornTick,bird.stage]),picks,choices.map(choice=>[choice.itemId,choice.pose]),mode,distance]);
+    return {key,birds,choices,mode,distance};
   }
   function homeFurniturePairPeer(b,picks,key){
     for(const peer of homeFurniturePairOptions(b,picks)){
@@ -2928,7 +2930,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     return null;
   }
   function homeFurniturePairScene(pair,turn,picks,options,disabled){
-    const {birds,choices,mode,key}=pair;
+    const {birds,choices,mode,key,distance}=pair;
     const label=bird=>diaryDiscoveryBirdLabel(bird,world.birds)+'・'+colorName[bird.color];
     const button=(action,caption,watch='')=>`<button type="button" data-home-furniture-action="${action}" data-home-furniture-peer="${escape(key)}"${watch?' data-home-furniture-watch="'+escape(watch)+'" aria-pressed="'+(turn.watch===watch)+'"':''} style="min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}>${caption}</button>`;
     const actor=(bird,pose,role,style='')=>`<span data-home-pair-actor="${escape(bird.id)}" data-home-pair-pose="${pose}" data-home-pair-role="${role}" style="display:block;min-width:0;${style}">${birdSvg(bird.color,bird.stage,pose)}</span>`;
@@ -2945,20 +2947,21 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
         ${near.splash?'<span data-home-pair-splash style="position:absolute;top:38%;left:46%;color:#327c9d;font-size:20px;line-height:1;letter-spacing:3px">･ ˚</span>':''}
       </div>`;
       reply=`${label(birds[active])}、${near.line}<br>${label(birds[waiting])}、となりで ゆっくり。`;
-      controls=button('pair-wait','そっと まつ');
+      controls=button('pair-wait','こうたいを まってみる');
     }else{
       const watched=birds.findIndex(bird=>bird.id===turn.watch);
-      const pose=i=>watched===i&&choices[i].slot?(choices[i].slot==='bath'?bathMoment(mood(birds[i]),'far').pose:choices[i].slot==='perch'?'preen':choices[i].pose==='tilt'?'right':'tilt'):choices[i].pose;
-      const renderActor=(bird,i)=>actor(bird,pose(i),choices[i].slot||'rest','width:48px;max-width:100%');
+      const pose=i=>distance[i]?(choices[i].slot==='perch'?'rest':'tilt'):watched===i&&choices[i].slot?(choices[i].slot==='bath'?bathMoment(mood(birds[i]),'far').pose:choices[i].slot==='perch'?'preen':choices[i].pose==='tilt'?'right':'tilt'):choices[i].pose;
+      const renderActor=(bird,i)=>actor(bird,pose(i),distance[i]?'space':choices[i].slot||'rest','width:48px;max-width:100%');
       scene=`<div aria-hidden="true" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end">
         ${picks.map(id=>`<div data-home-pair-item="${escape(id)}" style="display:grid;justify-items:center;min-width:0;gap:4px">
-          <span style="display:flex;width:100%;justify-content:space-evenly;gap:4px;min-width:0">${birds.map((bird,i)=>choices[i].itemId===id?renderActor(bird,i):'').join('')}</span>
+          <span style="display:flex;width:100%;justify-content:space-evenly;gap:4px;min-width:0">${birds.map((bird,i)=>choices[i].itemId===id&&!distance[i]?renderActor(bird,i):'').join('')}</span>
           <span style="display:block;width:90px;max-width:100%">${itemArt(item(id))}</span>
         </div>`).join('')}
+        ${distance.some(Boolean)?`<div data-home-pair-space style="grid-column:1/-1;display:flex;justify-content:space-around;gap:14px;padding-top:8px;border-top:1px solid #dce6e3">${birds.map((bird,i)=>distance[i]?renderActor(bird,i):'').join('')}</div>`:''}
         ${choices.some(choice=>!choice.slot)?`<div data-home-pair-rest style="grid-column:1/-1;display:flex;justify-content:center;gap:14px">${birds.map((bird,i)=>!choices[i].slot?renderActor(bird,i):'').join('')}</div>`:''}
       </div>`;
-      reply=birds.map((bird,i)=>`${label(bird)}、${escape(watched===i&&choices[i].slot?(choices[i].slot==='bath'?bathMoment(mood(bird),'far').line:choices[i].slot==='perch'?'えだで 羽づくろい。':'おもちゃを じっと 見てる。'):choices[i].line)}`).join('<br>');
-      controls=birds.map((bird,i)=>choices[i].slot?button('pair-watch',label(bird)+'を そっと みる',bird.id):'').join('');
+      reply=birds.map((bird,i)=>`${label(bird)}、${escape(distance[i]?'すこし はなれて みてる。':watched===i&&choices[i].slot?(choices[i].slot==='bath'?bathMoment(mood(bird),'far').line:choices[i].slot==='perch'?'えだで 羽づくろい。':'おもちゃを じっと 見てる。'):choices[i].line)}`).join('<br>');
+      controls=birds.map((bird,i)=>choices[i].slot&&!distance[i]?button('pair-watch',label(bird)+'を そっと みる',bird.id):'').join('');
     }
     return `<div data-home-furniture-result="${choices[0].slot||'rest'}" data-home-furniture-pair="${mode}" role="status" tabindex="-1" style="display:grid;gap:6px;min-width:0">
       ${scene}<div style="font-size:max(15px,.96rem);overflow-wrap:anywhere">${reply}</div>
@@ -3031,7 +3034,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       if(!pair||button.dataset.homeFurniturePeer!==pair.key||!button.closest('[data-home-furniture-pair]'))return;
       if(action==='pair-back'){delete turn.peerKey;delete turn.swap;delete turn.watch;}
       else if(action==='pair-wait'&&pair.mode==='water')turn.swap=!turn.swap;
-      else if(action==='pair-watch'&&pair.mode!=='water'&&pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot))turn.watch=button.dataset.homeFurnitureWatch;
+      else if(action==='pair-watch'&&pair.mode!=='water'&&pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot&&!pair.distance[i]))turn.watch=button.dataset.homeFurnitureWatch;
       else return;
     }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.peerKey){
       const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice);

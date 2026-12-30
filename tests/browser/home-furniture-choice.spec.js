@@ -253,13 +253,14 @@ for(const width of [320,390])test('two birds independently choose actual furnish
  expect(before).toEqual(w);const problems=[];page.on('pageerror',error=>problems.push(error.message));
  await choose(box,bath,toy);
  const join=pairAction(box,'pair');
- await expect(join).toBeVisible();await expect(join).toContainText(second.name);
+ await expect(join).toBeVisible();await expect(join).toContainText(second.name);await expect(join).toContainText('番号 '+second.id.slice(1));
  // Forged participant, stale key and detached button cannot start a pair.
  await join.evaluate(el=>{const old=el.dataset.homeFurniturePeer;el.dataset.homeFurniturePeer='unknown';el.click();el.dataset.homeFurniturePeer=old;});
  await expect(box.locator('[data-home-furniture-pair]')).toHaveCount(0);
  await join.click();
  const pair=box.locator('[data-home-furniture-pair]');await expect(pair).toHaveAttribute('data-home-furniture-pair','different');
  const a=pairActors(pair,first.id),b=pairActors(pair,second.id);
+ await expect(pair).toContainText('番号 '+first.id.slice(1));await expect(pair).toContainText('番号 '+second.id.slice(1));
  await expect(pair.locator('[data-home-pair-item="'+bath+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',first.id);
  await expect(pair.locator('[data-home-pair-item="'+toy+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',second.id);
  await expect(pairAction(pair,'pair-wait')).toHaveCount(0);
@@ -324,4 +325,21 @@ test('rest is not a turn to switch, and a revised unavailable companion drops th
  await choose(box,bath,perch);await expect(pairAction(box,'pair')).toHaveCount(0);
  const after=await page.evaluate(()=>window.furnitureChoiceWrites);
  expect(await record(page)).toEqual(newer);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(after);
+});
+
+test('a cautious bird can choose the same basin without being pressed into a shared turn',async({page})=>{
+ const {w,first,second,bath,perch}=fixture();
+ second.preference='水浴び';second.personality={curiosity:40,sociability:35,caution:90};
+ validateWorld(w);expect(homeFurnitureChoice(w,second,[bath,perch]).itemId).toBe(bath);
+ const box=await open(page,w,390),before=await record(page),count=await page.evaluate(()=>window.furnitureChoiceWrites);
+ const pair=await joinFurniturePair(box,bath,perch);
+ await expect(pair).toHaveAttribute('data-home-furniture-pair','space');
+ await expect(pair.locator('[data-home-pair-item="'+bath+'"] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',first.id);
+ await expect(pair.locator('[data-home-pair-space] [data-home-pair-actor]')).toHaveAttribute('data-home-pair-actor',second.id);
+ await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-role','space');
+ await expect(pair).toContainText('すこし はなれて みてる。');await expect(pairAction(pair,'pair-wait')).toHaveCount(0);
+ await expect(pair.locator('[data-home-furniture-watch="'+second.id+'"]')).toHaveCount(0);
+ await pair.locator('[data-home-furniture-watch="'+first.id+'"]').click();
+ await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-role','space');
+ expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);
 });

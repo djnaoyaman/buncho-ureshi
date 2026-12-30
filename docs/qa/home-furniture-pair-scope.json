@@ -4,7 +4,7 @@
   "changedSource": {
     "src/game.js": {
       "before": "b9336224db5233c5d1598a9002645cfeda2ed2428c1d065ccafa9971bb05977a",
-      "after": "87ac40e91ac0e09024531ea1a2245badafc2f244ec2bb10220e7848b197812ca"
+      "after": "fc3e3153de0244ea2bd7acc7e1c31e2a97799ac55c8131a97f840ae3cf4bb90d"
     }
   },
   "sourceEdits": {
@@ -48,6 +48,46 @@
       {
         "before": "style=\"display:flex;justify-content:center;gap:4px;min-width:0\">${birds.map((bird,i)=>choices[i].itemId===id?renderActor(bird,i):'').join('')}</span>",
         "after": "style=\"display:flex;width:100%;justify-content:space-evenly;gap:4px;min-width:0\">${birds.map((bird,i)=>choices[i].itemId===id?renderActor(bird,i):'').join('')}</span>"
+      },
+      {
+        "before": "    const birds=[b,peer],wary=birds.some((bird,i)=>{\n      const relation=bird.relations[birds[1-i].id];\n      return bird.personality.caution>62&&(relation?.trust??0)<40&&(relation?.meetings??0)<3;\n    });\n    const mode=choices.every(choice=>choice.slot==='bath')&&!wary?'water':\n      choices.some(choice=>!choice.slot)?'rest':choices[0].itemId===choices[1].itemId?'same':'different';\n    const key=JSON.stringify([world.worldId,world.revision,fieldViewRequest,careGeneration,\n      ...birds.map(bird=>[bird.id,bird.bornTick,bird.stage]),picks,choices.map(choice=>[choice.itemId,choice.pose]),mode]);\n    return {key,birds,choices,mode};",
+        "after": "    const birds=[b,peer],wary=birds.map((bird,i)=>{\n      const relation=bird.relations[birds[1-i].id];\n      return bird.personality.caution>62&&(relation?.trust??0)<40&&(relation?.meetings??0)<3;\n    });\n    const same=choices[0].slot&&choices[0].itemId===choices[1].itemId;\n    const mode=choices.some(choice=>!choice.slot)?'rest':same&&wary.some(Boolean)?'space':\n      same&&choices[0].slot==='bath'?'water':same?'same':'different';\n    const distance=wary.map(value=>mode==='space'&&value);\n    const key=JSON.stringify([world.worldId,world.revision,fieldViewRequest,careGeneration,\n      ...birds.map(bird=>[bird.id,bird.bornTick,bird.stage]),picks,choices.map(choice=>[choice.itemId,choice.pose]),mode,distance]);\n    return {key,birds,choices,mode,distance};"
+      },
+      {
+        "before": "    const {birds,choices,mode,key}=pair;",
+        "after": "    const {birds,choices,mode,key,distance}=pair;"
+      },
+      {
+        "before": "      controls=button('pair-wait','そっと まつ');",
+        "after": "      controls=button('pair-wait','こうたいを まってみる');"
+      },
+      {
+        "before": "      const pose=i=>watched===i&&choices[i].slot?",
+        "after": "      const pose=i=>distance[i]?(choices[i].slot==='perch'?'rest':'tilt'):watched===i&&choices[i].slot?"
+      },
+      {
+        "before": "actor(bird,pose(i),choices[i].slot||'rest','width:48px;max-width:100%');",
+        "after": "actor(bird,pose(i),distance[i]?'space':choices[i].slot||'rest','width:48px;max-width:100%');"
+      },
+      {
+        "before": "choices[i].itemId===id?renderActor(bird,i):''",
+        "after": "choices[i].itemId===id&&!distance[i]?renderActor(bird,i):''"
+      },
+      {
+        "before": "        ${choices.some(choice=>!choice.slot)?",
+        "after": "        ${distance.some(Boolean)?`<div data-home-pair-space style=\"grid-column:1/-1;display:flex;justify-content:space-around;gap:14px;padding-top:8px;border-top:1px solid #dce6e3\">${birds.map((bird,i)=>distance[i]?renderActor(bird,i):'').join('')}</div>`:''}\n        ${choices.some(choice=>!choice.slot)?"
+      },
+      {
+        "before": "escape(watched===i&&choices[i].slot?",
+        "after": "escape(distance[i]?'すこし はなれて みてる。':watched===i&&choices[i].slot?"
+      },
+      {
+        "before": "controls=birds.map((bird,i)=>choices[i].slot?button('pair-watch'",
+        "after": "controls=birds.map((bird,i)=>choices[i].slot&&!distance[i]?button('pair-watch'"
+      },
+      {
+        "before": "pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot)",
+        "after": "pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot&&!pair.distance[i])"
       }
     ]
   }
