@@ -1,10 +1,13 @@
 {
-  "base": "44c0b3147eb2687a3d7cf7887146ff3026c2e61d",
+  "base": "26ef677358d5416d9802f40ac6045d3dfb0189bc",
   "tests": [
     "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/home-care-response.spec.js",
+    "tests/browser/room-companion.spec.js",
     "tests/browser/family-relay.spec.js",
-    "tests/browser/room-companion.spec.js"
+    "tests/browser/photo-furniture.spec.js",
+    "tests/browser/leaf-shelf-photo.spec.js",
+    "tests/browser/ring-photo.spec.js"
   ],
-  "reason": "Three matching chosen toy routes reuse the real two-resident garden guide; inspect distinct actual observation, current participant/choice, duplicate suppression, stale and failed save retry, exact enter/return and optional per-bird diary saves. Shared pair-guide, family diary relay, home care and room-toy regressions."
+  "reason": "Four real equipped cozy toys and two meaningful choices; visible individual pose and physical photo focus, 404 fallback, no save or local trace. Real noticed state and furniture selection, stale and forged rejection. Shared toy invitation, family/room continuity, prior tap/ring/practice and photo regression; both engines."
 }
