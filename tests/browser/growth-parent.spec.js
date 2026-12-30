@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {advanceTicks,growthDuration,createBird,validateWorld,acceptIndependence,economyToken,inviteIndependentFamily,travelTo,rememberCompanionWater} from '../../src/engine.js';
+import {advanceTicks,growthDuration,createBird,validateWorld,acceptIndependence,economyToken,inviteIndependentFamily,travelTo,rememberCompanionWater,independenceCandidates} from '../../src/engine.js';
 import {encounterSystem} from '../../src/encounters.js';
 import {companionWaterObservation,companionWaterReply,companionWaterScenes} from '../../src/garden-companion-memory.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
@@ -311,7 +311,8 @@ for(const width of [320,390])test('returning siblings compare their actual pre-d
  advanceTicks(w,growthDuration(child));
  expect(child.stage).toBe('adult');expect(sibling.stage).toBe('adult');
  prepare();w.paused=true;w.settings.motion=false;
- expect(acceptIndependence(w,[child.id],token(),NOW).changed).toBe(true);
+ const independence=acceptIndependence(w,[child.id],token(),NOW);
+ expect(independence.changed,JSON.stringify({independence,candidates:independenceCandidates(w),field:w.field,garden:w.encounters.garden,raptor:w.encounters.raptor.active,birds:w.birds.map(b=>({id:b.id,home:b.home,stage:b.stage,partner:b.partner,parents:b.parents}))})).toBe(true);
  const departure=w.journal.find(e=>e.kind==='depart'&&e.ids.includes(child.id));
  const late=(peer)=>({...shared,id:'e'+w.nextEvent++,ids:[child.id,peer.id],condition:companionWaterScenes.mirror,
   data:{choice:'mirror',stages:['adult','adult'],replies:[child,peer].map(bird=>[...companionWaterReply(bird,'mirror')])},
