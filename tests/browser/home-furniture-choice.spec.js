@@ -38,7 +38,13 @@ async function open(page,w,width){
   localStorage.setItem('buncho.music.v1','{"enabled":false}');
   localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');
   window.furnitureChoiceWrites=0;const put=IDBObjectStore.prototype.put;
-  IDBObjectStore.prototype.put=function(value,key){if(this.name==='world'&&key==='current')window.furnitureChoiceWrites++;return put.apply(this,arguments);};
+  IDBObjectStore.prototype.put=function(value,key){
+   if(this.name==='world'&&key==='current'){
+    if(window.furnitureChoiceFailVisit&&value.encounters?.garden?.open){window.furnitureChoiceFailVisit=false;throw new DOMException('Synthetic failure','QuotaExceededError');}
+    window.furnitureChoiceWrites++;
+   }
+   return put.apply(this,arguments);
+  };
  },NOW);
  await page.goto('');await record(page,w);await page.goto('game/');
  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
@@ -373,6 +379,16 @@ for(const width of [320,390])test('same birds and guide choose a different garde
   expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
   await guide.evaluate(el=>{const old=el.dataset.homeFurniturePlace;el.dataset.homeFurniturePlace='wrong';el.click();el.dataset.homeFurniturePlace=old;});
   await expect(garden).toHaveCount(0);expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+  await guide.evaluate(el=>{const old=el.dataset.homeFurnitureObservation;el.dataset.homeFurnitureObservation='wrong';el.click();el.dataset.homeFurnitureObservation=old;});
+  await guide.evaluate(el=>{const old=el.dataset.homeFurniturePeer;el.dataset.homeFurniturePeer='stale';el.click();el.dataset.homeFurniturePeer=old;});
+  await expect(garden).toHaveCount(0);expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+  if(place==='mizukagami'){
+   await page.evaluate(()=>{window.furnitureChoiceFailVisit=true;});
+   await guide.click();
+   await expect(page.locator('.game-bird-sheet .game-warning[role=alert]')).toContainText('保存できませんでした');
+   await expect(guide).toBeEnabled();
+   await expect(garden).toHaveCount(0);expect(await record(page)).toEqual(before);expect(await writes()).toBe(count);
+  }
   await guide.click();
   await expect(garden.locator('.finch-garden-stage[data-garden-id="'+place+'"]')).toBeVisible();
   await expect(details).toHaveAttribute('open','');

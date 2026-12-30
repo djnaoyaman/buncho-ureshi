@@ -1,10 +1,10 @@
 {
   "baseCommit": "4960e1b923dd09ed6edf6be7685d207172e57186",
-  "reason": "Furniture that the same resident pair actually chooses changes the real garden and first observation; preserve rest/wary distance; reuse official pair-guide transaction and return without new save data.",
+  "reason": "Furniture that the same resident pair actually chooses changes the real garden and first observation; preserve rest/wary distance; reuse official pair-guide transaction and return without new save data. Scoped retry after storage-write failure; never clear the save warning or enable unrelated actions.",
   "changedSource": {
     "src/game.js": {
       "before": "fc3e3153de0244ea2bd7acc7e1c31e2a97799ac55c8131a97f840ae3cf4bb90d",
-      "after": "f3562587ef1006ddb85a6742afe9201b2ef6f5560e754502765a0a4ed4c5db93"
+      "after": "472d2359e0593c8032785c990ee0140258e89ab704ef6552585ec02c62e403cc"
     }
   },
   "sourceEdits": {
@@ -52,6 +52,38 @@
       {
         "before": "      root.querySelector('[data-home-compare][open] [data-home-pair-guide]')?.focus({preventScroll:true});",
         "after": "      root.querySelector(focusSelector)?.focus({preventScroll:true});"
+      },
+      {
+        "before": "  function homeFurnitureGardenButtons(pair,picks,disabled){",
+        "after": "  function homeFurnitureGardenRetry(turn,leadId,place,choice){\n    return !!turn&&error==='この操作を保存できませんでした。'&&turn.gardenRetry===JSON.stringify([leadId,place,choice]);\n  }\n  function homeFurnitureGardenButtons(pair,picks,disabled,turn){"
+      },
+      {
+        "before": "      seen.add(plan.place+'/'+plan.choice);\n      return `<button",
+        "after": "      seen.add(plan.place+'/'+plan.choice);\n      const retry=homeFurnitureGardenRetry(turn,lead.id,plan.place,plan.choice)&&!fieldPending&&!economyPending&&(!busy||pollFlight);\n      return `<button"
+      },
+      {
+        "before": "data-home-furniture-observation=\"${plan.choice}\" style=\"min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere\" ${disabled}>",
+        "after": "data-home-furniture-observation=\"${plan.choice}\" style=\"min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere\" ${retry?'':disabled}>"
+      },
+      {
+        "before": "${homeFurnitureGardenButtons(pair,picks,disabled)}",
+        "after": "${homeFurnitureGardenButtons(pair,picks,disabled,turn)}"
+      },
+      {
+        "before": "    const current=()=>alive&&!fieldPending&&!economyPending&&!error&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&",
+        "after": "    const retry=()=>button.dataset.homeFurnitureAction==='pair-garden'&&homeFurnitureGardenRetry(homeFurnitureTurn,\n      button.dataset.homeFurnitureGuide,button.dataset.homeFurniturePlace,button.dataset.homeFurnitureObservation);\n    const current=()=>alive&&!fieldPending&&!economyPending&&(!error||retry())&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&"
+      },
+      {
+        "before": "    await commitHomePairGuide(button,leadId,peerId,plan,current,offer,'[data-home-furniture-action=pair-garden]');",
+        "after": "    const turn=homeFurnitureTurn;\n    delete turn.gardenRetry;\n    await commitHomePairGuide(button,leadId,peerId,plan,current,offer,'[data-home-furniture-action=pair-garden]',()=>{\n      if(homeFurnitureTurn===turn&&turn.peerKey===pair.key)\n        turn.gardenRetry=JSON.stringify([leadId,plan.place,plan.choice]);\n    });"
+      },
+      {
+        "before": "  async function commitHomePairGuide(button,leadId,peerId,plan,current,offer,focusSelector){",
+        "after": "  async function commitHomePairGuide(button,leadId,peerId,plan,current,offer,focusSelector,onFailure){"
+      },
+      {
+        "before": "    if(!committed||!trip){\n      if(committed)setMessage('いまは おうちで すごそう。');",
+        "after": "    if(!committed||!trip){\n      if(!committed&&error==='この操作を保存できませんでした。')onFailure?.();\n      if(committed)setMessage('いまは おうちで すごそう。');"
       }
     ]
   }
