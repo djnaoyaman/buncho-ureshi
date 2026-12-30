@@ -1,0 +1,72 @@
+name: Candidate Room V9 Audit
+on:
+  push:
+    branches: [candidate/room-furniture-v9-20261230-2348]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/checkout@v4
+        with:
+          ref: '7fc3b61f7c96ffa849d1a0ff0046c188e4a7693c'
+          path: pinned-release
+          persist-credentials: false
+      - name: Rebuild pinned release separately for immutable startup bytes
+        working-directory: pinned-release
+        run: |
+          test "$(git rev-parse HEAD)" = '7fc3b61f7c96ffa849d1a0ff0046c188e4a7693c'
+          npm ci
+          npm run build
+          echo "6fcfa1fa87afa3037828bc042560fdcf9c4d50fe0b587af0a02836ec153d1ada  dist/game-fast/src/chunk-J3GDCHPH.js" | sha256sum -c -
+          cp dist/game-fast/src/chunk-J3GDCHPH.js "$RUNNER_TEMP/previous.js"
+      - run: |
+          mv pinned-release "$RUNNER_TEMP/previous-release"
+          npm ci
+      - run: |
+          node --check src/game.js
+          node --check src/home-toy-observation.js
+          node --test tests/home-toy-observation.test.js tests/observation-input.test.js
+          node --check tests/browser/home-furniture-choice.spec.js
+          node --input-type=module -e "import './tests/fixtures/mobile-care-scope.js'"
+      - run: |
+          node scripts/prepare-ending02.mjs
+          node scripts/prepare-ending04.mjs
+          node scripts/build.mjs
+          node scripts/game-startup.mjs
+          node scripts/game-entry-bundle.mjs
+      - run: |
+          node --input-type=module <<'JS'
+          import {readFile, readdir} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          const hash=b=>createHash('sha256').update(b).digest('hex');
+          const b=JSON.parse(await readFile('site/game-protected-baseline.json','utf8'));
+          const changed={},missing={},added={};
+          for(const [p,h] of Object.entries(b.files)){
+           try{const actual=hash(await readFile('dist/'+p));if(actual!==h)changed[p]=actual}
+           catch(e){if(e.code!=='ENOENT')throw e;missing[p]=h}
+          }
+          for(const f of await readdir('dist/game-fast/src')){
+           const p='game-fast/src/'+f;
+           if(f.endsWith('.js')&&!Object.hasOwn(b.files,p))added[p]=hash(await readFile('dist/'+p));
+          }
+          for(const f of await readdir('dist/game-art/furniture')){
+           const p='game-art/furniture/'+f;
+           if(f.endsWith('-v9.webp')&&!Object.hasOwn(b.files,p))added[p]=hash(await readFile('dist/'+p));
+          }
+          console.log('CANDIDATE_BYTE_DELTA '+JSON.stringify({changed,missing,added}));
+          for(const [p,h] of Object.entries(missing)){
+           if(!/^game-fast\/src\/chunk-[A-Z0-9]+\.js$/.test(p))throw Error('Unexpected missing protected file '+p);
+           if(p!=='game-fast/src/chunk-J3GDCHPH.js')throw Error('Incorrect prior chunk '+p);
+           const bytes=await readFile(process.env.RUNNER_TEMP+'/previous.js');
+           if(hash(bytes)!==h)throw Error('Previous public chunk hash mismatch '+p);
+           const encoded=bytes.toString('base64');
+           console.log('VERIFIED_OLD_CHUNK '+p+' '+h+' '+encoded.length);
+           for(let i=0;i<encoded.length;i+=4096)console.log('CHUNK_PART '+p+' '+i+' '+encoded.slice(i,i+4096));
+          }
+          JS
