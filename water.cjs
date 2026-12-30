@@ -3,11 +3,11 @@ const project=process.argv[4],engine=require('@playwright/test')[project==='chro
 (async()=>{
 const browser=await engine.launch(project==='chrome'?{channel:'chrome'}:{});
 try{
-const width=+(process.argv[2]||320),page=await browser.newPage({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:1});
+const width=+(process.argv[2]||320),context=await browser.newContext({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:1}),page=await context.newPage();
 const w=JSON.parse(fs.readFileSync('world.json'));
 page.setDefaultTimeout(10000);
 page.on('pageerror',e=>{errors.push(e.message);console.log('ERR',e.stack.slice(0,400))});
-await page.route('**/*',async r=>{
+await page.route(/^https?:/,async r=>{
  const url=new URL(r.request().url()),p=url.pathname;
  if(url.hostname!=='synthetic.invalid')return r.abort();
  if(p==='/studio/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ja"><base href="/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/studio.css"><main id="root"></main></html>'});
@@ -65,7 +65,7 @@ try{
  assert.equal(await raw(),prior);
  if(mode==='conflict'){
    const other=await page.context().newPage();await other.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<body></body>'}));await other.goto('https://synthetic.invalid/other');
-   await other.evaluate(key=>localStorage.setItem(key,'other draft'),key);await other.close();
+   await other.evaluate(key=>localStorage.setItem(key,'other draft'),key);await other.close();await page.bringToFront();
  }
  if(mode==='stale')await page.evaluate(()=>new Promise((ok,fail)=>{
    const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onsuccess=()=>{
@@ -96,7 +96,15 @@ try{
    await t('[data-action="export"]');
    if(mode!=='missing-logo'){
      await page.locator('[data-studio="export-panel"]').waitFor({state:'visible'});
-     await page.waitForFunction(()=>document.querySelector('[data-studio="export-preview"]').naturalWidth===1400);
+     const png=await page.evaluate(async()=>{
+       const im=document.querySelector('[data-studio="export-preview"]');
+       const href=document.querySelector('[data-studio="download"]').href;
+       if(!href.startsWith('blob:')||im.src!==href)throw Error('unexpected preview');
+       const data=new DataView(await (await fetch(href)).arrayBuffer());
+       return [data.getUint32(0),data.getUint32(16),data.getUint32(20)];
+     });
+     assert.deepEqual(png,[0x89504e47,1400,1750]);
+     await page.waitForFunction(()=>document.querySelector('[data-studio="export-preview"]').naturalWidth===1400&&document.querySelector('[data-studio="export-preview"]').naturalHeight===1750);
    }else{
      await page.waitForFunction(()=>!document.querySelector('[data-action="export"]').disabled);
      assert.ok(await page.locator('[data-studio="export-panel"]').isHidden());

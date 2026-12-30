@@ -1,5 +1,5 @@
 {
-  "base": "c3c116a58d726f6d443aabcc19428723d58b8631",
+  "base": "c9e6c238ad9d3b8f99a3ffa0bd7ef8fc4cbc293c",
   "tests": [
     "tests/browser/guest-friends.spec.js",
     "tests/browser/garden-visits.spec.js",
