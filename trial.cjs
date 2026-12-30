@@ -10,7 +10,9 @@ await page.route('**/*',async r=>{
  const url=new URL(r.request().url()),p=url.pathname;
  if(url.hostname!=='synthetic.invalid')return r.abort();
  if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/game.css"><body data-world="buncho" data-game-intro="done"><main class="game-app" id="root"></main></body></html>'});
- if(/^\/src\/[\w.-]+\.(js|css)$/.test(p)&&fs.existsSync('.'+p))return r.fulfill({path:'.'+p});
+ if(/^\/src\/(?:[\w-]+\/)*[\w.-]+\.(js|css)$/.test(p)&&fs.existsSync('.'+p))return r.fulfill({path:'.'+p});
+ if(/^\/game-art\/(?:[\w-]+\/)*[\w.-]+\.(png|webp|svg|jpg)$/.test(p)&&fs.existsSync('public'+p))return r.fulfill({path:'public'+p});
+ if(/\.js$/.test(p))console.error('MISSING',p);
  return r.fulfill({status:404,body:''});
 });
 await page.clock.setFixedTime(new Date(w.lastUpdated));
