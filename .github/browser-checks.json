@@ -1,12 +1,10 @@
 {
-  "base": "da84bc8a67398c340a7711e56d21137a4d551948",
+  "base": "44c0b3147eb2687a3d7cf7887146ff3026c2e61d",
   "tests": [
     "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/home-care-response.spec.js",
-    "tests/browser/room-companion.spec.js",
-    "tests/browser/photo-furniture.spec.js",
-    "tests/browser/leaf-shelf-photo.spec.js",
-    "tests/browser/ring-photo.spec.js"
+    "tests/browser/family-relay.spec.js",
+    "tests/browser/room-companion.spec.js"
   ],
-  "reason": "Real chosen toy continuation and exact current selected resident, four supported variants, visible reply/seat, strict stale and forged controls, no save or local trace. Shared tap rendering requires autonomous toy, photo bell/leaf/ring and ring practice regression; existing home care and furniture routes."
+  "reason": "Three matching chosen toy routes reuse the real two-resident garden guide; inspect distinct actual observation, current participant/choice, duplicate suppression, stale and failed save retry, exact enter/return and optional per-bird diary saves. Shared pair-guide, family diary relay, home care and room-toy regressions."
 }

@@ -1,0 +1,34 @@
+{
+  "baseCommit": "44c0b3147eb2687a3d7cf7887146ff3026c2e61d",
+  "reason": "The actual toy picked by either resident gives a matching existing garden observation. Exact existing guide identity, eligibility, and transaction retained; no new save fields or rewards.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "c260554f32b44a9100e7b3f08233f035b04290f656cdf728f0594411a85166d1",
+      "after": "5938849d1bc66ebc47a858c99743f9adcb77d83035584627bae10831c68e143e"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "  // A real furniture choice, not the bird's preference alone, leads to a garden.\n  function homeFurnitureGardenOffer",
+        "after": "  // Only these actual home toys have matching observations in the existing gardens.\n  const furnitureToyGarden={\n    'toy-sky-cozy':{preference:'探検',label:'実の おもちゃ'},\n    'toy-peach-cozy':{preference:'静かな枝',label:'木の は'},\n    'toy-rose-cozy':{preference:'水浴び',label:'三つの リング'}\n  };\n  // A real furniture choice, not the bird's preference alone, leads to a garden.\n  function homeFurnitureGardenOffer"
+      },
+      {
+        "before": "        pairGuideChoices[lead.preference==='探検'?'探検':'静かな枝']:null;\n    return pairGuideSafePlan(w,lead,birds[1-index],plan);",
+        "after": "        pairGuideChoices[lead.preference==='探検'?'探検':'静かな枝']:\n      choice.slot==='toy'?pairGuideChoices[furnitureToyGarden[choice.itemId]?.preference]:null;\n    return pairGuideSafePlan(w,lead,birds[1-index],plan);"
+      },
+      {
+        "before": "    const buttons=pair.birds.map(lead=>{\n      const plan=homeFurnitureGardenOffer(world,first,peer,picks,lead.id);",
+        "after": "    const buttons=pair.birds.map((lead,i)=>{\n      const plan=homeFurnitureGardenOffer(world,first,peer,picks,lead.id);"
+      },
+      {
+        "before": "      seen.add(plan.place+'/'+plan.choice);\n      const retry=homeFurnitureGardenRetry",
+        "after": "      seen.add(plan.place+'/'+plan.choice);\n      const chosen=pair.choices[i];\n      const toy=chosen.slot==='toy'?furnitureToyGarden[chosen.itemId]:null;\n      const retry=homeFurnitureGardenRetry"
+      },
+      {
+        "before": "?'水の にわ':'木の にわ'}へ<br>${plan.label}</button>",
+        "after": "?'水の にわ':'木の にわ'}へ<br>${toy?toy.label+' から ':''}${plan.label}</button>"
+      }
+    ]
+  }
+}
