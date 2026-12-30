@@ -1,5 +1,5 @@
 {
-  "base": "26ef677358d5416d9802f40ac6045d3dfb0189bc",
+  "base": "fadb074ec3977fd6a36ff002f348f2452bd28c4b",
   "tests": [
     "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/home-care-response.spec.js",
@@ -9,5 +9,5 @@
     "tests/browser/leaf-shelf-photo.spec.js",
     "tests/browser/ring-photo.spec.js"
   ],
-  "reason": "Four real equipped cozy toys and two meaningful choices; visible individual pose and physical photo focus, 404 fallback, no save or local trace. Real noticed state and furniture selection, stale and forged rejection. Shared toy invitation, family/room continuity, prior tap/ring/practice and photo regression; both engines."
+  "reason": "Guard furniture observation identity before and after asynchronous polling. Verify all four toys from the two entry paths, forged or stale input, keyboard, touch, fallback, family and photo regressions on both engines. Retain the full #453 reviewed suite."
 }
