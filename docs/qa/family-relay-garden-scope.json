@@ -1,0 +1,30 @@
+{
+  "baseCommit": "5bac45e52124d7d54a1886faaa96c92fa8d7f2d4",
+  "reason": "Connect the existing three-generation diary relay to an actual present-day parent/grandchild pair outing; compare the original observation and a different one without forced attendance, reward, or persistent new data; guard identity, current revision, rest, wary and crow safety; lawful existing visit/return only.",
+  "changedSource": {
+    "src/game.js": {
+      "before": "472d2359e0593c8032785c990ee0140258e89ab704ef6552585ec02c62e403cc",
+      "after": "79afd01503100a05cf046473ac08b977b021669b8b80fbd56f047c0dc31b1c81"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "  function relayGrandchildReply(scene,bird,choice){",
+        "after": "  function familyRelayGardenPlan(w,scene,bird,choice){\n    if(!scene||!bird||!['listen','look'].includes(choice)||relayResting(bird)||relayResting(scene.parent))return null;\n    const pair=[bird,scene.parent];\n    if(!bird.parents.includes(scene.parent.id)||pair.some((member,i)=>{\n      const relation=member.relations[pair[1-i].id];\n      return member.personality.caution>62&&(relation?.trust??0)<40&&(relation?.meetings??0)<3;\n    }))return null;\n    return pairGuideSafePlan(w,bird,scene.parent,pairGuideChoices[choice==='listen'?'静かな枝':'探検']);\n  }\n  function relayGardenButtons(w,scene,bird,choice){\n    if(!['copy','own'].includes(choice)||!bird)return '';\n    const recorded=scene.source.data.choice,other=recorded==='listen'?'look':'listen';\n    const buttons=[recorded,other].map(visit=>{\n      if(!familyRelayGardenPlan(w,scene,bird,visit))return '';\n      return `<button type=\"button\" data-relay-garden=\"${visit}\" data-relay-garden-child=\"${escape(bird.id)}\" data-relay-garden-parent=\"${escape(scene.parent.id)}\" data-relay-garden-source=\"${escape(scene.source.id)}\" style=\"min-height:44px;min-width:0;white-space:normal\"><small>${visit===recorded?'日記と おなじ':'べつの 発見'}</small><br>${visit==='listen'?'葉の おとを きく':'えだの ひかりを みる'}</button>`;\n    }).join('');\n    return buttons?`<p class=\"game-small\"><strong>いまの ふたりで 木の そばへ</strong></p><div class=\"game-talk-choices\" role=\"group\" aria-label=\"にわで なにを みつける？\">${buttons}</div>`:'';\n  }\n  function relayGrandchildReply(scene,bird,choice){"
+      },
+      {
+        "before": "${portrait(bird,reply[0],'いま',reply[1])}</div>`:''}</section>`;",
+        "after": "${portrait(bird,reply[0],'いま',reply[1])}</div>`:''}${relayGardenButtons(w,scene,bird,choice)}</section>`;"
+      },
+      {
+        "before": "  async function playFamilyRelay(button){",
+        "after": "  async function visitFamilyRelayGarden(button){\n    const card=button.closest('[data-family-relay]'),id=card?.dataset.familyRelay;\n    const {relayGarden:choice,relayGardenChild:childId,relayGardenParent:parentId,relayGardenSource:sourceId}=button.dataset;\n    const state=diaryRelayChoice,worldId=world.worldId,revision=world.revision,view=fieldViewRequest;\n    if(!card||!state||!['copy','own'].includes(state.choice))return;\n    const current=()=>alive&&panel==='diary'&&!sheetOpen&&fieldViewRequest===view&&world.worldId===worldId&&\n      diaryRelayChoice===state&&!document.hidden&&!document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&\n      root.contains(card)&&card.closest('.game-panel-overlay[open]');\n    const pre=()=>current()&&!fieldPending&&!economyPending&&!button.disabled&&root.contains(button)&&\n      world.revision===revision&&card.dataset.view===String(view)&&card.dataset.revision===String(revision)&&\n      card.dataset.familyRelay===id&&state.worldId===worldId&&state.revision===revision&&state.view===view&&\n      state.id===id&&state.childId===childId&&button.dataset.relayGarden===choice&&\n      button.dataset.relayGardenChild===childId&&button.dataset.relayGardenParent===parentId&&button.dataset.relayGardenSource===sourceId;\n    if(!pre()||busy&&(!await settlePresentationPoll()||!pre()))return;\n    const offer=w=>{\n      const record=w.journal.find(e=>e.id===id),scene=familyRelay(w,record);\n      const bird=scene?.children.find(b=>b.id===childId);\n      return !bird||scene.parent.id!==parentId||scene.source.id!==sourceId?null:familyRelayGardenPlan(w,scene,bird,choice);\n    };\n    const plan=offer(world);\n    if(!plan)return;\n    await commitHomePairGuide(button,childId,parentId,plan,current,offer,\n      '[data-family-relay=\"'+CSS.escape(id)+'\"] [data-relay-garden=\"'+choice+'\"]');\n  }\n  async function playFamilyRelay(button){"
+      },
+      {
+        "before": "    if(button.matches('[data-relay-child],[data-relay-action]'))",
+        "after": "    if(button.hasAttribute('data-relay-garden')){await visitFamilyRelayGarden(button);return;}\n    if(button.matches('[data-relay-child],[data-relay-action]'))"
+      }
+    ]
+  }
+}

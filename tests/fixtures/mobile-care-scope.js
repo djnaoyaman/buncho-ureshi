@@ -2,7 +2,33 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const sha=source=>createHash('sha256').update(source).digest('hex');
-const readFurnitureGardenRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const readFamilyRelayGardenRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const familyRelayGarden=JSON.parse(readFamilyRelayGardenRelease('docs/qa/family-relay-garden-scope.json'));
+assert.equal(familyRelayGarden.baseCommit,'5bac45e52124d7d54a1886faaa96c92fa8d7f2d4');
+assert.deepEqual(Object.keys(familyRelayGarden.changedSource),['src/game.js']);
+assert.deepEqual(Object.keys(familyRelayGarden.sourceEdits),Object.keys(familyRelayGarden.changedSource));
+const beforeFamilyRelayGarden=new Map();
+for(const [file,edge] of Object.entries(familyRelayGarden.changedSource)){
+ let source=readFamilyRelayGardenRelease(file).toString('utf8');
+ assert.equal(sha(source),edge.after,file);
+ const edits=familyRelayGarden.sourceEdits[file];
+ assert.ok(edits.length);
+ for(const edit of [...edits].reverse()){
+  assert.ok(edit.before&&edit.after&&edit.before!==edit.after);
+  assert.equal(source.split(edit.after).length,2,file);
+  source=source.replace(edit.after,()=>edit.before);
+ }
+ assert.equal(sha(source),edge.before,file);
+ beforeFamilyRelayGarden.set(file,Buffer.from(source));
+}
+function afterFamilyRelayGarden(file,prior){
+ const edge=familyRelayGarden.changedSource[file];
+ if(!edge)return prior;
+ assert.equal(edge.before,prior,file);
+ assert.equal(sha(readFamilyRelayGardenRelease(file)),edge.after,file);
+ return edge.after;
+}
+const readFurnitureGardenRelease=file=>beforeFamilyRelayGarden.get(file)??readFamilyRelayGardenRelease(file);
 const furnitureGarden=JSON.parse(readFurnitureGardenRelease('docs/qa/home-furniture-garden-scope.json'));
 assert.equal(furnitureGarden.baseCommit,'4960e1b923dd09ed6edf6be7685d207172e57186');
 assert.deepEqual(Object.keys(furnitureGarden.changedSource),['src/game.js']);
@@ -4230,7 +4256,7 @@ export function afterMobileCare(file,prior){
  const edge=scope.changedSource[file];
  if(edge)assert.equal(edge.before,prior,file);
  const latest=afterLetter(file,edge?.after??prior);
- if(file!==homeSelectionFile)return afterFurnitureGarden(file,afterFurniturePair(file,afterFurnitureContinuation(file,afterFurnitureChoice(file,afterGardenSignal(file,afterFamilyRelay(file,afterGrowthParent(file,afterHomeWaterArt(file,afterHomeWaterRecall(file,afterHomeBath(file,afterHomeLadder(file,afterHomeSwing(file,afterPhotoFurnitureFallback(file,afterNaturalPerchCatalog(file,afterNaturalPerch(file,afterFamilySwing(file,afterSharedBranch(file,afterRoomReceipt(file,afterRoomWish(file,afterRoomPair(file,afterRainPlay(file,afterDewWindow(file,afterBoatBath(file,afterBranchOrder(file,afterBranchAlbum(file,afterWaterPaper(file,afterCareMotionResume(file,afterToyObservation(file,afterToyTurn(file,afterLeafDistance(file,afterRoomCompanion(file,afterFamilyWaterHomeChoices(file,afterParentWaterToday(file,afterToyWatchSaveRead(file,afterParentWaterDays(file,afterSoloGardenArrival(file,afterSoloGladeHomecoming(file,afterHomePairGardenHomecoming(file,afterHomePairGardenGuide(file,afterHomePairDiarySafe(file,afterHomePairCues(file,afterGrowthDiaryHome(file,afterFamilyWatersideHome(file,afterSoloParentWater(file,afterSoloWatersideRecall(file,afterSoloSignalOuting(file,afterGladeReturn(file,afterFamilyGlade(file,afterParentWaterCompare(file,afterParentWaterMemory(file,afterParentWaterReply(file,afterParentWaterOuting(file,afterFriendWaterHome(file,afterWaterDiaryReunion(file,afterFriendWaterDiary(file,afterDiaryGrowthPlay(file,afterFriendGardenObservation(file,afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));
+ if(file!==homeSelectionFile)return afterFamilyRelayGarden(file,afterFurnitureGarden(file,afterFurniturePair(file,afterFurnitureContinuation(file,afterFurnitureChoice(file,afterGardenSignal(file,afterFamilyRelay(file,afterGrowthParent(file,afterHomeWaterArt(file,afterHomeWaterRecall(file,afterHomeBath(file,afterHomeLadder(file,afterHomeSwing(file,afterPhotoFurnitureFallback(file,afterNaturalPerchCatalog(file,afterNaturalPerch(file,afterFamilySwing(file,afterSharedBranch(file,afterRoomReceipt(file,afterRoomWish(file,afterRoomPair(file,afterRainPlay(file,afterDewWindow(file,afterBoatBath(file,afterBranchOrder(file,afterBranchAlbum(file,afterWaterPaper(file,afterCareMotionResume(file,afterToyObservation(file,afterToyTurn(file,afterLeafDistance(file,afterRoomCompanion(file,afterFamilyWaterHomeChoices(file,afterParentWaterToday(file,afterToyWatchSaveRead(file,afterParentWaterDays(file,afterSoloGardenArrival(file,afterSoloGladeHomecoming(file,afterHomePairGardenHomecoming(file,afterHomePairGardenGuide(file,afterHomePairDiarySafe(file,afterHomePairCues(file,afterGrowthDiaryHome(file,afterFamilyWatersideHome(file,afterSoloParentWater(file,afterSoloWatersideRecall(file,afterSoloSignalOuting(file,afterGladeReturn(file,afterFamilyGlade(file,afterParentWaterCompare(file,afterParentWaterMemory(file,afterParentWaterReply(file,afterParentWaterOuting(file,afterFriendWaterHome(file,afterWaterDiaryReunion(file,afterFriendWaterDiary(file,afterDiaryGrowthPlay(file,afterFriendGardenObservation(file,afterFriendVisitDiary(file,afterFriendHomeWelcome(file,afterCompanionReunionWater(file,afterCompanionFamilyWater(file,afterCompanionWaterDiary(file,afterCompanionDuoWater(file,afterCompanionWaterReturn(file,afterCompanionWaterObservation(file,afterWelcomeFold(file,latest)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));
  assert.equal(latest,homeSelectionEdge.before,file);
  assert.equal(sha(readBeforeGardenReturn(file)),homeSelectionEdge.after,file);
  assert.equal(homeSelectionEdge.after,gardenReturnEdge.before,file);
@@ -4239,7 +4265,7 @@ export function afterMobileCare(file,prior){
  assert.equal(sha(readBeforeWide(file)),outboundEdge.after,file);
  assert.equal(outboundEdge.after,wideOutboundEdge.before,file);
  assert.equal(sha(readBeforeWelcomeFold(file)),wideOutboundEdge.after,file);
- return afterFurnitureGarden(file,afterFurniturePair(file,afterFurnitureContinuation(file,afterFurnitureChoice(file,afterGardenSignal(file,afterFamilyRelay(file,afterGrowthParent(file,afterHomeWaterArt(file,afterHomeWaterRecall(file,afterHomeBath(file,afterWelcomeFold(file,wideOutboundEdge.after)))))))))));
+ return afterFamilyRelayGarden(file,afterFurnitureGarden(file,afterFurniturePair(file,afterFurnitureContinuation(file,afterFurnitureChoice(file,afterGardenSignal(file,afterFamilyRelay(file,afterGrowthParent(file,afterHomeWaterArt(file,afterHomeWaterRecall(file,afterHomeBath(file,afterWelcomeFold(file,wideOutboundEdge.after))))))))))));
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;

@@ -4620,6 +4620,24 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     return {grand,parent,source,parentPose,grandPose:companionFamilyReply(source,parent,'copy').parentPose,children,roster};
   }
   const relayResting=bird=>bird.needs.energy<60||bird.needs.food<60;
+  function familyRelayGardenPlan(w,scene,bird,choice){
+    if(!scene||!bird||!['listen','look'].includes(choice)||relayResting(bird)||relayResting(scene.parent))return null;
+    const pair=[bird,scene.parent];
+    if(!bird.parents.includes(scene.parent.id)||pair.some((member,i)=>{
+      const relation=member.relations[pair[1-i].id];
+      return member.personality.caution>62&&(relation?.trust??0)<40&&(relation?.meetings??0)<3;
+    }))return null;
+    return pairGuideSafePlan(w,bird,scene.parent,pairGuideChoices[choice==='listen'?'静かな枝':'探検']);
+  }
+  function relayGardenButtons(w,scene,bird,choice){
+    if(!['copy','own'].includes(choice)||!bird)return '';
+    const recorded=scene.source.data.choice,other=recorded==='listen'?'look':'listen';
+    const buttons=[recorded,other].map(visit=>{
+      if(!familyRelayGardenPlan(w,scene,bird,visit))return '';
+      return `<button type="button" data-relay-garden="${visit}" data-relay-garden-child="${escape(bird.id)}" data-relay-garden-parent="${escape(scene.parent.id)}" data-relay-garden-source="${escape(scene.source.id)}" style="min-height:44px;min-width:0;white-space:normal"><small>${visit===recorded?'日記と おなじ':'べつの 発見'}</small><br>${visit==='listen'?'葉の おとを きく':'えだの ひかりを みる'}</button>`;
+    }).join('');
+    return buttons?`<p class="game-small"><strong>いまの ふたりで 木の そばへ</strong></p><div class="game-talk-choices" role="group" aria-label="にわで なにを みつける？">${buttons}</div>`:'';
+  }
   function relayGrandchildReply(scene,bird,choice){
     if(choice==='rest'||relayResting(bird))return ['rest','そばで まあるく なって、ひとやすみ。'];
     if(choice==='copy')return [scene.parentPose,'おやが おぼえた しぐさを まねした。'];
@@ -4638,7 +4656,31 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const options=bird?(relayResting(bird)?[['rest','そばで やすむ']]:[['copy','おやの まね'],['own','じぶんの しぐさ'],['rest','そばで やすむ']]):[];
     const controls=bird?`<p>${name(bird)}は どうする？</p><div class="game-talk-choices" role="group" aria-label="しぐさを えらぶ">${options.map(([key,label])=>`<button type="button" data-relay-action="${key}" aria-pressed="${key===choice}" style="min-height:44px;white-space:normal">${label}</button>`).join('')}</div>`:'';
     const reply=choice?relayGrandchildReply(scene,bird,choice):null;
-    return `<section class="game-reply" data-family-relay="${escape(record.id)}" data-view="${view}" data-revision="${revision}" aria-label="三代の しぐさリレー"><p><strong>しぐさリレー</strong><br><small>日記の しぐさを いまの 絵で さいげん</small></p>${portrait(scene.grand,scene.grandPose,'庭の 日記',scene.source.result)}${portrait(scene.parent,scene.parentPose,'おぼえた 日記',record.result)}<div class="game-talk-choices" role="group" aria-label="つぎの 子を えらぶ">${children}</div>${controls}${reply?`<div role="status" tabindex="-1" data-relay-result="${choice}">${portrait(bird,reply[0],'いま',reply[1])}</div>`:''}</section>`;
+    return `<section class="game-reply" data-family-relay="${escape(record.id)}" data-view="${view}" data-revision="${revision}" aria-label="三代の しぐさリレー"><p><strong>しぐさリレー</strong><br><small>日記の しぐさを いまの 絵で さいげん</small></p>${portrait(scene.grand,scene.grandPose,'庭の 日記',scene.source.result)}${portrait(scene.parent,scene.parentPose,'おぼえた 日記',record.result)}<div class="game-talk-choices" role="group" aria-label="つぎの 子を えらぶ">${children}</div>${controls}${reply?`<div role="status" tabindex="-1" data-relay-result="${choice}">${portrait(bird,reply[0],'いま',reply[1])}</div>`:''}${relayGardenButtons(w,scene,bird,choice)}</section>`;
+  }
+  async function visitFamilyRelayGarden(button){
+    const card=button.closest('[data-family-relay]'),id=card?.dataset.familyRelay;
+    const {relayGarden:choice,relayGardenChild:childId,relayGardenParent:parentId,relayGardenSource:sourceId}=button.dataset;
+    const state=diaryRelayChoice,worldId=world.worldId,revision=world.revision,view=fieldViewRequest;
+    if(!card||!state||!['copy','own'].includes(state.choice))return;
+    const current=()=>alive&&panel==='diary'&&!sheetOpen&&fieldViewRequest===view&&world.worldId===worldId&&
+      diaryRelayChoice===state&&!document.hidden&&!document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&
+      root.contains(card)&&card.closest('.game-panel-overlay[open]');
+    const pre=()=>current()&&!fieldPending&&!economyPending&&!button.disabled&&root.contains(button)&&
+      world.revision===revision&&card.dataset.view===String(view)&&card.dataset.revision===String(revision)&&
+      card.dataset.familyRelay===id&&state.worldId===worldId&&state.revision===revision&&state.view===view&&
+      state.id===id&&state.childId===childId&&button.dataset.relayGarden===choice&&
+      button.dataset.relayGardenChild===childId&&button.dataset.relayGardenParent===parentId&&button.dataset.relayGardenSource===sourceId;
+    if(!pre()||busy&&(!await settlePresentationPoll()||!pre()))return;
+    const offer=w=>{
+      const record=w.journal.find(e=>e.id===id),scene=familyRelay(w,record);
+      const bird=scene?.children.find(b=>b.id===childId);
+      return !bird||scene.parent.id!==parentId||scene.source.id!==sourceId?null:familyRelayGardenPlan(w,scene,bird,choice);
+    };
+    const plan=offer(world);
+    if(!plan)return;
+    await commitHomePairGuide(button,childId,parentId,plan,current,offer,
+      '[data-family-relay="'+CSS.escape(id)+'"] [data-relay-garden="'+choice+'"]');
   }
   async function playFamilyRelay(button){
     const card=button.closest('[data-family-relay]'),id=card?.dataset.familyRelay;
@@ -5939,6 +5981,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     if(button.matches('[data-parent-water-days],[data-parent-water-day-id]')){chooseParentWaterDay(button);return;}
     if(button.hasAttribute('data-parent-water-diary-play')){playParentWaterDiary(button);return;}
     if(button.hasAttribute('data-water-diary-play')){playWaterDiary(button);return;}
+    if(button.hasAttribute('data-relay-garden')){await visitFamilyRelayGarden(button);return;}
     if(button.matches('[data-relay-child],[data-relay-action]')){await playFamilyRelay(button);return;}
     if(button.hasAttribute('data-family-glade-outing')){await revisitFamilyGlade(button);return;}
     if(button.matches('[data-companion-diary-play],[data-companion-diary-child]')){await openCompanionMemory(button);return;}
