@@ -1,0 +1,226 @@
+--- a/src/game.js
++++ b/src/game.js
+@@ -1,3 +1,6 @@
++import {startPerchDiscovery,answerPerchDiscovery} from './home-perch-discovery.js';
++import {renderPerchDiscoveryOffer,renderPerchDiscoveryPanel,bindPerchDiscoveryPhoto} from './home-perch-discovery-ui.js';
++import {capturePerchRestNotice,bindPerchRestNoticeToSheet,perchRestSheetOffer} from './home-perch-rest-entry.js';
+ import {FRIEND_VISIT_MEMORY,friendGardenBirds,friendWaterReunion,friendHomeHost,friendVisitBirds,friendVisitGame,rememberFriendVisit,savedFriendVisit} from './engine.js';
+ import {COMPANION_WATER_MEMORY,PARENT_WATER_MEMORY,companionWaterMemoryKey,parentWaterSourceKey,parentWaterAnswers,parentWaterReplies,companionWaterScenes,COMPANION_GARDEN_MEMORY,COMPANION_FAMILY_MEMORY,companionClues,companionGardenReply,companionHomeReply,companionReady,companionGladeCanObserve,companionFamilyChildren,companionFamilyReply,companionFamilyRecall,validCompanionMemory,storedCompanionFamilyMemory,companionWaterObservation,companionWaterReply,soloWaterArtMemory} from './garden-companion-memory.js';
+ import {ECONOMY_RULES} from './economy.js';
+@@ -169,6 +172,8 @@
+     const outside=world.encounters.garden.open;
+     document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-music-scene',{detail:{worldId:world.worldId,gardenId:outside?world.encounters.garden.id:null,paused:world.paused,encounter:world.encounters.raptor?.active?'raptor':outside&&(crowMusicWarning||crowScene(world)?.phase==='visiting')?'crow':null}}));
+   }
++  let restNotice=null,perchTurn=null,disposePerch=null;
++  function clearPerch(){restNotice=null;perchTurn=null;disposePerch?.();disposePerch=null;}
+   let sheetOpen=false, sheetReturn=null, welcomeFocusKey=null,welcomeReadingKey=null;
+   let homeNoticeSweeps=[],homeNoticeSweepUntil=0;
+   let adoptionDialogToken=null,adoptionBusy=false;
+@@ -815,7 +820,7 @@
+   let pollFlight=null, pendingCareIntent=null, homeGoodbyePending=false;
+   const careSoundEnabled = () => soundChoice ?? explicitSound ?? true;
+   function cancelCareEffects() {
+-    clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;artGesture=null;artReplay=null;clearCareFeedback();
++    clearPerch();clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;artGesture=null;artReplay=null;clearCareFeedback();
+   }
+   function clearCareFeedback(){
+     signalReply=null;firstCareExchange=null;memoryGarden=null;clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);careGesture=null;careFeedback=null;
+@@ -831,6 +836,7 @@
+     if(homeBath&&(homeBath.worldId!==w.worldId||homeBath.revision!==w.revision))homeBath=null;
+     if(homeFurnitureTurn&&(homeFurnitureTurn.worldId!==w.worldId||homeFurnitureTurn.revision!==w.revision))homeFurnitureTurn=null;
+     if(homeResponse&&(homeResponse.worldId!==w.worldId||homeResponse.revision!==w.revision))clearHomeResponse();
++    if(w.worldId!==world.worldId||w.revision!==world.revision)clearPerch();
+     if(noticeObservationTurn&&(w.worldId!==world.worldId||w.revision!==world.revision))noticeObservationTurn=null;
+     const changedProtagonist=getProtagonistId(world)!==getProtagonistId(w),replacedWorld=world.worldId!==w.worldId;
+     if(findBird(world,selected)?.name!==findBird(w,selected)?.name){lastReply='';replyBird=null;}
+@@ -1348,6 +1354,75 @@
+       <button type="button" ${close} style="min-height:44px" ${disabled}>${source==='furniture'?'どっち？に もどる':'おしまい'}</button>
+     </div>`;
+   }
++  function perchAllowed(){
++    return alive&&panel==='garden'&&!fieldPending&&!economyPending&&!homeGoodbyePending&&!error&&!careRub&&
++      !document.hidden&&!document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&!currentHomeResponse()&&
++      !noticeObservationTurn&&!homeSwing&&!homeLadder&&!homeBath&&!homeBoat&&!homeDew&&!homeRain&&!world.guestFriendships?.active;
++  }
++  function captureRest(b){
++    if(!b||!perchAllowed()||homeFurnitureTurn)return null;
++    const room=root.querySelector('.game-room'),node=room?.querySelector('[data-game-scene-select][data-bird-id="'+b.id+'"]');
++    const perch=room?.querySelector('[data-equipped-slot=perch]');
++    if(!canObserveRoom(room,node)||!perch||!node.getClientRects().length||!perch.getClientRects().length)return null;
++    const clip=root.querySelector('.game-main').getBoundingClientRect();
++    return capturePerchRestNotice(world,b,{phase:'room',allowed:true,selectedBirdId:selected,renderedBirdId:node.dataset.birdId,
++      renderedPerchId:perch.dataset.equippedItem,parentViewKey:JSON.stringify([fieldViewRequest,careGeneration,currentSet(world)]),
++      clip:{left:Math.max(0,clip.left),top:Math.max(0,clip.top),right:Math.min(innerWidth,clip.right),bottom:Math.min(innerHeight,clip.bottom)},
++      birdRect:node.getBoundingClientRect(),perchRect:perch.getBoundingClientRect()});
++  }
++  function perchSheetView(notice){
++    return {phase:'sheet',allowed:!!(sheetOpen&&perchAllowed()&&!homeFurnitureTurn),selectedBirdId:selected,
++      parentViewKey:notice.parentViewKey,sheetKey:JSON.stringify([fieldViewRequest,careGeneration,currentSet(world)])};
++  }
++  function perchContext(b,source){
++    if(!perchAllowed()||!sheetOpen||selected!==b?.id)return null;
++    if(source==='resting'){
++      if(!restNotice||noticeObservationContext(b))return null;
++      const offer=perchRestSheetOffer(world,b,perchSheetView(restNotice),restNotice);
++      if(!offer)return null;
++      const context={source,resting:offer.observedRest,viewKey:offer.viewKey},plan=startPerchDiscovery(world,b,context);
++      return plan&&plan.itemId===offer.itemId?{plan,context,turn:perchTurn}:null;
++    }
++    const t=homeFurnitureTurn;
++    if(!t||t.picks.length!==2||t.peerKey||t.spot||t.tap||t.observation||t.key!==homeFurnitureContext(b)?.key)return null;
++    const next=homeFurnitureContinuation(b,homeFurnitureChoice(world,b,t.picks),t.picks);
++    return next?.kind==='perch'&&(!t.perch||t.perch.key===next.plan.key)?{...next,turn:t.perch}:null;
++  }
++  function perchPanel(b,plan,reply,disabled=false){
++    return renderPerchDiscoveryPanel(b,plan,reply,{birdSvg,assetBase:GAME_ART+'furniture/',disabled,
++      fallbackArt:id=>{const item=world.decor.inventory.find(i=>i.id===id);return item?itemArt(item,0):'';}});
++  }
++  function perchRestScene(b){
++    const info=perchContext(b,'resting');
++    if(!info){perchTurn=null;return '';}
++    if(info.turn?.key===info.plan.key)return perchPanel(b,info.plan,info.turn.reply);
++    return renderPerchDiscoveryOffer(info.plan);
++  }
++  async function usePerch(button){
++    const scene=button.closest('[data-perch-discovery]'),source=scene?.dataset.perchSource||button.dataset.perchSource||'resting';
++    const {perchAction:action,perchChoice:choice}=button.dataset;
++    const key=(scene||button).dataset.perchKey,first=perchContext(chosen(),source);
++    const valid=()=>{
++      const info=perchContext(chosen(),source);
++      return info&&info.plan.key===key&&info.turn===first?.turn&&root.contains(button)&&!button.disabled&&button.getClientRects().length&&
++        button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&button.dataset.perchAction===action&&button.dataset.perchChoice===choice&&
++        (scene?scene===button.closest('[data-perch-discovery]')&&scene.dataset.perchKey===key&&scene.dataset.perchSource===source&&
++         scene.dataset.perchDiscovery===info.plan.itemId&&scene.dataset.perchBird===selected&&info.turn?.key===key:
++         action==='open'&&!info.turn&&(button.dataset.perchSource||'resting')===source&&button.dataset.perchKey===key&&button.dataset.perchItem===info.plan.itemId);
++    };
++    if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;
++    const set=next=>{if(source==='resting')perchTurn=next;else homeFurnitureTurn.perch=next;};
++    if(action==='open'&&!scene)set({key,reply:null});
++    else if(action==='close'&&scene)set(null);
++    else if(action==='choice'&&scene){
++      const reply=answerPerchDiscovery(world,chosen(),first.context,key,choice);
++      if(!reply)return;
++      set({key,reply});
++    }else return;
++    render();
++    const el=root.querySelector(action!=='close'?'[data-perch-discovery] [role=status]':source==='resting'?'[data-perch-action=open]':'[data-home-furniture-result]');
++    el?.focus({preventScroll:true});el?.scrollIntoView({block:'nearest',behavior:'instant'});
++  }
+   function noticeObservationContext(b){
+     if(!alive||!sheetOpen||panel!=='garden'||selected!==b?.id||document.hidden||
+       document.body.dataset.gameViewBlocked||fieldPending||economyPending||homeGoodbyePending||error||careRub||
+@@ -1713,11 +1788,13 @@
+     const pair=canContinue?pairGuideReturnFor(b):null;
+     const water=canContinue&&!pair?waterReturnFor(b):null;
+     const glade=canContinue&&!pair?gladeReturnFor(b):null;
+-    return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${fromDiary?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${siblingReunion}${sharing}${pair?renderPairGuideReturn(pair):glade?renderGladeReturn(b,glade):water?renderWaterReturn(b,water)+waterPaperOffer(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${rainAvailable(b)?rainPlay(b,homeRain,true):''}${canLookAtHome(b)?dewPlay(b,homeDew,true):''}${canBoatAtHome(b)?boatPlay(b,homeBoat?.turn,true):''}${homeSwingControls(b)}${homeLadderControls(b)}${homeBathControls(b)}${homeFurnitureControls(b)}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
++    return `<header class="game-sheet-heading"><div><div><h2 id="game-sheet-title">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id="game-sheet-close" type="button" data-game-close-bird aria-label="${fromDiary?back:'文鳥の操作をとじる'}">${back}</button></header>${careGesture?.birdId===b.id?`<span class="game-sheet-cheer" aria-hidden="true">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${siblingReunion}${sharing}${pair?renderPairGuideReturn(pair):glade?renderGladeReturn(b,glade):water?renderWaterReturn(b,water)+waterPaperOffer(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class="game-sheet-talk" data-game-details="sheet-talk"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${rainAvailable(b)?rainPlay(b,homeRain,true):''}${canLookAtHome(b)?dewPlay(b,homeDew,true):''}${canBoatAtHome(b)?boatPlay(b,homeBoat?.turn,true):''}${homeSwingControls(b)}${homeLadderControls(b)}${homeBathControls(b)}${perchRestScene(b)}${homeFurnitureControls(b)}${talkControls(b)}</details>${error?`<p class="game-warning" role="alert">${escape(error)}</p>`:''}<footer class="game-sheet-footer"><button data-game-panel="settings">音・暮らしの設定</button><button type="button" data-game-panel="profile">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class="game-sheet-message" role="status">${escape(message)}</p>`:''}`;
+   }
+   function openBirdSheet(birdId,welcomeKey=null,discovery=null,homeExchange=null,companionMemory=null,growth=null){
+     if(!welcomeKey&&!discovery&&!homeExchange&&!companionMemory&&!growth&&panel==='garden'&&world.field.place==='home'&&birdId===getProtagonistId(world))firstGuide.observe();
++    const rest=!welcomeKey&&!discovery&&!homeExchange&&!companionMemory&&!growth&&birdId===selected&&captureRest(chosen());
+     fieldViewRequest++;cancelCareEffects();selected=birdId;sheetOpen=true;
++    if(rest)restNotice=bindPerchRestNoticeToSheet(world,chosen(),perchSheetView(rest),rest);
+     sheetReturn={birdId,worldId:world.worldId,discovery,homeExchange,companionMemory,growth};
+     if(welcomeKey)sheetReturn.welcome={key:welcomeKey,revision:world.revision,generation:careGeneration};
+     lastReply='';setMessage('');render();
+@@ -3440,6 +3517,12 @@
+       if(item&&plan?.itemId===item.id)return {kind:'observation',item,context:observationContext,plan};
+       return null;
+     }
++    if(choice.slot==='perch'&&!world.guestFriendships?.active){
++      const context={source:'furniture',picks,viewKey:homeFurnitureContext(b)?.key};
++      const plan=startPerchDiscovery(world,b,context);
++      const item=plan&&world.decor.inventory.find(i=>i.id===plan.itemId&&i.id===choice.itemId);
++      if(item)return {kind:'perch',item,context,plan};
++    }
+     if(choice.slot==='perch'&&choice.itemId===roomPicks.get('natural')[0]&&naturalReady(b)){
+       const item=world.decor.inventory.find(i=>i.id===choice.itemId&&i.slot==='perch');
+       return item&&world.decor.equipped.perch===item.id?{kind:'branch',item}:null;
+@@ -3569,8 +3652,8 @@
+     const label=slot=>({bath:'水あびばち',toy:'おもちゃ',perch:'止まり木'})[slot];
+     const pose=choice?birdSvg(b.color,b.stage,choice.pose):'';
+     const candidate=id=>context.options.find(item=>item.id===id);
+-    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ',tap:'コツンで あそぶ',observation:'おもちゃを よく みる'}[continuation?.kind];
+-    const nextButton=continuation?`<button type="button" data-home-furniture-action="follow" data-home-furniture-play="${continuation.kind}" data-home-furniture-destination="${escape(continuation.item.id)}" style="min-height:44px;white-space:normal" ${disabled}>${nextLabel}</button>`:'';
++    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ',tap:'コツンで あそぶ',observation:'おもちゃを よく みる',perch:'止まり木を いっしょに みる'}[continuation?.kind];
++    const nextButton=continuation?.kind==='perch'?`<button type="button" data-perch-source="furniture" data-perch-action="open" data-perch-key="${escape(continuation.plan.key)}" data-perch-item="${escape(continuation.plan.itemId)}" style="min-height:46px;white-space:normal" ${disabled}>${nextLabel}</button>`:continuation?`<button type="button" data-home-furniture-action="follow" data-home-furniture-play="${continuation.kind}" data-home-furniture-destination="${escape(continuation.item.id)}" style="min-height:44px;white-space:normal" ${disabled}>${nextLabel}</button>`:'';
+     const branch=turn?.spot&&continuation?.kind==='branch'?`<div data-home-furniture-natural="${escape(continuation.item.id)}" data-home-furniture-natural-bird="${escape(b.id)}" style="display:grid;gap:5px;min-width:0">
+       ${naturalPerchFrame(b,turn.spot,continuation.item)}
+       <div class="game-talk-choices" role="group" aria-label="えだの 場所">
+@@ -3587,7 +3670,8 @@
+       const plan=homeFurniturePair(b,picks,peer);
+       return `<button type="button" data-home-furniture-action="pair" data-home-furniture-peer="${escape(plan.key)}" style="min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}>${diaryDiscoveryBirdLabel(peer,world.birds)}・${colorName[peer.color]}${peer.home==='visitor'?'（あそびに 来た子）':''}にも みせる</button>`;
+     }).join('')}</div>`:'';
+-    const scene=observation||toy||branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result="${choice.slot||'rest'}" role="status" tabindex="-1" style="display:grid;gap:5px;min-width:0">
++    const perch=continuation?.kind==='perch'&&turn.perch?.key===continuation.plan.key&&!pair?perchPanel(b,continuation.plan,turn.perch.reply,!!disabled):'';
++    const scene=perch||observation||toy||branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result="${choice.slot||'rest'}" role="status" tabindex="-1" style="display:grid;gap:5px;min-width:0">
+       <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:end">
+       ${picks.map(id=>{const item=candidate(id),picked=choice.itemId===id;return `<div data-home-furniture-shown="${escape(id)}" style="display:grid;justify-items:center;min-width:0;align-items:end">
+       ${picked?`<span data-home-furniture-bird="${escape(b.id)}" data-home-furniture-pose="${choice.pose}" style="display:block;width:56px;max-width:100%">${pose}</span>`:''}
+@@ -3644,7 +3728,7 @@
+       homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;homeRain=null;noticeObservationTurn=null;
+       homeFurnitureTurn={key:context.key,worldId:world.worldId,revision:world.revision,picks:[]};
+     }else if(action==='close'&&turn)homeFurnitureTurn=null;
+-    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.peerKey){
++    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.perch&&!turn.peerKey){
+       const pair=homeFurniturePairPeer(b,turn.picks,button.dataset.homeFurniturePeer);
+       if(!pair)return;
+       turn.peerKey=pair.key;turn.swap=false;turn.watch=null;
+@@ -3656,9 +3740,9 @@
+       else if(action==='pair-wait'&&pair.mode==='water')turn.swap=!turn.swap;
+       else if(action==='pair-watch'&&pair.mode!=='water'&&pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot&&!pair.distance[i]))turn.watch=button.dataset.homeFurnitureWatch;
+       else return;
+-    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.peerKey){
++    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.perch&&!turn.peerKey){
+       const choice=homeFurnitureChoice(world,b,turn.picks),next=homeFurnitureContinuation(b,choice,turn.picks);
+-      if(!next||button.dataset.homeFurniturePlay!==next.kind||button.dataset.homeFurnitureDestination!==next.item.id)return;
++      if(!next||next.kind==='perch'||button.dataset.homeFurniturePlay!==next.kind||button.dataset.homeFurnitureDestination!==next.item.id)return;
+       if(next.kind==='bath')beginHomeBath(next);
+       else if(next.kind==='ladder')beginHomeLadder(next);
+       else if(next.kind==='tap')turn.tap={first:tapPersonality(b,next.item.id).first};
+@@ -6365,7 +6449,8 @@
+     const sheet=root.querySelector('.game-bird-sheet'),opening=sheetOpen&&!sheet.open;
+     const oldSheetScroll=sameView&&sheetOpen&&sheet.dataset.birdId===selected?sheet.scrollTop:0;
+     if(!sheetOpen||sheet.dataset.birdId!==selected)tapTurn=null;
+-    if(sheetOpen){sheet.dataset.birdId=selected;sheet.innerHTML=renderRaptorNotice(world)+birdSheet();if(opening)sheet.showModal();}else{if(sheet.open)sheet.close();sheet.innerHTML='';delete sheet.dataset.birdId;}
++    disposePerch?.();disposePerch=null;
++    if(sheetOpen){sheet.dataset.birdId=selected;sheet.innerHTML=renderRaptorNotice(world)+birdSheet();if(opening)sheet.showModal();disposePerch=bindPerchDiscoveryPhoto(sheet.querySelector('[data-perch-discovery]'));}else{if(sheet.open)sheet.close();sheet.innerHTML='';delete sheet.dataset.birdId;}
+     paintSaveNotice();
+     for(const [id,value] of Object.entries(drafts.get(draftKey())||{})){const input=root.querySelector(`#${id}`);if(input)input.value=value;}
+     root.querySelectorAll('details[data-game-details]').forEach(d=>{if(openDetails.has(d.dataset.gameDetails))d.open=true;});
+@@ -7233,6 +7318,7 @@
+       root.querySelector('#'+button.id)?.focus({preventScroll:true});
+       return;
+     }
++    if(button.dataset.perchAction){await usePerch(button);return;}
+     if(button.dataset.noticeObservation){await useNoticeObservation(button);return;}
+     if(button.hasAttribute('data-tap-spot')){answerTap(button);return;}
+     if(button.dataset.gameToyInvitation){
+@@ -7551,7 +7637,7 @@
+     const details=event.target;
+     if(alive&&panel==='diary'&&root.contains(details)&&details.matches('.diary-paper details.game-full-diary[data-game-details]'))populateFullDiary(details,world,diaryArtReplay);
+     if(alive&&panel==='garden'&&root.contains(details)&&details.matches('details[data-game-details="navigation"]'))placeGemDrops();
+-    if(alive&&(homeSwing||homeLadder||homeBath||homeFurnitureTurn||noticeObservationTurn)&&root.contains(details)&&details.matches('details[data-game-details="sheet-talk"]')&&!details.open){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;render();}
++    if(alive&&(homeSwing||homeLadder||homeBath||homeFurnitureTurn||noticeObservationTurn||perchTurn)&&root.contains(details)&&details.matches('details[data-game-details="sheet-talk"]')&&!details.open){clearPerch();homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;render();}
+   };
+   root.addEventListener('toggle',openFullDiary,true);root.addEventListener('toggle',toggleWelcomeReports,true);root.addEventListener('toggle',openHomeComparison,true);
+   for(const type of ['click','keydown','input'])root.addEventListener(type,noteInteraction,true);
+@@ -7598,7 +7684,7 @@
+     await flight.promise;endingPlayer?.sync();syncFriendshipMovieOffer();
+   }
+   function rememberPresence(){if(!alive)return;const expected=world.worldId,at=Date.now();void store.transact(w=>{if(w.worldId===expected&&!familyTimeHeld(w)&&!crossesFamilyLifetime(w,at))notePresence(w,at);return w;}).catch(()=>{});}
+-  function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item], [data-toy-observation]'))render();void poll(true);}}
++  function observeVisibility(){if(document.hidden){clearPerch();homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item], [data-toy-observation]'))render();void poll(true);}}
+   function observePageShow(event){pagePresent=true;syncCareLife();updatePoses(true);if(event.persisted)void poll(true);}
+   document.addEventListener('visibilitychange',observeVisibility);
+   root.ownerDocument.defaultView.addEventListener('pagehide',rememberPresence);
+@@ -7631,7 +7717,7 @@
+     const committed=await mutate(fn,'',()=>alive,{bump:false,advanceCurrent:false,renderAfter:false});if(!committed)throw new Error('保存できませんでした。');return world;
+   },canPresent:canPresentEnding,onActive:value=>{if(value)cancelCareEffects();},onClose:session=>{if(!alive)return;if(session.friendship){syncFriendshipMovieOffer();if(document.activeElement===document.body)focusAfterFriendshipOffer(session.id);}else render();}});
+   let raptorController;
+-  const disposeGame=()=>{cancelResetTouch();for(const [type,handler] of resetTouchBindings)root.removeEventListener(type,handler);homeAutonomy.destroy();endingPlayer?.destroy();document.removeEventListener('visibilitychange',observeVisibility);root.ownerDocument.defaultView.removeEventListener('pagehide',rememberPresence);root.ownerDocument.defaultView.removeEventListener('pageshow',observePageShow);pendingGachaAudio?.close()?.catch(()=>{});drawMotion?.destroy();feedbackTimer.destroy();raptorController?.destroy();raptorReturnPrompt.destroy();captionObserver.disconnect();guideViewport.removeEventListener('resize',placeSceneCaption);guideViewport.visualViewport?.removeEventListener('resize',placeSceneCaption);const resultDialog=root.querySelector('.game-draw-result');if(resultDialog?.open)resultDialog.close();resultDialog?.remove();closeAdoptionDialog(false);closeIndependenceDialog(false);closeSuccessorDialog(false);encounterController?.destroy();encounterController=null;encounterRoot=null;document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:null,worldId:world.worldId}}));closeResetDialog(false);document.removeEventListener('buncho-world-action',worldAction);disposeRelations();root.ownerDocument.defaultView.removeEventListener('storage',syncCarePreference);document.removeEventListener('click',unlockCareCapture,true);root.ownerDocument.defaultView.removeEventListener('pagehide',cancelCareEffects);root.ownerDocument.defaultView.removeEventListener('pagehide',suspendAtmosphere);alive=false;importRequest++;soundRequest++;cancelCareEffects();audio.close();clearInterval(timer);clearInterval(poseTimer);root.ownerDocument.defaultView.removeEventListener('resize',resizeFamily);document.removeEventListener('visibilitychange',holdPoses);document.removeEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.removeEventListener?.('change',changeReducedMotion);poseLayout?.removeEventListener?.('change',reframePoses);compactLayout?.removeEventListener?.('change',reframeCompact);channel?.close();store.close();root.querySelector('.game-bird-sheet')?.close();for(const type of ['click','keydown','input'])root.removeEventListener(type,noteInteraction,true);root.removeEventListener('toggle',openFullDiary,true);root.removeEventListener('toggle',toggleWelcomeReports,true);root.removeEventListener('toggle',openHomeComparison,true);root.removeEventListener('cancel',sheetCancel,true);root.removeEventListener('keydown',menuKeydown);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);root.removeEventListener('input',rememberDraft);root.removeEventListener('pointerdown',pointerStart);root.removeEventListener('dragstart',preventHomeNativeDrag,true);root.removeEventListener('keydown',careRubKey);root.removeEventListener('lostpointercapture',lostCareRub);root.removeEventListener('load',careArtLoaded,true);root.removeEventListener('load',photoFurnitureState,true);root.removeEventListener('error',photoFurnitureState,true);root.ownerDocument.defaultView.removeEventListener('blur',blurCareRub);document.removeEventListener('pointermove',moveCareRub);document.removeEventListener('pointermove',moveHomeCamera);document.removeEventListener('pointerup',pointerEnd);document.removeEventListener('pointercancel',pointerEnd);clearTimeout(releaseTimer);pressedPointers.clear();drafts.clear();};
++  const disposeGame=()=>{clearPerch();cancelResetTouch();for(const [type,handler] of resetTouchBindings)root.removeEventListener(type,handler);homeAutonomy.destroy();endingPlayer?.destroy();document.removeEventListener('visibilitychange',observeVisibility);root.ownerDocument.defaultView.removeEventListener('pagehide',rememberPresence);root.ownerDocument.defaultView.removeEventListener('pageshow',observePageShow);pendingGachaAudio?.close()?.catch(()=>{});drawMotion?.destroy();feedbackTimer.destroy();raptorController?.destroy();raptorReturnPrompt.destroy();captionObserver.disconnect();guideViewport.removeEventListener('resize',placeSceneCaption);guideViewport.visualViewport?.removeEventListener('resize',placeSceneCaption);const resultDialog=root.querySelector('.game-draw-result');if(resultDialog?.open)resultDialog.close();resultDialog?.remove();closeAdoptionDialog(false);closeIndependenceDialog(false);closeSuccessorDialog(false);encounterController?.destroy();encounterController=null;encounterRoot=null;document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:null,worldId:world.worldId}}));closeResetDialog(false);document.removeEventListener('buncho-world-action',worldAction);disposeRelations();root.ownerDocument.defaultView.removeEventListener('storage',syncCarePreference);document.removeEventListener('click',unlockCareCapture,true);root.ownerDocument.defaultView.removeEventListener('pagehide',cancelCareEffects);root.ownerDocument.defaultView.removeEventListener('pagehide',suspendAtmosphere);alive=false;importRequest++;soundRequest++;cancelCareEffects();audio.close();clearInterval(timer);clearInterval(poseTimer);root.ownerDocument.defaultView.removeEventListener('resize',resizeFamily);document.removeEventListener('visibilitychange',holdPoses);document.removeEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.removeEventListener?.('change',changeReducedMotion);poseLayout?.removeEventListener?.('change',reframePoses);compactLayout?.removeEventListener?.('change',reframeCompact);channel?.close();store.close();root.querySelector('.game-bird-sheet')?.close();for(const type of ['click','keydown','input'])root.removeEventListener(type,noteInteraction,true);root.removeEventListener('toggle',openFullDiary,true);root.removeEventListener('toggle',toggleWelcomeReports,true);root.removeEventListener('toggle',openHomeComparison,true);root.removeEventListener('cancel',sheetCancel,true);root.removeEventListener('keydown',menuKeydown);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);root.removeEventListener('input',rememberDraft);root.removeEventListener('pointerdown',pointerStart);root.removeEventListener('dragstart',preventHomeNativeDrag,true);root.removeEventListener('keydown',careRubKey);root.removeEventListener('lostpointercapture',lostCareRub);root.removeEventListener('load',careArtLoaded,true);root.removeEventListener('load',photoFurnitureState,true);root.removeEventListener('error',photoFurnitureState,true);root.ownerDocument.defaultView.removeEventListener('blur',blurCareRub);document.removeEventListener('pointermove',moveCareRub);document.removeEventListener('pointermove',moveHomeCamera);document.removeEventListener('pointerup',pointerEnd);document.removeEventListener('pointercancel',pointerEnd);clearTimeout(releaseTimer);pressedPointers.clear();drafts.clear();};
+   failedMountCleanup=disposeGame;
+   timer=setInterval(poll,3000);render();document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-ready'));
+   raptorController=mountGardenRaptors(root,{onActiveTime:delta=>gardenAnalytics.active(delta),getWorld:()=>world,random:raptorRandom,predatorRandom,canStartCrowWarning:()=>encounterController?.canStartCrowWarning()||false,startCrowWarning:id=>encounterController?.startCrowWarning(id)||false,isAvailable:()=>!busy&&!endingPlayer?.active(),hasCrowPending:()=>encounterController?.hasCrowPending()||false,transact:async operation=>{
