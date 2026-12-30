@@ -190,8 +190,9 @@ export function mountEncounterPanel(root,{getWorld,transact,getSelectedBirdId=()
     const {choice}=state;
     if(observation.surface!=='water'&&!pair.every(companionGladeCanObserve))return null;
     const [pose]=observation.surface==='water'?companionWaterReply(pair[0],choice):companionGardenReply(pair[0],choice);
-    const key=JSON.stringify([trip.worldId,trip.place,trip.visits,trip.leadId,trip.peerId,choice,pose]);
-    return {...trip,key,choice,pose,pairGuide:true};
+    const peerPose=observation.surface==='water'?null:companionGardenReply(pair[1],choice)[0];
+    const key=JSON.stringify([trip.worldId,trip.place,trip.visits,trip.leadId,trip.peerId,choice,pose,...(peerPose===null?[]:[peerPose])]);
+    return {...trip,key,choice,pose,...(peerPose===null?{}:{peerPose}),pairGuide:true};
   }
   function waterDeparture(world=getWorld()){
     if(familyWaterTrip){

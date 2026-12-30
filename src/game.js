@@ -340,8 +340,37 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function pairGuideReturnFor(bird){
     return pairGuideReturn?.leadId===bird?.id&&panel==='garden'&&pairGuideHomeBirds(world,pairGuideReturn)?pairGuideReturn:null;
   }
+  // The woodland duet keeps the two observed poses, not an assumed common pose.
+  // These roles and replies are presentation-only, never bird actions or save fields.
+  function pairGladeHomeReady(bird){
+    return bird.needs.energy>=40&&bird.needs.food>=40&&bird.action.kind!=='nest';
+  }
+  function pairGladeHomeScene(moment,pair){
+    const starter=pair.find(bird=>bird.id===moment.starterId)??pair[0];
+    const responder=pair.find(bird=>bird!==starter);
+    const poses=new Map([[pair[0].id,moment.pose],[pair[1].id,moment.peerPose]]);
+    const canStart=pairGladeHomeReady(starter),canCopy=canStart&&pairGladeHomeReady(responder);
+    return {starter,responder,poses,canStart,canCopy};
+  }
+  function renderPairGladeHome(moment,pair){
+    const {choice}=moment;
+    const {starter,responder,poses,canStart,canCopy}=pairGladeHomeScene(moment,pair);
+    const answer=canStart&&(moment.answer!=='copy'||canCopy)?moment.answer:null;
+    const clue=choice==='listen'?'ゆれる はっぱ':'えだの ひかり';
+    const tile=bird=>{
+      const first=bird===starter,ready=pairGladeHomeReady(bird);
+      const role=first?'さきに':'あとから';
+      const [pose,line]=!ready?['rest','いまは ひとやすみ。']:first?[poses.get(bird.id),'にわの しぐさを 見せたよ。']:
+        answer==='copy'?[poses.get(starter.id),'おなじ しぐさを かえしたよ。']:
+        answer==='watch'?companionHomeReply(responder,choice):[poses.get(bird.id),''];
+      return `<div data-pair-home-bird="${escape(bird.id)}" data-pair-home-pose="${escape(pose)}" style="min-width:0;text-align:center"><span class="game-mini-bird" aria-hidden="true" style="display:block;width:48px;margin:.15rem auto">${birdSvg(bird.color,bird.stage,pose)}</span><button type="button" data-pair-home-starter-choice="${escape(bird.id)}" aria-pressed="${first}" ${ready?'':'disabled'} style="min-height:44px;max-width:100%;white-space:normal"><small>${role}</small><br><strong>${diaryDiscoveryBirdLabel(bird,world.birds)}</strong>から</button>${line?`<p style="margin:.2rem 0">${escape(line)}</p>`:''}</div>`;
+    };
+    const option=(id,label,enabled)=>`<button type="button" data-pair-home-answer="${id}" data-pair-home-answer-starter="${escape(starter.id)}" aria-pressed="${answer===id}" ${enabled?'':'disabled'} style="min-height:44px;min-width:0;white-space:normal">${label}</button>`;
+    return `<section class="game-reply" data-pair-home="${escape(pair[0].id)}" data-pair-home-view="${fieldViewRequest}" data-pair-home-choice="${choice}" data-pair-home-key="${escape(moment.key)}" data-pair-home-starter="${escape(starter.id)}" aria-label="ふたりの にわの つづき" style="overflow-wrap:anywhere"><p><strong>さっきの ${clue}</strong> ・ どっちから？</p><div class="game-talk-choices" role="group" aria-label="どう こたえる？" style="grid-template-columns:repeat(2,minmax(0,1fr))">${option('copy','まねする',canCopy)}${option('watch','そっと みる',canStart)}</div><div data-pair-home-result="${answer||''}" tabindex="-1" ${answer?'role="status"':''} style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;margin-top:.4rem">${pair.map(tile).join('')}</div></section>`;
+  }
   function renderPairGuideReturn(moment){
     const [lead,peer]=pairGuideHomeBirds(world,moment);
+    if(moment.place==='komorebi')return renderPairGladeHome(moment,[lead,peer]);
     const {choice,pose,answer}=moment;
     const glade=moment.place==='komorebi';
     const clue=glade?choice==='listen'?'ゆれる はっぱ':'えだの ひかり':companionWaterScenes[choice];
@@ -5410,7 +5439,14 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     if(waterReturn&&(waterReturn.worldId!==world.worldId||world.field.place!=='home'||world.encounters.garden.open||
       waterReturn.familyWater&&!familyWaterHomeParent(world,waterReturn)))waterReturn=null;
     if(gladeReturn&&!gladeReturnAvailable(world,gladeReturn))gladeReturn=null;
-    if(pairGuideReturn&&!pairGuideHomeBirds(world,pairGuideReturn))pairGuideReturn=null;
+    if(pairGuideReturn){
+      const pair=pairGuideHomeBirds(world,pairGuideReturn);
+      if(!pair)pairGuideReturn=null;
+      else if(pairGuideReturn.place==='komorebi'){
+        const scene=pairGladeHomeScene(pairGuideReturn,pair);
+        if(!scene.canStart||pairGuideReturn.answer==='copy'&&!scene.canCopy)pairGuideReturn.answer=null;
+      }
+    }
     if(homeBoat&&(homeBoat.worldId!==world.worldId||!canBoatAtHome(chosen())||homeBoat.id!==chosen().id))homeBoat=null;
     if(homeDew&&(homeDew.worldId!==world.worldId||!canLookAtHome(chosen())||homeDew.id!==chosen().id))homeDew=null;
     if(homeRain&&(!rainAvailable(chosen())||homeRain.worldId!==world.worldId||homeRain.id!==chosen().id||
@@ -5833,8 +5869,47 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       root.querySelector('[data-friend-visit-result]')?.focus({preventScroll:true});
       return;
     }
-    if(button.hasAttribute('data-pair-home-answer')){
+    if(button.hasAttribute('data-pair-home-starter-choice')||button.hasAttribute('data-pair-home-answer')){
       const card=button.closest('.game-bird-sheet[open] [data-pair-home]');
+      const woodland=pairGuideReturnFor(chosen());
+      if(woodland?.place==='komorebi'){
+        const view=fieldViewRequest,starterId=card?.dataset.pairHomeStarter;
+        const pick=button.dataset.pairHomeStarterChoice,answer=button.dataset.pairHomeAnswer;
+        const choosing=button.hasAttribute('data-pair-home-starter-choice');
+        const valid=()=>{
+          if(!alive||!sheetOpen||view!==fieldViewRequest||fieldPending||document.hidden||
+            document.body.dataset.gameViewBlocked||pairGuideReturnFor(chosen())!==woodland||!card||
+            card.dataset.pairHome!==woodland.leadId||Number(card.dataset.pairHomeView)!==view||
+            card.dataset.pairHomeKey!==woodland.key||card.dataset.pairHomeStarter!==starterId)return false;
+          const live=root.querySelector('.game-bird-sheet[open] [data-pair-home]');
+          if(live?.dataset.pairHomeKey!==woodland.key||live.dataset.pairHomeStarter!==starterId)return false;
+          const pair=pairGuideHomeBirds(world,woodland);
+          if(!pair)return false;
+          const scene=pairGladeHomeScene(woodland,pair);
+          if(scene.starter.id!==starterId)return false;
+          return choosing?button.closest('[data-pair-home-bird]')?.dataset.pairHomeBird===pick&&pair.some(bird=>bird.id===pick&&pairGladeHomeReady(bird)):
+            button.dataset.pairHomeAnswerStarter===starterId&&
+            (answer==='copy'?scene.canCopy:answer==='watch'&&scene.canStart);
+        };
+        if(!card?.isConnected||!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;
+        if(choosing){
+          if(pick===starterId)return;
+          // Replacing the moment also invalidates an in-flight answer for the old role.
+          pairGuideReturn={...woodland,starterId:pick,answer:null};
+          render();
+          const next=[...root.querySelectorAll('[data-pair-home-starter-choice]')].find(el=>el.dataset.pairHomeStarterChoice===pick);
+          next?.focus({preventScroll:true});
+          next?.scrollIntoView({block:'nearest',behavior:'instant'});
+        }else{
+          woodland.answer=answer;
+          render();
+          const result=root.querySelector('[data-pair-home-result]');
+          result?.focus({preventScroll:true});
+          result?.scrollIntoView({block:'nearest',behavior:'instant'});
+        }
+        return;
+      }
+      if(button.hasAttribute('data-pair-home-starter-choice'))return;
       const moment=pairGuideReturnFor(chosen()),view=fieldViewRequest,answer=button.dataset.pairHomeAnswer;
       const current=()=>alive&&sheetOpen&&view===fieldViewRequest&&!fieldPending&&!document.hidden&&
         !document.body.dataset.gameViewBlocked&&pairGuideReturnFor(chosen())===moment&&
