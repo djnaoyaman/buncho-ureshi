@@ -48,7 +48,7 @@ async function open(page,w,width){
 const openButton=box=>box.locator('[data-home-furniture-action=open]');
 const pick=(box,id)=>box.locator('[data-home-furniture-item="'+id+'"]');
 async function choose(box,a,b){
- await openButton(box).click();await pick(box,a).click();await pick(box,b).click();
+ await openButton(box).click();await pick(box,a).click();await expect(pick(box,a)).toHaveAttribute('aria-pressed','true');await pick(box,b).click();
  return box.locator('[data-home-furniture-result]');
 }
 test('only current own objects, real individual preferences, rest and unchanged serialized world',()=>{
@@ -226,7 +226,7 @@ test('new equipment invalidates the old choice, and unimplemented perches do not
  validateWorld(newer);await record(page,newer);
  await expect(follow).toHaveCount(0);
  const count=await page.evaluate(()=>window.furnitureChoiceWrites);
- await openTalk(page);await choose(box,bath,replacement);
+ await openTalk(page);await expect(openButton(box)).toBeEnabled();await choose(box,bath,replacement);
  await expect(box.locator('[data-home-furniture-result=perch]')).toBeVisible();
  await expect(follow).toHaveCount(0);
  await expect(box.locator('[data-home-furniture-natural]')).toHaveCount(0);

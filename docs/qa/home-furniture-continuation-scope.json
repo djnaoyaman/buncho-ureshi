@@ -1,10 +1,10 @@
 {
   "baseCommit": "7881df4c933a6f2d091fb6f13c6f31a2261cca1d",
-  "reason": "Continue the individual furniture choice only into a matching existing owned bath, wooden ladder, or natural branch activity; ignore stale/forged/unsupported/rest results. Same individual, no saved transaction or new state fields.",
+  "reason": "Continue the individual furniture choice only into a matching existing owned bath, wooden ladder, or natural branch activity; ignore stale/forged/unsupported/rest results. Same individual, no saved transaction or new state fields. Recheck presentation poll then reject changed button data and stale view; do not leave the read-only control disabled after an external revision.",
   "changedSource": {
     "src/game.js": {
       "before": "9aa111fc4d2e003e2169917ea104ee61ac37ec50240e1c19357dcfbc57cea87d",
-      "after": "9742c1fb2d5cc63e3b072233d2f6c104cc8d2209823a943d4b23f5e72c4a5966"
+      "after": "b9336224db5233c5d1598a9002645cfeda2ed2428c1d065ccafa9971bb05977a"
     }
   },
   "sourceEdits": {
@@ -64,6 +64,22 @@
       {
         "before": "function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play]'))render();void poll(true);}}",
         "after": "function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-item]'))render();void poll(true);}}"
+      },
+      {
+        "before": "    const continuation=homeFurnitureContinuation(b,choice);\n    const disabled=busy||fieldPending||economyPending||error?'disabled':'';",
+        "after": "    const continuation=homeFurnitureContinuation(b,choice);\n    const disabled=(busy&&!pollFlight)||fieldPending||economyPending||error?'disabled':'';"
+      },
+      {
+        "before": "  function useHomeFurniture(button){\n    if(!alive||busy||fieldPending||economyPending||error||careRub||document.hidden||!root.contains(button)||\n       !button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')||!button.getClientRects().length)return;\n    const b=chosen(),context=homeFurnitureContext(b),box=button.closest('[data-home-furniture-key]');\n    if(!context||box?.dataset.homeFurnitureKey!==context.key)return;",
+        "after": "  async function useHomeFurniture(button){\n    const box=button.closest('[data-home-furniture-key]'),expected=box?.dataset.homeFurnitureKey;\n    const current=()=>alive&&!fieldPending&&!economyPending&&!error&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&\n      button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&button.getClientRects().length&&\n      expected&&homeFurnitureContext(chosen())?.key===expected;\n    // An ordinary read poll must not leave the displayed control disabled or\n    // silently lose a tap. A changed save/view still invalidates the old key.\n    if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;\n    const b=chosen(),context=homeFurnitureContext(b);"
+      },
+      {
+        "before": "    if(button.dataset.homeFurnitureAction){useHomeFurniture(button);return;}",
+        "after": "    if(button.dataset.homeFurnitureAction){await useHomeFurniture(button);return;}"
+      },
+      {
+        "before": "    const box=button.closest('[data-home-furniture-key]'),expected=box?.dataset.homeFurnitureKey;\n    const current=()=>alive&&!fieldPending&&!economyPending&&!error&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&\n      button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&button.getClientRects().length&&\n      expected&&homeFurnitureContext(chosen())?.key===expected;",
+        "after": "    const box=button.closest('[data-home-furniture-key]'),expected=box?.dataset.homeFurnitureKey;\n    const attributes=['homeFurnitureAction','homeFurnitureItem','homeFurniturePlay','homeFurnitureDestination'];\n    const pressed=attributes.map(key=>button.dataset[key]);\n    const current=()=>alive&&!fieldPending&&!economyPending&&!error&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&\n      button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&button.getClientRects().length&&\n      attributes.every((key,index)=>button.dataset[key]===pressed[index])&&\n      expected&&box.dataset.homeFurnitureKey===expected&&homeFurnitureContext(chosen())?.key===expected;"
       }
     ]
   }

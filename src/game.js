@@ -2904,7 +2904,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const turn=homeFurnitureTurn?.key===context.key?homeFurnitureTurn:null,picks=turn?.picks||[];
     const choice=picks.length===2?homeFurnitureChoice(world,b,picks):null;
     const continuation=homeFurnitureContinuation(b,choice);
-    const disabled=busy||fieldPending||economyPending||error?'disabled':'';
+    const disabled=(busy&&!pollFlight)||fieldPending||economyPending||error?'disabled':'';
     const label=slot=>({bath:'水あびばち',toy:'おもちゃ',perch:'止まり木'})[slot];
     const pose=choice?birdSvg(b.color,b.stage,choice.pose):'';
     const candidate=id=>context.options.find(item=>item.id===id);
@@ -2930,11 +2930,18 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       `<button type="button" data-home-furniture-action="open" style="min-height:44px;width:100%" ${disabled}>どっちで あそぶ？</button>`}
     </section>`;
   }
-  function useHomeFurniture(button){
-    if(!alive||busy||fieldPending||economyPending||error||careRub||document.hidden||!root.contains(button)||
-       !button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')||!button.getClientRects().length)return;
-    const b=chosen(),context=homeFurnitureContext(b),box=button.closest('[data-home-furniture-key]');
-    if(!context||box?.dataset.homeFurnitureKey!==context.key)return;
+  async function useHomeFurniture(button){
+    const box=button.closest('[data-home-furniture-key]'),expected=box?.dataset.homeFurnitureKey;
+    const attributes=['homeFurnitureAction','homeFurnitureItem','homeFurniturePlay','homeFurnitureDestination'];
+    const pressed=attributes.map(key=>button.dataset[key]);
+    const current=()=>alive&&!fieldPending&&!economyPending&&!error&&!careRub&&!document.hidden&&!button.disabled&&root.contains(button)&&
+      button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&button.getClientRects().length&&
+      attributes.every((key,index)=>button.dataset[key]===pressed[index])&&
+      expected&&box.dataset.homeFurnitureKey===expected&&homeFurnitureContext(chosen())?.key===expected;
+    // An ordinary read poll must not leave the displayed control disabled or
+    // silently lose a tap. A changed save/view still invalidates the old key.
+    if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;
+    const b=chosen(),context=homeFurnitureContext(b);
     const action=button.dataset.homeFurnitureAction,turn=homeFurnitureTurn?.key===context.key?homeFurnitureTurn:null;
     if(action==='open'&&!turn||action==='again'&&turn?.picks.length===2){
       homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;homeRain=null;
@@ -6014,7 +6021,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     if(button.dataset.homeSwingAction){useHomeSwingEntry(button);return;}
     if(button.dataset.homeLadderAction){useHomeLadder(button);return;}
     if(button.dataset.homeBathAction){useHomeBath(button);return;}
-    if(button.dataset.homeFurnitureAction){useHomeFurniture(button);return;}
+    if(button.dataset.homeFurnitureAction){await useHomeFurniture(button);return;}
     if(button.dataset.swingAct){useSwing(button);return;}
     if(button.hasAttribute('data-ring-spot')){answerRingPractice(button);return;}
     if(button.dataset.naturalSpot){useNaturalPerch(button);return;}
