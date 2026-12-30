@@ -1,0 +1,45 @@
+{
+  "baseCommit": "74ebd9588f0eacb8cd55553210c325d919fa05a6",
+  "changedSource": {
+    "src/game.js": {
+      "before": "fe25221e3c5e53bf3f27cce4bdb78722831c3b3e3887f1977d0e2ba1585ee1a2",
+      "after": "04433130fc8dcc8e975fb9061a1472008856891e4a7e1bf35e77e2c4d6636a9d"
+    }
+  },
+  "sourceEdits": {
+    "src/game.js": [
+      {
+        "before": "function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){",
+        "after": "// V9 extends only newly photographed exact IDs. Historical v0–8 stay untouched.\nconst V9_FURNITURE=Object.freeze({\n \"water-rose-cozy\":{\n  \"file\":\"water-rose-cozy-v9.webp\",\n  \"box\":[\n   30,\n   44.75,\n   140,\n   106.25\n  ],\n  \"water\":[\n   100,\n   76.63,\n   22.4\n  ]\n },\n \"water-sky-cozy\":{\n  \"file\":\"water-sky-cozy-v9.webp\",\n  \"box\":[\n   26,\n   59.07,\n   148,\n   91.93\n  ],\n  \"water\":[\n   100,\n   84.81,\n   23.68\n  ]\n },\n \"water-lavender-cozy\":{\n  \"file\":\"water-lavender-cozy-v9.webp\",\n  \"box\":[\n   41,\n   11.99,\n   118,\n   140.01\n  ],\n  \"water\":[\n   92.92,\n   72.2,\n   16.52\n  ]\n },\n \"water-peach-cozy\":{\n  \"file\":\"water-peach-cozy-v9.webp\",\n  \"box\":[\n   17,\n   56.32,\n   166,\n   94.68\n  ],\n  \"water\":[\n   100,\n   89.46,\n   29.88\n  ]\n },\n \"water-cream-cozy\":{\n  \"file\":\"water-cream-cozy-v9.webp\",\n  \"box\":[\n   29,\n   37.65,\n   142,\n   113.35\n  ],\n  \"water\":[\n   97.16,\n   73.92,\n   21.3\n  ]\n },\n \"greens-rose-cozy\":{\n  \"file\":\"greens-rose-cozy-v9.webp\",\n  \"box\":[\n   51,\n   21.19,\n   98,\n   132.81\n  ]\n },\n \"greens-sky-cozy\":{\n  \"file\":\"greens-sky-cozy-v9.webp\",\n  \"box\":[\n   56,\n   22.5,\n   88,\n   131.5\n  ]\n },\n \"greens-lemon-cozy\":{\n  \"file\":\"greens-lemon-cozy-v9.webp\",\n  \"box\":[\n   46,\n   11.95,\n   108,\n   142.05\n  ]\n },\n \"greens-lavender-cozy\":{\n  \"file\":\"greens-lavender-cozy-v9.webp\",\n  \"box\":[\n   30,\n   28.55,\n   140,\n   125.45\n  ]\n },\n \"greens-peach-cozy\":{\n  \"file\":\"greens-peach-cozy-v9.webp\",\n  \"box\":[\n   26,\n   35.46,\n   148,\n   118.54\n  ]\n },\n \"greens-aqua-cozy\":{\n  \"file\":\"greens-aqua-cozy-v9.webp\",\n  \"box\":[\n   28,\n   60.26,\n   144,\n   93.74\n  ]\n },\n \"shellgrit-rose-cozy\":{\n  \"file\":\"shellgrit-rose-cozy-v9.webp\",\n  \"box\":[\n   34,\n   42.35,\n   132,\n   108.65\n  ]\n },\n \"shellgrit-sky-cozy\":{\n  \"file\":\"shellgrit-sky-cozy-v9.webp\",\n  \"box\":[\n   22,\n   50.87,\n   156,\n   100.13\n  ]\n },\n \"shellgrit-lemon-cozy\":{\n  \"file\":\"shellgrit-lemon-cozy-v9.webp\",\n  \"box\":[\n   28,\n   27.21,\n   144,\n   123.79\n  ]\n },\n \"shellgrit-lavender-cozy\":{\n  \"file\":\"shellgrit-lavender-cozy-v9.webp\",\n  \"box\":[\n   21,\n   53.3,\n   158,\n   97.7\n  ]\n },\n \"shellgrit-peach-cozy\":{\n  \"file\":\"shellgrit-peach-cozy-v9.webp\",\n  \"box\":[\n   41,\n   44.12,\n   118,\n   106.88\n  ]\n },\n \"shellgrit-cream-cozy\":{\n  \"file\":\"shellgrit-cream-cozy-v9.webp\",\n  \"box\":[\n   17,\n   52.57,\n   166,\n   98.43\n  ]\n },\n \"shellgrit-aqua-cozy\":{\n  \"file\":\"shellgrit-aqua-cozy-v9.webp\",\n  \"box\":[\n   63,\n   39.84,\n   74,\n   111.16\n  ]\n },\n \"swing-cream-cozy\":{\n  \"file\":\"swing-cream-cozy-v9.webp\",\n  \"box\":[\n   30,\n   4.18,\n   140,\n   149.82\n  ]\n },\n \"swing-aqua-cozy\":{\n  \"file\":\"swing-aqua-cozy-v9.webp\",\n  \"box\":[\n   25.5,\n   5.38,\n   149,\n   148.62\n  ]\n },\n \"paper-rose-cozy\":{\n  \"file\":\"paper-rose-cozy-v9.webp\",\n  \"box\":[\n   13,\n   34.56,\n   174,\n   110.44\n  ]\n },\n \"paper-lemon-cozy\":{\n  \"file\":\"paper-lemon-cozy-v9.webp\",\n  \"box\":[\n   25,\n   42.41,\n   150,\n   102.59\n  ]\n },\n \"paper-cream-cozy\":{\n  \"file\":\"paper-cream-cozy-v9.webp\",\n  \"box\":[\n   13,\n   33.53,\n   174,\n   111.47\n  ]\n }\n});\nfunction renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){"
+      },
+      {
+        "before": "const entry=finishVersion===8?CARE_FURNITURE",
+        "after": "const entry=finishVersion===9?V9_FURNITURE[item?.id]:finishVersion===8?CARE_FURNITURE"
+      },
+      {
+        "before": "![6,7,8].includes(finishVersion)",
+        "after": "![6,7,8,9].includes(finishVersion)"
+      },
+      {
+        "before": "const waterGlint=finishVersion===8&&entry.water?entry.water:null;",
+        "after": "const waterGlint=(finishVersion===8||finishVersion===9)&&entry.water?entry.water:null;"
+      },
+      {
+        "before": "const itemArt=(item,finishVersion=8)=>",
+        "after": "const itemArt=(item,finishVersion=9)=>"
+      },
+      {
+        "before": "function roomPrint(item,svg,finishVersion=8){",
+        "after": "function roomPrint(item,svg,finishVersion=9){\n    if(finishVersion===9)return renderFurnitureBatch(item,roomPrint(item,svg,8),GAME_ART+\"furniture/\",9);"
+      },
+      {
+        "before": "finishVersion:photoSlotIds.some(s=>NEXT_FURNITURE[world.decor.equipped[s]])?7:",
+        "after": "finishVersion:photoSlotIds.some(s=>V9_FURNITURE[world.decor.equipped[s]])?9:photoSlotIds.some(s=>NEXT_FURNITURE[world.decor.equipped[s]])?7:"
+      },
+      {
+        "before": "    const ladder=image.closest('[data-ladder-scene]');",
+        "after": "    if(image.parentElement?.dataset.photoFurniture==='v9'){\n      const pivot=image.closest('[data-swing-pivot]');\n      if(pivot&&image.getAttribute('href')?.endsWith('/swing-cream-cozy-v9.webp')){\n        const seat=pivot.querySelector('[data-swing-bird]')?.parentElement;\n        if(seat)seat.style.top=loaded?'69%':'73%';\n      }\n      const scene=image.closest('[data-wish-scene][data-pose=\"peck\"]');\n      const water=scene&&V9_FURNITURE[scene.dataset.wishScene]?.water;\n      if(water){\n        const actor=scene.lastElementChild,bird=actor.querySelector('.game-sprite');\n        const young=bird?.dataset.stage==='juvenile';\n        const frame=bird&&poseGeometry(bird.dataset.color,bird.dataset.stage,'peck');\n        if(frame?.window&&loaded){\n          // Place the native peck tip on this bowl's surface. Young birds face right.\n          const v=frame.window;\n          const [px,py]=frame.clip.reduce((p,q)=>(young?q[0]>p[0]:q[0]<p[0])?q:p);\n          const tip=Math.min(1,v.left+px*v.width/100);\n          // Behind the cup, extend a perch to the atlas foot contact (459,975).\n          // Use scene proportions so scrolling and resizes never require a layout read.\n          const ledge=scene.querySelector('[data-drink-perch]')||document.createElement('span');\n          const foot=54+41*water[0]/200+29*(young ? .54-tip : tip-.54);\n          const height=100-2.55*41*(180-water[1])/200+2.55*29/.85*(.975-v.top-py*v.height/100);\n          ledge.dataset.drinkPerch='';\n          ledge.style.cssText=`position:absolute;left:0;top:${height}%;width:${foot+8}%;height:7%;border-radius:0 8px 8px 0;background:linear-gradient(#ba834e,#ecc389 29%,#c18d56 58%,#805432);box-shadow:0 2px 2px #56371226;pointer-events:none`;\n          scene.prepend(ledge);\n          actor.style.left=(54+41*water[0]/200)+'%';\n          actor.style.bottom=(2.55*41*(180-water[1])/200)+'%';\n          actor.style.transform=`translate(${-100*(young?tip:1-tip)}%,${100*(1-v.top)-py*v.height}%) scaleX(${young?1:-1})`;\n        }else if(!loaded){\n          scene.querySelector('[data-drink-perch]')?.remove();\n          actor.style.left='38%';actor.style.bottom='18%';actor.style.transform='scaleX(-1)';\n        }\n      }\n    }\n    const ladder=image.closest('[data-ladder-scene]');"
+      }
+    ]
+  }
+}
