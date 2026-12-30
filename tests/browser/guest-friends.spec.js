@@ -44,6 +44,7 @@ async function checkGarden(page,card){
     return !!a&&!!b&&b.y>=0&&b.y+b.height<=a.y;
   }).toBe(true);
   await expect(page.locator('.finch-garden-dock')).toBeHidden();
+  await expect(page.locator('[data-encounter-slot]')).toHaveCSS('display','none');
   await expect(card.locator('[data-guest-action=garden-return]')).toHaveText('友達のおうちを えらぶ');
 }
 async function openList(page){
@@ -427,5 +428,76 @@ for(const {key,cue,first,next} of routes)test('reunion can follow a new topic an
   await expect(page.locator('.game-friend-houses')).toBeVisible();
   await page.reload();await ready(page);
   expect(await current()).toEqual(after);
+  expect(errors).toEqual([]);
+});
+
+import {createBird,advanceTicks} from '../../src/engine.js';
+import {guestToken,commitGuestChoice} from '../../src/guest-journey.js';
+import {serializeWorld,parseSave} from '../../src/engine.js';
+const roundtrip=w=>parseSave(serializeWorld(w)),NAME='エド';
+function fullVisit(w,id,key,topic,choice){
+ let ui={panel:'friends',selected:id,view:1,now:NOW,busy:false,crowPending:false,pendingReturn:false};
+ w=roundtrip(w);
+ function act(action,extra={}){
+   const token=guestToken(w,ui,{dataset:{guestKey:key,guestAction:action,...extra}});
+   const result=commitGuestChoice(w,token,ui);
+   assert.ok(result,`${id}/${key}/${action}`);
+   w=roundtrip(result.world);ui.view++;
+ }
+ const h=GUEST_HOMES[key],cue=h.cues[topic];
+ act('meet',{guestDestination:key});ui.panel='outdoors';
+ act('meet',{guestCue:cue.id});
+ act('garden-play',{guestCue:cue.id,guestChoice:'watch'});
+ assert.equal(encounterSystem.leaveGarden(w,economyToken(w)).changed,true);
+ w=roundtrip(w);ui.panel='friends';ui.view++;
+ act('visit',{guestDestination:key});ui.panel='friend-visit';
+ act('home-play',{guestPlay:h.plays[topic].id,guestChoice:choice});
+ act('return');
+ return w;
+}
+// 3 same-name adult residents, real visits to both homes. Older b1 visit
+// sorts below the first four entries, although b1 also appears in the top four.
+function longHistory(){
+ let w=createWorld(NOW,41),b2=createBird(w,{home:'resident',name:NAME,sex:'male'}),
+ b3=createBird(w,{home:'resident',name:NAME,sex:'female'});
+ validateWorld(w);assert.equal(b2.id,'b2');assert.equal(b3.id,'b3');
+ w=fullVisit(w,'b1','finches',0,'watch');
+ advanceTicks(w,1,NOW);validateWorld(w);
+ w=fullVisit(w,'b1','cockatiel',0,'together');
+ w=fullVisit(w,b2.id,'finches',1,'watch');
+ w=fullVisit(w,b2.id,'cockatiel',1,'watch');
+ w=fullVisit(w,b3.id,'finches',0,'together');
+ w=fullVisit(w,b3.id,'cockatiel',1,'together');
+ return w;
+}
+
+test('diary folds six memories by number even when three residents share the same name',async({page},info)=>{
+  test.setTimeout(120000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.setViewportSize({width:320,height:568});
+  await page.addInitScript(now=>{Date.now=()=>now;Math.random=()=>.99;localStorage.setItem('buncho.music.v1','{"enabled":false}');},NOW);
+  const w=longHistory();
+  w.settings.motion=false;w.settings.careSound=false;
+  validateWorld(w);
+  await page.goto('');await record(page,w);await page.goto('game/');await ready(page);
+  const controls=page.locator('.game-scene-controls-toggle');
+  if(await controls.getAttribute('aria-expanded')==='false')await controls.tap();
+  await page.locator('#game-nav-open').tap();
+  await page.locator('#game-menu-diary').tap();
+  const section=page.locator('[data-guest-visit-diary="all"]');
+  const more=section.locator('details[data-game-details=guest-diary-rest]');
+  const entries=section.locator('[data-guest-diary-memory]');
+  const shown=section.locator('[data-guest-diary-memory]:visible');
+  await expect(entries).toHaveCount(6);
+  await expect(shown).toHaveCount(4);
+  await expect(more.locator('summary')).toHaveText('つづきの きろくも みる');
+  for(const count of [6,4,6]){
+    await more.locator('summary').tap();
+    await expect(shown).toHaveCount(count);
+  }
+  for(const n of [1,2,3])await expect(entries.filter({hasText:'文鳥・番号 '+n})).toHaveCount(2);
+  await entries.last().scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('six-memories.png')});
+  expect((await record(page)).guestFriendships).toEqual(w.guestFriendships);
   expect(errors).toEqual([]);
 });

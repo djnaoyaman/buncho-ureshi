@@ -57,7 +57,12 @@ function stage(home,visit,resident,play,moment){
 function section(where,home,status,heading,html){
  return `<style>body:has([data-guest-sheet]) .game-scene-controls-toggle{display:none!important}
   .game-panel-overlay[data-scene=true]:has([data-guest-sheet])>.game-overlay-head{top:calc(6px + env(safe-area-inset-top,0px))!important;bottom:auto!important}
-  .game-panel-overlay:has([data-guest-sheet]) .finch-garden:not(:has(.finch-crow-notice,.finch-raptor-scale-scene,.finch-crow-scale-scene)) :is(.finch-garden-dock,.finch-garden-selector){visibility:hidden!important;pointer-events:none!important}</style><section data-guest-${where}="${home.id}" data-guest-stage="${status}" aria-label="${heading}" style="box-sizing:border-box;width:100%;max-width:440px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;overflow-wrap:anywhere;border-radius:20px;padding:12px;color:#513f33;background:#fffaf0">
+  .game-panel-overlay:has([data-guest-sheet]):not(:has(.finch-crow-notice,.game-raptor-notice,.finch-raptor-scale-scene,.finch-crow-scale-scene))>.game-panel{
+   background:linear-gradient(#fff2d622,#52341040),url('${new URL('../'+gardenById(home.gardenId).background.src,import.meta.url).href}') center/cover,#e6d9bd;
+  }
+  .game-panel-overlay:has([data-guest-sheet]):not(:has(.finch-crow-notice,.game-raptor-notice,.finch-raptor-scale-scene,.finch-crow-scale-scene)) [data-encounter-slot]{display:none!important}
+  .game-panel-overlay:has(.finch-crow-notice,.game-raptor-notice,.finch-raptor-scale-scene,.finch-crow-scale-scene) [data-guest-sheet]{display:none!important}
+  </style><section data-guest-${where}="${home.id}" data-guest-stage="${status}" aria-label="${heading}" style="box-sizing:border-box;width:100%;max-width:440px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;overflow-wrap:anywhere;border-radius:20px;padding:12px;color:#513f33;background:#fffaf0">
   <h4 style="margin:0;color:#513f33;font-size:1.1rem;line-height:1.45;text-align:center">${heading}</h4>${html}</section>`;
 }
 const reactions={
@@ -93,7 +98,7 @@ export function guestGardenHTML(w,s,ui,residentHTML){
    body+=button(key,'garden-play',watch[other.id],`data-guest-cue="${other.id}" data-guest-choice="watch"`,'#e2ecdf');
   }
  }else{
-  const returning=g.firstMeeting.gardenVisit!==g.previous.gardenVisit&&s.homes[key].find(b=>b.birdId===g.birdId)?.invitation?.gardenVisit!==g.previous.gardenVisit;
+  const returning=s.homes[key].find(b=>b.birdId===g.birdId)?.invitation?.gardenVisit!==g.previous.gardenVisit;
   body+=result(moment,name);
   if(returning)body+=line(pair?'きびと あわ「うちでも また あそぼうね」':'エド「また うちに おいでよ」');
   else body+=line(pair?`あわ「${name}、今度は うちに おいでよ」<br>きび「三羽で 並べる 枝が あるんだ！」`:

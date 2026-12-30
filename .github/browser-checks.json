@@ -1,5 +1,5 @@
 {
-  "base": "dd84afbab52e467159c56ab845423a8e6c754f4a",
+  "base": "8f777947a0224db738f4f5c9ec0ac1050b6d3d91",
   "tests": [
     "tests/browser/guest-friends.spec.js",
     "tests/browser/garden-visits.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/friend-cages.spec.js",
     "tests/browser/save-protection.spec.js"
   ],
-  "reason": "両家の庭で再会時の別の遊び、庭名と帰宅先、会話を閉じた後の再開、個体別の思い出を合成保存で検証。庭の既存来客・同行者・文鳥の家・旧記録も両ブラウザで確認する。"
+  "reason": "両家で再会時に遊びを変え、静かな庭の背景と帰宅経路・折り畳み再開、同じ名前の文鳥3羽の訪問記録6件を両エンジンで確認。既存の来客、同行者、文鳥宅、セーブ保護も維持。"
 }
