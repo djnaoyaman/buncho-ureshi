@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {createBird,economyToken,rememberCompanionGarden,rememberCompanionFamily,travelTo,validateWorld} from '../../src/engine.js';
 import {encounterSystem} from '../../src/encounters.js';
-import {companionGardenObservation,companionFamilyRecall} from '../../src/garden-companion-memory.js';
+import {companionGardenObservation,companionFamilyRecall,companionGardenReply,companionHomeReply} from '../../src/garden-companion-memory.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
 function fixture(){
@@ -150,6 +150,43 @@ for(const width of [320,390])test('a present-day parent and grandchild choose th
   const homeBirds=continuation.locator('[data-pair-home-bird]');
   await expect(homeBirds.first()).toHaveAttribute('data-pair-home-bird',child.id);
   await expect(homeBirds.last()).toHaveAttribute('data-pair-home-bird',parent.id);
+  const role=id=>continuation.locator('[data-pair-home-starter-choice="'+id+'"]');
+  const pose=id=>continuation.locator('[data-pair-home-bird="'+id+'"]');
+  const reply=kind=>continuation.locator('[data-pair-home-answer="'+kind+'"]');
+  const result=continuation.locator('[data-pair-home-result]');
+  await expect(pose(child.id)).toHaveAttribute('data-pair-home-pose',companionGardenReply(child,choice)[0]);
+  await expect(pose(parent.id)).toHaveAttribute('data-pair-home-pose',companionGardenReply(parent,choice)[0]);
+  await expect(role(child.id)).toHaveAttribute('aria-pressed','true');
+  await expect(role(parent.id)).toHaveAttribute('aria-pressed','false');
+  for(const bird of [child,parent])expect((await role(bird.id).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  for(const [attr,value] of [['data-pair-home-starter-choice',child.id],['data-pair-home-starter-choice','unrelated']]){
+   await role(parent.id).evaluate((el,[attr,value])=>{const old=el.getAttribute(attr);el.setAttribute(attr,value);el.click();el.setAttribute(attr,old);},[attr,value]);
+   await expect(continuation).toHaveAttribute('data-pair-home-starter',child.id);
+  }
+  for(const [starter,other] of [[child,parent],[parent,child],[child,parent]]){
+   if(await continuation.getAttribute('data-pair-home-starter')!==starter.id){
+    await role(starter.id).click();await expect(role(starter.id)).toBeFocused();
+   }
+   await expect(role(starter.id)).toHaveAttribute('aria-pressed','true');
+   await expect(role(other.id)).toHaveAttribute('aria-pressed','false');
+   await expect(result).toHaveAttribute('data-pair-home-result','');
+   await expect(reply('copy')).toHaveAttribute('aria-pressed','false');
+   await expect(reply('watch')).toHaveAttribute('aria-pressed','false');
+   await expect(pose(starter.id)).toHaveAttribute('data-pair-home-pose',companionGardenReply(starter,choice)[0]);
+   await expect(pose(other.id)).toHaveAttribute('data-pair-home-pose',companionGardenReply(other,choice)[0]);
+   await reply('copy').evaluate((el,id)=>{const old=el.dataset.pairHomeAnswerStarter;el.dataset.pairHomeAnswerStarter=id;el.click();el.dataset.pairHomeAnswerStarter=old;},other.id);
+   await expect(result).toHaveAttribute('data-pair-home-result','');
+   await reply('copy').click();
+   await expect(result).toHaveAttribute('data-pair-home-result','copy');await expect(result).toBeFocused();
+   await expect(pose(starter.id)).toHaveAttribute('data-pair-home-pose',companionGardenReply(starter,choice)[0]);
+   await expect(pose(other.id)).toHaveAttribute('data-pair-home-pose',companionGardenReply(starter,choice)[0]);
+   await reply('watch').click();
+   await expect(result).toHaveAttribute('data-pair-home-result','watch');await expect(result).toBeFocused();
+   await expect(pose(other.id)).toHaveAttribute('data-pair-home-pose',companionHomeReply(other,choice)[0]);
+   expect(await continuation.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+   expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count+2);
+  }
+  await info.attach('relay-home-'+choice,{body:await page.screenshot(),contentType:'image/png'});
   expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count+2);
   await page.locator('#game-sheet-close').click();if(choice==='listen')await diary(page);
  }
@@ -195,7 +232,34 @@ for(const equalPreference of [false,true])test('woodland pair keeps each bird’
   await expect(save(parent.id)).toBeEnabled();
   expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count);
  }
- if(equalPreference)return;
+ if(equalPreference){
+  travelTo(expected,'home');expect(encounterSystem.leaveGarden(expected,economyToken(expected)).changed).toBe(true);
+  await page.locator('[data-game-close-panel][data-home-icon]').click();
+  await expect(page.locator('.game-room[data-field=home]')).toBeVisible();
+  await page.locator('#game-open-bird').click();
+  const home=page.locator('.game-bird-sheet [data-pair-home]');
+  const role=id=>home.locator('[data-pair-home-starter-choice="'+id+'"]');
+  const pose=id=>home.locator('[data-pair-home-bird="'+id+'"]');
+  const copy=home.locator('[data-pair-home-answer=copy]'),watch=home.locator('[data-pair-home-answer=watch]');
+  await expect(pose(child.id)).toHaveAttribute('data-pair-home-pose','right');
+  await expect(pose(parent.id)).toHaveAttribute('data-pair-home-pose','right');
+  await role(parent.id).click();
+  await expect(home).toHaveAttribute('data-pair-home-starter',parent.id);
+  await copy.click();
+  await expect(pose(child.id)).toHaveAttribute('data-pair-home-pose','right');
+  expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count+1);
+  // Another synthetic tab updates the child while the home continuation is open.
+  const tired=structuredClone(expected);
+  tired.birds.find(b=>b.id===child.id).needs.energy=30;tired.revision++;
+  await record(page,tired);
+  await page.evaluate(revision=>{const ch=new BroadcastChannel('buncho-garden-updates');ch.postMessage({revision});ch.close();},tired.revision);
+  await expect(role(child.id)).toBeDisabled();await expect(copy).toBeDisabled();
+  await expect(pose(child.id)).toHaveAttribute('data-pair-home-pose','rest');
+  await expect(home.locator('[data-pair-home-result]')).toHaveAttribute('data-pair-home-result','');
+  await watch.click();await expect(pose(child.id)).toHaveAttribute('data-pair-home-pose','rest');
+  expect(await record(page)).toEqual(tired);expect(await writes()).toBe(count+2);
+  return;
+ }
  await page.evaluate(()=>{window.relayFailVisit=true;});await save(parent.id).click();
  await expect(page.locator('.finch-notice')).toContainText('記録できなかったよ');
  await expect(save(parent.id)).toBeEnabled();expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count);

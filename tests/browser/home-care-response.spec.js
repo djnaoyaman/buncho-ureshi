@@ -3585,6 +3585,17 @@ test('two chosen birds follow either guide to its first garden discovery',async(
    const leadPose=(place==='komorebi'?companionGardenReply(lead,switchTo):companionWaterReply(lead,switchTo))[0];
    const copy=continuation.getByRole('button',{name:'まねする'});
    const watch=continuation.getByRole('button',{name:'そっと みる'});
+   const roles=continuation.locator('[data-pair-home-starter-choice]');
+   if(place==='komorebi'){
+    await expect(roles).toHaveCount(2);
+    await expect(birds.last()).toHaveAttribute('data-pair-home-pose',companionGardenReply(otherBird,switchTo)[0]);
+    await roles.last().click();
+    await expect(continuation).toHaveAttribute('data-pair-home-starter',otherBird.id);
+    await clickWhileWorldIsBeingChecked(page,copy);
+    await expect(birds.first()).toHaveAttribute('data-pair-home-pose',companionGardenReply(otherBird,switchTo)[0]);
+    await roles.first().click();
+    await expect(continuation.locator('[data-pair-home-result]')).toHaveAttribute('data-pair-home-result','');
+   }else await expect(roles).toHaveCount(0);
    await clickWhileWorldIsBeingChecked(page,copy);
    await expect(continuation.locator('[data-pair-home-result=copy]')).toBeFocused();
    await expect(birds.first()).toHaveAttribute('data-pair-home-pose',leadPose);

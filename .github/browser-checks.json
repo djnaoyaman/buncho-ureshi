@@ -1,5 +1,5 @@
 {
-  "base": "7498992d2b812067986b42844be9f50638de12a8",
+  "base": "d3cacc92b5c6995cf2a20a6339f067ae568769db",
   "tests": [
     "tests/browser/family-relay.spec.js",
     "tests/browser/home-care-response.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/home-furniture-choice.spec.js",
     "tests/browser/room-companion.spec.js"
   ],
-  "reason": "Woodland pair observation with both real identities and preference-specific poses, matching preferences, independent optional diary records, stale action and failed write retry, no write on compare/read, 320/390 reduced motion. Preserve family relay, home care, diary focus, furniture and room choices."
+  "reason": "Guided woodland home duet: both observed poses, bidirectional starters and copy/watch, same preference, tired rest, exact IDs/role/view, poll revalidation and synthetic save equality at 320/390; preserve water, solo, existing family, diary, furniture and room regression."
 }
