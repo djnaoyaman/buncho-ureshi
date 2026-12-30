@@ -124,6 +124,17 @@ for(const width of [320,390])test('a present-day parent and grandchild choose th
   const observation=details.locator('[data-companion-observation-key]');
   await expect(observation.locator('[data-companion-observe='+choice+']')).toHaveAttribute('aria-pressed','true');
   await expect(observation.locator('[data-companion-observation-result]')).toHaveAttribute('data-companion-observation-result',choice);
+  const actors=observation.locator('[data-companion-glade-bird]');
+  await expect(actors).toHaveCount(2);
+  await expect(actors.first()).toHaveAttribute('data-companion-glade-bird',child.id);
+  await expect(actors.last()).toHaveAttribute('data-companion-glade-bird',parent.id);
+  for(const [tile,pose] of [[actors.first(),choice==='listen'?'right':'left'],[actors.last(),choice==='listen'?'left':'right']]){
+   await expect(tile).toHaveAttribute('data-companion-glade-pose',pose);
+   await expect(tile.locator('[data-companion-observation-portrait]')).toHaveAttribute('data-pose',pose);
+   expect((await tile.locator('button').boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(actors.first()).toContainText('番号 '+child.id.slice(1));
+  expect(await observation.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await info.attach('relay-garden-'+choice,{body:await page.screenshot(),contentType:'image/png'});
   const expected=structuredClone(before);
   expect(encounterSystem.selectGarden(expected,'komorebi',economyToken(expected)).changed).toBe(true);
@@ -153,4 +164,53 @@ test('a wary parent may stay home without losing the diary relay',async({page})=
  await card.locator('[data-relay-child="'+child.id+'"]').click();await card.locator('[data-relay-action=copy]').click();
  await expect(card.locator('[data-relay-result]')).toBeVisible();await expect(card.locator('[data-relay-garden]')).toHaveCount(0);
  expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.relayWrites)).toBe(count);
+});
+
+for(const equalPreference of [false,true])test('woodland pair keeps each bird’s own optional diary memory; same preference '+equalPreference,async({page})=>{
+ test.setTimeout(90000);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const {w,parent,child,memory}=fixture();
+ for(const b of [parent,child])b.personality={curiosity:60,sociability:60,caution:20};
+ if(equalPreference)parent.preference=child.preference;
+ w.paused=true;w.settings.motion=false;validateWorld(w);
+ await start(page,w,390);await diary(page);
+ const relay=page.locator('[data-family-relay="'+memory.id+'"]'),writes=()=>page.evaluate(()=>window.relayWrites);
+ await relay.locator('[data-relay-child="'+child.id+'"]').click();
+ await relay.locator('[data-relay-action=own]').click();
+ await relay.locator('[data-relay-garden=listen]').click();
+ const garden=page.locator('.finch-garden'),obs=garden.locator('[data-companion-observation-key]');
+ const tile=id=>obs.locator('[data-companion-glade-bird="'+id+'"]');
+ const save=id=>tile(id).locator('[data-companion-glade-save]');
+ const read=id=>tile(id).locator('[data-companion-glade-diary]');
+ await expect(tile(child.id)).toHaveAttribute('data-companion-glade-pose','right');
+ await expect(tile(parent.id)).toHaveAttribute('data-companion-glade-pose',equalPreference?'right':'left');
+ const expected=structuredClone(await record(page)),count=await writes();
+ await obs.locator('[data-companion-observe=look]').click();
+ await expect(tile(child.id)).toHaveAttribute('data-companion-glade-pose','left');
+ await expect(tile(parent.id)).toHaveAttribute('data-companion-glade-pose',equalPreference?'left':'right');
+ await obs.locator('[data-companion-observe=listen]').click();
+ expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count);
+ for(const [attr,value] of [['data-companion-glade-key','stale'],['data-companion-glade-choice','look'],['data-companion-glade-save',child.id]]){
+  await save(parent.id).evaluate((el,[attr,v])=>{const old=el.getAttribute(attr);el.setAttribute(attr,v);el.click();el.setAttribute(attr,old);},[attr,value]);
+  await expect(save(parent.id)).toBeEnabled();
+  expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count);
+ }
+ if(equalPreference)return;
+ await page.evaluate(()=>{window.relayFailVisit=true;});await save(parent.id).click();
+ await expect(garden).toContainText('記録できなかったよ');
+ await expect(save(parent.id)).toBeEnabled();expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count);
+ const parentEntry=rememberCompanionGarden(expected,parent.id,'listen',companionGardenObservation(expected,{selectedBirdId:parent.id}).key,economyToken(expected));
+ expect(parentEntry?.id).toBeTruthy();
+ await save(parent.id).click();await expect(read(parent.id)).toBeFocused();
+ await expect(save(child.id)).toBeEnabled();
+ expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count+1);
+ const childEntry=rememberCompanionGarden(expected,child.id,'listen',companionGardenObservation(expected,{selectedBirdId:child.id}).key,economyToken(expected));
+ expect(childEntry?.id).toBeTruthy();expect(childEntry.id).not.toBe(parentEntry.id);
+ await save(child.id).click();await expect(read(child.id)).toBeFocused();
+ expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count+2);
+ await obs.locator('[data-companion-observe=look]').click();await obs.locator('[data-companion-observe=listen]').click();
+ await expect(read(parent.id)).toBeEnabled();await expect(read(child.id)).toBeEnabled();
+ await read(parent.id).click();
+ await expect(page.locator('#game-companion-diary-'+parentEntry.id)).toBeFocused();
+ expect(await record(page)).toEqual(expected);expect(await writes()).toBe(count+2);
 });
