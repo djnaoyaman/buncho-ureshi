@@ -1,5 +1,5 @@
 {
-  "base": "2d5f60c2b14c07674bdd536b1d3c98a3636f12c1",
+  "base": "0b298c5d333781e160c4a5e7025396e1afa088a4",
   "tests": [
     "tests/browser/guest-friends.spec.js",
     "tests/browser/garden-visits.spec.js",
@@ -7,5 +7,5 @@
     "tests/browser/friend-cages.spec.js",
     "tests/browser/save-protection.spec.js"
   ],
-  "reason": "庭での出会い、招待と再会、2軒への訪問、選択別のしぐさと同名個体の日記、旧友達の家と同行、緊急帰宅、旧セーブ・復元、画像欠落時と狭幅での操作をChromeとWebKitで確認する。"
+  "reason": "日記の比較から同じ相手と庭に戻る隔離試験。既存の訪問・帰宅・同行者・保存5仕様を維持。専用の合成UI検査は trial.cjs で両ブラウザを使用。"
 }

@@ -1,0 +1,55 @@
+name: Diary garden preview
+on:
+  push:
+    branches: [qa/garden-memory-trail-20261231]
+permissions:
+  contents: read
+jobs:
+  preview-new:
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chrome, webkit]
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: |
+          echo "ff0ba0291627c6c48b8f2d6eaf06e3feceafe52f045817490fa795961ca1d6d8  src/game.js" | sha256sum -c -
+          git apply C-game.patch
+          node --check src/game.js
+          node --test tests/trip.test.js
+          node tests/build.mjs >world.json
+      - name: Install actual Chrome
+        if: matrix.project == 'chrome'
+        run: |
+          curl --fail --location --retry 2 --max-time 120 https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb --output /tmp/google-chrome.deb
+          dpkg-deb --extract /tmp/google-chrome.deb /
+          ldd /opt/google/chrome/chrome > /tmp/chrome-libraries.txt
+          ! grep -q 'not found' /tmp/chrome-libraries.txt
+          /opt/google/chrome/chrome --version
+      - name: Compare two memories and revisit either with a synthetic world
+        run: |
+          code=0
+          for width in 320 390; do
+            for source in e2 e3; do
+              node trial.cjs "$width" "$source" ${{ matrix.project }} || code=1
+            done
+          done
+          exit "$code"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-evidence-${{ matrix.project }}
+          path: |
+            panel*.png
+            error*.png
+          if-no-files-found: warn
+          retention-days: 7

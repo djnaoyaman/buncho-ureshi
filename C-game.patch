@@ -1,0 +1,100 @@
+--- a/src/game.js
++++ b/src/game.js
+@@ -32,6 +32,7 @@
+ import {friendCage,friendCagePositions} from './friend-cages.js';
+ import {renderPreservationBox,saveWarning,saveProblemText} from './preservation-box.js';
+ import {renderConsultationLetter} from './consultation-letter.js';
++import {gardenMemoryOptions,memoryTrailToken,compareGardenMemories,memoryTrailOutingProposal} from './garden-memory-trail.js';
+ import {renderGuestVisitDiary} from './guest-visit-diary.js';
+ import {bindGuestArtFallbacks} from './guest-ui.js';
+ import { renderDiaryPaper, populateFullDiary, gameCardSeed } from './diary-paper.js';
+@@ -6110,9 +6111,80 @@
+     const buttons=Object.entries(growthChoices).map(([id,label])=>`<button type="button" data-diary-growth-choice="${id}" aria-pressed="${id===choice}" style="min-height:44px;min-width:0;white-space:normal">${label}</button>`).join('');
+     return `<details data-game-details="diary-growth-${escape(bird.id)}" data-diary-growth-key="${escape(key)}" class="game-reply" style="margin:.6rem 0;padding:.6rem"><summary style="min-height:44px;padding:.5rem 0">ちいさいころと くらべる</summary><p class="game-small" style="margin:0 0 .25rem">日記の すがたで、しぐさを 想像して あそぼう。</p><div role="group" aria-label="ふたつの ころに おなじ ことを する" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem">${buttons}</div><div data-diary-growth-result="${choice??''}" tabindex="-1" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.4rem">${portrait(past,pastReply.label,pastReply[choice])}${portrait(bird.stage,'いま',nowReply[choice])}</div>${choice&&growthHomeAvailable()?'<button type="button" data-diary-growth-home style="min-height:44px">おうちで やってみる</button>':''}</details>`;
+   }
++  // Local to this diary view. A comparison never creates a new journal event.
++  let trailPick=null;
++  function trailPlan(w,id,a,b,source,peer){
++    if(encounterController?.hasCrowPending()||w.guestFriendships?.active)return null;
++    const pair=compareGardenMemories(w,memoryTrailToken(w),id,a,b);
++    if(!pair||![pair.first,pair.second].some(r=>r.participants.some(p=>p.id===peer)))return null;
++    const trip=memoryTrailOutingProposal(w,memoryTrailToken(w),id,a,b,source,peer,Date.now());
++    if(!trip)return null;
++    const plan=Object.values(pairGuideChoices).find(p=>p.place===trip.place&&p.choice===trip.choice);
++    const lead=findBird(w,id),other=findBird(w,peer);
++    if(!lead||!other||[lead,other].some((bird,i)=>{
++      const rel=bird.relations[i?id:peer];
++      return bird.personality.caution>62&&(rel?.trust??0)<40&&(rel?.meetings??0)<3;
++    }))return null;
++    return pairGuideSafePlan(w,lead,other,plan);
++  }
++  function trailDiary(w,id){
++    const token=memoryTrailToken(w),rows=gardenMemoryOptions(w,token,id);
++    if(new Set(rows.map(r=>r.choice)).size<2)return '';
++    const pick=trailPick?.world===w.worldId&&trailPick.view===fieldViewRequest&&trailPick.id===id?trailPick:null;
++    const a=rows.find(r=>r.id===pick?.a),b=a&&rows.find(r=>r.id===pick.b&&r.choice!==a.choice);
++    const pair=b&&compareGardenMemories(w,token,id,a.id,b.id);
++    const roster=allBirds(w),name=p=>diaryDiscoveryBirdLabel(p,roster);
++    const when=r=>'ゲームの '+(1+Math.floor(r.tick/24))+'日目 '+r.tick%24+'時';
++    const btn=(key,label)=>'<button type="button" data-trail-pick="'+escape(key)+'" style="display:block;width:100%;min-height:46px;white-space:normal;overflow-wrap:anywhere;margin:5px 0">'+label+'</button>';
++    const choices=pair?'':rows.filter(r=>!a||r.choice!==a.choice).map(r=>btn(r.id,escape(r.label)+' <small>'+when(r)+'</small>')).join('');
++    const show=r=>'<div class="game-reply"><strong>'+escape(r.label)+'</strong> <small>'+when(r)+'</small>'+r.participants.map(p=>'<p style="overflow-wrap:anywhere">'+name(p)+'　'+escape(p.reaction)+'</p>').join('')+'</div>';
++    let body='';
++    if(pair){
++      body=show(pair.first)+show(pair.second)+'<p class="game-small">名前は いまのもの。しぐさは その日の きろく。</p>';
++      const peers=new Map([...a.participants,...b.participants].filter(p=>p.id!==id).map(p=>[p.id,p]));
++      for(const p of peers.values()){
++        for(const r of [a,b]){
++          const plan=trailPlan(w,id,a.id,b.id,r.id,p.id);
++          if(plan)body+=btn('go/'+r.id+'/'+p.id,name(p)+'と '+(plan.choice==='listen'?'葉の おとを きく':escape(plan.label)+'を 見にいく'));
++        }
++      }
++    }else body=(a?show(a):'')+'<p>'+(a?'もうひとつ えらぼう':'どれを 覚えてる？')+'</p>'+choices;
++    if(a)body+=btn('clear','えらびなおす');
++    return '<details data-game-details="trail-'+id+'" data-trail="'+id+'" data-trail-rev="'+w.revision+'" data-trail-world="'+escape(w.worldId)+'" data-trail-view="'+fieldViewRequest+'"><summary style="min-height:44px;padding:12px 0">庭の しぐさを 見くらべる</summary><div data-trail-body tabindex="-1">'+body+'</div></details>';
++  }
++  async function pickTrail(button){
++    const card=button.closest('details[data-trail]'),id=diaryBirdId(),view=fieldViewRequest;
++    const prior=trailPick,key=button.dataset.trailPick;
++    const pre=()=>alive&&panel==='diary'&&id&&diaryBirdId()===id&&view===fieldViewRequest&&
++      !sheetOpen&&!document.hidden&&!document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&
++      card?.open&&root.contains(card)&&card.contains(button)&&button.dataset.trailPick===key&&
++      card.dataset.trailWorld===world.worldId&&card.dataset.trail===id&&card.dataset.trailView===String(view)&&
++      trailPick===prior;
++    const valid=()=>pre()&&!fieldPending&&!economyPending&&!button.disabled&&card.dataset.trailRev===String(world.revision);
++    if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;
++    const rows=gardenMemoryOptions(world,memoryTrailToken(world),id);
++    const a=prior?.world===world.worldId&&prior.id===id&&prior.view===view&&rows.find(r=>r.id===prior.a);
++    if(key.startsWith('go/')){
++      if(!a||!prior.b)return;
++      const [,source,peer]=key.split('/');
++      const offer=w=>trailPlan(w,id,a.id,prior.b,source,peer),plan=offer(world);
++      if(plan)await commitHomePairGuide(button,id,peer,plan,pre,offer,'[data-trail] summary');
++      return;
++    }
++    if(key==='clear')trailPick=null;
++    else{
++      const row=rows.find(x=>x.id===key);
++      if(!row||a&&a.choice===row.choice)return;
++      trailPick={world:world.worldId,id,view,a:a?a.id:key,b:a?key:null};
++    }
++    render();
++    const focus=root.querySelector('[data-trail][open] [data-trail-body]');
++    focus?.focus({preventScroll:true});
++    focus?.scrollIntoView({block:'nearest',behavior:'instant'});
++  }
+   function diary(fullLoaded) {
+     const birdId=diaryBirdId();
+-    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+renderGuestVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
++    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+renderGuestVisitDiary(world,birdId)+trailDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
+     const otherMemories=friendVisitDiary(world)+renderGuestVisitDiary(world)+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);
+     return renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`})+(world.away.reports.length?`<details class="game-away-history" data-game-details="away-history"><summary>留守の小さな記録（直近7日）</summary><ul class="game-away-reports">${world.away.reports.map(r=>`<li><time datetime="${r.day}">${r.day}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul></details>`:'');
+   }
+@@ -6796,6 +6868,7 @@
+     if(button.matches('[data-water-diary-outing],[data-water-family-outing]')){await revisitDiaryWater(button);return;}
+     if(button.matches('[data-parent-water-days],[data-parent-water-day-id]')){chooseParentWaterDay(button);return;}
+     if(button.hasAttribute('data-parent-water-diary-play')){playParentWaterDiary(button);return;}
++    if(button.hasAttribute('data-trail-pick')){await pickTrail(button);return;}
+     if(button.hasAttribute('data-water-diary-play')){playWaterDiary(button);return;}
+     if(button.matches('[data-diary-glade-toggle],[data-diary-glade-peer],[data-diary-glade-go]')){await chooseDiaryGladeOuting(button);return;}
+     if(button.hasAttribute('data-relay-garden')){await visitFamilyRelayGarden(button);return;}
