@@ -320,10 +320,12 @@ test('rest is not a turn to switch, and a revised unavailable companion drops th
  await pair.locator('[data-home-furniture-watch="'+first.id+'"]').click();
  await expect(pairActors(pair,second.id)).toHaveAttribute('data-home-pair-pose','rest');
  expect(await record(page)).toEqual(before);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(count);
- const newer=structuredClone(w);newer.birds.find(b=>b.id===second.id).needs.food=30;newer.revision++;validateWorld(newer);
+ // Simulate a concurrent action, not a medical transition: lowered food
+ // would legitimately start the existing low-health timer during the read poll.
+ const newer=structuredClone(w);newer.birds.find(b=>b.id===second.id).action={kind:'talk',target:null,startedTick:newer.tick};newer.revision++;validateWorld(newer);
  await record(page,newer);await expect(pair).toHaveCount(0);await openTalk(page);await expect(openButton(box)).toBeEnabled();
+ const after=await page.evaluate(()=>window.furnitureChoiceWrites);expect(await record(page)).toEqual(newer);
  await choose(box,bath,perch);await expect(pairAction(box,'pair')).toHaveCount(0);
- const after=await page.evaluate(()=>window.furnitureChoiceWrites);
  expect(await record(page)).toEqual(newer);expect(await page.evaluate(()=>window.furnitureChoiceWrites)).toBe(after);
 });
 
