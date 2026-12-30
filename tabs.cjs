@@ -12,7 +12,7 @@ try{
   if(u.hostname!=='synthetic.invalid')return r.abort();
   if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/studio.css"><main id="root"></main></html>'});
   if(p==='/brand/wordmark-04-transparent.webp')return r.fulfill({path:'public'+p});
-  if(/^\/src\/[\w.-]+\.(js|css)$/.test(p)&&fs.existsSync('.'+p))return r.fulfill({path:'.'+p});
+  if(/^\/src\/(?:[\w-]+\/)*[\w.-]+\.(js|css)$/.test(p)&&fs.existsSync('.'+p))return r.fulfill({path:'.'+p});
   return r.fulfill({status:404,body:''});
  });
  try{
@@ -60,6 +60,7 @@ try{
    const count=mode==='burst'?3:1;
    await keeper.waitForFunction(n=>window.writes.length>=n,count);
    if(mode!=='burst'){
+     console.log('sync',mode,await keeper.evaluate(()=>window.writes.map(r=>JSON.parse(r).title)),JSON.parse(await raw()).title);
      await b.waitForFunction(()=>/別の画面|作品か 日記/.test(document.querySelector('[data-studio="status"]').textContent));
      if(kinds[1]==='water')assert.equal(await b.locator('[data-water-transcript]').count(),0);
      else{
@@ -76,7 +77,7 @@ try{
  }
  const saved=await keeper.evaluate(()=>new Promise((ok,fail)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onsuccess=()=>{const t=r.result.transaction('world').objectStore('world').get('current');t.onsuccess=()=>ok(t.result);t.onerror=fail}}));
  assert.deepEqual(saved,w);assert.deepEqual(errors,[]);console.log('TABS PASS',project,mode);
- }catch(e){console.log('TABS FAIL',project,mode);for(let p of ctx.pages())console.log((await p.locator('[data-studio="status"]').allTextContents()).join(' ').slice(0,120));throw e}
+ }catch(e){console.log('keeper',await ctx.pages()[0].evaluate(()=>window.writes?.map(r=>JSON.parse(r)?.title)));console.log('TABS FAIL',project,mode);for(let p of ctx.pages())console.log((await p.locator('[data-studio="status"]').allTextContents()).join(' ').slice(0,120));throw e}
  finally{await ctx.close()}
  }
 }finally{await browser.close()}

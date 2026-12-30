@@ -110,6 +110,7 @@ try{
      assert.ok(await page.locator('[data-studio="export-panel"]').isHidden());
    }
    await t('[data-action="undo"]');assert.ok(await words.isHidden());
+   await page.evaluate(k=>navigator.locks.request(k,()=>true),key);
    if(mode!=='empty')assert.equal(await raw(),prior);
  }
  assert.equal(await page.evaluate(()=>localStorage.getItem('buncho-ureshi-room-art-v1')),'do-not-touch');
