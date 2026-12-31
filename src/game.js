@@ -7777,12 +7777,28 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     }
     if(button.hasAttribute('data-reunion-memory')){
       const picker=button.closest('.game-bird-sheet[open] [data-reunion-memories][open]');
-      if(!picker||document.hidden||document.body.dataset.gameViewBlocked||busy||fieldPending||homeGoodbyePending||
-         Number(picker.dataset.view)!==fieldViewRequest||Number(picker.dataset.revision)!==world.revision)return;
-      const child=chosen(),id=button.dataset.reunionMemory;
-      if(!reunionMemories(child).some(c=>c.entry.id===id))return;
-      delete sheetReturn.siblingReunion;
-      sheetReturn.reunionMemory={id,arrivedTick:child.arrivedTick};
+      const child=chosen(),id=button.dataset.reunionMemory,session=sheetReturn;
+      if(!child||!session)return;
+      const childId=child.id,arrivedTick=child.arrivedTick,view=fieldViewRequest,revision=world.revision,worldId=world.worldId;
+      const previous=session.reunionMemory,sibling=session.siblingReunion;
+      const current=()=>{
+        const bird=chosen();
+        return alive&&sheetOpen&&picker&&picker.open&&root.contains(picker)&&root.contains(button)&&button.closest('.game-bird-sheet[open] [data-reunion-memories][open]')===picker&&
+          !button.disabled&&button.dataset.reunionMemory===id&&!document.hidden&&!document.body.dataset.gameViewBlocked&&
+          !fieldPending&&!homeGoodbyePending&&view===fieldViewRequest&&revision===world.revision&&worldId===world.worldId&&
+          Number(picker.dataset.view)===view&&Number(picker.dataset.revision)===revision&&
+          session===sheetReturn&&session.reunionMemory===previous&&session.siblingReunion===sibling&&
+          bird?.id===childId&&bird.arrivedTick===arrivedTick&&reunionMemories(bird).some(c=>c.entry.id===id);
+      };
+      if(!current())return;
+      // The memory selection is presentation only. Wait for a normal local
+      // observation only when the complete saved snapshot and live picker are unchanged.
+      if(busy){
+        const before=JSON.stringify(world),notice=encoreNotice;
+        if(!await settleEncorePoll(before,notice)||JSON.stringify(world)!==before||!current())return;
+      }
+      delete session.siblingReunion;
+      session.reunionMemory={id,arrivedTick};
       render();
       document.getElementById('game-reunion-memory-'+id)?.focus({preventScroll:true});
       root.querySelector('[data-reunion-scene]')?.scrollIntoView({block:'nearest',behavior:'instant'});
