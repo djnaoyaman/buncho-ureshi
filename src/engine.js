@@ -5,6 +5,7 @@ import {furnitureFormName} from './furniture-forms.js';
 import {FOOD_CATALOG,initialFoodGrowth,foodDefinition,validateFoodGrowth,applyFoodGrowth,rebaseFoodGrowth,reconcileFoodGrowth} from './food-growth.js';
 export {FOOD_CATALOG};
 import {validateShowcase} from './garden-showcase.js';
+import {validateGuestFriendships} from './guest-friend-story.js';
 import {initialExpedition,validateExpedition,expeditionObservation,expeditionObservations,homeDiscoveryMemory,familyDiscoveryMemory,HOME_DISCOVERY_REACTIONS} from './garden-expedition.js';
 import {initialLeafEvent,validateLeafEvent} from './garden-leaf-event.js';
 import {initialCollectionEndings,validateCollectionEndings,syncCollectionEndings} from './collection-endings.js';
@@ -1165,6 +1166,8 @@ function validateVersion(input, version) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) fail('形式が違います。');
   const shape = (value, keys) => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
   const worldKeys = ['version','revision','worldId','epoch','lastUpdated','seed','tick','nextId','nextEvent','paused','settings','birds','events','offlineSummary', ...(version >= 2 ? ['care'] : []), ...(version >= 3 ? ['field','decor'] : []), ...(version >= 4 ? ['gems'] : []), ...(version >= 5 ? ['careSchedule'] : []), ...(version >= 6 ? ['encounters'] : []), ...(version >= 7 ? ['economy','adoption'] : []), ...(version >= 8 ? ['lifecycle'] : []), ...(version >= 9 ? ['protagonist'] : []),...(version>=12?['clock','archive','journal']:[]),...(version>=15?['away']:[]),...(version>=16?['careRules']:[]),...(version>=17?['collectionEndings']:[]),...(version>=18?['leafEvent']:[]),...(version>=19?['expedition']:[]),...(version>=19&&Object.hasOwn(input,'showcase')?['showcase']:[])];
+  // Existing v26 worlds keep their exact shape until a confirmed garden meeting.
+  if(version>=26&&Object.hasOwn(input,'guestFriendships'))worldKeys.push('guestFriendships');
   if (!shape(input, worldKeys)) fail('保存の項目が不正です。');
   // Check bounded input before JSON cloning, including direct IndexedDB values.
   // Descriptors avoid invoking getters/toJSON on malformed non-JSON objects.
@@ -1369,6 +1372,12 @@ function validateVersion(input, version) {
   if(version>=17)validateCollectionEndings(w,version<20?1:2);
   if(version>=18)validateLeafEvent(w);
   if(version>=19){validateExpedition(w);if(Object.hasOwn(w,'showcase'))validateShowcase(w);}
+  if(version>=26&&Object.hasOwn(input,'guestFriendships')){
+    // Check only after restoring active birds and validating the complete garden history.
+    const s=w.guestFriendships;
+    try{validateGuestFriendships(s,w);}catch{fail('お友だちとの記録が不正です。');}
+    if(!s.homes.finches.length&&!s.homes.cockatiel.length)fail('出会いの記録がありません。');
+  }
   return w;
 }
 /** Strict current-version validator for transactions; use compatibility only at read boundaries. */
@@ -1544,6 +1553,7 @@ export function prepareWorldReplacement(current,replacement,now=Date.now(),newWo
  rebaseFoodGrowth(next,at-next.lifecycle.seenAt);
  rebaseLifecycleClock(next,at);
  next.settings={...next.settings,motion:current.settings.motion,careSound:current.settings.careSound};next.worldId=newWorldId;
+ if(next.guestFriendships)next.guestFriendships.worldId=newWorldId;
  return validateWorld(next);
 }
 

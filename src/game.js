@@ -32,6 +32,8 @@ import {careGuidance,cleaningGuidance,careIsSettled} from './care-guidance.js';
 import {friendCage,friendCagePositions} from './friend-cages.js';
 import {renderPreservationBox,saveWarning,saveProblemText} from './preservation-box.js';
 import {renderConsultationLetter} from './consultation-letter.js';
+import {renderGuestVisitDiary} from './guest-visit-diary.js';
+import {bindGuestArtFallbacks} from './guest-ui.js';
 import { renderDiaryPaper, populateFullDiary, gameCardSeed } from './diary-paper.js';
 import { LIFE_MENU_ITEMS, renderLifeMenuIcon } from './life-menu-icons.js';
 import {nextCarePractice,renderCarePractice,renderGameHelp} from './game-help.js';
@@ -45,6 +47,7 @@ import {renderLifeCarePanel,renderMemorialPanel,renderLifeSummary,renderProtagon
 import {isAlive,lifeStatus} from './life-care.js';
 import {encounterCageActors,friendGardenOptions,renderEncounterCageGuest,renderWaterComparison} from './encounter-ui.js';
 import {mountEncounterPanel} from './encounter-controller.js';
+import {gardenGuestCards,guestStay,gardenGuestSheet,guestToken,commitGuestChoice} from './guest-journey.js';
 import {encounterSystem,cageVisitorCount} from './encounters.js';
 import { renderRelationshipMap, navigateRelationships, bindRelationshipNavigation } from './relationship-map.js';
 import { suggestLegacyNumberedNames } from './bird-names.js';
@@ -410,6 +413,11 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   const gardenAnalytics=createGardenAnalytics();
   selected=getProtagonistId(world);
   if(world.encounters.raptor?.active)panel='outdoors';
+  else if(world.guestFriendships?.active){
+    const visiting=world.guestFriendships.active.birdId;
+    if(world.birds.some(b=>b.id===visiting&&b.home==='resident'&&isAlive(world,b)))selected=visiting;
+    panel='friends';
+  }
   // Unsaved local text belongs to an immutable bird in one world. A background
   // refresh must not replace it just because the submit button took focus.
   // A peer update may finish between pointerdown and click. Keep the live
@@ -1805,7 +1813,69 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     return {...departure,pose:companionWaterReply(view.bird,departure.choice)[0],answer:null};
   }
   const hasHomeOuting=()=>pairGuideReturnFor(chosen())||gladeReturnFor(chosen())||waterReturnFor(chosen());
+  // Bind each choice to the world, visit, resident and screen that produced it.
+  const guestActions=new WeakMap();
+  let guestOpened=null;
+  const guestView=()=>({
+    view:fieldViewRequest,selected,panel:panel==='friends'&&world.guestFriendships?.active?'friend-visit':panel,
+    now:Date.now(),busy:false,pendingReturn:false,crowPending:!!encounterController?.hasCrowPending()
+  });
+  function guestPanel(){
+    return '<div data-encounter-slot></div>'+gardenGuestSheet(world,guestView(),birdSvg,guestOpened);
+  }
+  async function chooseGuest(button){
+    if(!button||!root.contains(button)||fieldPending||sheetOpen||document.hidden||document.body.dataset.gameViewBlocked||
+       endingPlayer?.active()||busy&&!await settlePresentationPoll())return;
+    const token=guestActions.get(button);
+    if(!token||!root.contains(button)||busy||fieldPending||token.view!==fieldViewRequest||
+       token.worldId!==world.worldId||token.revision!==world.revision)return;
+    const {key,action,view}=token,source=panel,birdId=selected;
+    if(action==='fold'){guestOpened=null;render();return;}
+    if(action==='garden-return'){
+      if(panel!=='outdoors'||!button.closest('[data-guest-garden]'))return;
+      await closePanel({returnHome:true});
+      if(alive&&panel==='garden'&&!world.encounters.garden.open&&world.worldId===token.worldId){
+        guestOpened=null;panel='friends';render();focusPanel();
+        root.querySelector('[data-guest-house="'+key+'"]')?.scrollIntoView?.({block:'nearest',inline:'center',behavior:'instant'});
+      }
+      return;
+    }
+    const valid=()=>alive&&panel===source&&view===fieldViewRequest&&birdId===selected&&world.worldId===token.worldId&&
+      !sheetOpen&&!document.hidden&&!document.body.dataset.gameViewBlocked;
+    let result,committed;
+    fieldPending=true;
+    try{
+      committed=await mutate(w=>{
+        result=commitGuestChoice(w,token,guestView());
+        return result?.world||w;
+      },'',valid,{bump:false,advanceCurrent:false,recognizeEndings:false,renderAfter:false});
+    }finally{fieldPending=false;}
+    if(!valid())return;
+    if(!committed||!result){
+      if(committed)setMessage(world.paused?'「つづける」を おしてから 会いに 行こう。':
+        world.encounters.queue.length||world.encounters.active?'待っている お客さまに 先に 会おう。':
+        world.field.place!=='home'||world.encounters.garden.open&&source==='friends'?'いちど おうちに 帰ってから 会いに 行こう。':
+        'おなかと 元気を たしかめて、また 会いに 行こう。');
+      render();return;
+    }
+    fieldViewRequest++;setMessage('');cancelCareEffects();
+    if(result.kind==='garden'){
+      guestOpened=key;panel='outdoors';encounterMode='outdoors';
+    }
+    render();
+    if(result.kind==='garden'){
+      document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:world.encounters.garden.id,worldId:world.worldId}}));
+    }
+    if(result.kind==='returned'){
+      root.querySelector('[data-guest-house="'+key+'"]')?.scrollIntoView?.({block:'nearest',inline:'center',behavior:'instant'});
+    }
+    const pane=root.querySelector('[data-guest-sheet], [data-guest-visit]');
+    if(pane){pane.scrollTop=0;const heading=pane.querySelector('h4');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}}
+  }
   async function closePanel({returnHome=false}={}){
+    if(panel==='friends'&&world.guestFriendships?.active){
+      await chooseGuest(root.querySelector('[data-guest-action="return"]'));return;
+    }
     if(independenceBusy||successorBusy||returnHome&&fieldPending)return;
     closeIndependenceDialog(false);closeSuccessorDialog(false);
     if(world.encounters.raptor?.active){await returnRaptorHome(undefined,returnHome);return;}
@@ -1962,9 +2032,11 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     return `<section class="game-reply" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:24;width:min(340px,calc(100% - 24px));max-height:62%;overflow:auto;margin:0;padding:9px 12px" data-friend-visit-play="${escape(host.id)}" data-visit-view="${friendVisit.view}" data-visit-revision="${world.revision}" aria-label="おともだちの あそび"><p class="game-small" style="margin:0" ${answer?'data-friend-visit-result tabindex="-1"':''}>${line||escape(host.name)+'が '+play.cue}</p><div style="display:flex;justify-content:center;gap:${answer==='together'?'.5rem':'1.5rem'}">${actor(host,'host',hostPose)}${actor(guest,'guest',guestPose)}</div><div class="game-talk-choices">${choice('together',play.join)}${choice('watch','そっと みる')}<button type="button" data-friend-visit-answer="close" style="min-height:44px;min-width:44px" aria-label="あそびを とじる">とじる</button></div>${remember}${gardens}</section>`;
   }
   function friendRooms(){
+    if(world.guestFriendships?.active)return guestStay(world,guestView(),birdSvg);
+    const guestCards=gardenGuestCards(world,selected);
     const friends=allBirds(world).filter(b=>b.home!=='resident'&&b.stage==='adult'&&isAlive(world,b));
     const metFriends=allBirds(world).length>1||world.events.some(e=>['visit','revisit','adopt','movein'].includes(e.kind));
-    return `<section class="game-friends"><div class="game-section-title"><div><p class="game-eyebrow">A LITTLE VISIT</p><h3>友達のおうち</h3></div></div><div class="game-friend-carousel-controls"><button data-friend-step="-1" aria-label="前の友達">‹</button><span>友達のおうちをめくる</span><button data-friend-step="1" aria-label="次の友達">›</button></div><div class="game-friend-houses" tabindex="0" aria-label="友達のおうち。横にスワイプして選ぶ">${friends.map(b=>`<article class="game-friend-house" data-friend-card="${b.id}"><div class="game-house-portrait"><img class="game-friend-cage-preview" src="${GAME_ART}${friendCage(world,b.id).file}" alt="${escape(friendCage(world,b.id).title)}の鳥かご" loading="lazy">${smallBird(b)}</div><h4>${escape(b.name)}のおうち</h4><p>${b.sex==='male'?'オス':'メス'} · ${colorName[b.color]}<br>${b.home==='visitor'?'いま、こちらのおうちに遊びに来ています':'また会える、なじみのお友達'}</p><div><button data-field-travel="friend" data-field-host="${b.id}">会いに行く</button><button data-field-invite="${b.id}" ${b.home==='visitor'?'disabled':''}>おうちに招く</button></div></article>`).join('')||`<div class="game-empty-home"><h4>${metFriends?'いま訪ねられる友達はいません':'友達が来るのを待とう'}</h4><p>${metFriends?'仲間たちは、このおうちで暮らしています。':'時間を動かすと、友達が訪ねてきます。'}</p><button data-game-panel="outdoors">庭へ</button><button data-field-travel="home">おうちへ</button></div>`}</div></section>`;
+    return `<section class="game-friends"><div class="game-section-title"><div><p class="game-eyebrow">A LITTLE VISIT</p><h3>友達のおうち</h3></div></div><div class="game-friend-carousel-controls"><button data-friend-step="-1" aria-label="前の友達">‹</button><span>友達のおうちをめくる</span><button data-friend-step="1" aria-label="次の友達">›</button></div><div class="game-friend-houses" tabindex="0" aria-label="友達のおうち。横にスワイプして選ぶ">${friends.map(b=>`<article class="game-friend-house" data-friend-card="${b.id}"><div class="game-house-portrait"><img class="game-friend-cage-preview" src="${GAME_ART}${friendCage(world,b.id).file}" alt="${escape(friendCage(world,b.id).title)}の鳥かご" loading="lazy">${smallBird(b)}</div><h4>${escape(b.name)}のおうち</h4><p>${b.sex==='male'?'オス':'メス'} · ${colorName[b.color]}<br>${b.home==='visitor'?'いま、こちらのおうちに遊びに来ています':'また会える、なじみのお友達'}</p><div><button data-field-travel="friend" data-field-host="${b.id}">会いに行く</button><button data-field-invite="${b.id}" ${b.home==='visitor'?'disabled':''}>おうちに招く</button></div></article>`).join('')+guestCards||`<div class="game-empty-home"><h4>${metFriends?'いま訪ねられる友達はいません':'友達が来るのを待とう'}</h4><p>${metFriends?'仲間たちは、このおうちで暮らしています。':'時間を動かすと、友達が訪ねてきます。'}</p><button data-game-panel="outdoors">庭へ</button><button data-field-travel="home">おうちへ</button></div>`}</div></section>`;
   }
   // A guaranteed last item has identical outcomes on all machines. Keep the
   // preferred machine for other categories and quote the house for this draw.
@@ -6040,8 +6112,8 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
   }
   function diary(fullLoaded) {
     const birdId=diaryBirdId();
-    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
-    const otherMemories=friendVisitDiary(world)+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);
+    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+renderGuestVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`});
+    const otherMemories=friendVisitDiary(world)+renderGuestVisitDiary(world)+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);
     return renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`})+(world.away.reports.length?`<details class="game-away-history" data-game-details="away-history"><summary>留守の小さな記録（直近7日）</summary><ul class="game-away-reports">${world.away.reports.map(r=>`<li><time datetime="${r.day}">${r.day}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul></details>`:'');
   }
   function roster() {
@@ -6138,6 +6210,8 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     if(!poseEnabled())poseClock.hold();
     refreshPending=false;
     const oldFriendScroll=sameView?root.querySelector('.game-friend-houses')?.scrollLeft:undefined;
+    if(panel!=='outdoors')guestOpened=null;
+    const oldGuestScroll=sameView?root.querySelector('[data-guest-sheet]')?.scrollTop:0;
     const familyPan=sameView?root.querySelector('.game-family-pan'):null;
     const oldFamilyScroll=familyPan?{left:familyPan.scrollLeft,top:familyPan.scrollTop}:null;
     const decorSlots=root.querySelector('.game-decor-slots');
@@ -6161,7 +6235,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const oldGuide=sameView?focus?.closest?.('.game-main > :is(.game-first-care,.game-first-care-resume)'):null;
     const focusGuide=oldGuide?focus.dataset.firstCare:null;
     const oldGuideScroll=oldGuide?.scrollTop;
-    const panels={health:()=>renderLifeCarePanel(world,{birdSvg}),memorial:()=>renderMemorialPanel(world),outdoors:()=>'<div data-encounter-slot></div>',notebook:()=>'<div data-encounter-slot></div>',garden:()=>garden(),decorate:()=>decorationRoom(),friends:()=>friendRooms(),profile:()=>profile(),relations,family,diary:()=>diary(diaryFullLoaded),roster,settings,help};
+    const panels={health:()=>renderLifeCarePanel(world,{birdSvg}),memorial:()=>renderMemorialPanel(world),outdoors:guestPanel,notebook:()=>'<div data-encounter-slot></div>',garden:()=>garden(),decorate:()=>decorationRoom(),friends:()=>friendRooms(),profile:()=>profile(),relations,family,diary:()=>diary(diaryFullLoaded),roster,settings,help};
     if(!root.querySelector('.game-main'))root.innerHTML='<div class="game-app"><div class="game-main"></div><dialog class="game-panel-overlay" aria-label="文鳥ぐらしの遊び"></dialog><dialog class="game-bird-sheet" aria-labelledby="game-sheet-title"></dialog></div>';
     root.querySelector('.game-app').dataset.panel=panel;
     root.querySelector('.game-app').dataset.worldId=world.worldId;
@@ -6206,6 +6280,9 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     if(sheetOpen)sheet.scrollTop=oldSheetScroll;
     if(oldPanelScroll!==undefined&&panel!=='garden')overlay.querySelector(':scope > .game-panel').scrollTop=oldPanelScroll;
     if(oldFriendScroll!==undefined&&root.querySelector('.game-friend-houses'))root.querySelector('.game-friend-houses').scrollLeft=oldFriendScroll;
+    if(oldGuestScroll&&overlay.querySelector('[data-guest-sheet]'))overlay.querySelector('[data-guest-sheet]').scrollTop=oldGuestScroll;
+    bindGuestArtFallbacks(overlay);
+    for(const button of overlay.querySelectorAll('[data-guest-action]'))guestActions.set(button,guestToken(world,guestView(),button));
     const renderedFamilyPan=root.querySelector('.game-family-pan');
     if(renderedFamilyPan){
       const hint=root.querySelector('[data-family-pan-hint]');
@@ -6429,6 +6506,16 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     finally{lifeBusy=false;if(button.isConnected)button.disabled=false;}
   }
   async function click(ev) {
+    const guestButton=ev.target.closest?.('[data-guest-action]');
+    if(guestButton){
+      // The existing garden controller may refresh its own observation menu independently.
+      if(guestButton.dataset.guestAction==='approach'&&!guestActions.has(guestButton)){
+        const scene=guestButton.closest('.finch-garden');
+        if(scene?.dataset.gardenWorld!==world.worldId||Number(scene.dataset.gardenRevision)!==world.revision)return;
+        guestActions.set(guestButton,guestToken(world,guestView(),guestButton));
+      }
+      await chooseGuest(guestButton);return;
+    }
     const showcaseDestination=ev.target.closest?.('[data-showcase-go-garden]');
     if(showcaseDestination){
       if(busy||world.encounters.raptor?.active||world.paused||showcaseDestination.dataset.showcaseWorld!==world.worldId)return;

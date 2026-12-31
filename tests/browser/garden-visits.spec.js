@@ -30,7 +30,17 @@ async function garden(page,id){
  await ready(page);await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-garden-id',id);
 }
 
-async function observe(page,scene){await page.locator('[data-garden-details=observe]>summary').click();await expect(page.locator(`[data-garden-observe="${scene}"]`)).toBeEnabled();await page.locator(`[data-garden-observe="${scene}"]`).click();await ready(page);await page.locator('[data-garden-details=observe]>summary').click();}
+async function observe(page,scene){await page.locator('[data-garden-details=observe]>summary').click();await expect(page.locator(`[data-garden-observe="${scene}"]`)).toBeEnabled();await page.locator(`[data-garden-observe="${scene}"]`).click();await ready(page);
+ // Arrival closes the observation panel to expose the visitor. Check automatic
+ // dismissal and a full manual open/close cycle before using the bird itself.
+ const menu=page.locator('[data-garden-details=observe]');
+ await expect(page.locator('.finch-garden-visitor[data-encounter-open]')).toBeVisible();
+ await expect(menu).toHaveJSProperty('open',false);
+ await menu.locator(':scope > summary').click();
+ await expect(menu).toHaveJSProperty('open',true);
+ await menu.locator(':scope > summary').click();
+ await expect(menu).toHaveJSProperty('open',false);
+}
 async function finish(page){
  // A click starts an asynchronous store transaction. A zero immediate count
  // before the event mounts is not evidence that its conversation is complete.
