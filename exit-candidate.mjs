@@ -7,16 +7,17 @@ const src=fs.readFileSync('src/studio.js','utf8');
 const slice=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+1);assert(i>=0&&j>i);return src.slice(i,j)};
 const code=slice(' function persist(explicitReset=false)',' function remember()')+slice(' function cancelQueuedWrites()',' function checkExit()')+slice(' function cancelExit(){'," on(exitBox,'cancel'")+slice(" on(window,'pagehide',()=>{"," on(window,'storage',event=>{");
 const build=new (Object.getPrototypeOf(async function(){}).constructor)('mode','createStudioDraftGate','chooseStudioExit','planStudioExit','makeStudioTemplate','validateStudioState','assert',`
-let state=makeStudioTemplate(),initial=JSON.stringify(state),raw=initial;
+let state=makeStudioTemplate(),initial=JSON.stringify(state),raw=initial,expectedRaw=initial;
+const readRaw=()=>raw;
 state.title='合成編集の未確認作品';
 let revision=1,destroyed=false,invalidSaved=false,pendingWrites=0,skipUnload=false,attempt=null,navigated=false,writeEpoch=0;
 const root={isConnected:true},exitBox={open:true,close(){this.open=false}};
-const callbacks={},window={},on=(_w,key,f)=>{callbacks[key]=f};
+const callbacks={},window={},document={hidden:false},on=(_w,key,f)=>{callbacks[key]=f};
 const warnDraft=()=>{},syncUnload=()=>{},checkExit=()=>{},setTimeout=()=>{};
 let allowLock, entered;
 const hasEntered=new Promise(r=>entered=r),wait=new Promise(r=>allowLock=r);
 const gate=createStudioDraftGate({initialRaw:raw,requestLock:async(n,fn)=>{entered();await wait;return fn();},
- readRaw:()=>raw,writeRaw:s=>{raw=s;return true},validateState:x=>validateStudioState(x,[])});
+ readRaw,writeRaw:s=>{raw=s;expectedRaw=s;return true},validateState:x=>validateStudioState(x,[])});
 `+code+`
 assert(persist());await hasEntered;assert.equal(pendingWrites,1);
 if(mode==='queued'){state.title='二つ目の合成編集';revision++;assert(persist());assert.equal(pendingWrites,2);}

@@ -5,7 +5,7 @@ try{
 const width=+(process.argv[2]||320),page=await browser.newPage({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:1});
 const w=JSON.parse(fs.readFileSync('world.json'));
 page.setDefaultTimeout(10000);
-page.on('pageerror',e=>console.log('ERR',e.stack.slice(0,400)));
+const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('ERR',e.stack.slice(0,400))});
 await page.route('**/*',async r=>{
  const url=new URL(r.request().url()),p=url.pathname;
  if(url.hostname!=='synthetic.invalid')return r.abort();
@@ -23,7 +23,7 @@ await page.evaluate(async w=>{
  await (await import('./src/game.js')).mountGame(document.querySelector('#root'));
 },w);
 const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onsuccess=()=>{const r=req.result.transaction('world').objectStore('world').get('current');r.onsuccess=()=>ok(r.result);r.onerror=fail;};}));
-const t=async s=>{const b=page.locator(s).first();await b.scrollIntoViewIfNeeded();await b.tap();};
+const t=async s=>{await page.locator(s).first().tap();};
 try{
  if(await page.locator('.game-scene-controls-toggle').count()&&await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await t('.game-scene-controls-toggle');
  await t('#game-open-bird');await t('[data-game-panel="profile"]:visible');await t('[data-diary-bird="b1"][data-game-panel="diary"]');
@@ -32,9 +32,22 @@ try{
  for(const id of ['e3','clear','e2','e3'])await t('[data-trail-pick='+id+']');
  const body=page.locator('[data-trail-body]');
  console.log(await body.innerText());
- assert.equal(await body.locator('button').count(),3);
+ assert.equal(await body.locator('button').count(),4);
+ assert.equal(await body.locator('[data-trail-pick="diary/e3"]').count(),1);
+ assert.equal(await body.locator('[data-trail-pick="diary/e2"]').count(),0);
  assert.ok(await body.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&[...e.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=44)));
  assert.deepEqual(await save(),before);
+ await t('[data-trail-pick="diary/e3"]');
+ const water=page.locator('#game-water-diary-e3');
+ await water.locator('[data-water-diary-past]').waitFor({state:'visible'});
+ assert.equal(await water.evaluate(x=>x.open),true);
+ assert.equal(await page.evaluate(()=>document.activeElement?.closest('[data-water-diary-card]')?.dataset.waterDiaryCard),'e3');
+ assert.equal(await water.locator('[data-water-focus]').count(),2);
+ assert.deepEqual(await save(),before);
+ await t('#game-water-diary-e3 [data-trail-return="e3"]');
+ assert.equal(await page.evaluate(()=>document.activeElement?.hasAttribute('data-trail-body')),true);
+ assert.equal(await body.locator('[data-trail-pick="diary/e3"]').count(),1);
+ assert.deepEqual(await save(),before);assert.deepEqual(errors,[]);
  await body.scrollIntoViewIfNeeded();await page.screenshot({path:'panel'+width+process.argv[3]+'.png'});
  await t('[data-trail-pick="go/'+(process.argv[3]||'e3')+'/b2"]');
  await page.waitForFunction(()=>document.querySelector('#finch-garden-title'));
@@ -48,3 +61,4 @@ try{
 }catch(e){await page.screenshot({path:'error'+width+process.argv[3]+'.png'});console.log((await page.locator('body').innerText()).slice(-350));throw e}
 }finally{await browser.close()}
 })()
+
