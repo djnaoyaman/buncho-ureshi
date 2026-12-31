@@ -7,7 +7,7 @@
 -const readGuestHomesRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
 +const readTrail=file=>readFileSync(new URL('../../'+file,import.meta.url));
 +const rawTrail=readTrail('docs/qa/room-trail-preview-scope.json');
-+assert.equal(sha(rawTrail),'ce74615ce39bc244881a6046432378a9b3eda136cbc589398e70fccc9e897baf');
++assert.equal(sha(rawTrail),'13dca3232457a15bdca118e0a094a2c268f24f30fb7b65ce149f3b4a86793015');
 +const trail=JSON.parse(rawTrail);
 +assert.equal(trail.baseCommit,'068d1e12a72035d331c2304f14f1200180c8f627');
 +const beforeTrail=new Map();

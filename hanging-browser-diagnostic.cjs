@@ -2,6 +2,7 @@
 // node hanging-browser-diagnostic.cjs chrome --width=390 --tier=lovely --mode=normal
 // No real URL, save, production files, or workflow edits.
 const {chromium,webkit}=require('@playwright/test');
+const sharp=require('sharp');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const project=process.argv.includes('webkit')?'webkit':'chrome';
@@ -73,7 +74,14 @@ async function run(){
      };
      const inspect=()=>page.evaluate(({pair,mode})=>{
        const rect=e=>{if(!e?.getClientRects().length)return null;let {left,top,right,bottom}=e.getBoundingClientRect();return {left,top,right,bottom}};
-       const visible=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden';
+       const visible=e=>{
+         if(!e||!e.getClientRects().length)return false;
+         for(let n=e;n;n=n.parentElement){
+           const c=getComputedStyle(n);
+           if(c.display==='none'||c.visibility==='hidden'||Number(c.opacity)===0)return false;
+         }
+         return true;
+       };
        const overlays=[...document.querySelectorAll('.game-field-nav button,.game-field-bar,.game-scene-toolbar button,.game-scene-controls-toggle,.game-dock button')].filter(visible).map(rect).filter(Boolean);
        const results=pair.map(e=>{
          const el=document.querySelector('.game-main .game-room [data-equipped-item="'+e.id+'"]');
@@ -110,6 +118,28 @@ async function run(){
          await page.locator('.game-scene-controls-toggle').tap({trial:true,timeout:4000});
        }
        if(phase==='initial'||phase==='open2'||phase==='closed2')await page.screenshot({path:path.join(out,key+'-'+phase+'.png')});
+     }
+     // Compare each item's bounded viewport ROI in real screenshot bytes, not
+     // just its SVG rectangle. Bird/controls may also overlap the ROI, so flag
+     // changed regions for manual QA instead of treating bounds as opacity.
+     const initial=rec.phases[0],final=rec.phases.at(-1);
+     const p0=path.join(out,key+'-initial.png'),p1=path.join(out,key+'-closed2.png');
+     const dimensions=await sharp(p0).metadata();
+     rec.restorationPixels=[];
+     for(const item of initial.results){
+       const r=item.art,left=Math.max(0,Math.ceil(r.left)),top=Math.max(0,Math.ceil(r.top));
+       const right=Math.min(dimensions.width,Math.floor(r.right)),bottom=Math.min(dimensions.height,Math.floor(r.bottom));
+       if(right<=left||bottom<=top){rec.restorationPixels.push({id:item.id,requiresReview:true,reason:'empty viewport crop'});continue;}
+       const extract={left,top,width:right-left,height:bottom-top};
+       const [a,b]=await Promise.all([p0,p1].map(p=>sharp(p).extract(extract).removeAlpha().raw().toBuffer()));
+       assert.equal(a.length,b.length);
+       let sum=0,changed=0;
+       for(let i=0;i<a.length;i+=3){
+         const d=[0,1,2].map(c=>Math.abs(a[i+c]-b[i+c]));
+         sum+=d[0]+d[1]+d[2];if(Math.max(...d)>12)changed++;
+       }
+       const mean=sum/a.length,fraction=changed/(a.length/3);
+       rec.restorationPixels.push({id:item.id,extract,mean,fraction,requiresReview:mean>.05||fraction>.002});
      }
      assert.deepEqual(errors,[]);
      const save=await page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onsuccess=()=>{const r=req.result.transaction('world').objectStore('world').get('current');r.onsuccess=()=>ok(r.result);r.onerror=fail}}));

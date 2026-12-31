@@ -87,6 +87,16 @@ jobs:
       - if: success() || failure()
         name: Existing ladder path, four personalities, photo failures and keyboard focus
         run: npx playwright test tests/browser/room-companion.spec.js tests/browser/home-furniture-choice.spec.js --grep 'home ladder listens|home ladder gives|follow only the furniture' --project=${{ matrix.project }} --retries=0
+      - if: success() || failure()
+        name: Preserve native boat trial and home, and verify midpoint gestures and real polling
+        run: npx playwright test tests/browser/room-companion.spec.js --grep 'boat bath|home boat midpoint|dew window equips|two room pockets' --project=${{ matrix.project }} --retries=0
+      - name: Verify native renderer, engine round-trip and owner-bound boat control
+        if: (success() || failure()) && matrix.project == 'chrome'
+        run: |
+          BOAT_BASE_GAME="$RUNNER_TEMP/pinned/src/game.js" node --test tests/home-boat-choice.test.mjs tests/boat-integrated-source.test.mjs
+          node tests/boat-native-parity.mjs src/game.js
+          node tests/boat-engine-check.mjs src/engine.js
+          node tests/boat-pose-geometry-check.mjs src/bird-poses.js
       - name: All Node tests against the complete assembled preview
         if: (success() || failure()) && matrix.project == 'chrome'
         run: |
@@ -250,7 +260,7 @@ jobs:
           elif [ "${{ matrix.suite }}" = stale-consent ]; then
             node --test stale-route-consent.test.mjs
             node stale-route-consent.cjs . ${{ matrix.project }}
-          elif [[ "${{ matrix.suite }}" == hanging-* ]]; then
+          elif [ "${{ matrix.suite }}" = hanging-320 ] || [ "${{ matrix.suite }}" = hanging-390 ] || [ "${{ matrix.suite }}" = hanging-414 ]; then
             node fixture-check.mjs .
             suite="${{ matrix.suite }}"
             node hanging-browser-diagnostic.cjs ${{ matrix.project }} --width="${suite#hanging-}"

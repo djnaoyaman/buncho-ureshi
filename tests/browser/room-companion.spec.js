@@ -1265,3 +1265,86 @@ for(const [pref,target,pose,word] of [
  await press('close');await expect(key('open')).toBeFocused();
  await expect(play).toHaveCount(0);expect(await record(page)).toEqual(before);expect(errors).toEqual([]);
 });
+
+for(const [width,height] of [[320,568],[390,844]])for(const [preference,mark,pose,target,word] of [
+ ['静かな枝','', 'preen','self','羽づくろい'],['探検','','left','boat','ちかく'],
+ ['水浴び','','left','wake','水の わ'],['おしゃべり','song','left','boat','ピピッ']
+])for(const missing of [false,true])test('home boat midpoint listens to '+preference+' '+width+' '+(missing?'missing':'photo'),async({page},info)=>{
+ test.setTimeout(90000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.setViewportSize({width,height});
+ await page.addInitScript(n=>{Date.now=()=>n;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},NOW);
+ if(missing)await page.route('**/boat-bath-v6.webp*',r=>r.fulfill({status:404,body:''}));
+ const initial=createWorld(NOW);initial.paused=true;initial.settings.motion=false;initial.settings.careSound=false;
+ const b=initial.birds[0];b.preference=preference;b.personality={curiosity:85,sociability:65,caution:preference==='静かな枝'?95:20};
+ b.needs.energy=b.needs.food=90;b.action={kind:'rest',target:null,startedTick:initial.tick};
+ if(width===390)b.stage='juvenile';
+ initial.decor.lifetimePoints=480;
+ const paper=preference==='水浴び'?'paper-aqua-cozy':preference==='探検'?'paper-sky-cozy':'paper-mint-cozy';
+ const before=furnished(initial,'bath-cream-cozy',paper);validateWorld(before);
+ await page.goto('');await record(page,before);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await expect(page.locator('.game-room .furnishing-bath image[href$="boat-bath-v6.webp"]')).toHaveAttribute('data-photo-image',missing?'failed':'ready');
+ await page.locator('.game-room-bird').tap();
+ const details=page.locator('.game-bird-sheet[open] .game-sheet-talk');if(!await details.evaluate(d=>d.open))await details.locator('summary').tap();
+ const action=key=>page.locator('.game-bird-sheet[open] [data-boat-action="'+key+'"]');
+ const box=page.locator('[data-boat-play=home]'),status=box.locator('[role=status]'),shore=box.locator('[data-boat-shore]');
+ const tap=async(key,turn)=>{await action(key).tap();if(turn)await expect(box).toHaveAttribute('data-boat-turn',turn)};
+ let expectedSave=structuredClone(before);
+ const unchanged=()=>expect.poll(()=>record(page)).toEqual(expectedSave);
+ await tap('open','start');await tap('mid','mid');
+ await expect(shore).toHaveAttribute('data-boat-shore','middle');await expect(status).toBeFocused();
+ const stale=await action('wait').elementHandle();
+ await tap('wait','mid-watch');await expect(status).toContainText(word);
+ await expect(box.locator('[data-room-pose]')).toHaveAttribute('data-room-pose',pose);
+ await expect(box.locator('[data-room-pose]')).toHaveAttribute('data-boat-target',target);
+ await expect(box.locator('[data-boat-reply]')).toHaveCount(mark?1:0);
+ const answer=await status.innerText(),position=await shore.getAttribute('transform');
+ await stale.evaluate(node=>node.click());await expect(status).toHaveText(answer);
+ await tap('wait','mid-watch');await expect(shore).toHaveAttribute('transform',position);await expect(status).toHaveText(answer);
+ await unchanged();
+ if(preference==='探検'){
+   const {advanceObservedWorld}=await import('../../src/away-session.js');
+   const {syncCollectionEndings}=await import('../../src/collection-endings.js');
+   const originalRevision=expectedSave.revision;
+   for(const seconds of [3,6,9,12,15]){
+     const instant=NOW+seconds*1000;
+     advanceObservedWorld(expectedSave,instant,{observedAt:instant,active:true});
+     syncCollectionEndings(expectedSave);
+     // Let the game's actual interval perform the read/write; do not send a
+     // BroadcastChannel message that would be an external tab notification.
+     await page.evaluate(n=>{Date.now=()=>n},instant);
+     await expect.poll(()=>record(page),{timeout:8000}).toEqual(expectedSave);
+     await expect(box).toHaveAttribute('data-boat-turn','mid-watch');
+     await expect(status).toHaveText(answer);
+     await expect(shore).toHaveAttribute('transform',position);
+   }
+   expect(expectedSave.revision).toBeGreaterThan(originalRevision);
+ }
+ await page.addStyleTag({content:'html{font-size:200%!important}'});
+ await expect.poll(()=>box.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=43.99))).toBe(true);
+ await info.attach('boat-midpoint',{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
+ await tap('return-child','child-return');await expect(status).toBeFocused();await expect(shore).toHaveAttribute('data-boat-shore','child');
+ await expect(box.locator('[data-boat-reply]')).toHaveCount(0);await unchanged();
+ await tap('push','send');await tap('wait','return');await tap('close');
+ await expect(box).toHaveCount(0);await expect(action('open')).toBeFocused();await unchanged();
+ if(preference==='水浴び'){
+   await tap('open','start');
+   const changed=furnished(expectedSave,'bath-rose-cozy');
+   // External write begins at the trusted click, before the source snapshot.
+   await page.evaluate(w=>new Promise((ok,fail)=>{
+     const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onerror=()=>fail(req.error);
+     req.onsuccess=()=>{const db=req.result;
+       document.addEventListener('click',event=>{
+         if(!event.isTrusted||!event.target.closest('[data-boat-action=mid]'))return;
+         const tx=db.transaction('world','readwrite');tx.objectStore('world').put(w,'current');
+         tx.oncomplete=()=>{window.testBoatExternalWrite=true;db.close();};
+       },{capture:true,once:true});ok();
+     };
+   }),changed);
+   await action('mid').tap();await expect.poll(()=>page.evaluate(()=>window.testBoatExternalWrite)).toBe(true);
+   await expect(box).toHaveCount(0);await expect(action('open')).toHaveCount(0);
+   expect(await record(page)).toEqual(changed);
+ }
+ expect(errors).toEqual([]);
+});
