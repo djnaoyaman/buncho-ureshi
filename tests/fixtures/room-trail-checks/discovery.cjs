@@ -1,4 +1,12 @@
 const project=process.argv[2],engine=require('@playwright/test')[project==='chrome'?'chromium':'webkit'],fs=require('fs'),assert=require('node:assert/strict');
+// The official wrappers run each width/missing mode independently so WebKit
+// never has to complete all 60 scenarios inside the single-process limit.
+const [widthArg,modeArg]=process.argv.slice(3);
+assert((widthArg===undefined&&modeArg===undefined)||
+       (['320','390'].includes(widthArg)&&['normal','missing'].includes(modeArg)),
+       'discovery expects both width and mode, or neither');
+const widths=widthArg===undefined?[320,390]:[Number(widthArg)];
+const modes=modeArg===undefined?['normal','missing']:[modeArg];
 (async()=>{
 const browser=await engine.launch(project==='chrome'?{channel:'chrome'}:{});
 try{
@@ -9,7 +17,7 @@ for(const file of files)assert.equal(require('node:crypto').createHash('sha256')
 assert.equal(files.length,143);
 const ids=(await import('./src/home-toy-discovery.js')).TOY_DISCOVERY_IDS;
 assert.equal(ids.length,15);let seen=0;
-for(const width of [320,390])for(const mode of ['normal','missing'])for(const [index,id] of ids.entries()){
+for(const width of widths)for(const mode of modes)for(const [index,id] of ids.entries()){
  const errors=[],context=await browser.newContext({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:1}),page=await context.newPage();
  const w=(await import('./tests/fixtures/color-play.js')).colorPlayWorld();
  const check=[];
@@ -146,6 +154,6 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  }catch(err){console.log(width,mode,index,errors,await page.locator('body').innerText().then(s=>s.slice(-330)));await page.screenshot({path:'error-study.png'});throw err}
  await context.close();
 }
-assert.equal(seen,60);
+assert.equal(seen,15*widths.length*modes.length);
 }finally{await browser.close()}
 })();

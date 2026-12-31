@@ -657,7 +657,10 @@ test('a visiting grown child can return either remembered discovery to the paren
   const choice=memories.locator(`[data-reunion-memory="${entry.id}"]`);
   await expect(choice).toContainText(label);
   expect((await choice.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  await choice.click();
+  // Match the CI's second-choice collision with a genuine queued local poll,
+  // retaining the original three distinct operations and exact-save checks.
+  if(approach==='look')await clickWhileLocalWorldIsBeingChecked(page,choice);
+  else await choice.click();
   await expect(choice).toHaveAttribute('aria-pressed','true');
   await expect(scene).toHaveAttribute('data-reunion-approach',approach);
   await expect(scene).toBeInViewport({ratio:.95});

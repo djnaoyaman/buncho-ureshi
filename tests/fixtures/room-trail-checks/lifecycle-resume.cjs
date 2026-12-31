@@ -22,7 +22,15 @@ const project=process.argv[2],key='buncho-ureshi-studio-v1';
     const original=await keeper.evaluate(async k=>{const {makeStudioTemplate,validateStudioState}=await import('/src/studio.js');const s=makeStudioTemplate(0);s.title='元の作品';if(!validateStudioState(s,[]))throw Error('bad fixture');const raw=JSON.stringify(s);localStorage.setItem(k,raw);localStorage.setItem('synthetic-other','preserve');return raw},key);
     const make=title=>keeper.evaluate(([r,t])=>JSON.stringify({...JSON.parse(r),title:t}),[original,title]);
     const raw=()=>keeper.evaluate(k=>localStorage.getItem(k),key);
-    const set=v=>keeper.evaluate(([k,v])=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v),[key,v]);
+    // A setter in the keeper's renderer does not prove that the other
+    // renderer's synchronous localStorage view has caught up. Confirm actual
+    // bytes in the editor before triggering the resumption boundary. Still
+    // suppress remote storage events to exercise the noncooperating old tab.
+    const set=async v=>{
+     await keeper.evaluate(([k,v])=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v),[key,v]);
+     await page.waitForFunction(([k,v])=>localStorage.getItem(k)===v,[key,v],{polling:50});
+     assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),v);
+    };
     const wait=v=>keeper.waitForFunction(([k,v])=>localStorage.getItem(k)===v,[key,v]);
     const guard=()=>page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented});
     const calm=()=>page.waitForFunction(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return !e.defaultPrevented});
@@ -32,8 +40,10 @@ const project=process.argv[2],key='buncho-ureshi-studio-v1';
     await page.bringToFront();await submit('自分の作品');const own=await make('自分の作品');await wait(own);await calm();
     if(mode==='focus'||mode==='visibility'){
      const next=mode==='visibility'?null:await make('別の作品');
-     await set(next);await pulse(mode==='visibility'?'visibilitychange':'focus');
-     assert.equal(await guard(),true);assert.equal(await raw(),next);
+     await set(next);
+     if(mode==='visibility')assert.equal(await page.evaluate(()=>document.hidden),false,'visibility must be observed in the visible editor');
+     await pulse(mode==='visibility'?'visibilitychange':'focus');
+     assert.equal(await guard(),true,mode+' did not protect the observed changed bytes');assert.equal(await raw(),next);
     }else if(mode.endsWith('-aba')){
      await set(await make('別の作品'));await pulse(mode.startsWith('focus')?'focus':'pageshow');
      await set(own);await submit('上書きしない');
