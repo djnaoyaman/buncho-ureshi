@@ -72,8 +72,15 @@ jobs:
       - name: All Node tests against the complete assembled preview
         if: matrix.project == 'chrome'
         run: |
-          node --test --test-concurrency=2 tests/*.test.js > "$RUNNER_TEMP/node-all.log" || { grep -A22 '^not ok\|^✖' "$RUNNER_TEMP/node-all.log" | tail -180; tail -25 "$RUNNER_TEMP/node-all.log"; exit 1; }
+          node --test --test-concurrency=2 tests/*.test.js > "$RUNNER_TEMP/node-all.log" || { grep -E '^not ok|^✖|^  (location|error):' "$RUNNER_TEMP/node-all.log" | cut -c1-260; grep -A22 '^not ok\|^✖' "$RUNNER_TEMP/node-all.log" | head -45; tail -25 "$RUNNER_TEMP/node-all.log"; exit 1; }
           tail -10 "$RUNNER_TEMP/node-all.log"
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.project == 'chrome'
+        with:
+          name: isolated-node-diagnostics
+          path: ${{ runner.temp }}/node-all.log
+          if-no-files-found: warn
+          retention-days: 2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
