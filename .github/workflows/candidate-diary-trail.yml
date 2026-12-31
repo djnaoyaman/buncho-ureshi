@@ -97,6 +97,12 @@ jobs:
           node tests/boat-native-parity.mjs src/game.js
           node tests/boat-engine-check.mjs src/engine.js
           node tests/boat-pose-geometry-check.mjs src/bird-poses.js
+      - name: Native bird-led encore, full save guards and both old guest homes
+        if: success() || failure()
+        run: npx playwright test tests/browser/home-signal-encore.spec.js --project=${{ matrix.project }} --retries=0
+      - name: Independent encore logic and native fixtures
+        if: (success() || failure()) && matrix.project == 'chrome'
+        run: node --test tests/home-signal-encore.test.mjs tests/encore-controller-fixture.test.mjs tests/guest-signal-encore.test.mjs tests/signal-encore-browser-fixture.test.mjs
       - name: All Node tests against the complete assembled preview
         if: (success() || failure()) && matrix.project == 'chrome'
         run: |

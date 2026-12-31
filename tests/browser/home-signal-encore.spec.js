@@ -1,0 +1,321 @@
+// B08 proposed browser gates. Run ONLY after the supervisor connects B08.
+// Missing/hidden feature = fail, not skip. Do not publish the tests alone.
+import {test,expect} from '@playwright/test';
+import {bumpRevision,validateWorld} from '../../src/engine.js';
+import {firstCarePlaySignal} from '../../src/home-care-response.js';
+import {advanceObservedWorld} from '../../src/away-session.js';
+import {syncCollectionEndings} from '../../src/collection-endings.js';
+import {
+ NOW,matrix,syntheticWorld,syntheticGuestVisit,expectedEncore,nativeReceipt,readSave,writeSyntheticSave,
+ expectSaveBytes,openBuiltGame,openBird,reachOrdinarySignal,inspectFingerContact,settleSyntheticReads
+} from '../fixtures/signal-encore-browser.mjs';
+test.use({hasTouch:true,isMobile:true,deviceScaleFactor:1});
+const sheet=page=>page.locator('.game-bird-sheet[open]');
+const offer=page=>sheet(page).locator('[data-home-signal-offer]');
+const nativeLine=page=>offer(page).locator(':scope > p[role=status]').first();
+const nativeButton=(page,choice)=>offer(page).locator('[data-signal-answer="'+choice+'"]');
+const cue=page=>sheet(page).locator('[data-home-signal-encore]');
+const action=(page,id)=>cue(page).locator('button[data-encore-action="'+id+'"]');
+const status=page=>cue(page).locator('[data-encore-status][role=status]');
+const sprite=page=>cue(page).locator('[data-encore-portrait] .game-sprite');
+const finger=page=>cue(page).locator('[data-encore-portrait] svg.game-finger-perch');
+
+async function assertNative(page,reply){
+ await expect(nativeLine(page)).toHaveText(reply.line);
+ await expect(sheet(page).locator('#game-care-pet')).toHaveAttribute('data-signal-pose',reply.pose);
+ await expect(sheet(page).locator('#game-care-pet > svg.game-finger-perch')).toHaveCount(reply.perched?1:0);
+ await expect(nativeButton(page,'copy')).toBeVisible();await expect(nativeButton(page,'stay')).toBeVisible();
+}
+async function chooseNative(page,w,id,first){
+ await reachOrdinarySignal(page);
+ const expected=nativeReceipt(w,id,first);
+ await expect(nativeLine(page)).toHaveText(expected.lead.line);
+ await nativeButton(page,first).tap();
+ await assertNative(page,expected.reply);
+ return expected;
+}
+async function assertEncore(page,{bird,pose,perched,phase,mark,label}){
+ const box=cue(page);
+ await expect(box).toHaveCount(1);await expect(box).toHaveAttribute('data-home-signal-encore',bird.id);
+ await expect(box).toHaveAttribute('data-encore-phase',phase);
+ await expect(status(page)).toBeVisible();await expect(status(page)).not.toHaveText('');
+ await expect(sprite(page)).toHaveAttribute('data-pose',pose);
+ await expect(sprite(page)).toHaveAttribute('data-color',bird.color);
+ await expect(sprite(page)).toHaveAttribute('data-stage',bird.stage);
+ const image=sprite(page).locator('.game-pose-window img');
+ await expect(image).toHaveAttribute('src',new RegExp((bird.stage==='juvenile'?'juvenile-':'')+bird.color+'-poses\\.webp(?:\\?.*)?$'));
+ await image.evaluate(el=>el.decode());
+ expect(await image.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
+ await expect(finger(page)).toHaveCount(perched?1:0);
+ if(perched){const contact=await inspectFingerContact(sprite(page),finger(page));expect(contact.dx).toBeLessThanOrEqual(contact.tolerance);expect(contact.dy).toBeLessThanOrEqual(contact.tolerance);}
+ const glyph=box.locator('[data-encore-mark]');
+ if(mark){await expect(glyph).toHaveText(mark);await expect(glyph).toBeVisible();}
+ else await expect(glyph).toHaveCount(0);
+ if(mark)await expect(glyph).toHaveAttribute('aria-hidden','true');
+ if(phase==='cue'){
+  await expect(action(page,'join')).toHaveText(label);
+  await expect(action(page,'rest')).toHaveText('ひとやすみ');
+  await expect(action(page,'join')).toBeEnabled();await expect(action(page,'rest')).toBeEnabled();
+ }else{await expect(action(page,'join')).toHaveCount(0);await expect(action(page,'rest')).toHaveCount(0);}
+ const layout=await box.evaluate(el=>{
+  const frame=el.querySelector('[data-encore-portrait]'),crop=frame?.querySelector('.game-pose-window'),word=el.querySelector('[data-encore-status]');
+  if(!frame||!crop||!word)return false;
+  const a=frame.getBoundingClientRect(),b=crop.getBoundingClientRect(),c=word.getBoundingClientRect();
+  const overlap=Math.min(b.right,c.right)-Math.max(b.left,c.left)>1&&Math.min(b.bottom,c.bottom)-Math.max(b.top,c.top)>1;
+  return a.width>0&&a.height>0&&b.width>0&&b.height>0&&b.left>=a.left-1&&b.right<=a.right+1&&b.top>=a.top-1&&b.bottom<=a.bottom+1&&!overlap&&
+   el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(x=>x.getBoundingClientRect().height>=43.99)&&
+   el.getAnimations({subtree:true}).filter(x=>x.playState==='running').length===0;
+ });expect(layout).toBe(true);
+}
+for(const c of matrix)test('B08 '+[c.profile,c.stage,c.color,c.first,c.answer,c.width].join('/'),async({page},info)=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const w=syntheticWorld(c),bird=w.birds[0];await openBuiltGame(page,w,c);await openBird(page,bird.id);
+ const before=await readSave(page);const sound=await page.evaluate(()=>window.__b08SoundStarts);
+ const writes=await page.evaluate(()=>window.__b08WorldWrites);
+ const {reply}=await chooseNative(page,before,bird.id,c.first);
+ const expected=expectedEncore(c.profile,c.stage,c.first,c.answer);
+ await assertEncore(page,{bird,pose:expected.cue,perched:reply.perched,phase:'cue',mark:expected.mark,label:expected.label});
+ // Check layout and real photo contact after enlarging the text, not at the
+ // normal size only. Take screenshots using the page, not a stale element.
+ await page.addStyleTag({content:'html{font-size:200%!important}'});
+ await assertEncore(page,{bird,pose:expected.cue,perched:reply.perched,phase:'cue',mark:expected.mark,label:expected.label});
+ await info.attach('cue-200pct',{body:await page.screenshot(),contentType:'image/png'});
+ await action(page,c.answer).tap();
+ await assertEncore(page,{bird,pose:expected.pose,perched:reply.perched,phase:c.answer==='rest'?'rested':'joined',mark:c.answer==='rest'?null:expected.joinedMark});
+ await expect(status(page)).toBeFocused();
+ await assertNative(page,reply);
+ await expectSaveBytes(page,before);
+ expect(await page.evaluate(()=>window.__b08SoundStarts)).toBe(sound);
+ expect(await page.evaluate(()=>window.__b08WorldWrites)).toBe(writes);
+ await info.attach('answer-200pct',{body:await page.screenshot(),contentType:'image/png'});
+ // A second old reply retains its native semantics but cannot generate
+ // another bird-led invitation in the same sheet.
+ const next=c.first==='copy'?'stay':'copy',nativeNext=nativeReceipt(before,bird.id,next,reply).reply;
+ await nativeButton(page,next).tap();await assertNative(page,nativeNext);await expect(cue(page)).toHaveCount(0);
+ await nativeButton(page,c.first).tap();await expect(cue(page)).toHaveCount(0);
+ await expectSaveBytes(page,before);
+ await sheet(page).locator('#game-sheet-close').tap();await expect(sheet(page)).toHaveCount(0);
+ expect(errors).toEqual([]);
+});
+
+test('B08 a forged clone, disabled button, competing double input and old reattached DOM cannot consume a turn',async({page})=>{
+ const w=syntheticWorld({profile:'social'});await openBuiltGame(page,w);await openBird(page,w.birds[0].id);
+ const before=await readSave(page);await chooseNative(page,before,w.birds[0].id,'copy');await expect(action(page,'join')).toBeVisible();
+ // A clone really reaches root delegation; a detached .click alone does not.
+ await action(page,'join').evaluate(el=>{const fake=el.cloneNode(true);fake.id='b08-test-forged';el.parentElement.append(fake);fake.click();fake.remove();});
+ await settleSyntheticReads(page);
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');
+ await action(page,'join').evaluate(el=>{el.disabled=true;el.dispatchEvent(new MouseEvent('click',{bubbles:true}));el.disabled=false;});
+ await settleSyntheticReads(page);
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');
+ const stale=await action(page,'join').elementHandle();
+ await action(page,'join').evaluate(el=>{const rest=el.closest('[data-home-signal-encore]').querySelector('[data-encore-action="rest"]');el.click();rest.click();el.click();});
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','joined');await expectSaveBytes(page,before);
+ await sheet(page).locator('#game-sheet-close').tap();
+ await openBird(page,w.birds[0].id);await chooseNative(page,before,w.birds[0].id,'stay');
+ await stale.evaluate(el=>{const fresh=document.querySelector('[data-encore-action="join"]');fresh.parentElement.append(el);el.click();el.remove();});
+ await settleSyntheticReads(page);
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');await action(page,'rest').tap();
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','rested');await expectSaveBytes(page,before);
+});
+
+test('B08 same revision external save without notification is rejected at click, not just on poll',async({page})=>{
+ const w=syntheticWorld({profile:'water'});await openBuiltGame(page,w);await openBird(page,w.birds[0].id);
+ const before=await readSave(page);await chooseNative(page,before,w.birds[0].id,'copy');await expect(action(page,'join')).toBeVisible();
+ const other=structuredClone(before);other.birds[0].needs.energy=89;validateWorld(other);
+ expect(other.revision).toBe(before.revision);expect(other.worldId).toBe(before.worldId);
+ // Click the real cue in the external IDB transaction's completion callback.
+ // This proves the click path saw an already committed same-revision save.
+ const clicked=await writeSyntheticSave(page,other,{clickAfter:'[data-home-signal-encore] [data-encore-action=join]'});
+ expect(clicked).toBe(true); // cannot pass vacuously if ordinary poll invalidated first.
+ await expect(cue(page)).toHaveCount(0);await expectSaveBytes(page,other);
+ await expect(nativeButton(page,'copy')).toBeVisible();
+ await nativeButton(page,'stay').tap();await expect(cue(page)).toHaveCount(0);await expectSaveBytes(page,other);
+});
+
+test('B08 external notification with identical revision and no saved-field changes invalidates current cue',async({page})=>{
+ const w=syntheticWorld({profile:'explorer'});await openBuiltGame(page,w);await openBird(page,w.birds[0].id);
+ const before=await readSave(page);await chooseNative(page,before,w.birds[0].id,'stay');
+ const old=await action(page,'join').elementHandle();
+ await page.evaluate(()=>{const ch=new BroadcastChannel('buncho-garden-updates');ch.postMessage('refresh');ch.close();});
+ await expect(cue(page)).toHaveCount(0);
+ await old.evaluate(el=>{document.querySelector('.game-bird-sheet[open]').append(el);el.click();el.remove();});
+ await settleSyntheticReads(page);
+ await expect(cue(page)).toHaveCount(0);await expectSaveBytes(page,before);
+});
+
+test('B08 genuine own clock poll retains scene, while old DOM cannot answer a new revision',async({page})=>{
+ // Clock is advanced only by the local interval, with NO external BroadcastChannel.
+ const w=syntheticWorld({profile:'social',paused:false});
+ await openBuiltGame(page,w);await openBird(page,w.birds[0].id);
+ const before=await readSave(page);await chooseNative(page,before,w.birds[0].id,'stay');await expect(action(page,'join')).toBeVisible();
+ const old=await action(page,'join').elementHandle(),line=await status(page).textContent();
+ const next=structuredClone(before);const now=NOW+1000;
+ advanceObservedWorld(next,now,{observedAt:now,active:true});syncCollectionEndings(next);
+ expect(next.revision).toBeGreaterThan(before.revision);
+ await page.evaluate(now=>{Date.now=()=>now;},now);
+ await expect.poll(async()=>(await readSave(page)).revision,{timeout:15000}).toBe(next.revision);
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');await expect(status(page)).toHaveText(line);
+ await expectSaveBytes(page,next);
+ await old.evaluate(el=>{const live=document.querySelector('[data-encore-action="join"]');if(el===live)throw Error('old DOM was not invalidated');live.parentElement.append(el);el.click();el.remove();});
+ await settleSyntheticReads(page);
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');await action(page,'rest').tap();
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','rested');await expectSaveBytes(page,next);
+});
+
+test('B08 well-rested same-name unrelated residents keep owner identity; a family echo stays native',async({page})=>{
+ const w=syntheticWorld({profile:'quiet',pair:true});
+ await openBuiltGame(page,w);
+ let id=w.birds[0].id;await openBird(page,id);const before=await readSave(page);
+ await chooseNative(page,before,id,'stay');await expect(cue(page)).toHaveAttribute('data-home-signal-encore',id);
+ const old=await action(page,'join').elementHandle();await sheet(page).locator('#game-sheet-close').tap();
+ // Select another real resident who has the identical displayed name.
+ const next=w.birds[1].id;expect(w.birds[0].name).toBe(w.birds[1].name);
+ // Select the exact other ID. The existing room toy can have priority;
+ // chooseNative -> reachOrdinarySignal uses its actual watch action before
+ // validating the ordinary lead, not a forced data-home-signal attribute.
+ const step=page.locator('[data-bird-step="1"]').first();await step.tap();
+ await expect(page.locator('.game-room-bird[data-bird-id="'+next+'"]')).toHaveAttribute('aria-pressed','true');
+ await openBird(page,next);await chooseNative(page,before,next,'copy');
+ await expect(cue(page)).toHaveAttribute('data-home-signal-encore',next);
+ await old.evaluate(el=>{const target=document.querySelector('[data-encore-action="join"]');target.parentElement.append(el);el.click();el.remove();});
+ await settleSyntheticReads(page);
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');
+ await action(page,'join').tap();await expect(cue(page)).toHaveAttribute('data-home-signal-encore',next);await expectSaveBytes(page,before);
+ const family=syntheticWorld({profile:'quiet',family:true,seed:622});
+ await writeSyntheticSave(page,family);await page.reload();await page.locator('body[data-game-intro=done]').waitFor();
+ await openBird(page,family.birds[0].id);
+ const fw=await readSave(page);const receipt=await chooseNative(page,fw,family.birds[0].id,'stay');
+ expect(receipt.family).not.toBeNull();
+ await expect(offer(page).locator('[data-home-family-signal]')).toHaveAttribute('data-home-family-signal',receipt.family.peer.id);
+ await expect(offer(page).locator('[data-home-family-signal]')).toContainText(receipt.family.line);
+ await expect(cue(page)).toHaveCount(0);await expectSaveBytes(page,fw);
+});
+
+test('B08 firstCare guided reply does not become an ordinary encore',async({page})=>{
+ const w=syntheticWorld({profile:'social',food:75});await openBuiltGame(page,w,{firstCare:true});
+ await openBird(page,w.birds[0].id);
+ await expect(sheet(page).locator('[data-first-care-step="care"]')).toBeVisible();
+ // Existing real feed is intentionally allowed to save once; capture the
+ // post-care bytes, not the pre-feed bytes, before testing presentation only.
+ await sheet(page).locator('#game-care-feed').tap();
+ const first=sheet(page).locator('[data-first-care="signal"][data-first-care-choice="copy"]');
+ await expect(first).toBeVisible();const cared=await readSave(page);
+ const b=cared.birds.find(x=>x.id===w.birds[0].id),receipt={worldId:cared.worldId,birdId:b.id,kind:'feed'};
+ await first.tap();await expect(offer(page)).toHaveAttribute('data-first-play',/.+/);
+ await assertNative(page,firstCarePlaySignal(cared,b,receipt,'copy'));await expect(cue(page)).toHaveCount(0);
+ await nativeButton(page,'stay').tap();await expect(offer(page)).toHaveAttribute('data-first-play',/.+/);
+ await assertNative(page,firstCarePlaySignal(cared,b,receipt,'stay'));await expect(cue(page)).toHaveCount(0);
+ await expectSaveBytes(page,cared);
+});
+
+for(const [profile,energy] of [['quiet',55],['water',59]])test('B08 tired native response is preserved '+profile,async({page})=>{
+ const w=syntheticWorld({profile,energy});await openBuiltGame(page,w);await openBird(page,w.birds[0].id);const before=await readSave(page);
+ await chooseNative(page,before,w.birds[0].id,'stay');await expect(cue(page)).toHaveCount(0);
+ await expectSaveBytes(page,before);
+});
+
+test('B08 immediately closing with an async reply queued stops it; reopening is a new voluntary flow',async({page})=>{
+ const w=syntheticWorld({profile:'social'});await openBuiltGame(page,w);await openBird(page,w.birds[0].id);
+ const before=await readSave(page);await chooseNative(page,before,w.birds[0].id,'copy');await expect(action(page,'join')).toBeVisible();
+ await action(page,'join').evaluate(el=>{const close=el.closest('.game-bird-sheet').querySelector('#game-sheet-close');el.click();close.click();});
+ await settleSyntheticReads(page);
+ await expect(sheet(page)).toHaveCount(0);await expectSaveBytes(page,before);
+ await openBird(page,w.birds[0].id);await expect(cue(page)).toHaveCount(0);
+ await chooseNative(page,before,w.birds[0].id,'stay');await action(page,'rest').tap();
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','rested');
+ await expectSaveBytes(page,before);
+});
+
+test('B08 external health change wins, preserving the new health record',async({page})=>{
+ const w=syntheticWorld({profile:'quiet'});await openBuiltGame(page,w);await openBird(page,w.birds[0].id);
+ const before=await readSave(page);await chooseNative(page,before,w.birds[0].id,'stay');
+ await expect(action(page,'join')).toBeVisible();
+ const other=structuredClone(before);
+ other.lifecycle.birds.find(x=>x.birdId===w.birds[0].id).condition={kind:'injury',sinceAt:NOW,deadlineAt:NOW+86400000};
+ bumpRevision(other);validateWorld(other);
+ await writeSyntheticSave(page,other,{notify:true});
+ await expect(cue(page)).toHaveCount(0);
+ await expect(offer(page)).toHaveCount(0);
+ await expectSaveBytes(page,other);
+});
+
+test('B08 synthetic page visibility transition clears cue, restores neither old action nor invitation',async({page})=>{
+ const w=syntheticWorld({profile:'water'});await openBuiltGame(page,w);await openBird(page,w.birds[0].id);
+ const before=await readSave(page);await chooseNative(page,before,w.birds[0].id,'stay');
+ const old=await action(page,'join').elementHandle();
+ // Deliberately synthetic visibility transition, deterministic in both headless engines.
+ // It is not a claim of OS suspend or real-device tab behavior.
+ await page.evaluate(()=>{
+  Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
+  document.dispatchEvent(new Event('visibilitychange'));
+  window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+ });
+ await page.evaluate(()=>{
+  delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
+  window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+ });
+ await expect(cue(page)).toHaveCount(0);
+ await old.evaluate(el=>{const sh=document.querySelector('.game-bird-sheet[open]');if(sh){sh.append(el);el.click();el.remove();}});
+ await expect(cue(page)).toHaveCount(0);await expectSaveBytes(page,before);
+});
+
+test('B08 existing swing or decor trial is not an encore, including stale reattached buttons',async({page})=>{
+ const w=syntheticWorld({profile:'explorer'});await openBuiltGame(page,w);await openBird(page,w.birds[0].id);
+ const before=await readSave(page);await chooseNative(page,before,w.birds[0].id,'copy');
+ const old=await action(page,'join').elementHandle();
+ const summary=sheet(page).locator('.game-sheet-talk>summary');await summary.tap();
+ // Existing home swing on the initial installed swing. It is unrelated to B08.
+ await sheet(page).locator('[data-home-swing-action=open]').tap();
+ const swing=sheet(page).locator('[data-home-swing] [data-swing-play]');
+ await expect(swing).toBeVisible();await expect(cue(page)).toHaveCount(0);
+ await old.evaluate(el=>{const target=document.querySelector('.game-bird-sheet[open] [data-swing-play]');target.append(el);el.click();el.remove();});
+ await settleSyntheticReads(page);
+ await expect(swing).toBeVisible();await expect(cue(page)).toHaveCount(0);
+ await sheet(page).locator('[data-home-swing-action=close]').tap();
+ await sheet(page).locator('#game-sheet-close').tap();
+ const toggle=page.locator('.game-scene-controls-toggle');
+ if(await toggle.getAttribute('aria-expanded')==='false')await toggle.tap();
+ await page.locator('.game-bottom-dock [data-game-panel=decorate]').tap();
+ await page.locator('[data-room-try=branch]').tap();await expect(page.locator('[data-room-play]')).toBeVisible();
+ await expect(page.locator('[data-home-signal-encore]')).toHaveCount(0);
+ await page.locator('[data-room-undo]').tap();
+ await expectSaveBytes(page,before);
+});
+
+for(const home of ['finches','cockatiel'])test('B08 F3 actual visit keeps the fixed NPC and existing home play '+home,async({page})=>{
+ const w=await syntheticGuestVisit(home);await openBuiltGame(page,w);
+ const visit=page.locator('[data-guest-visit="'+home+'"]');await expect(visit).toBeVisible();
+ await expect(page.locator('[data-home-signal-encore]')).toHaveCount(0);
+ const before=await readSave(page);expect(before.guestFriendships.active.key).toBe(home);
+ const actor=visit.locator('img[data-guest-actor="'+(home==='finches'?'awa':'edo-cockatiel')+'"]');await expect(actor).toBeVisible();
+ await actor.evaluate(img=>img.decode());expect(await actor.evaluate(img=>img.naturalWidth>0)).toBe(true);
+ await expect(visit.locator('[data-guest-action=return]')).toBeVisible();
+ await expectSaveBytes(page,before);
+ // This is an existing legitimate write, unlike encore. Assert real visit
+ // state/individual still belongs to the F3 path, not an ordinary gesture.
+ await visit.locator('[data-guest-action=home-play][data-guest-choice=watch]').first().tap();
+ await expect(visit).toHaveAttribute('data-guest-stage','spent');
+ const during=await readSave(page);expect(during.guestFriendships.active.key).toBe(home);
+ expect(during.guestFriendships.active.birdId).toBe(before.guestFriendships.active.birdId);
+ expect(during.birds.map(b=>[b.id,b.name,b.color,b.stage])).toEqual(before.birds.map(b=>[b.id,b.name,b.color,b.stage]));
+ await expect(page.locator('[data-home-signal-encore]')).toHaveCount(0);
+ await visit.locator('[data-guest-action=return]').tap();await expect(visit).toHaveCount(0);
+ await expect.poll(async()=>(await readSave(page)).guestFriendships.active).toBeNull();
+ await expect(page.locator('[data-home-signal-encore]')).toHaveCount(0);
+});
+
+// A genuine first ordinary reply is necessary, not merely a delegated event
+// carrying the same dataset. Preserve the original reply itself.
+test('B08 cloned first native button cannot mint a new encore',async({page})=>{
+ const w=syntheticWorld({profile:'social'});await openBuiltGame(page,w);const id=w.birds[0].id;await openBird(page,id);
+ const before=await readSave(page),expected=nativeReceipt(before,id,'copy');
+ await reachOrdinarySignal(page);
+ await nativeButton(page,'copy').evaluate(el=>{const clone=el.cloneNode(true);clone.id='synthetic-first-copy';el.parentElement.append(clone);clone.click();clone.remove();});
+ await assertNative(page,expected.reply);await settleSyntheticReads(page);await expect(cue(page)).toHaveCount(0);
+ await nativeButton(page,'stay').tap();await expect(cue(page)).toHaveCount(0);
+ await sheet(page).locator('#game-sheet-close').tap();await openBird(page,id);
+ await chooseNative(page,before,id,'copy');await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');
+ await action(page,'rest').tap();await expect(cue(page)).toHaveAttribute('data-encore-phase','rested');
+ await expectSaveBytes(page,before);
+});

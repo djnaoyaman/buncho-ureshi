@@ -46,7 +46,7 @@ else{
  for(const dir of ['game-fast/src','src','game-art/furniture']){
    for(const name of ls('dist/'+dir)){
      const p=dir+'/'+name;
-     if(dir==='src'&&!/^(?:garden-pair-water-(art|card)|garden-memory-trail|garden-comparison-card-links|home-perch-(discovery(-ui)?|rest-entry)|studio-draft-(gate|exit)|home-ladder-choice|home-window-choice|home-boat-choice|caption-clearance|home-toy-discovery(-targets)?|water-workshop|lovely(-targets)?|drink-anchor|home-swing-invitation(-ui)?)\.js$/.test(name))continue;
+     if(dir==='src'&&!/^(?:garden-pair-water-(art|card)|garden-memory-trail|garden-comparison-card-links|home-perch-(discovery(-ui)?|rest-entry)|studio-draft-(gate|exit)|home-ladder-choice|home-window-choice|home-boat-choice|caption-clearance|home-toy-discovery(-targets)?|water-workshop|lovely(-targets)?|drink-anchor|home-swing-invitation(-ui)?|home-signal-encore)\.js$/.test(name))continue;
      if(dir==='game-art/furniture'){
        const id=name.split('-v')[0];
        if(!Object.hasOwn(targets,id))continue;
@@ -68,6 +68,7 @@ else{
   "src/home-perch-discovery-ui.js",
   "src/home-perch-discovery.js",
   "src/home-perch-rest-entry.js",
+  "src/home-signal-encore.js",
   "src/home-swing-invitation-ui.js",
   "src/home-swing-invitation.js",
   "src/home-toy-discovery-targets.js",
