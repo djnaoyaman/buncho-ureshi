@@ -354,6 +354,12 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
    if(!skipUnload&&planStudioExit(snapshot()).kind!=='leave'){e.preventDefault();e.returnValue='';}
  }
  function syncUnload(){
+   // The native editor saves through a queued Web Lock, not synchronously
+   // inside the click handler. Expose queue settlement separately from draft
+   // validity: idle may still mean the write was rejected (e.g. quota/conflict).
+   const pending=String(!destroyed&&(pendingWrites>0||checkingWater));
+   if(el('status').getAttribute('data-draft-pending')!==pending)
+     el('status').setAttribute('data-draft-pending',pending);
    const need=!destroyed&&!skipUnload&&planStudioExit(snapshot()).kind!=='leave';
    if(need===listening)return;
    if(need)window.addEventListener('beforeunload',unload);
