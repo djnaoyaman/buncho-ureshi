@@ -51,7 +51,7 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  await page.waitForSelector('.game-scene-controls-toggle');
 
 
- const t=async s=>{const q=page.locator(s).first();await q.scrollIntoViewIfNeeded();await q.tap()};
+ const t=async s=>{await page.locator(s).first().tap()};
  try{
  await t('.game-scene-controls-toggle');await t('#game-open-bird');
  const talk='.game-bird-sheet[open] .game-sheet-talk';
@@ -59,7 +59,9 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  const controls='[data-toy-study]';
  const clickStudy=async a=>{
    const old=await page.locator(controls).elementHandle();
-   await t('[data-study-action="'+a+'"]');
+   const current=page.locator(controls+' [data-study-action="'+a+'"]');
+   assert.equal(await page.locator('.game-bird-sheet[open]').getAttribute('data-bird-id'),adult.id);
+   await current.tap();
    await page.waitForFunction(n=>!n.isConnected,old);
  };
  const target=(await import('./src/home-toy-discovery-targets.js')).TOY_DISCOVERY_TARGETS[id];

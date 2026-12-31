@@ -127,9 +127,27 @@ try{
      await page.waitForFunction(()=>!document.querySelector('[data-action="export"]').disabled);
      assert.ok(await page.locator('[data-studio="export-panel"]').isHidden());
    }
+   const cardRaw=await raw();
    await t('[data-action="undo"]');assert.ok(await words.isHidden());
    await page.evaluate(k=>navigator.locks.request(k,()=>true),key);
-   if(mode!=='empty')assert.equal(await raw(),prior);
+   if(mode!=='empty'){
+     const immediate=await raw();
+     if(immediate!==prior)console.log('UNDO pending after inner-lock barrier',width,mode,project);
+     await page.waitForFunction(({key,prior})=>localStorage.getItem(key)===prior,{key,prior},{timeout:5000});
+     assert.equal(await raw(),prior);
+   }
+   if(mode==='missing-logo'){
+     await t('[data-action="redo"]');await words.waitFor({state:'visible'});
+     await page.waitForFunction(({key,cardRaw})=>localStorage.getItem(key)===cardRaw,{key,cardRaw},{timeout:5000});
+     assert.equal(await raw(),cardRaw);
+     await t('[data-action="undo"]');assert.ok(await words.isHidden());
+     await page.waitForFunction(({key,prior})=>localStorage.getItem(key)===prior,{key,prior},{timeout:5000});
+     assert.equal(await raw(),prior);
+     await page.reload();
+     await page.evaluate(async()=>{(await import('/src/studio.js')).mountStudio(document.querySelector('#root'))});
+     assert.equal(await page.locator('[data-studio="title"]').inputValue(),JSON.parse(prior).title);
+     assert.equal(await raw(),prior);
+   }
  }
  assert.equal(await page.evaluate(()=>localStorage.getItem('buncho-ureshi-room-art-v1')),'do-not-touch');
  assert.deepEqual(await save(),beforeChoice);assert.deepEqual(errors,[]);

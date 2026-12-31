@@ -224,7 +224,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [chrome, webkit]
-        suite: [stale-consent, hanging-320, hanging-390, hanging-414, window-poll, caption, history-return, field-restore, ladder-poll, study-poll, cancel-write, observed, discovery, invite, album, meal-qa, check, swing, bowl, start, bath, input, multi, legacy]
+        suite: [lifecycle-resume, stale-consent, hanging-320, hanging-390, hanging-414, window-poll, caption, history-return, field-restore, ladder-poll, study-poll, cancel-write, observed, discovery, invite, album, meal-qa, check, swing, bowl, start, bath, input, multi, legacy]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -257,6 +257,9 @@ jobs:
         run: |
           if [ "${{ matrix.suite }}" = field-restore ] || [ "${{ matrix.suite }}" = input ] || [ "${{ matrix.suite }}" = observed ]; then
             ENGINE=${{ matrix.project }} node ${{ matrix.suite }}.cjs
+          elif [ "${{ matrix.suite }}" = lifecycle-resume ]; then
+            node --test lifecycle.test.mjs
+            node lifecycle-resume.cjs ${{ matrix.project }}
           elif [ "${{ matrix.suite }}" = stale-consent ]; then
             node --test stale-route-consent.test.mjs
             node stale-route-consent.cjs . ${{ matrix.project }}
