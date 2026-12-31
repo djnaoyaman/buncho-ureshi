@@ -63,7 +63,10 @@ async function assertEncore(page,{bird,pose,perched,phase,mark,label}){
   const a=frame.getBoundingClientRect(),b=crop.getBoundingClientRect(),c=word.getBoundingClientRect();
   const overlap=Math.min(b.right,c.right)-Math.max(b.left,c.left)>1&&Math.min(b.bottom,c.bottom)-Math.max(b.top,c.top)>1;
   return a.width>0&&a.height>0&&b.width>0&&b.height>0&&b.left>=a.left-1&&b.right<=a.right+1&&b.top>=a.top-1&&b.bottom<=a.bottom+1&&!overlap&&
-   el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(x=>x.getBoundingClientRect().height>=43.99)&&
+   el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(x=>{
+    const r=x.getBoundingClientRect(),style=getComputedStyle(x),content=r.width-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-parseFloat(style.borderLeftWidth)-parseFloat(style.borderRightWidth);
+    return r.height>=43.99&&content>=3.8*parseFloat(style.fontSize);
+   })&&
    el.getAnimations({subtree:true}).filter(x=>x.playState==='running').length===0;
  });expect(layout).toBe(true);
 }
@@ -113,6 +116,8 @@ test('B08 a forged clone, disabled button, competing double input and old reatta
  await expect(cue(page)).toHaveAttribute('data-encore-phase','joined');await expectSaveBytes(page,before);
  await sheet(page).locator('#game-sheet-close').tap();
  await openBird(page,w.birds[0].id);await chooseNative(page,before,w.birds[0].id,'stay');
+ // Encore is asynchronous: require a new authentic cue before attacking its DOM.
+ await expect(action(page,'join')).toBeVisible();
  await stale.evaluate(el=>{const fresh=document.querySelector('[data-encore-action="join"]');fresh.parentElement.append(el);el.click();el.remove();});
  await settleSyntheticReads(page);
  await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');await action(page,'rest').tap();
@@ -318,4 +323,79 @@ test('B08 cloned first native button cannot mint a new encore',async({page})=>{
  await chooseNative(page,before,id,'copy');await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');
  await action(page,'rest').tap();await expect(cue(page)).toHaveAttribute('data-encore-phase','rested');
  await expectSaveBytes(page,before);
+});
+
+
+// Delay the genuine read completion, redraw with a real native control, then
+// reattach the exact old target. A matching owner/token alone is insufficient.
+for(const [profile,stage,width] of [['social','adult',320],['explorer','juvenile',390]])test('B08 deferred read rejects same-revision reattached receipt '+stage,async({page})=>{
+ const w=syntheticWorld({profile,stage,color:stage==='juvenile'?'silver':'white'});await openBuiltGame(page,w,{width});await openBird(page,w.birds[0].id);
+ const before=await readSave(page);await chooseNative(page,before,w.birds[0].id,'copy');await expect(action(page,'join')).toBeVisible();
+ const writes=await page.evaluate(()=>window.__b08WorldWrites);
+ await page.evaluate(()=>{
+  const proto=IDBTransaction.prototype,desc=Object.getOwnPropertyDescriptor(proto,'oncomplete');
+  if(!desc?.set||!desc.configurable)throw Error('cannot hook synthetic read completion');
+  window.__b08Held=false;window.__b08Stale=null;window.__b08Release=null;
+  Object.defineProperty(proto,'oncomplete',{...desc,set(fn){
+   if(this.mode==='readonly'&&this.objectStoreNames.contains('world')&&this.db.name==='buncho-ureshi-garden-v1'){
+    Object.defineProperty(proto,'oncomplete',desc);
+    return desc.set.call(this,function(e){window.__b08Held=true;window.__b08Release=()=>fn.call(this,e);});
+   }return desc.set.call(this,fn);
+  }});
+ });
+ await action(page,'join').evaluate(el=>{window.__b08Stale=el;el.click();});
+ await page.waitForFunction(()=>window.__b08Held===true);
+ await page.evaluate(()=>{
+  const old=window.__b08Stale,select=document.querySelector('[data-game-food-choice]');
+  if(!select)throw Error('native food selector not found');
+  select.value=select.value==='pellet'?'seed':'pellet';select.dispatchEvent(new Event('change',{bubbles:true}));
+  const fresh=document.querySelector('[data-home-signal-encore] [data-encore-action=join]');
+  if(!fresh||fresh===old||old.isConnected)throw Error('native redraw did not replace target');
+  fresh.parentElement.append(old);
+  window.__b08Release();
+ });
+ await settleSyntheticReads(page);
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');
+ await page.evaluate(()=>window.__b08Stale.remove());
+ await action(page,'rest').tap();await expect(cue(page)).toHaveAttribute('data-encore-phase','rested');
+ await expectSaveBytes(page,before);expect(await page.evaluate(()=>window.__b08WorldWrites)).toBe(writes);
+ expect(await page.evaluate(()=>window.__b08SoundStarts)).toBe(0);
+});
+
+// Verify the actual existing still photo and the final name fallback rather
+// than a mock image. Both choices remain available at child-size and 200%.
+for(const stage of ['adult','juvenile'])for(const width of [320,390])for(const mode of ['atlas404','all404'])test('B08 photo fallback '+[stage,width,mode].join('/'),async({page})=>{
+ const color=stage==='juvenile'?'silver':'white',w=syntheticWorld({profile:'social',stage,color}),bird=w.birds[0];
+ const still=stage==='juvenile'?'juvenile-silver.webp':'white.webp',atlas=still.replace('.webp','-poses.webp');
+ await openBuiltGame(page,w,{width});
+ // Register the selective failure before a fresh navigation, including the
+ // initial picture. The general local-only network guard remains in place.
+ await page.route(url=>url.pathname.endsWith('/game-art/'+atlas)||(mode==='all404'&&url.pathname.endsWith('/game-art/'+still)),route=>route.fulfill({status:404,body:''}));
+ await page.reload();await page.locator('body[data-game-intro=done]').waitFor();
+ await openBird(page,bird.id);const before=await readSave(page),writes=await page.evaluate(()=>window.__b08WorldWrites);
+ await chooseNative(page,before,bird.id,'copy');await expect(action(page,'join')).toBeVisible();
+ const portrait=cue(page).locator('[data-encore-portrait]');
+ const verify=async()=>{
+  await expect(portrait).toHaveAttribute('data-encore-art',mode==='atlas404'?'fallback':'name');
+  await expect(portrait.locator('.game-pose-window,svg.game-finger-perch')).toHaveCount(0);
+  if(mode==='atlas404'){
+   const image=portrait.locator('[data-encore-fallback-image]');
+   await expect(image).toHaveAttribute('src',new RegExp('/'+still.replace('.','\\.')+'$'));
+   await expect.poll(()=>image.evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);
+  }else{
+   await expect(portrait.locator('img')).toHaveCount(0);
+   await expect(portrait.locator('[data-encore-name]')).toHaveText(bird.name);
+   await expect(portrait.locator('[data-encore-name]')).toBeVisible();
+  }
+  await expect(status(page)).toBeVisible();
+ };
+ await verify();await page.addStyleTag({content:'html{font-size:200%!important}'});await verify();
+ const readable=await cue(page).evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(x=>{
+  const r=x.getBoundingClientRect(),s=getComputedStyle(x),content=r.width-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)-parseFloat(s.borderLeftWidth)-parseFloat(s.borderRightWidth);
+  return r.height>=43.99&&content>=3.8*parseFloat(s.fontSize);
+ }));expect(readable).toBe(true);
+ await action(page,stage==='adult'?'rest':'join').tap();
+ await expect(cue(page)).toHaveAttribute('data-encore-phase',stage==='adult'?'rested':'joined');await verify();
+ await expectSaveBytes(page,before);expect(await page.evaluate(()=>window.__b08WorldWrites)).toBe(writes);
+ expect(await page.evaluate(()=>window.__b08SoundStarts)).toBe(0);
 });

@@ -11,7 +11,7 @@ import {openGameStore,STORAGE_KEY,saveErrorKind} from './src/game-store.js';
 import {profiles} from './fixtures/toy-discovery-fixture.js';
 const src=fs.readFileSync('src/game.js','utf8');
 const snippet=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+1);assert(i>=0&&j>i);return src.slice(i,j)};
-const sections=snippet('  function homeFurnitureContext','  // Continue only')+snippet('  let toyStudy=null','  function studyActor')+snippet('  const latest = w =>','  audio.setEnabled(careSoundEnabled());\n  async function mutate')+snippet('  async function poll(returning=false)','  function rememberPresence');
+const sections=snippet('  function homeFurnitureContext','  // Continue only')+snippet('  let toyStudy=null','  function studyActor')+snippet('  const latest = (w,{preserveEncore=false}={}) =>','  audio.setEnabled(careSoundEnabled());\n  async function mutate')+snippet('  async function poll(returning=false)','  function rememberPresence');
 const setup=`
 let selected=world.birds[0].id,homeFurnitureTurn=null,now=world.lastUpdated,store=rawStore;
 let alive=true,fieldViewRequest=3,careGeneration=4,sheetOpen=true,panel='garden',awayReturnRequest=null,error='',busy=0,pollFlight=null,refreshPending=false,pressed=false;
@@ -19,6 +19,9 @@ const growthHomeAvailable=()=>world.field.place==='home'&&!world.encounters.gard
 let document={hidden:false,body:{dataset:{}}},endingPlayer=null;
 let homeSwing=null,homeBath=null,homeLadder=null,perchTurn=null,noticeObservationTurn=null,homeRain=null,homeDew=null,homeBoat=null,fieldPending=false,economyPending=false,homeGoodbyePending=false,homeResponse=null;
 let independenceDialogToken=null,successorDialogToken=null,adoptionDialogToken=null,seatPlay=null,wish=null,lastInteractionAt=now;
+// This older toy-observation-specific fixture has no active B08 view.
+let encoreOwner=null,encorePending=null;
+const clearEncore=()=>{encoreOwner=null;encorePending=null};
 let lastReply='',replyBird=null;
 const toyLookStates=()=>new Map([[selected,'noticed']]),chosen=()=>findBird(world,selected);
 const currentSet=w=>JSON.stringify({items:Object.values(w.decor.equipped),gap:null});
