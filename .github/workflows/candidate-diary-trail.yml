@@ -191,6 +191,15 @@ jobs:
             done
           done
           exit "$code"
+      - name: Round trip from compared memory to native editor and back
+        if: success() || failure()
+        run: |
+          if [ "${{ matrix.project }}" = chrome ]; then
+            export CHROME_PATH=/opt/google/chrome/chrome
+          else
+            export BROWSER=webkit
+          fi
+          node comparison-workshop-roundtrip.cjs
       - name: Transfer a two-bird memory, keep the draft and test failures
         if: success() || failure()
         run: |
@@ -217,6 +226,7 @@ jobs:
             study-*.png
             error*.png
             error-bath-*.json
+            failure-*.png
           if-no-files-found: warn
           retention-days: 7
   room-checks:
