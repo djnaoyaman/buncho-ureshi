@@ -67,6 +67,8 @@ jobs:
         run: npx playwright test tests/browser/room-companion.spec.js --grep 'home swing|home ladder fallback' --project=${{ matrix.project }} --retries=0
       - name: Open the generated game HTML through the production entry in a synthetic context
         run: node boot.cjs ${{ matrix.project }}
+      - name: Check both choices, photo fallback and gaze seats on the four fitted toys
+        run: npx playwright test tests/browser/home-furniture-choice.spec.js --grep 'actual chosen toy parts|actual noticed cautious toy' --project=${{ matrix.project }} --retries=0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -101,6 +103,10 @@ jobs:
           node --check scripts/build.mjs
           node --test tests/home-swing-invitation.test.js tests/home-swing-turn-r2.test.js
           node --test tests/home-toy-discovery.test.js tests/home-toy-discovery-main.test.js tests/studio-observed-conflict.test.js
+          node --test tests/home-toy-observation.test.js tests/home-toy-observation-gaze.test.js
+          node clock-check.mjs
+          node independent-poll.mjs
+          node exit-candidate.mjs
           node --test tests/bowl-contact.test.js
           node --test tests/studio-draft-exit.test.js
           node --test tests/home-perch-guest-guard.test.js tests/studio-draft-gate.test.js
@@ -168,7 +174,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [chrome, webkit]
-        suite: [observed, discovery, invite, album, meal-qa, check, swing, bowl, start, bath, input, multi, legacy]
+        suite: [study-poll, cancel-write, observed, discovery, invite, album, meal-qa, check, swing, bowl, start, bath, input, multi, legacy]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble

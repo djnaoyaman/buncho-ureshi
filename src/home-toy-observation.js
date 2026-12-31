@@ -85,7 +85,21 @@ const traits=b=>{
  return 'calm';
 };
 const toPose=(bird,pose)=>bird.stage==='juvenile'&&pose==='tilt'?'right':pose;
-const seats=deepFreeze({near:[.27,.43],side:[.23,.64],lower:[.26,.80],perch:[.14,.81]});
+// The existing photo is on the RIGHT of the bird. Move only presentation
+// seats closer; keep the cautious perch at the same point for each choice. All attentive poses face it.
+const seats=deepFreeze({near:[.39,.48],side:[.30,.64],lower:[.40,.80],perch:[.18,.81]});
+// A call can come from farther away; only inspection takes the closest
+// vantage. A cautious bird stays at the same perch even if a toy is chosen.
+function displayPosition(kind,seat,itemId){
+ const [x,y]=seats[seat];
+ // The larger lavender photo has side rings in front of the bottom ring.
+ // Leave a clear gap; don't look like a peck at the wrong ring.
+ if(itemId==='toy-lavender-cozy'&&seat==='lower'&&kind==='inspect')return [.34,.83];
+ if(seat==='lower'&&kind==='call')return [.32,.76];
+ if(seat==='lower'&&kind==='watch')return [.37,.80];
+ if(seat==='side'&&kind==='call')return [.28,y];
+ return [x,y];
+}
 const validView=x=>typeof x==='string'&&x.length>0&&x.length<=4096;
 /** source 'furniture': use the real existing two-item choice.  'noticed':
  * use a TRUE notice from the live toyLookStates controller, not an attribute.
@@ -125,8 +139,8 @@ export function answerToyObservation(world,bird,context,expectedKey,choiceId){
  const toy=toys[plan.itemId],choice=toy.options.find(o=>o.id===choiceId);
  if(!choice)return null;
  const [kind,seat,pose,line]=choice.replies[plan.profile];
- return {key:plan.key,itemId:plan.itemId,birdId:plan.birdId,choiceId,kind,seat,position:[...seats[seat]],
-  pose:toPose(bird,pose),line,observation:choice.part,
+ return {key:plan.key,itemId:plan.itemId,birdId:plan.birdId,choiceId,kind,seat,position:displayPosition(kind,seat,plan.itemId),
+  pose:kind==='settle'?toPose(bird,pose):'right',line,observation:choice.part,
   // [centerX, centerY, radiusX, radiusY], normalized to decoded PHOTO bounds,
   // not the outer SVG. Fallback art must use the semantic 'observation' label.
   photoFocus:[...choice.focus],
