@@ -15,7 +15,9 @@ assert.equal(require('node:crypto').createHash('sha256').update(logo).digest('he
    const ctx=await browser.newContext({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
    ctx.setDefaultTimeout(6000);
    const errors=[];ctx.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
-   await ctx.route('**/*',async r=>{
+   // Only HTTP(S) is mocked. The browser must resolve Studio's local blob:
+   // preview itself. No new network origins are allowed.
+   await ctx.route(/^https?:/,async r=>{
     const url=new URL(r.request().url()),p=url.pathname;
     if(url.origin!==origin)return r.abort();
     if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/studio.css"><main id="root"></main></html>'});
@@ -74,6 +76,17 @@ assert.equal(require('node:crypto').createHash('sha256').update(logo).digest('he
       assert(await editor.locator('[data-action="undo"]').isEnabled());
       await dlg.locator('[data-png]').tap();
       await editor.locator('[data-studio="export-panel"]').waitFor({state:'visible'});
+      const preview=editor.locator('[data-studio="export-preview"]');
+      await preview.evaluate(async img=>{
+        if(!img.src.startsWith('blob:'+location.origin+'/'))throw Error('expected local studio blob');
+        await img.decode();
+        if(img.naturalWidth!==1400)throw Error('wrong width '+img.naturalWidth);
+        const download=document.querySelector('[data-studio="download"]');
+        if(download.href!==img.src)throw Error('preview and download differ');
+        const data=await (await fetch(download.href)).blob();
+        const bytes=new Uint8Array(await data.slice(0,24).arrayBuffer());
+        if(data.type!=='image/png'||bytes.length!==24||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71||new DataView(bytes.buffer).getUint32(16)!==1400)throw Error('bad PNG header');
+      });
       await editor.waitForFunction(()=>document.querySelector('[data-studio="export-preview"]').naturalWidth===1400);
       assert.equal(await keeper.evaluate(k=>localStorage.getItem(k),key),before);
       assert.deepEqual(await editor.evaluate(()=>outcome),['stay']);
