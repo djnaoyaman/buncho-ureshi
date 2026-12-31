@@ -100,6 +100,7 @@ jobs:
           node --check src/app.js
           node --check scripts/build.mjs
           node --test tests/home-swing-invitation.test.js tests/home-swing-turn-r2.test.js
+          node --test tests/home-toy-discovery.test.js tests/home-toy-discovery-main.test.js tests/studio-observed-conflict.test.js
           node --test tests/bowl-contact.test.js
           node --test tests/studio-draft-exit.test.js
           node --test tests/home-perch-guest-guard.test.js tests/studio-draft-gate.test.js
@@ -158,6 +159,7 @@ jobs:
             water-*.png
             young-*.png
             start*.png
+            study-*.png
             error*.png
           if-no-files-found: warn
           retention-days: 7
@@ -166,7 +168,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [chrome, webkit]
-        suite: [check, album, swing, bowl, meal-qa, invite, start, bath, input, multi]
+        suite: [check, album, swing, bowl, meal-qa, invite, start, bath, input, multi, observed, legacy, discovery]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -197,8 +199,8 @@ jobs:
           /opt/google/chrome/chrome --version
       - name: Inspect room, album and turns with original and missing images
         run: |
-          if [ "${{ matrix.suite }}" = input ]; then
-            ENGINE=${{ matrix.project }} node input.cjs
+          if [ "${{ matrix.suite }}" = input ] || [ "${{ matrix.suite }}" = observed ]; then
+            ENGINE=${{ matrix.project }} node ${{ matrix.suite }}.cjs
           elif [ "${{ matrix.suite }}" = meal-qa ] || [ "${{ matrix.suite }}" = bath ] || [ "${{ matrix.suite }}" = multi ]; then
             for width in 320 390; do
               node ${{ matrix.suite }}.cjs "${{ matrix.project }}" "$width" normal &

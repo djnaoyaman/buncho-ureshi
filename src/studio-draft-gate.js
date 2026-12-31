@@ -25,7 +25,12 @@ export function planStudioDraftWrite({expectedRaw,currentRaw,nextRaw,validateSta
 // a read-only validated World snapshot inside that lock. No nested lock request.
 // All output is status-only: never leak raw data, IDs or exception text to logs.
 export function createStudioDraftGate({initialRaw,requestLock,readRaw,writeRaw,validateState}={}) {
- let expectedRaw=initialRaw,tail=Promise.resolve();
+ let expectedRaw=initialRaw,tail=Promise.resolve(),externalMutation=false;
+ // An observed change from another document invalidates this editor, even
+ // if that document later restores byte-identical data (ABA). No new keys.
+ // The host calls this only for the relevant localStorage change; the flag
+ // is mount-scoped and deliberately is not reset until a fresh mount.
+ const noteExternalStorageChange=()=>{externalMutation=true;};
  const live=check=>{try{return typeof check==='function'&&check()===true;}catch{return false;}};
  const read=()=>{try{return readRaw();}catch{return undefined;}};
  function submit(job={}) {
@@ -40,10 +45,12 @@ export function createStudioDraftGate({initialRaw,requestLock,readRaw,writeRaw,v
   if(hasRequired&&!rawReadable(requiredRaw))return Promise.resolve(retain('storage-unavailable'));
   const run=async()=>{
    if(!live(stillCurrent))return retain('inactive-editor');
+   if(externalMutation)return retain('stored-draft-changed');
    if(typeof requestLock!=='function'||typeof readRaw!=='function'||typeof writeRaw!=='function')return retain('lock-or-storage-unavailable');
    try {
     return await requestLock(STUDIO_DRAFT_LOCK,async()=>{
      if(!live(stillCurrent))return retain('inactive-editor');
+     if(externalMutation)return retain('stored-draft-changed');
      const before=read();
      if(!rawReadable(expectedRaw)||!rawReadable(before))return retain('storage-unavailable');
      if(expectedRaw!==before||(hasRequired&&requiredRaw!==before))return retain('stored-draft-changed');
@@ -55,6 +62,7 @@ export function createStudioDraftGate({initialRaw,requestLock,readRaw,writeRaw,v
       if(candidate===null)return retain('fresh-preparation-retained');
      }
      if(!live(stillCurrent))return retain('inactive-editor');
+     if(externalMutation)return retain('stored-draft-changed');
      const plan=planStudioDraftWrite({expectedRaw,currentRaw:read(),nextRaw:candidate,validateState,explicitReset});
      if(plan.kind==='unchanged')return {kind:'unchanged'};
      if(plan.kind!=='write')return plan;
@@ -71,5 +79,5 @@ export function createStudioDraftGate({initialRaw,requestLock,readRaw,writeRaw,v
   tail=jobResult.then(()=>undefined,()=>undefined);
   return jobResult;
  }
- return Object.freeze({submit});
+ return Object.freeze({submit,noteExternalStorageChange});
 }

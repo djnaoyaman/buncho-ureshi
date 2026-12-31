@@ -63,10 +63,15 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
    assert(await page.locator(box+'button').evaluateAll(bs=>bs.every(b=>b.getBoundingClientRect().height>=43.99&&b.getBoundingClientRect().right<=innerWidth+.1)));
  };
  const act=key=>t(box+'[data-swing-turn-action="'+key+'"]');
+ const resume=async()=>{
+   await page.waitForFunction(()=>document.activeElement?.matches('[data-home-swing-action="ask"]'));
+   await page.keyboard.press('Enter');await stage('offer');await who(pivot,null);
+   await act('close');await page.waitForFunction(()=>document.activeElement?.matches('[data-home-swing-action="ask"]'));
+ };
  const who=async(pos,bird)=>assert.deepEqual(await page.locator(pos+' [data-swing-bird]').evaluateAll(es=>es.map(x=>x.dataset.swingBird)),bird?[bird.id]:[]);
  const open=async()=>{await t('[data-home-swing-action="ask"]');await stage('offer');};
  await stage('offer');assert.equal(await page.locator('[data-home-swing-action="open"]').count(),0);await who(pivot,null);await who(branch,adult);
- await act('invite');await stage('finish');await who(branch,adult);await act('close');
+ await act('invite');await stage('finish');await who(branch,adult);await act('close');await resume();
  await open();await act('gentle');await stage('gentle');await act('rest');await stage('finish');await act('close');
  await open();await act('gentle');await stage('gentle');await act('wait');await stage('boarded');await who(pivot,adult);await who(branch,young);
  const asset=page.locator(pivot+' [data-photo-image]');
@@ -96,7 +101,7 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  await act('rock');await page.locator(box+'[data-swing-act="stop"]').waitFor();await who(pivot,young);
  await t(box+'[data-swing-act="stop"]');await t(box+'[data-swing-act="swap"]');
  await stage('offer');await who(branch,adult);await act('watch');await stage('finish');
- await act('close');await open();await stage('offer');
+ await act('close');await resume();await open();await stage('offer');
  assert.deepEqual(await save(),w);assert.deepEqual(errors,[]);
  if(index===0){
    const other=await page.context().newPage();await other.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<body>test</body>'}));

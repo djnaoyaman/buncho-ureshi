@@ -1,5 +1,5 @@
 {
-  "base": "76021453172606c5e5948550b4939cb7c2ed6d7a",
+  "base": "0dd28d318c6f3d06759693dc97d4ce8264aac1d4",
   "tests": [
     "tests/browser/guest-friends.spec.js",
     "tests/browser/garden-visits.spec.js",
@@ -12,5 +12,5 @@
     "tests/browser/room-companion.spec.js",
     "tests/browser/photo-furniture.spec.js"
   ],
-  "reason": "隔離検査専用。合成世界で訪問・日記・工房の入力と日本語変換、保存競合と通常離脱、休息・ブランコの本人選択と交代、家具143点の通常・欠損・旧写真・給餌・水浴び・起動と試着をChrome/WebKitで検証。候補を直接マージ・配信しない。隔離検証で変換中の保存競合を防ぎ、ブランコの見守りと画像欠損、公開パス起動を検査"
+  "reason": "隔離検証のみ。友達・日記・工房と日本語変換・保存競合・離脱、家具143点と旧写真、起動・試着・給餌・水浴び・休息・交代・玩具15点の観察を合成データで両エンジン検証。直接マージ・配信禁止。別タブの書き戻し、断った後のEnter、本人にまかせる・もう一つを見る選択と休息を検査。"
 }
