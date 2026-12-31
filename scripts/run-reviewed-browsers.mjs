@@ -26,7 +26,28 @@ function listIds(files,project,shard=''){
  const result=spawnSync('npx',[...args,'--list','--reporter=json'],{encoding:'utf8',maxBuffer:32*1024*1024});
  if(result.error)throw result.error;
  if(result.status!==0)throw Error(result.stderr||result.stdout||'Playwright test listing failed.');
- return reportIds(JSON.parse(result.stdout),project);
+ const report=JSON.parse(result.stdout);
+ if(!shard)requireSelectedBrowserFiles(report,files,project);
+ return reportIds(report,project);
+}
+/** Every selected file must contribute a real test for this engine. A test
+ * registered in a helper instead of its spec can silently disappear from
+ * the selected list; a matching total/shard fingerprint alone cannot see it. */
+export function requireSelectedBrowserFiles(report,files,project){
+ const allowed=new Set(files.map(file=>file.replace(/^tests\/browser\//,'')));
+ const found=new Set();
+ function walk(suite){
+  for(const spec of suite.specs||[])for(const t of spec.tests||[]){
+   if(t.projectName!==project||!spec.id||typeof spec.file!=='string')throw Error('ブラウザ検査ファイルの識別情報が不正です。');
+   const file=spec.file.replaceAll('\\','/').replace(/^tests\/browser\//,'');
+   if(!allowed.has(file))throw Error('指定外のブラウザ検査ファイル: '+file);
+   found.add(file);
+  }
+  for(const child of suite.suites||[])walk(child);
+ }
+ for(const suite of report.suites||[])walk(suite);
+ const missing=[...allowed].filter(file=>!found.has(file));
+ if(missing.length)throw Error('選択したブラウザ検査ファイルに登録がありません: '+missing.join(', '));
 }
 function reportIds(report,project,completed=false){
  const ids=[];

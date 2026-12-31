@@ -1,4 +1,11 @@
 const project=process.argv[2],engine=require('@playwright/test')[project==='chrome'?'chromium':'webkit'],fs=require('fs'),assert=require('node:assert/strict');
+// Optional single swap/width slice; no arguments still exercise all 512 checks.
+const selection=process.argv.slice(3);
+assert.ok(selection.length===0||selection.length===2,'bowl requires both swap and width');
+assert.ok(!selection.length||['false','true'].includes(selection[0]),'invalid bowl swap');
+assert.ok(!selection.length||['320','390'].includes(selection[1]),'invalid bowl width');
+const swaps=selection.length?[selection[0]==='true']:[false,true];
+const widths=selection.length?[Number(selection[1])]:[320,390];
 (async()=>{
 const browser=await engine.launch(project==='chrome'?{channel:'chrome'}:{});
 try{
@@ -14,7 +21,7 @@ for(const file of files){
 }
 for(const a of Object.values(slots))a.sort((a,b)=>Number(a.file.split('-v')[1].split('.')[0])-Number(b.file.split('-v')[1].split('.')[0]));
 const rounds=Math.max(...Object.values(slots).map(a=>a.length));let seen=0;
-for(const swap of [false,true])for(const width of [320,390])for(const mode of ['normal','missing'])for(const tier of ['lovely','special']){
+for(const swap of swaps)for(const width of widths)for(const mode of ['normal','missing'])for(const tier of ['lovely','special']){
  const quiet=(width===320)!==swap;
  const errors=[],page=await browser.newPage({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:1});
  const w=(await import('./tests/fixtures/color-play.js')).colorPlayWorld(),b=w.birds[0];
@@ -88,6 +95,6 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  }catch(e){console.log('FAIL',width,mode,tier,seen,errors,(await page.locator('body').innerText()).slice(-320));await page.screenshot({path:'bowl-error.png'});throw e}
  finally{await page.close()}
 }
-assert.equal(seen,512);
+assert.equal(seen,swaps.length*widths.length*128);
 }finally{await browser.close()}
 })();
