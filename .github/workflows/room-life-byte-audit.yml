@@ -1,0 +1,47 @@
+name: Room life byte audit
+on:
+  push:
+    branches: [candidate/room-life-batch-20261231]
+    paths: ['.github/workflows/room-life-byte-audit.yml', 'scripts/room-life-byte-audit.mjs', 'src/**', 'public/**', 'scripts/build.mjs']
+permissions:
+  contents: read
+jobs:
+  byte-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PIN: '69e09b15d22ca9f0eebea5bd0b006265d722721f'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/checkout@v4
+        with:
+          ref: '69e09b15d22ca9f0eebea5bd0b006265d722721f'
+          path: pinned
+          persist-credentials: false
+      - name: Build the exact published preimage
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = "$PIN"
+          mv pinned "$RUNNER_TEMP/pinned"
+          cd "$RUNNER_TEMP/pinned"
+          npm ci
+          npm run build
+      - name: Generate candidate output, compare protected bytes and report hashes
+        run: |
+          npm ci
+          node scripts/prepare-ending02.mjs
+          node scripts/prepare-ending04.mjs
+          node scripts/build.mjs
+          node scripts/game-startup.mjs
+          node scripts/game-entry-bundle.mjs
+          node scripts/room-life-byte-audit.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: room-life-byte-delta
+          path: room-life-byte-delta.json
+          if-no-files-found: error
+          retention-days: 2
