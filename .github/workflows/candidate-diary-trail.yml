@@ -75,6 +75,8 @@ jobs:
         run: |
           node --test --test-concurrency=2 tests/*.test.js > "$RUNNER_TEMP/node-all.log" || { grep -E '^not ok|^✖|^  (location|error):' "$RUNNER_TEMP/node-all.log" | cut -c1-260; grep -A22 '^not ok\|^✖' "$RUNNER_TEMP/node-all.log" | head -45; tail -25 "$RUNNER_TEMP/node-all.log"; exit 1; }
           tail -10 "$RUNNER_TEMP/node-all.log"
+      - name: Existing ladder path, four personalities, photo failures and keyboard focus
+        run: npx playwright test tests/browser/room-companion.spec.js tests/browser/home-furniture-choice.spec.js --grep 'home ladder listens|home ladder gives|follow only the furniture' --project=${{ matrix.project }} --retries=0
       - uses: actions/upload-artifact@v4
         if: always() && matrix.project == 'chrome'
         with:
@@ -86,7 +88,10 @@ jobs:
         if: always()
         with:
           name: boot-${{ matrix.project }}
-          path: start*.png
+          path: |
+            start*.png
+            test-results/**/error-context.md
+            test-results/**/*.png
           if-no-files-found: warn
           retention-days: 7
 
@@ -189,7 +194,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [chrome, webkit]
-        suite: [field-restore, study-poll, cancel-write, observed, discovery, invite, album, meal-qa, check, swing, bowl, start, bath, input, multi, legacy]
+        suite: [field-restore, ladder-poll, study-poll, cancel-write, observed, discovery, invite, album, meal-qa, check, swing, bowl, start, bath, input, multi, legacy]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble

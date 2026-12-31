@@ -377,3 +377,31 @@ test('restored form fixture pageshow rechecks a recovered input and ordinary com
   assert.equal(text.value,'復帰したことば');assert.equal(m.storage.get(KEY),prior);
  }finally{cleanup?.();m.restore();}
 });
+
+test('a discarded lock wait cannot hide PNG or consume a later save on history return',async()=>{
+ const m=mockEnvironment(),prior=restoreFixture();let cleanup,release;
+ try{
+  m.storage.set(KEY,prior);cleanup=mountStudio(m.root);await turn();
+  const lock=navigator.locks.request;
+  const block=new Promise(r=>release=r);
+  navigator.locks.request=async(name,...args)=>{if(name===KEY)await block;return lock(name,...args);};
+  const title=m.el('title');
+  async function write(value){title.value=value;await title.fire('input');await m.button('title').click();await turn();}
+  await write('もどる前');
+  let exits=0;
+  cleanup.requestExit(()=>exits++);
+  const png=m.root.querySelector('[data-png]');
+  assert.equal(png.hidden,true);
+  await window.fire('pagehide');await window.fire('pageshow');
+  cleanup.requestExit(()=>exits++);
+  assert.equal(exits,0);assert.equal(png.hidden,false);
+  assert.equal(m.storage.get(KEY),prior);assert.equal(title.value,'もどる前');
+  await m.root.querySelector('[data-stay]').click();
+  await write('もどったあと');
+  cleanup.requestExit(()=>exits++);
+  assert.equal(png.hidden,true);assert.equal(exits,0);
+  release();await turn();await turn();
+  assert.equal(JSON.parse(m.storage.get(KEY)).title,'もどったあと');
+  assert.equal(exits,1);
+ }finally{release?.();cleanup?.();m.restore();}
+});

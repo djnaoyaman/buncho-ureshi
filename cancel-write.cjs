@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const key='buncho-ureshi-studio-v1',origin='https://synthetic.invalid';
 const project=process.argv[2];
-const cases=['discard','discard-queued','stay','hide-show','hide-overwrite','discard-reedit'];
+const cases=['discard','discard-queued','stay','hide-show','hide-resume-locked','hide-overwrite','discard-reedit'];
 const brand='/brand/wordmark-04-transparent.webp';
 const logo=fs.readFileSync('public'+brand);
 assert.equal(require('node:crypto').createHash('sha256').update(logo).digest('hex'),'76358acafbdb86ee214823d9778b2babef812caf6de9034a9c1f9794a62c0fec');
@@ -64,13 +64,21 @@ assert.equal(require('node:crypto').createHash('sha256').update(logo).digest('he
       await editor.evaluate(()=>dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
     }else await dlg.locator(mode==='stay'?'[data-stay]':'[data-leave]').tap();
     await dlg.waitFor({state:'hidden'});
+    if(mode==='hide-resume-locked'){
+      await editor.evaluate(()=>studio.requestExit(()=>outcome.push('leave'),()=>outcome.push('stay')));
+      await dlg.locator('[data-png]').waitFor({state:'visible'});
+      assert.equal(await title.inputValue(),'書き残したい合成作品');
+      assert.equal(await read(),before);
+      await dlg.locator('[data-stay]').tap();
+      assert.deepEqual(await editor.evaluate(()=>outcome),['stay']);
+    }
     const guard=await read();if(mode!=='hide-overwrite')assert.equal(guard,before);
     await keeper.evaluate(()=>window.release());
     await keeper.evaluate(k=>navigator.locks.request(k,()=>true),key);
     await editor.evaluate(()=>new Promise(ok=>setTimeout(ok,100)));
     await keeper.evaluate(k=>navigator.locks.request(k,()=>true),key);
     const outcome=await editor.evaluate(()=>window.outcome);
-    assert.deepEqual(outcome,hidden?[]:mode==='stay'?['stay']:['leave']);
+    assert.deepEqual(outcome,mode==='hide-resume-locked'?['stay']:hidden?[]:mode==='stay'?['stay']:['leave']);
     if(mode==='stay'){
       await keeper.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).title==='書き残したい合成作品',key);
     }else{
@@ -94,5 +102,5 @@ assert.equal(require('node:crypto').createHash('sha256').update(logo).digest('he
   }
  }finally{await browser.close()}
  console.log(JSON.stringify({project,passed,failed,total:passed+failed}));
- assert.equal(passed,12);assert.equal(failed,0);
+ assert.equal(passed,14);assert.equal(failed,0);
 })().catch(e=>{console.error(e);process.exitCode=2});

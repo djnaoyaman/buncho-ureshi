@@ -1081,3 +1081,59 @@ test('home bath fallback and changed equipment end only observation',async({page
  await bathEntry(page,'open').tap();await expect(play.locator('image[href$="bath-square-sky-v8.webp"]')).toHaveAttribute('data-photo-image','ready');
  await bathEntry(page,'close').tap();expect(await record(page)).toEqual(changed);
 });
+
+for(const [profile,preference,curiosity,sociability,caution,pose,step,reply] of [
+ ['quiet','静かな枝',40,35,90,'preen',0,'ひとやすみ'],
+ ['curious','探検',85,40,18,'right',1,'自分から'],
+ ['social','おしゃべり',44,85,20,'left',0,'ぴぴっ'],
+ ['calm','水浴び',35,32,25,'rest',0,'ゆっくり']
+])for(const missing of [false,true])test('home ladder gives the bird a turn and a way down '+profile+' '+(missing?'fallback':'photo'),async({page},info)=>{
+ const width=missing?320:390,initial=await openRoom(page,width,missing?568:844);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ initial.decor.lifetimePoints=160;
+ const b=initial.birds[0];b.personality={curiosity,sociability,caution};b.preference=preference;
+ b.needs.energy=b.needs.food=90;b.action={kind:'rest',target:null,startedTick:initial.tick};
+ const before=furnished(initial,'toy-sky-lovely');
+ if(missing)await page.route('**/ladder-v6.webp',r=>r.fulfill({status:404,body:''}));
+ await record(page,before);await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await openHomeSwingBird(page);
+ const act=k=>ladderEntry(page,k),play=page.locator('[data-ladder-play]'),scene=play.locator('[data-ladder-scene]');
+ const status=play.locator('[role=status]'),bird=play.locator('[data-ladder-bird]');
+ await act('open').tap();await expect(act('invite')).toBeFocused();
+ await expect(scene.locator('image[href$="ladder-v6.webp"]')).toHaveAttribute('data-photo-image',missing?'failed':'ready');
+ await expect(act('down')).toHaveCount(0);
+ await expect(act('bird-choice')).toHaveText('この子に まかせる');
+ const old=await act('bird-choice').elementHandle();
+ await act('bird-choice').tap();
+ await expect(act('bird-choice')).toHaveCount(0);await expect(status).toBeFocused();
+ await expect(status).toContainText(reply);await expect(bird).toHaveAttribute('data-room-pose',pose);
+ await expect(scene).toHaveAttribute('data-ladder-scene',String(step));
+ await old.evaluate(el=>el.click());await page.keyboard.press('Enter');
+ await expect(status).toContainText(reply);
+ if(!step){
+   await act('wait').tap();await expect(bird).toHaveAttribute('data-room-pose',profile==='quiet'?'preen':'tilt');
+   await act('invite').tap();await expect(scene).toHaveAttribute('data-ladder-scene','1');
+ }
+ if(profile==='quiet'){
+   await act('down').tap();await expect(status).toContainText('いまは この 段で');
+   await expect(scene).toHaveAttribute('data-ladder-scene','1');
+   await act('wait').tap();await expect(bird).toHaveAttribute('data-room-pose','preen');
+ }
+ await expect(act('bird-choice')).toHaveCount(0);
+ await act('down').tap();await expect(scene).toHaveAttribute('data-ladder-scene','0');
+ await expect(act('down')).toHaveCount(0);await expect(status).toBeFocused();
+ await expect(bird).toHaveAttribute('data-room-pose','left');
+ await expect(status).toContainText('一段 したへ');
+ await act('close').tap();await expect(act('open')).toBeFocused();
+ await act('open').tap();await expect(act('bird-choice')).toBeVisible();
+ await act('wait').tap();await expect(bird).toHaveAttribute('data-room-pose',profile==='quiet'?'preen':'tilt');
+ await act('bird-choice').tap();await expect(status).toBeFocused();
+ if(profile==='quiet')await expect(scene).toHaveAttribute('data-ladder-scene','1');
+ await page.addStyleTag({content:'html{font-size:200%!important}'});
+ if(profile==='calm')await page.setViewportSize({width:568,height:320});
+ expect(await play.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=43.99))).toBe(true);
+ await info.attach('ladder-choice',{body:await play.screenshot(),contentType:'image/png'});
+ await act('close').tap();await expect(play).toHaveCount(0);expect(await record(page)).toEqual(before);
+ expect(errors).toEqual([]);
+});
