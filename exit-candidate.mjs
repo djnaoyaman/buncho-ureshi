@@ -5,7 +5,7 @@ import {chooseStudioExit,planStudioExit} from './src/studio-draft-exit.js';
 import {makeStudioTemplate,validateStudioState} from './src/studio.js';
 const src=fs.readFileSync('src/studio.js','utf8');
 const slice=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+1);assert(i>=0&&j>i);return src.slice(i,j)};
-const code=slice(' function persist(explicitReset=false)',' function remember()')+slice(' function finishExit(allow,discardUnconfirmed=false)',' function checkExit()')+slice(" on(window,'pagehide',()=>{"," on(window,'storage',event=>{");
+const code=slice(' function persist(explicitReset=false)',' function remember()')+slice(' function cancelQueuedWrites()',' function checkExit()')+slice(" on(window,'pagehide',()=>{"," on(window,'storage',event=>{");
 const build=new (Object.getPrototypeOf(async function(){}).constructor)('mode','createStudioDraftGate','chooseStudioExit','planStudioExit','makeStudioTemplate','validateStudioState','assert',`
 let state=makeStudioTemplate(),initial=JSON.stringify(state),raw=initial;
 state.title='合成編集の未確認作品';

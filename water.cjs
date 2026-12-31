@@ -38,6 +38,7 @@ try{
  const prior=await page.evaluate(async({key,mode})=>{
    const st=await import('./src/studio.js'),state=st.makeStudioTemplate(0);
    state.title='前に えがいた 絵';
+   if(mode==='layer'||mode==='restored')state.items.push({id:'synthetic-text',kind:'text',text:'元のことば',x:.5,y:.45,w:300,r:0,tint:0,color:'#739681'});
    if(!st.validateStudioState(state,[]))throw new Error('fixture');
    const raw=mode==='invalid'?'{':mode==='empty'?null:JSON.stringify(state);
    if(raw!==null)localStorage.setItem(key,raw);
@@ -63,6 +64,23 @@ try{
  const status=page.locator('[data-studio="status"]');
  await box.waitFor({state:'visible'});
  assert.equal(await raw(),prior);
+ if(mode==='layer'||mode==='restored'){
+   const text=page.locator('[data-studio="text"]');
+   await page.locator('[data-studio="layers"]').selectOption('synthetic-text');
+   assert.equal(await text.inputValue(),'元のことば');
+   if(mode==='restored'){
+     // Browser form restoration can be silent. Preserve it and leave the offer available.
+     await text.evaluate(el=>{el.value='まだ書いているよ'});
+     await t('[data-action="use-card"]');
+     await page.waitForFunction(()=>document.querySelector('[data-studio="status"]').textContent.includes('書きかけ'));
+     assert.equal(await text.inputValue(),'まだ書いているよ');
+     assert.equal(await raw(),prior);assert(await box.isVisible());
+     assert.equal(await page.locator('[data-water-transcript]').count(),0);
+     assert.deepEqual(await save(),before);
+     // The same acknowledged layer value opens the normal card route again.
+     await text.evaluate(el=>{el.value='元のことば'});
+   }
+ }
  if(mode==='conflict'){
    const other=await page.context().newPage();await other.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<body></body>'}));await other.goto('https://synthetic.invalid/other');
    await other.evaluate(key=>localStorage.setItem(key,'other draft'),key);await other.close();await page.bringToFront();

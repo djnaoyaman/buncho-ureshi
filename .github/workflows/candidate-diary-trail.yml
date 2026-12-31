@@ -125,7 +125,6 @@ jobs:
           node clock-check.mjs
           node gaze-clock.mjs
           node independent-poll.mjs
-          node exit-candidate.mjs
           node --test tests/bowl-contact.test.js
           node --test tests/studio-draft-exit.test.js
           node --test tests/home-perch-guest-guard.test.js tests/studio-draft-gate.test.js
@@ -148,6 +147,12 @@ jobs:
         run: |
           node tests/studio-draft-exit-browser.cjs ${{ matrix.project }}
           node exit.cjs ${{ matrix.project }}
+      - name: Validate discarded writes against the complete editor helper
+        if: success() || failure()
+        run: node exit-candidate.mjs
+      - name: Check 320 stale ladder and native save scenarios with same-name birds
+        if: success() || failure()
+        run: node ladder-guard.mjs
       - name: Test simultaneous draft writes and rollback with synthetic data
         if: success() || failure()
         run: node tabs.cjs ${{ matrix.project }}
@@ -166,7 +171,7 @@ jobs:
         run: |
           code=0
           for width in 320 390; do
-            for mode in water birds empty keep invalid stale conflict quota missing-logo; do
+            for mode in water birds empty keep invalid stale conflict quota missing-logo layer restored; do
               node water.cjs "$width" "$mode" ${{ matrix.project }} || code=1
             done
           done

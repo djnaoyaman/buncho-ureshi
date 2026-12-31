@@ -99,11 +99,24 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  changed.decor.equipped.toy='toy-mint-cozy';
  const {bumpRevision}=await import('./src/engine.js');
  bumpRevision(changed);validateWorld(changed);
+ // Schedule the external write at capture, before the game's snapshot read.
+ // A timer cannot detach the target between the write and the actual tap.
  await page.evaluate(world=>new Promise((ok,fail)=>{
-   const r=indexedDB.open('buncho-ureshi-garden-v1',1);
-   r.onsuccess=()=>{const tx=r.result.transaction('world','readwrite');tx.objectStore('world').put(world,'current');tx.oncomplete=ok;tx.onabort=fail};
+   const open=indexedDB.open('buncho-ureshi-garden-v1',1);
+   open.onerror=()=>fail(open.error);
+   open.onsuccess=()=>{
+     const db=open.result;
+     document.addEventListener('click',event=>{
+       if(!event.isTrusted||!event.target.closest('[data-home-ladder-action="bird-choice"]'))return;
+       const tx=db.transaction('world','readwrite');
+       tx.objectStore('world').put(world,'current');
+       tx.oncomplete=()=>{window.externalLadderWrite=true;db.close();};
+     },{capture:true,once:true});
+     ok();
+   };
  }),changed);
- await t(act('bird-choice'));
+ await page.locator(act('bird-choice')).tap();
+ await page.waitForFunction(()=>window.externalLadderWrite===true);
  await page.locator('[data-home-ladder]').waitFor({state:'detached'});
  assert.deepEqual(await save(),changed);
  assert.deepEqual(errors,[]);
