@@ -405,3 +405,42 @@ test('a discarded lock wait cannot hide PNG or consume a later save on history r
   assert.equal(exits,1);
  }finally{release?.();cleanup?.();m.restore();}
 });
+
+// C-PR457: reproduce what a synchronous localStorage assertion sees while
+// the real editor gate waits. This is a simulated Web Lock and DOM, not a
+// browser claim. Neither a successful edit nor queue-idle is proof of save.
+test('draft pending reflects the complete FIFO across held lock, duplicate, undo/redo and failed write',async()=>{
+ const m=mockEnvironment(),prior=restoreFixture();let cleanup,release;
+ try{
+  m.storage.set(KEY,prior);m.storage.set('synthetic-world-sentinel','unchanged');
+  cleanup=mountStudio(m.root);await turn();
+  const lock=navigator.locks.request;
+  const status=m.el('status'),pending=()=>status.getAttribute('data-draft-pending');
+  const title=m.el('title'),original=JSON.parse(prior);
+  const hold=()=>{const block=new Promise(r=>release=r);navigator.locks.request=async(name,...args)=>{if(name===KEY)await block;return lock(name,...args);};};
+  const writeTitle=async value=>{title.value=value;await title.fire('input');await m.button('title').click();await turn();};
+  const drain=async()=>{release();for(let i=0;i<5;i++)await turn();};
+  hold();
+  await writeTitle('保存待ちの絵');await m.button('duplicate').click();
+  // Proves the old synchronous assertion can observe valid prior data, not
+  // the current edited state. It must not force an unlocked synchronous write.
+  assert.equal(m.storage.get(KEY),prior);
+  assert.equal(m.el('layers').children.length,original.items.length+1);
+  assert.equal(pending(),'true');
+  await drain();assert.equal(pending(),'false');
+  const edited=m.state();assert.equal(edited.title,'保存待ちの絵');assert.equal(edited.items.length,original.items.length+1);
+  hold();await m.button('undo').click();await m.button('undo').click();
+  assert.deepEqual(m.state(),edited);assert.equal(pending(),'true');
+  await drain();assert.equal(pending(),'false');assert.equal(m.storage.get(KEY),prior);
+  hold();await m.button('redo').click();await m.button('redo').click();assert.equal(m.storage.get(KEY),prior);assert.equal(pending(),'true');
+  await drain();assert.equal(pending(),'false');assert.deepEqual(m.state(),edited);
+  hold();await writeTitle('この絵はまだ保存されない');
+  const external=JSON.stringify({...original,title:'別画面の作品'});
+  m.storage.set(KEY,external);
+  await drain();assert.equal(pending(),'false');assert.equal(m.storage.get(KEY),external);
+  assert.equal(title.value,'この絵はまだ保存されない');
+  assert.match(status.textContent,/別の画面/);
+  let exits=0;cleanup.requestExit(()=>exits++);assert.equal(exits,0);
+  assert.equal(m.storage.get('synthetic-world-sentinel'),'unchanged');
+ }finally{release?.();cleanup?.();m.restore();}
+});

@@ -2755,6 +2755,73 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function photoFurnitureImage(file,box,aspect='none'){
     return `<image data-photo-image="pending" visibility="hidden" href="${GAME_ART}furniture/${file}" ${box} preserveAspectRatio="${aspect}"/>`;
   }
+  // The actual loaded single-cup photo may have a different rim and grain
+  // centre from its vector fallback. Only adjust a lone young bird's mobile
+  // meal after the ready image exposes those real coordinates. No world writes.
+  const readyJuvenileMealFits=new WeakMap();
+  function fitReadyRoomJuvenileMeal(image,loaded){
+    const props=['--bird-tall-width','--bird-tall-x','--bird-tall-y','--meal-art-scale'];
+    const previous=readyJuvenileMealFits.get(image);
+    const restore=(actor,values)=>props.forEach((p,i)=>values[i]?actor.style.setProperty(p,values[i]):actor.style.removeProperty(p));
+    if(previous){
+      restore(previous.actor,previous.values);
+      readyJuvenileMealFits.delete(image);
+    }
+    if(!loaded||image.getAttribute('data-photo-image')!=='ready'||!['v10','v14'].includes(image.parentElement?.dataset.photoFurniture)||
+       !matchMedia('(max-width:600px)').matches||innerWidth<320||innerWidth>430)return;
+    const svg=image.closest('.furnishing-feed svg'),room=svg?.closest('.game-room[data-field="home"][data-has-nestlings="false"][data-compact="false"]');
+    const active=image.nextElementSibling;
+    if(!room||Number(svg.dataset.form)===6||!active?.hasAttribute('data-photo-active')||active.getAttribute('display')==='none'||
+       image.closest('[data-photo-fallback]'))return;
+    const actors=room.querySelectorAll('.game-room-bird'),actor=actors[0];
+    const bird=actor?.querySelector('.game-sprite[data-stage="juvenile"][data-pose="peck"]');
+    if(actors.length!==1||!actor?.matches('button[data-bird-id][data-action="eat"][data-tall-anchor="home-meal-contact"]')||!bird||
+       room.querySelector('[data-encounter-guest]'))return;
+    const visible=n=>n.getClientRects().length&&n.getBoundingClientRect().width>0;
+    const rims=[...active.querySelectorAll('[data-photo-care-rim]')].filter(visible);
+    const cups=[...active.querySelectorAll('[data-photo-grain-cup]')].filter(visible);
+    if(rims.length!==1||cups.length!==1)return;
+    const rim=rims[0].getBoundingClientRect(),grains=[...cups[0].querySelectorAll('ellipse')].filter(visible).map(n=>n.getBoundingClientRect());
+    if(!grains.length)return;
+    const foot=r=>[r.x+r.width*.54,r.y+r.height*.975];
+    const inRim=([x,y])=>x>=rim.left-2&&x<=rim.right+2&&y>=rim.top-3&&y<=rim.bottom+3;
+    const nearGrain=()=>{
+      const r=bird.getBoundingClientRect();
+      return grains.some(g=>Math.hypot(r.x+r.width*.94-g.x-g.width/2,r.y+r.height*.93-g.y-g.height/2)<=Math.max(7,rim.width*.33));
+    };
+    const r=actor.getBoundingClientRect();
+    if(inRim(foot(r))&&nearGrain())return;
+    const obstacles=[...room.ownerDocument.querySelectorAll('.game-scene-toolbar button,.game-field-nav button,.game-bottom-dock button,.game-scene-controls-toggle,.game-main > .game-auto-gift,.game-main > [data-adoption-open],.game-main > .game-welcome')].filter(o=>o.getClientRects().length&&getComputedStyle(o).visibility!=='hidden').map(o=>o.getBoundingClientRect());
+    const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+    const safe=()=>{
+      const a=actor.getBoundingClientRect(),s=bird.getBoundingClientRect(),[fx,fy]=foot(a);
+      const label=actor.querySelector('.game-home-role')?.getBoundingClientRect(),name=actor.querySelector('.game-home-role-label');
+      if(!label||!name?.lastChild||name.lastChild.nodeType!==3||!name.lastChild.length)return false;
+      const b=name.getBoundingClientRect(),range=room.ownerDocument.createRange();
+      range.setStart(name.lastChild,0);range.setEnd(name.lastChild,name.lastChild.length);
+      const n=range.getBoundingClientRect();
+      return a.width>=44&&a.height>=44&&a.left>=0&&a.right<=innerWidth+1&&a.top>=0&&a.bottom<=innerHeight+1&&
+        [[0,0],[18,0],[-18,0],[0,18],[0,-18]].every(([dx,dy])=>actor.contains(room.ownerDocument.elementFromPoint(a.x+a.width/2+dx,a.y+a.height/2+dy)))&&
+        label.width>0&&label.height>0&&label.left>=0&&label.right<=innerWidth+1&&label.top>=0&&label.bottom<=innerHeight+1&&
+        !obstacles.some(o=>overlap(label,o))&&n.left>=b.left-1&&n.right<=b.right+1&&
+        Math.abs(fx-s.x-s.width*.54)<1&&Math.abs(fy-s.y-s.height*.975)<1;
+    };
+    if(!safe())return;
+    const values=props.map(p=>actor.style.getPropertyValue(p)),[fx,fy]=foot(r),planeWidth=r.width/(Number.parseFloat(values[0])/100);
+    const planeHeight=room.getBoundingClientRect().height, size=56,artWidth=size-4,artHeight=artWidth/.85;
+    const minX=Math.max(size*.54+4,rim.left),maxX=Math.min(innerWidth-size*.46-4,rim.right);
+    if(minX>maxX||!Number.isFinite(planeWidth)||planeWidth<=0||!Number.isFinite(planeHeight)||planeHeight<=0)return;
+    const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi)),avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+    const x=clamp(avg(grains.map(g=>g.x+g.width/2))-.40*artWidth,minX,maxX);
+    const y=clamp(avg(grains.map(g=>g.y+g.height/2))+.045*artHeight,rim.top,rim.bottom);
+    actor.style.setProperty(props[0],100*size/planeWidth+'%');
+    actor.style.setProperty(props[1],Number.parseFloat(values[1])+100*(x-fx)/planeWidth+'%');
+    actor.style.setProperty(props[2],Number.parseFloat(values[2])+100*(y-fy)/planeHeight+'%');
+    actor.style.setProperty(props[3],'1');
+    // Keep the original placement if any real tap/name/foot relation regresses.
+    if(!safe()||!inRim(foot(actor.getBoundingClientRect()))||!nearGrain())restore(actor,values);
+    else readyJuvenileMealFits.set(image,{actor,values});
+  }
   function photoFurnitureState(event){
     const image=event.target;
     if(event.type==='error'&&image?.matches?.('[data-encore-portrait] img')&&encorePortraitError(image))return;
@@ -2771,6 +2838,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     image.setAttribute('visibility',loaded?'visible':'hidden');
     fallback.setAttribute('display',loaded?'none':'inline');
     if(image.nextElementSibling?.hasAttribute('data-photo-active'))image.nextElementSibling.setAttribute('display',loaded?'inline':'none');
+    fitReadyRoomJuvenileMeal(image,loaded);
     // The v13 branch starts at SVG y=85.4..86.0. In the 3:2 photo,
     // 10% + (86/200 * .74 * 1.5) = 57.73%. Let toes meet the surface.
     // The original vector branch and every older photo keep their own baseline.

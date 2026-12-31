@@ -5,7 +5,14 @@ const KEY = 'buncho-ureshi-studio-v1';
 const artPhoto = photos.find(p => p.artAllowed);
 const control = (page, name) => page.locator(`[data-studio="${name}"]`);
 const action = (page, name) => page.locator(`[data-action="${name}"]`);
-const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
+// Since the protected draft gate is asynchronous, observe its real per-mount
+// queue settling, then inspect the exact stored bytes. This is not a success
+// signal: every original assertion on the stored composition still applies.
+async function savedRaw(page) {
+  await expect(control(page, 'status')).toHaveAttribute('data-draft-pending', 'false');
+  return page.evaluate(key => localStorage.getItem(key), KEY);
+}
+const saved = async page => JSON.parse(await savedRaw(page));
 async function selected(page) {
   const id = await control(page, 'layers').inputValue();
   return (await saved(page)).items.find(o => o.id === id);
@@ -14,6 +21,7 @@ async function openStudio(page) {
   await page.goto('studio/');
   await expect(control(page, 'canvas')).toBeVisible();
   await expect(control(page, 'templates').locator('button')).toHaveCount(6);
+  await expect(control(page, 'status')).toHaveAttribute('data-draft-pending', 'false');
 }
 async function setRange(page, name, value) {
   await control(page, name).evaluate((input, next) => {
@@ -418,7 +426,7 @@ test('320px edited and resumed work survives cancelling a template choice, inclu
  expect((await saved(page)).format).toBe('portrait');
  await control(page,'title').fill('つくりかけの作品');await action(page,'title').click();
  await page.locator('[data-material="flower"]').click();
- const raw=()=>page.evaluate(key=>localStorage.getItem(key),KEY),before=await saved(page),exact=await raw();
+ const raw=()=>savedRaw(page),before=await saved(page),exact=await raw();
  const cancel=async()=>{
   let message;page.once('dialog',dialog=>{message=dialog.message();return dialog.dismiss();});
   await page.locator('[data-template="2"]').click();
@@ -438,7 +446,7 @@ test('320px incoming memorial keeps a pre-existing draft on explicit keep and on
  await page.setViewportSize({width:320,height:700});
  await openStudio(page);
  await control(page,'title').fill('花の絵');await action(page,'title').click();
- const raw=()=>page.evaluate(key=>localStorage.getItem(key),KEY),before=await raw();
+ const raw=()=>savedRaw(page),before=await raw();
  await page.evaluate(()=>sessionStorage.setItem('buncho-studio-transfer:/buncho-ureshi/',JSON.stringify({at:Date.now(),seed:{source:'game',title:'こめの家族',birds:[{name:'こめ',color:'sakura',stage:'adult'}]}})));
  await page.reload();
  await expect(control(page,'incoming-card')).toBeVisible();expect(await raw()).toBe(before);
@@ -493,3 +501,38 @@ for (const width of [390,1280]) {
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  });
 }
+
+
+test('queued draft writes settle before comparing storage; delayed lock retains every edit and undo',async({page})=>{
+  await openStudio(page);
+  const prior=await saved(page),exact=await savedRaw(page);
+  await page.evaluate(key=>new Promise(ready=>{
+    navigator.locks.request(key,()=>new Promise(done=>{window.__releaseStudioTestLock=done;ready();}));
+  }),KEY);
+  try {
+    await control(page,'title').fill('保存待ちの作品');
+    await action(page,'title').click();
+    await action(page,'duplicate').click();
+    await expect(control(page,'status')).toHaveAttribute('data-draft-pending','true');
+    // Intentionally inspect raw storage while the lock is held, never the
+    // savedRaw helper. The editor changed but the prior draft must remain.
+    expect(await page.evaluate(key=>localStorage.getItem(key),KEY)).toBe(exact);
+    await expect(control(page,'layers').locator('option')).toHaveCount(prior.items.length+1);
+    await expect(control(page,'title')).toHaveValue('保存待ちの作品');
+  } finally {
+    await page.evaluate(()=>window.__releaseStudioTestLock?.());
+  }
+  const after=await saved(page);
+  expect(after.title).toBe('保存待ちの作品');
+  expect(after.items).toHaveLength(prior.items.length+1);
+  await action(page,'undo').click();
+  expect(await saved(page)).toEqual({...prior,title:'保存待ちの作品'});
+  await action(page,'undo').click();
+  expect(await savedRaw(page)).toBe(exact);
+  await action(page,'redo').click();
+  await action(page,'redo').click();
+  expect(await saved(page)).toEqual(after);
+  await page.reload();
+  await expect(control(page,'title')).toHaveValue('保存待ちの作品');
+  expect(await saved(page)).toEqual(after);
+});

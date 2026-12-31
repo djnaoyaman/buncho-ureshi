@@ -769,8 +769,20 @@ test('swing turns start with the initial single bird, stop and repeat without ch
  expect(await pivot.evaluate(el=>el.getAnimations().length)).toBe(0);
  await page.screenshot({path:info.outputPath('solo15.png')});
  await swingAction(page,'stop').tap();
- await expect(swingAction(page,'start')).toHaveText('もういちど');
- await swingAction(page,'start').tap();await swingAction(page,'stop').tap();
+ // The swing scene includes a hidden name badge which is revealed if the
+ // sprite fails. Assert the existing visible command and exact accessible
+ // name separately; neither the fallback name nor the command is optional.
+ const repeat=swingAction(page,'start');
+ const command=repeat.locator(':scope > span:last-child');
+ await expect(command).toBeVisible();
+ await expect(command).toHaveText('もういちど');
+ await expect(repeat).toHaveAccessibleName(before.birds[0].name+'の ブランコ、もういちど');
+ await expect(pivot).toHaveAttribute('data-swing-pivot','0');
+ await expect(pivot.locator('[data-swing-bird]')).toHaveAttribute('data-room-pose','preen');
+ await repeat.tap();
+ await expect(pivot).toHaveAttribute('data-swing-pivot','16');
+ await swingAction(page,'stop').tap();
+ await expect(pivot).toHaveAttribute('data-swing-pivot','0');
  await page.locator('[data-room-undo]').tap();
  expect(await record(page)).toEqual(before);
 });
