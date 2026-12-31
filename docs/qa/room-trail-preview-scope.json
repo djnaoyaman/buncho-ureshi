@@ -1490,7 +1490,7 @@
   },
   "src/studio.js": {
    "before": "eac98806694f107dea81ad0d609ed90b241a36f21b6d71272a3eba8eb56e019a",
-   "after": "e7f0fc07c8eb41b0e58549b30323bd463107b78219ed3ed329a48695d369d50f",
+   "after": "1c4719327c8af67b357bd62663997cfbbcc69c1b7c88e2696d14448e2c351035",
    "edits": [
     {
      "at": 0,
@@ -1589,6 +1589,10 @@
       " function cancelQueuedWrites(){writeEpoch++;pendingWrites=0;}",
       " function finishExit(allow,discardUnconfirmed=false){",
       "   const current=attempt;if(!current)return;",
+      "   // History can already point away from the departure that opened this",
+      "   // dialog. Its old consent may not cancel writes or suppress unload on",
+      "   // the still-mounted editor. Re-check before either effect, not in go().",
+      "   if(!current.isCurrent()){cancelExit();return;}",
       "   attempt=null;",
       "   if(exitBox.open)exitBox.close();",
       "   if(allow){",
@@ -1611,14 +1615,14 @@
       "   exitBox.querySelector('[data-png]').hidden=plan.kind==='wait'||plan.reason==='unfinished-edit';",
       "   if(!exitBox.open)exitBox.showModal();",
       " }",
-      " function requestExit(go,cancel=()=>{}){",
-      "   requestId++;attempt={go,cancel};checkExit();",
+      " function requestExit(go,cancel=()=>{},isCurrent=()=>true){",
+      "   requestId++;attempt={go,cancel,isCurrent};checkExit();",
       " }",
       " // The browser returned to this already mounted history entry. Close the",
       " // obsolete route attempt without invoking its cancel callback or cancelling",
       " // pending writes. Keep composition, drag, memory, undo and save protection.",
       " function cancelExit(){",
-      "   attempt=null;",
+      "   attempt=null;skipUnload=false;",
       "   if(exitBox.open)exitBox.close();",
       "   syncUnload();",
       " }",
@@ -1683,7 +1687,7 @@
      ]
     },
     {
-     "at": 486,
+     "at": 490,
      "before": [],
      "after": [
       "  const words=q('[data-water-transcript]');",
@@ -1691,7 +1695,7 @@
      ]
     },
     {
-     "at": 492,
+     "at": 496,
      "before": [
       "  btn('undo').disabled=!undo.length;btn('redo').disabled=!redo.length;el('format').value=state.format;el('background').value=String(state.background);el('title').value=state.title;el('palette-name').textContent=STUDIO_PALETTES[state.palette][0];el('art-backgrounds').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.artBackground)===state.background)));el('palettes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===state.palette)));"
      ],
@@ -1700,7 +1704,7 @@
      ]
     },
     {
-     "at": 495,
+     "at": 499,
      "before": [
       "  if(state.items.length>=MAX_ITEMS){tell('そざいは36個まで。いらないものを消してから入れてね。');return;}",
       "  if(o.kind==='photo'&&!state.items.some(x=>x.photoId===o.photoId)&&new Set(state.items.filter(x=>x.kind==='photo').map(x=>x.photoId)).size>=MAX_PHOTOS){tell('写真は6種類まで。クレジットを読みやすく残すための上限です。');return;}",
@@ -1713,7 +1717,7 @@
      ]
     },
     {
-     "at": 517,
+     "at": 521,
      "before": [
       " on(el('layers'),'change',()=>{const next=el('layers').value;if(drag)finishDrag({pointerId:drag.pointer});selected=next;if(current()?.kind==='text')el('text').value=current().text;refresh();});"
      ],
@@ -1722,7 +1726,7 @@
      ]
     },
     {
-     "at": 520,
+     "at": 524,
      "before": [
       " on(btn('title'),'click',()=>edit(()=>state.title=clean(el('title').value),'タイトルを入れました。'));on(el('title'),'keydown',e=>{if(e.key==='Enter')btn('title').click();});",
       " on(btn('text'),'click',()=>{const t=clean(el('text').value,48).trim();if(t)add(item('text',.5,.5,480,{text:t,color:STUDIO_PALETTES[state.palette][2]}));else tell('入れたいことばを書いてね。');});"
@@ -1733,7 +1737,7 @@
      ]
     },
     {
-     "at": 523,
+     "at": 527,
      "before": [
       " on(btn('apply-text'),'click',()=>{const t=clean(el('text').value,48).trim();if(current()?.kind==='text'&&t)edit(()=>current().text=t,'選んだことばを変えました。');else tell('変えたいことばを入力してね。');});"
      ],
@@ -1742,7 +1746,7 @@
      ]
     },
     {
-     "at": 532,
+     "at": 536,
      "before": [
       " on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('undo');tell('ひとつ前にもどりました。');});",
       " on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('add');tell('やりなおしました。');});"
@@ -1753,7 +1757,7 @@
      ]
     },
     {
-     "at": 535,
+     "at": 539,
      "before": [],
      "after": [
       " function discardWater(){",
@@ -1819,14 +1823,14 @@
      ]
     },
     {
-     "at": 597,
+     "at": 601,
      "before": [],
      "after": [
       "  if(incomingWater){void useWater();return;}"
      ]
     },
     {
-     "at": 602,
+     "at": 606,
      "before": [
       " on(btn('reset'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!confirm('作品をまっさらにして、作り直しますか？\\nやめると今の作品を残します。作り直したあとも「もどす」で戻せます。')){tell('作り直すのをやめました。作品はそのままです。');return;}invalidSaved=false;edit(()=>{state=makeStudioTemplate(0);state.items=[];state.title='わたしの文鳥アート';selected=null;},'まっさらな作品にしました。「もどす」で戻せます。');});"
      ],
@@ -1835,7 +1839,7 @@
      ]
     },
     {
-     "at": 605,
+     "at": 609,
      "before": [
       " on(canvas,'pointerdown',e=>{if(e.button>0||drag)return;const p=point(e),o=hit(p);if(!o){selected=null;refresh();return;}selected=o.id;if(o.kind==='text')el('text').value=o.text;refresh();const L=layout(),pos=position(o,L);drag={pointer:e.pointerId,itemId:o.id,start:clone(state),x:p.x,y:p.y,ox:pos.x/1000,oy:(pos.y-L.top)/L.height,moved:false};canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});e.preventDefault();});",
       " on(canvas,'pointermove',e=>{if(!drag||drag.pointer!==e.pointerId)return;const o=state.items.find(o=>o.id===drag.itemId);if(!o)return;const p=point(e),L=layout();if(Math.hypot(p.x-drag.x,p.y-drag.y)<=3&&!drag.moved)return;const x=clamp(drag.ox+(p.x-drag.x)/1000,0,1),y=clamp(drag.oy+(p.y-drag.y)/L.height,0,1);if(o.x===x&&o.y===y)return;drag.moved=true;o.x=x;o.y=y;invalidate();draw();});",
@@ -1848,7 +1852,7 @@
      ]
     },
     {
-     "at": 659,
+     "at": 663,
      "before": [
       " refresh();if(!restored)persist();"
      ],
@@ -1857,14 +1861,14 @@
      ]
     },
     {
-     "at": 661,
+     "at": 665,
      "before": [],
      "after": [
       " if(incomingWater)void previewWater();"
      ]
     },
     {
-     "at": 663,
+     "at": 667,
      "before": [
       " return()=>{destroyed=true;abort.abort();if(musicTimer)clearInterval(musicTimer);if(audio)audio.close().catch(()=>{});if(exportURL)URL.revokeObjectURL(exportURL);images.forEach(img=>{img.onload=null;img.onerror=null;});artBackgroundImages.forEach(img=>{img.onload=null;img.onerror=null;});};"
      ],
@@ -1878,7 +1882,7 @@
   },
   "src/app.js": {
    "before": "df66de0730b54b4c172c3747c218786816a8fe774065f842c411c902e1b5e3fb",
-   "after": "0a2345a22a6db6f3ccc48325fed27a2a2d6f34a2782778e69b5c6bfc8eb377e7",
+   "after": "170d5ebb7196aac4f24d6c4ee56190d88cb0db1a91431b86c692e5992d94d65d",
    "edits": [
     {
      "at": 158,
@@ -1893,9 +1897,9 @@
       "  const target=new URL(href),mounted=new URL(entry.href);",
       "  return target.origin===mounted.origin&&target.pathname===mounted.pathname&&target.search===mounted.search;",
       "}",
-      "function guardedLeave(go,cancel) {",
+      "function guardedLeave(go,cancel,isCurrent) {",
       "  if(restoring)return;",
-      "  if(teardown.requestExit)teardown.requestExit(go,cancel);",
+      "  if(teardown.requestExit)teardown.requestExit(go,cancel,isCurrent);",
       "  else go();",
       "}"
      ]
@@ -1958,7 +1962,7 @@
       "    const delta=studioLocation.step-step;",
       "    if(delta){restoring=studioLocation;history.go(delta);}",
       "    else history.replaceState(history.state,\"\",studioLocation.href);",
-      "  });",
+      "  },stillTarget);",
       "});",
       "function commitTraversal(){"
      ]

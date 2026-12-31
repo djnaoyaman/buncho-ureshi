@@ -1203,7 +1203,15 @@ for(const [profile,preference,curiosity,sociability,caution,pose,step,reply] of 
    }
    expect(await record(page)).toEqual(before);
  }
- await info.attach('ladder-choice',{body:await play.screenshot(),contentType:'image/png'});
+ // The 3 second render loop may replace the original element during screenshot.
+ // Capture the actual whole viewport, then re-check the choice and interaction.
+ await expect(play).toBeVisible();
+ const capturedStep=await scene.getAttribute('data-ladder-scene'),capturedReply=await status.textContent();
+ await info.attach('ladder-choice',{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
+ await expect(play).toBeVisible();
+ await expect(scene).toHaveAttribute('data-ladder-scene',capturedStep);
+ await expect(status).toHaveText(capturedReply);
+ await checkLayout();
  await act('close').tap();await expect(play).toHaveCount(0);expect(await record(page)).toEqual(before);
  expect(errors).toEqual([]);
 });
