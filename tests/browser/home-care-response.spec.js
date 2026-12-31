@@ -11,6 +11,37 @@ import {companionFamilyRecall,companionGardenObservation,companionGardenReply,co
 import {advanceObservedWorld} from '../../src/away-session.js';
 import {inviteHomePlay,homeToyChoice,inviteHomeArt,homeSignal} from '../../src/home-care-response.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
+// Unlike the other diary checks, this visit requires a purely local interval
+// observation. An external BroadcastChannel notice is deliberately ineligible.
+async function clickWhileLocalWorldIsBeingChecked(page,button){
+ await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const open=indexedDB.open('buncho-ureshi-garden-v1',1);
+  open.onerror=()=>reject(open.error);
+  open.onsuccess=()=>{
+   const db=open.result,transaction=IDBDatabase.prototype.transaction;
+   const hold=transaction.call(db,'world','readwrite'),records=hold.objectStore('world');
+   let held=true;
+   window.friendPollQueued=false;
+   window.releaseFriendPoll=()=>{held=false;};
+   const deadline=setTimeout(window.releaseFriendPoll,12000);
+   IDBDatabase.prototype.transaction=function(names,mode,...options){
+    const tx=transaction.call(this,names,mode,...options);
+    if(this.name===db.name&&names==='world'&&mode==='readwrite')window.friendPollQueued=true;
+    return tx;
+   };
+   hold.oncomplete=()=>{
+    clearTimeout(deadline);IDBDatabase.prototype.transaction=transaction;db.close();
+   };
+   hold.onerror=()=>reject(hold.error);
+   function keepReadTransaction(){if(held)records.get('current').onsuccess=keepReadTransaction;}
+   keepReadTransaction();resolve();
+  };
+ }));
+ try{
+  await page.waitForFunction(()=>window.friendPollQueued);
+  await button.click();
+ }finally{await page.evaluate(()=>window.releaseFriendPoll());}
+}
 async function start(page,w,width=375,now=NOW,height=width===402?874:667){
  validateWorld(w);await page.setViewportSize({width,height});await page.addInitScript(at=>{Date.now=()=>at;Math.random=()=>.99;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},now);
  await page.goto('');await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await page.locator('.game-scene-controls-toggle').click();
@@ -1917,12 +1948,22 @@ test('friend home invitations reach the real garden and reveal two individual vi
   await page.locator('.game-field-nav [data-game-panel=friends]').click();
   await page.locator(`[data-field-travel=friend][data-field-host="${host.id}"]`).click();
   await expect(visit).toHaveAttribute('data-friend-visit-play',host.id);
-  await visit.getByRole('button',{name:'そっと みる'}).click();
+  const prior=await record(page),priorWrites=await writes();
+  const watch=visit.getByRole('button',{name:'そっと みる'});
+  // Reproduce an unchanged observation in flight, not a fixed sleep or retry.
+  if(place==='komorebi')await clickWhileLocalWorldIsBeingChecked(page,watch);
+  else await watch.click();
+  await expect(visit.locator('[data-friend-visit-result]')).toBeVisible();
+  await expect(watch).toHaveAttribute('aria-pressed','true');
+  expect(await record(page)).toEqual(prior);
+  expect(await writes()).toBe(priorWrites);
   const expected=structuredClone(await record(page));
   const beforeMoveWrites=await writes();
   expect(encounterSystem.selectGarden(expected,place,economyToken(expected)).changed).toBe(true);
   syncCollectionEndings(expected);
-  await visit.locator(`[data-friend-garden-go="${place}"]`).click();
+  const destination=visit.locator(`[data-friend-garden-go="${place}"]`);
+  if(place==='komorebi')await clickWhileLocalWorldIsBeingChecked(page,destination);
+  else await destination.click();
   await expect(stage).toHaveAttribute('data-garden-id',place);
   const card=page.locator(`[data-friend-garden-host="${host.id}"]`);
   const result=card.locator('[data-friend-garden-result]');

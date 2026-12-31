@@ -264,7 +264,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   let artLooks={worldId:null,frameId:null,birds:new Map()};
   let signalReply=null,signalLead=null,firstCareExchange=null,memoryGarden=null,homeFurnitureTurn=null;
   // B08 is presentation-only and belongs to this explicit bird-sheet visit.
-  let encoreOwner=null,encorePending=null,encoreUsed=false,encoreSerial=0;
+  let encoreOwner=null,encorePending=null,encoreUsed=false,encoreSerial=0,encoreNotice=0;
   let nativeSignalButtons=new WeakMap(),encoreButtons=new WeakMap();
   function clearEncore(){
     encoreOwner=null;encorePending=null;
@@ -289,7 +289,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   function isNativeOrdinary(button,lead){
     const t=nativeSignalButtons.get(button);
     return !!t&&t.view===fieldViewRequest&&t.generation===careGeneration&&t.birdId===selected&&
-      t.snapshot===world&&t.choice===button.dataset.signalAnswer&&t.lead===JSON.stringify(lead)&&
+      t.notice===encoreNotice&&t.snapshot===world&&t.choice===button.dataset.signalAnswer&&t.lead===JSON.stringify(lead)&&
       !button.disabled&&root.contains(button)&&lead?.choice===null;
   }
   function bindEncore(sheet){
@@ -297,7 +297,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     const b=chosen(),lead=signalFor(b),owner=encoreOwner;
     if(lead?.choice===null&&!lead.memoryId&&!lead.firstCare)
       for(const button of sheet.querySelectorAll('[data-home-signal-offer] [data-signal-answer]'))
-        nativeSignalButtons.set(button,{view:fieldViewRequest,generation:careGeneration,birdId:selected,snapshot:world,choice:button.dataset.signalAnswer,lead:JSON.stringify(lead)});
+        nativeSignalButtons.set(button,{view:fieldViewRequest,generation:careGeneration,birdId:selected,snapshot:world,notice:encoreNotice,choice:button.dataset.signalAnswer,lead:JSON.stringify(lead)});
     if(owner&&currentEncore(b)){
       for(const button of sheet.querySelectorAll('[data-home-signal-encore] [data-encore-action]'))
         encoreButtons.set(button,{owner,token:owner.turn.token,action:button.dataset.encoreAction});
@@ -331,17 +331,35 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     if(photo.complete&&!photo.naturalWidth)encorePortraitError(photo);
     return true;
   }
+  // Wait only for an authenticated, byte-identical normal poll. The receipt
+  // must still belong to the same live DOM afterwards; no input replay.
+  async function settleEncorePoll(snapshot,notice){
+    if(notice!==encoreNotice)return false;
+    if(!busy)return true;
+    const flight=pollFlight;
+    if(!flight)return false;
+    await flight.promise;
+    return !busy&&flight.encoreUnchanged===snapshot&&flight.encoreNotice===notice&&
+      notice===encoreNotice&&JSON.stringify(world)===snapshot;
+  }
+  async function readEncoreSnapshot(ticket,ready){
+    if(!ready()||ticket.notice!==encoreNotice)return null;
+    if(busy&&(!await settleEncorePoll(ticket.snapshot,ticket.notice)||!ready()))return null;
+    const raw=JSON.stringify(JSON.parse(await store.exportSnapshot()));
+    if(busy&&(!await settleEncorePoll(ticket.snapshot,ticket.notice)||!ready()))return null;
+    return ready()&&ticket.notice===encoreNotice?raw:null;
+  }
   async function openEncoreAfterNative(b,lead,reply){
     if(encoreUsed||encorePending)return;
-    const ticket={view:fieldViewRequest,generation:careGeneration,serial:++encoreSerial,birdId:b.id,reply,snapshot:JSON.stringify(world)};
+    const ticket={view:fieldViewRequest,generation:careGeneration,serial:++encoreSerial,birdId:b.id,reply,snapshot:JSON.stringify(world),notice:encoreNotice};
     const ready=()=>encorePending===ticket&&ticket.view===fieldViewRequest&&ticket.generation===careGeneration&&
-      ticket.birdId===selected&&signalReply===reply&&alive&&!busy&&root.querySelector('.game-bird-sheet[open] [data-home-signal-offer]');
+      ticket.birdId===selected&&signalReply===reply&&alive&&root.querySelector('.game-bird-sheet[open] [data-home-signal-offer]');
     // Check the pure gate before opening a read transaction. No write, no clock/feedback change.
     if(!openHomeEncore(world,b,encoreView(b,ticket.serial,{snapshotCurrent:true,used:false}),lead,reply))return;
     encorePending=ticket;
     try{
-      const raw=JSON.stringify(JSON.parse(await store.exportSnapshot()));
-      if(!ready())return;
+      const raw=await readEncoreSnapshot(ticket,ready);
+      if(raw===null||!ready()||busy||ticket.notice!==encoreNotice)return;
       if(raw!==ticket.snapshot||raw!==JSON.stringify(world)){void poll();return;}
       const turn=openHomeEncore(world,chosen(),encoreView(chosen(),ticket.serial,{snapshotCurrent:true,used:false}),lead,reply);
       if(!turn)return;
@@ -356,12 +374,11 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
       receipt.action===button.dataset.encoreAction&&!button.disabled&&root.contains(button)&&
       !!button.closest('.game-bird-sheet[open] [data-home-signal-encore]')&&!!currentEncore();
     if(!ready()||encorePending)return;
-    const ticket={owner:o};encorePending=ticket;
+    const ticket={owner:o,snapshot:JSON.stringify(world),notice:encoreNotice};encorePending=ticket;
     try{
-      if(busy&&(!await settlePresentationPoll()||!ready()))return;
-      const raw=JSON.stringify(JSON.parse(await store.exportSnapshot()));
-      if(encorePending!==ticket||!ready()||busy)return;
-      if(raw!==JSON.stringify(world)){clearEncore();render();void poll();return;}
+      const raw=await readEncoreSnapshot(ticket,()=>encorePending===ticket&&ready());
+      if(raw===null||encorePending!==ticket||!ready()||busy||ticket.notice!==encoreNotice)return;
+      if(raw!==ticket.snapshot||raw!==JSON.stringify(world)){clearEncore();render();void poll();return;}
       const b=chosen(),turn=answerHomeEncore(world,b,encoreView(b,o.serial,{snapshotCurrent:true}),o.turn,receipt.token,receipt.action);
       if(!turn)return;
       encoreOwner={...o,turn};encorePending=null;render();
@@ -7584,12 +7601,22 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     }
     if(button.hasAttribute('data-game-raptor-home')){await returnRaptorHome();return;}
     if(button.hasAttribute('data-friend-garden-go')){
-      const card=button.closest('[data-friend-visit-play]'),pair=friendVisitPair(),place=button.dataset.friendGardenGo;
-      if(!pair||!friendVisit.answer||!card||sheetOpen||busy||fieldPending||document.hidden||
-         document.body.dataset.gameViewBlocked||endingPlayer?.active()||!Object.hasOwn(friendGardenOptions,place)||
-         card.dataset.friendVisitPlay!==pair.host.id||Number(card.dataset.visitView)!==fieldViewRequest||
-         Number(card.dataset.visitRevision)!==world.revision)return;
-      const trip={...friendVisit,revision:world.revision},request=++fieldViewRequest;
+      const card=button.closest('[data-friend-visit-play]'),visit=friendVisit,place=button.dataset.friendGardenGo;
+      const answer=visit?.answer;
+      const current=()=>{
+        const pair=friendVisitPair();
+        return alive&&friendVisit===visit&&!!answer&&visit.answer===answer&&card&&pair&&
+          root.contains(button)&&root.contains(card)&&!button.disabled&&button.dataset.friendGardenGo===place&&
+          !sheetOpen&&!fieldPending&&!document.hidden&&!document.body.dataset.gameViewBlocked&&
+          !endingPlayer?.active()&&Object.hasOwn(friendGardenOptions,place)&&card.dataset.friendVisitPlay===pair.host.id&&
+          Number(card.dataset.visitView)===fieldViewRequest&&Number(card.dataset.visitRevision)===world.revision;
+      };
+      if(!current())return;
+      if(busy){
+        const before=JSON.stringify(world);
+        if(!await settleEncorePoll(before,encoreNotice)||JSON.stringify(world)!==before||!current())return;
+      }
+      const trip={...visit,revision:world.revision},request=++fieldViewRequest;
       cancelCareEffects();panel='outdoors';encounterMode='outdoors';setMessage('');render();
       const opened=await encounterController?.garden(place,trip);
       if(!opened&&alive&&fieldViewRequest===request&&panel==='outdoors'&&!world.encounters.garden.open){
@@ -7615,11 +7642,23 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       return;
     }
     if(button.hasAttribute('data-friend-visit-answer')){
-      const card=button.closest('[data-friend-visit-play]'),answer=button.dataset.friendVisitAnswer,pair=friendVisitPair();
-      if(!card||!pair||sheetOpen||document.hidden||document.body.dataset.gameViewBlocked||
-         busy||fieldPending||endingPlayer?.active()||card.dataset.friendVisitPlay!==pair.host.id||
-         Number(card.dataset.visitView)!==fieldViewRequest||Number(card.dataset.visitRevision)!==world.revision||
-         !['together','watch','close'].includes(answer))return;
+      const card=button.closest('[data-friend-visit-play]'),answer=button.dataset.friendVisitAnswer,visit=friendVisit;
+      const previousAnswer=visit?.answer;
+      const current=()=>{
+        const pair=friendVisitPair();
+        return alive&&friendVisit===visit&&card&&pair&&visit.answer===previousAnswer&&root.contains(button)&&root.contains(card)&&
+          !button.disabled&&button.dataset.friendVisitAnswer===answer&&!sheetOpen&&!document.hidden&&!document.body.dataset.gameViewBlocked&&
+          !fieldPending&&!endingPlayer?.active()&&card.dataset.friendVisitPlay===pair.host.id&&
+          Number(card.dataset.visitView)===fieldViewRequest&&Number(card.dataset.visitRevision)===world.revision&&
+          ['together','watch','close'].includes(answer);
+      };
+      if(!current())return;
+      // A read-only observation may overlap the tap. Keep the exact visit,
+      // DOM and snapshot; do not carry this choice across another saved world.
+      if(busy){
+        const before=JSON.stringify(world);
+        if(!await settleEncorePoll(before,encoreNotice)||JSON.stringify(world)!==before||!current())return;
+      }
       if(answer==='close'){friendVisit=null;render();focusPanel();return;}
       friendVisit.answer=answer;
       render();
@@ -8146,10 +8185,17 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
         Number(offer.dataset.waterSignalRevision)!==world.revision))return;
       if(busy){
         const {worldId,memoryId}=current;
-        if(!memoryId||current.companion||current.water||!await settlePresentationPoll()||!alive||
-          view!==fieldViewRequest||world.worldId!==worldId||selected!==bird.id||careRub)return;
-        current=signalFor(chosen());
-        if(current?.memoryId!==memoryId||current.companion||current.water)return;
+        if(!memoryId){
+          if(!isNativeOrdinary(button,current)||!await settleEncorePoll(JSON.stringify(world),encoreNotice)||
+            !alive||view!==fieldViewRequest||world.worldId!==worldId||selected!==bird.id||careRub)return;
+          current=signalFor(chosen());
+          if(!isNativeOrdinary(button,current))return;
+        }else{
+          if(current.companion||current.water||!await settlePresentationPoll()||!alive||
+            view!==fieldViewRequest||world.worldId!==worldId||selected!==bird.id||careRub)return;
+          current=signalFor(chosen());
+          if(current?.memoryId!==memoryId||current.companion||current.water)return;
+        }
       }
       if(current.firstCare){
         if(!['copy','stay'].includes(choice)||Number(offer.dataset.firstPlay)!==fieldViewRequest||!firstCareLead(bird,choice))return;
@@ -8157,14 +8203,14 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
         root.querySelector('#'+button.id)?.focus({preventScroll:true});
         return;
       }
-      const genuine=!encoreUsed&&isNativeOrdinary(button,current);
-      const next=current.memoryId?homeMemorySignal(world,chosen(),choice,current)
-        :homeSignal(world,bird,choice,current);
+      const currentBird=chosen(),genuine=!encoreUsed&&isNativeOrdinary(button,current);
+      const next=current.memoryId?homeMemorySignal(world,currentBird,choice,current)
+        :homeSignal(world,currentBird,choice,current);
       if(!next)return;
       if(next.memoryId)playedMemorySignals.add(next.memoryId);
       signalReply=next;render();
       root.querySelector('#'+button.id)?.focus({preventScroll:true});
-      if(genuine)void openEncoreAfterNative(bird,current,next);
+      if(genuine)void openEncoreAfterNative(currentBird,current,next);
       return;
     }
     if(button.dataset.perchAction){await usePerch(button);return;}
@@ -8492,9 +8538,9 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
   for(const type of ['click','keydown','input'])root.addEventListener(type,noteInteraction,true);
   for(const [type,handler,options] of resetTouchBindings)root.addEventListener(type,handler,options);
   root.addEventListener('cancel',sheetCancel,true);root.addEventListener('keydown',menuKeydown);root.addEventListener('click',click);root.addEventListener('submit',submit);root.addEventListener('change',change);root.addEventListener('input',rememberDraft);root.addEventListener('pointerdown',pointerStart);root.addEventListener('dragstart',preventHomeNativeDrag,true);root.addEventListener('keydown',careRubKey);root.addEventListener('lostpointercapture',lostCareRub);root.addEventListener('load',careArtLoaded,true);root.addEventListener('load',photoFurnitureState,true);root.addEventListener('error',photoFurnitureState,true);root.ownerDocument.defaultView.addEventListener('blur',blurCareRub);document.addEventListener('pointermove',moveCareRub,{passive:false});document.addEventListener('pointermove',moveHomeCamera,{passive:false});document.addEventListener('pointerup',pointerEnd);document.addEventListener('pointercancel',pointerEnd);
-  if(globalThis.BroadcastChannel){channel=new BroadcastChannel('buncho-garden-updates');channel.onmessage=()=>{if(encoreOwner||encorePending){clearEncore();refreshPending=true;}if(homeBoat){homeBoat=null;if(busy||interactionActive())refreshPending=true;else render();}void poll();};}
+  if(globalThis.BroadcastChannel){channel=new BroadcastChannel('buncho-garden-updates');channel.onmessage=()=>{encoreNotice++;if(encoreOwner||encorePending){clearEncore();refreshPending=true;}else if(sheetOpen&&root.querySelector('.game-bird-sheet[open] [data-home-signal-offer]'))refreshPending=true;if(homeBoat){homeBoat=null;if(busy||interactionActive())refreshPending=true;else render();}void poll(false,true);};}
   let awayReturnRequest=null;
-  async function poll(returning=false){
+  async function poll(returning=false,encoreExternal=false){
     if(returning===true)awayReturnRequest={at:Date.now()};
     if(!alive||busy||document.hidden)return;
     if(endingPlayer?.active()){
@@ -8505,10 +8551,12 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
       return;
     }
     const request=awayReturnRequest,observedAt=request?.at??Date.now();
-    busy++;const flight={before:null,after:null,promise:null};pollFlight=flight;
+    busy++;const flight={before:null,after:null,promise:null,encoreNotice};pollFlight=flight;
+    if(!request&&!encoreExternal&&(sheetOpen||friendVisit))flight.encoreStart=JSON.stringify(world);
     flight.promise=(async()=>{
       try{
         const next=await store.transact(w=>{flight.before=economyToken(w);
+          if(flight.encoreStart!==undefined&&flight.encoreNotice===encoreNotice&&JSON.stringify(w)===flight.encoreStart)flight.encoreRead=flight.encoreStart;
           if(!request&&encoreOwner&&!encorePending&&JSON.stringify(w)===JSON.stringify(world))flight.encore=encoreOwner;
           if(!request&&homeBoat?.choice&&JSON.stringify(w)===JSON.stringify(world))flight.boat=homeBoat;
           if(!request&&homeDew?.turn&&JSON.stringify(w)===JSON.stringify(world))flight.dew=homeDew;
@@ -8562,6 +8610,17 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
           const turn=b&&refreshOwnHomeEncorePoll(next,b,encoreView(chosen(),o.serial,{sameOwnerPoll:true}),o.turn,world.revision);
           const reply=turn&&homeSignal(next,b,turn.firstChoice,homeSignal(next,b));
           if(reply)encoreRefresh={...o,turn,reply,snapshot:JSON.stringify(next)};
+        }
+        // A no-op local poll replaces the parsed world object, not its contents.
+        // Only migrate receipts for the current genuine rendered buttons, and
+        // only if every saved byte and the notification epoch still match.
+        if(flight.encoreRead!==undefined&&flight.encoreNotice===encoreNotice&&!awayReturnRequest&&
+          JSON.stringify(world)===flight.encoreRead&&JSON.stringify(next)===flight.encoreRead){
+          flight.encoreUnchanged=flight.encoreRead;
+          for(const button of root.querySelectorAll('.game-bird-sheet[open] [data-home-signal-offer] [data-signal-answer]')){
+            const receipt=nativeSignalButtons.get(button);
+            if(receipt?.snapshot===world&&receipt.notice===encoreNotice)receipt.snapshot=next;
+          }
         }
         const consentId=independenceDialogToken?.ids[0],successorId=successorDialogToken?.birdId;latest(next,{preserveEncore:!!encoreRefresh});
         if(encoreRefresh&&encoreOwner===o){encoreOwner=encoreRefresh;signalReply=encoreRefresh.reply;}

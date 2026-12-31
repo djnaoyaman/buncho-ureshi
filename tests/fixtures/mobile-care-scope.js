@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 const sha=source=>createHash('sha256').update(source).digest('hex');
 const readTrail=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const rawTrail=readTrail('docs/qa/room-life-scope.json');
-assert.equal(sha(rawTrail),'7de8339fde208d0bfac4313b54a7124fae609b64e5d06a8a23dab61b1365487d');
+assert.equal(sha(rawTrail),'d86f01d92e4448b5dbb5f0c891c52d3b93ef98348e56633819dcd744d2e41af9');
 const trail=JSON.parse(rawTrail);
 assert.equal(trail.baseCommit,'69e09b15d22ca9f0eebea5bd0b006265d722721f');
 const beforeTrail=new Map();

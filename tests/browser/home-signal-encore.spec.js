@@ -399,3 +399,68 @@ for(const stage of ['adult','juvenile'])for(const width of [320,390])for(const m
  await expectSaveBytes(page,before);expect(await page.evaluate(()=>window.__b08WorldWrites)).toBe(writes);
  expect(await page.evaluate(()=>window.__b08SoundStarts)).toBe(0);
 });
+
+// Keep the actual game's clock and normal poll enabled. A synthetic frozen
+// world with no saved change must not make genuine rendered controls stale.
+test('B08 native receipt survives a byte-identical own poll without DOM replay',async({page})=>{
+ const w=syntheticWorld({profile:'social'}),id=w.birds[0].id;
+ await openBuiltGame(page,w);await openBird(page,id);await reachOrdinarySignal(page);
+ await settleSyntheticReads(page);
+ const before=await readSave(page),writes=await page.evaluate(()=>window.__b08WorldWrites);
+ await nativeButton(page,'copy').evaluate(el=>{
+  window.__b08Native=el;window.__b08PollDone=false;
+  const proto=IDBTransaction.prototype,desc=Object.getOwnPropertyDescriptor(proto,'oncomplete');
+  if(!desc?.set||!desc.configurable)throw Error('cannot observe synthetic poll completion');
+  Object.defineProperty(proto,'oncomplete',{...desc,set(fn){
+   if(this.mode==='readwrite'&&this.objectStoreNames.contains('world')&&this.db.name==='buncho-ureshi-garden-v1'){
+    Object.defineProperty(proto,'oncomplete',desc);
+    return desc.set.call(this,function(e){fn.call(this,e);requestAnimationFrame(()=>requestAnimationFrame(()=>window.__b08PollDone=true));});
+   }return desc.set.call(this,fn);
+  }});
+ });
+ await page.waitForFunction(()=>window.__b08PollDone===true);
+ expect(await nativeButton(page,'copy').evaluate(el=>el===window.__b08Native)).toBe(true);
+ await expectSaveBytes(page,before);
+ await nativeButton(page,'copy').tap();
+ await assertNative(page,nativeReceipt(before,id,'copy').reply);
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');
+ await action(page,'rest').tap();await expect(cue(page)).toHaveAttribute('data-encore-phase','rested');
+ await expectSaveBytes(page,before);expect(await page.evaluate(()=>window.__b08WorldWrites)).toBe(writes);
+});
+
+// Control IDB completion delivery, not saved data or the application's
+// interval. A genuine answer whose readonly check finishes while the real
+// unchanged poll is in-flight must resolve once the same poll completes.
+test('B08 genuine answer waits for same-byte own poll after readonly completion',async({page})=>{
+ const w=syntheticWorld({profile:'social'}),id=w.birds[0].id;
+ await openBuiltGame(page,w);await openBird(page,id);
+ const before=await readSave(page);await chooseNative(page,before,id,'copy');
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');await settleSyntheticReads(page);
+ const writes=await page.evaluate(()=>window.__b08WorldWrites);
+ await action(page,'join').evaluate(el=>{
+  window.__b08Join=el;window.__b08ReadHeld=false;window.__b08PollHeld=false;
+  const proto=IDBTransaction.prototype,desc=Object.getOwnPropertyDescriptor(proto,'oncomplete');
+  if(!desc?.set||!desc.configurable)throw Error('cannot control synthetic poll completion');
+  let readHook=false,pollHook=false;
+  Object.defineProperty(proto,'oncomplete',{...desc,set(fn){
+   if(this.objectStoreNames.contains('world')&&this.db.name==='buncho-ureshi-garden-v1'){
+    if(this.mode==='readonly'&&!readHook){
+     readHook=true;return desc.set.call(this,function(e){window.__b08ReadHeld=true;window.__b08ReleaseRead=()=>fn.call(this,e);});
+    }
+    if(this.mode==='readwrite'&&window.__b08ReadHeld&&!pollHook){
+     pollHook=true;Object.defineProperty(proto,'oncomplete',desc);
+     return desc.set.call(this,function(e){window.__b08PollHeld=true;window.__b08ReleasePoll=()=>fn.call(this,e);});
+    }
+   }return desc.set.call(this,fn);
+  }});
+ });
+ await action(page,'join').tap();
+ await page.waitForFunction(()=>window.__b08ReadHeld&&window.__b08PollHeld);
+ expect(await action(page,'join').evaluate(el=>el===window.__b08Join)).toBe(true);
+ await page.evaluate(()=>new Promise(resolve=>{window.__b08ReleaseRead();requestAnimationFrame(()=>requestAnimationFrame(resolve));}));
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');
+ await page.evaluate(()=>window.__b08ReleasePoll());
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','joined');
+ await expectSaveBytes(page,before);expect(await page.evaluate(()=>window.__b08WorldWrites)).toBe(writes);
+ expect(await page.evaluate(()=>window.__b08SoundStarts)).toBe(0);
+});
