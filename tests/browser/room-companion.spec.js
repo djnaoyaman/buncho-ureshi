@@ -1131,8 +1131,68 @@ for(const [profile,preference,curiosity,sociability,caution,pose,step,reply] of 
  await act('bird-choice').tap();await expect(status).toBeFocused();
  if(profile==='quiet')await expect(scene).toHaveAttribute('data-ladder-scene','1');
  await page.addStyleTag({content:'html{font-size:200%!important}'});
- if(profile==='calm')await page.setViewportSize({width:568,height:320});
- expect(await play.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=43.99))).toBe(true);
+ const checkLayout=async()=>expect(await play.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=43.99))).toBe(true);
+ // Firmly check 200% in the supported portrait view before changing direction.
+ await checkLayout();
+ if(profile==='calm'){
+   const oldWait=await act('wait').elementHandle(),oldReply=await status.textContent(),oldStep=await scene.getAttribute('data-ladder-scene');
+   await page.setViewportSize({width:568,height:320});
+   // A mobile viewport resize can change physical screen orientation in Chrome,
+   // whereas WebKit may retain a portrait physical screen. Determine the
+   // expected native guard from the screen API, not from whether ladder exists.
+   const physicalLandscape=await page.evaluate(()=>{
+     const t=screen.orientation?.type;
+     if(/^(portrait|landscape)-/.test(t||''))return t.startsWith('landscape');
+     if(typeof window.orientation==='number')return Math.abs(window.orientation)===90;
+     return screen.width>0&&screen.height>0?screen.width>screen.height:matchMedia('(orientation: landscape)').matches;
+   });
+   const body=page.locator('body'),notice=page.locator('.game-environment-notice');
+   console.log('physical landscape guard',physicalLandscape);
+   if(physicalLandscape){
+     await expect(body).toHaveAttribute('data-game-view-blocked','orientation');
+     await expect(notice).toBeVisible();
+     await expect(notice.getByRole('heading')).toHaveText('端末を縦に戻してください');
+     await expect(notice.getByRole('heading')).toBeFocused();
+     // A stale hidden/removed action must do nothing, including to the save.
+     await oldWait.evaluate(el=>el.click());
+     expect(await record(page)).toEqual(before);
+     const exitLink=notice.locator('[data-game-device-exit]');
+     await exitLink.scrollIntoViewIfNeeded();await expect(exitLink).toBeInViewport();
+     await info.attach('ladder-orientation-guard',{body:await page.screenshot(),contentType:'image/png'});
+     await page.setViewportSize({width,height:missing?568:844});
+     await expect(notice).not.toBeVisible();
+     await expect(body).not.toHaveAttribute('data-game-view-blocked','orientation');
+     await expect(page.locator('.game-bird-sheet[open]')).toBeVisible();
+     await expect(page.locator('.game-bird-sheet[open]')).toHaveAttribute('data-bird-id',b.id);
+     await expect(play).toHaveCount(0);
+     await expect(act('open')).toBeVisible();
+     await act('open').tap();
+     await expect(act('invite')).toBeFocused();
+     await expect(scene).toHaveAttribute('data-ladder-scene','0');
+     await oldWait.evaluate(el=>el.click());
+     await expect(status).toContainText('下の 段に');
+     await act('invite').tap();
+     await expect(scene).toHaveAttribute('data-ladder-scene','1');
+     await expect(scene.locator('image[href$="ladder-v6.webp"]')).toHaveAttribute('data-photo-image',missing?'failed':'ready');
+     await checkLayout();
+     if(info.project.name==='chrome'){
+       // A landscape-shaped browser on a portrait display must still fit.
+       const cdp=await page.context().newCDPSession(page);
+       await cdp.send('Emulation.setDeviceMetricsOverride',{mobile:true,width:568,height:320,deviceScaleFactor:1,screenWidth:568,screenHeight:844,screenOrientation:{type:'portraitPrimary',angle:0}});
+       await expect.poll(()=>page.evaluate(()=>[innerWidth,innerHeight])).toEqual([568,320]);
+       await expect(body).not.toHaveAttribute('data-game-view-blocked','orientation');
+       await expect(scene).toHaveAttribute('data-ladder-scene','1');
+       await checkLayout();
+     }
+   }else{
+     // Landscape-shaped only, physical screen still portrait: keep the original
+     // width/height/44px assertion in this independently determined case.
+     await expect(status).toHaveText(oldReply);await expect(scene).toHaveAttribute('data-ladder-scene',oldStep);
+     await expect(body).not.toHaveAttribute('data-game-view-blocked','orientation');
+     await checkLayout();
+   }
+   expect(await record(page)).toEqual(before);
+ }
  await info.attach('ladder-choice',{body:await play.screenshot(),contentType:'image/png'});
  await act('close').tap();await expect(play).toHaveCount(0);expect(await record(page)).toEqual(before);
  expect(errors).toEqual([]);

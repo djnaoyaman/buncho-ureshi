@@ -70,13 +70,13 @@ jobs:
         run: node boot.cjs ${{ matrix.project }}
       - name: Check both choices, photo fallback and gaze seats on the four fitted toys
         run: npx playwright test tests/browser/home-furniture-choice.spec.js --grep 'actual chosen toy parts|actual noticed cautious toy|actual fitted toy remains' --project=${{ matrix.project }} --retries=0
+      - name: Existing ladder path, four personalities, photo failures and keyboard focus
+        run: npx playwright test tests/browser/room-companion.spec.js tests/browser/home-furniture-choice.spec.js --grep 'home ladder listens|home ladder gives|follow only the furniture' --project=${{ matrix.project }} --retries=0
       - name: All Node tests against the complete assembled preview
-        if: matrix.project == 'chrome'
+        if: (success() || failure()) && matrix.project == 'chrome'
         run: |
           node --test --test-concurrency=2 tests/*.test.js > "$RUNNER_TEMP/node-all.log" || { grep -E '^not ok|^✖|^  (location|error):' "$RUNNER_TEMP/node-all.log" | cut -c1-260; grep -A22 '^not ok\|^✖' "$RUNNER_TEMP/node-all.log" | head -45; tail -25 "$RUNNER_TEMP/node-all.log"; exit 1; }
           tail -10 "$RUNNER_TEMP/node-all.log"
-      - name: Existing ladder path, four personalities, photo failures and keyboard focus
-        run: npx playwright test tests/browser/room-companion.spec.js tests/browser/home-furniture-choice.spec.js --grep 'home ladder listens|home ladder gives|follow only the furniture' --project=${{ matrix.project }} --retries=0
       - uses: actions/upload-artifact@v4
         if: always() && matrix.project == 'chrome'
         with:
@@ -199,7 +199,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [chrome, webkit]
-        suite: [field-restore, ladder-poll, study-poll, cancel-write, observed, discovery, invite, album, meal-qa, check, swing, bowl, start, bath, input, multi, legacy]
+        suite: [history-return, field-restore, ladder-poll, study-poll, cancel-write, observed, discovery, invite, album, meal-qa, check, swing, bowl, start, bath, input, multi, legacy]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -232,6 +232,9 @@ jobs:
         run: |
           if [ "${{ matrix.suite }}" = field-restore ] || [ "${{ matrix.suite }}" = input ] || [ "${{ matrix.suite }}" = observed ]; then
             ENGINE=${{ matrix.project }} node ${{ matrix.suite }}.cjs
+          elif [ "${{ matrix.suite }}" = history-return ]; then
+            node --test history-return.test.mjs
+            node history-return.cjs . ${{ matrix.project }}
           elif [ "${{ matrix.suite }}" = bath ]; then
             for width in 320 390; do
               for mode in normal missing; do

@@ -3,7 +3,7 @@
  "changedSource": {
   "src/game.js": {
    "before": "ff0ba0291627c6c48b8f2d6eaf06e3feceafe52f045817490fa795961ca1d6d8",
-   "after": "d68f69a025260d339b50d21f48f4878940061d9fafaf334c2464140eadb6a7b0",
+   "after": "ba1f10309ba58fc4ba92031cff2adb7408c2d77731d36c17f5e7a7b22176b1f5",
    "edits": [
     {
      "at": 0,
@@ -54,7 +54,31 @@
      ]
     },
     {
-     "at": 828,
+     "at": 600,
+     "before": [
+      "  const observeGameView=()=>{holdPoses();if(!document.body.dataset.gameViewBlocked)updatePoses(true);};"
+     ],
+     "after": [
+      "  let interruptedLadderBird=null;",
+      "  const observeGameView=()=>{",
+      "    const blocked=document.body.dataset.gameViewBlocked;",
+      "    if(blocked==='orientation'&&sheetOpen&&homeLadder)interruptedLadderBird=selected;",
+      "    holdPoses();",
+      "    if(blocked)return;",
+      "    const interrupted=interruptedLadderBird;",
+      "    interruptedLadderBird=null;",
+      "    if(interrupted&&sheetOpen&&interrupted===selected&&!homeLadder){",
+      "      // The old controls belong to a canceled turn, even before the next poll.",
+      "      if(root.querySelector('[data-ladder-play]'))render();",
+      "      const entry=root.querySelector('[data-home-ladder-action=\"open\"]');",
+      "      if(entry){entry.focus({preventScroll:true});entry.scrollIntoView({block:'nearest',behavior:'instant'});}",
+      "    }",
+      "    updatePoses(true);",
+      "  };"
+     ]
+    },
+    {
+     "at": 843,
      "before": [
       "    clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;artGesture=null;artReplay=null;clearCareFeedback();"
      ],
@@ -63,14 +87,14 @@
      ]
     },
     {
-     "at": 844,
+     "at": 859,
      "before": [],
      "after": [
       "    if(w.worldId!==world.worldId||w.revision!==world.revision){toyStudy=null;clearPerch();}"
      ]
     },
     {
-     "at": 1362,
+     "at": 1377,
      "before": [],
      "after": [
       "  function perchAllowed(){",
@@ -147,7 +171,7 @@
      ]
     },
     {
-     "at": 1798,
+     "at": 1813,
      "before": [
       "    return `<header class=\"game-sheet-heading\"><div><div><h2 id=\"game-sheet-title\">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id=\"game-sheet-close\" type=\"button\" data-game-close-bird aria-label=\"${fromDiary?back:'文鳥の操作をとじる'}\">${back}</button></header>${careGesture?.birdId===b.id?`<span class=\"game-sheet-cheer\" aria-hidden=\"true\">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${siblingReunion}${sharing}${pair?renderPairGuideReturn(pair):glade?renderGladeReturn(b,glade):water?renderWaterReturn(b,water)+waterPaperOffer(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class=\"game-sheet-talk\" data-game-details=\"sheet-talk\"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${rainAvailable(b)?rainPlay(b,homeRain,true):''}${canLookAtHome(b)?dewPlay(b,homeDew,true):''}${canBoatAtHome(b)?boatPlay(b,homeBoat?.turn,true):''}${homeSwingControls(b)}${homeLadderControls(b)}${homeBathControls(b)}${homeFurnitureControls(b)}${talkControls(b)}</details>${error?`<p class=\"game-warning\" role=\"alert\">${escape(error)}</p>`:''}<footer class=\"game-sheet-footer\"><button data-game-panel=\"settings\">音・暮らしの設定</button><button type=\"button\" data-game-panel=\"profile\">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class=\"game-sheet-message\" role=\"status\">${escape(message)}</p>`:''}`;"
      ],
@@ -156,21 +180,21 @@
      ]
     },
     {
-     "at": 1802,
+     "at": 1817,
      "before": [],
      "after": [
       "    const rest=!welcomeKey&&!discovery&&!homeExchange&&!companionMemory&&!growth&&birdId===selected&&captureRest(chosen());"
      ]
     },
     {
-     "at": 1804,
+     "at": 1819,
      "before": [],
      "after": [
       "    if(rest)restNotice=bindPerchRestNoticeToSheet(world,chosen(),perchSheetView(rest),rest);"
      ]
     },
     {
-     "at": 1999,
+     "at": 2014,
      "before": [
       "  const itemArt=(item,finishVersion=9)=>roomPrint(item,furnitureSvg(item.slot,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1),finishVersion);"
      ],
@@ -179,7 +203,7 @@
      ]
     },
     {
-     "at": 2488,
+     "at": 2503,
      "before": [],
      "after": [
       "    if(alive&&event.type==='error'&&root.contains(image)&&image.matches?.('[data-swing-bird] .game-sprite img')){",
@@ -190,7 +214,7 @@
      ]
     },
     {
-     "at": 2501,
+     "at": 2516,
      "before": [],
      "after": [
       "    // The v13 branch starts at SVG y=85.4..86.0. In the 3:2 photo,",
@@ -226,7 +250,7 @@
      ]
     },
     {
-     "at": 2952,
+     "at": 2967,
      "before": [
       "  function roomPrint(item,svg,finishVersion=9){"
      ],
@@ -238,7 +262,7 @@
      ]
     },
     {
-     "at": 3112,
+     "at": 3127,
      "before": [
       "      hostColor:host.color,guestColor:guest.color,perch,toy,place,tick:world.tick,finishVersion:perch===forkPairId?4:NEXT_FURNITURE[perch]||NEXT_FURNITURE[toy]?7:BATCH_FURNITURE[perch]||BATCH_FURNITURE[toy]?6:toy==='toy-rose-cozy'?5:4,"
      ],
@@ -247,7 +271,7 @@
      ]
     },
     {
-     "at": 3256,
+     "at": 3271,
      "before": [
       "      <span style=\"position:absolute;display:grid;left:50%;top:56%;width:${size}%;transform:translate(-54%,-97.5%)\">${birdSvg(bird.color,bird.stage,bird.pose)}</span>"
      ],
@@ -256,7 +280,7 @@
      ]
     },
     {
-     "at": 3322,
+     "at": 3337,
      "before": [
       "    return {bird:photoKey(b),stage:b.stage,color:b.color,pose,action:session.action||null,tick:world.tick,gap:placedLeafGap(),finishVersion:photoSlotIds.some(s=>V9_FURNITURE[world.decor.equipped[s]])?9:photoSlotIds.some(s=>NEXT_FURNITURE[world.decor.equipped[s]])?7:photoSlotIds.some(s=>BATCH_FURNITURE[world.decor.equipped[s]])?6:world.decor.equipped.toy==='toy-rose-cozy'?5:4,"
      ],
@@ -265,7 +289,7 @@
      ]
     },
     {
-     "at": 3383,
+     "at": 3398,
      "before": [],
      "after": [
       "  let swingSerial=0;",
@@ -373,7 +397,7 @@
      ]
     },
     {
-     "at": 3490,
+     "at": 3505,
      "before": [
       "    return `<div data-home-swing=\"${escape(context.key)}\" data-home-swing-revision=\"${world.revision}\" style=\"display:grid;gap:5px;max-width:335px;width:100%;margin:auto\">${active?swingView(b,homeSwing.trial,context.item,true)+control('close','おしまい'):control('open','ブランコで あそぶ')}</div>`;"
      ],
@@ -384,7 +408,7 @@
      ]
     },
     {
-     "at": 3502,
+     "at": 3517,
      "before": [
       "    if(key==='open'&&!activeHomeSwing(b)){"
      ],
@@ -393,21 +417,21 @@
      ]
     },
     {
-     "at": 3505,
+     "at": 3520,
      "before": [],
      "after": [
       "      if(key==='ask'){homeSwing.ask=true;inviteSwing(b,'initial');}"
      ]
     },
     {
-     "at": 3509,
+     "at": 3524,
      "before": [],
      "after": [
       "    if(homeSwing?.invitation){focusSwing();return;}"
      ]
     },
     {
-     "at": 3526,
+     "at": 3541,
      "before": [],
      "after": [
       "  let ladderSerial=0;",
@@ -426,7 +450,7 @@
      ]
     },
     {
-     "at": 3551,
+     "at": 3566,
      "before": [
       "    const frame=homeLadder;"
      ],
@@ -436,7 +460,7 @@
      ]
     },
     {
-     "at": 3561,
+     "at": 3576,
      "before": [
       "        <span role=\"status\" style=\"overflow-wrap:anywhere;font-size:max(15px,.96rem);line-height:1.5\">${escape(b.name)}、${frame.reply}</span>",
       "        ${button('invite','一段 さそってみる')}${button('wait','そっと まつ')}${button('close','おしまい')}"
@@ -448,7 +472,7 @@
      ]
     },
     {
-     "at": 3568,
+     "at": 3583,
      "before": [
       "      homeLadder={key:context.key,worldId:world.worldId,revision:world.revision,step:0,pose:'right',settled:false,reply:'下の 段に ちょこん。'};"
      ],
@@ -461,7 +485,7 @@
      ]
     },
     {
-     "at": 3574,
+     "at": 3589,
      "before": [
       "  function useHomeLadder(button){",
       "    if(!alive||document.hidden||fieldPending||economyPending||!root.contains(button))return;",
@@ -475,7 +499,7 @@
      ]
     },
     {
-     "at": 3579,
+     "at": 3594,
      "before": [
       "    if(!context||box?.dataset.homeLadder!==context.key||Number(box.dataset.homeLadderRevision)!==world.revision)return;"
      ],
@@ -498,7 +522,7 @@
      ]
     },
     {
-     "at": 3598,
+     "at": 3613,
      "before": [],
      "after": [
       "      else if(owner.turn){",
@@ -509,7 +533,7 @@
      ]
     },
     {
-     "at": 3619,
+     "at": 3634,
      "before": [
       "    const target=root.querySelector('[data-home-ladder-action=\"'+(key==='open'?'invite':key==='close'?'open':key)+'\"]');"
      ],
@@ -520,7 +544,7 @@
      ]
     },
     {
-     "at": 3711,
+     "at": 3726,
      "before": [],
      "after": [
       "    }",
@@ -532,7 +556,7 @@
      ]
     },
     {
-     "at": 3837,
+     "at": 3852,
      "before": [],
      "after": [
       "  // One read-only observation in the existing talk sheet. A freshly rendered",
@@ -707,7 +731,7 @@
      ]
     },
     {
-     "at": 4016,
+     "at": 4031,
      "before": [
       "    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ',tap:'コツンで あそぶ',observation:'おもちゃを よく みる'}[continuation?.kind];",
       "    const nextButton=continuation?`<button type=\"button\" data-home-furniture-action=\"follow\" data-home-furniture-play=\"${continuation.kind}\" data-home-furniture-destination=\"${escape(continuation.item.id)}\" style=\"min-height:44px;white-space:normal\" ${disabled}>${nextLabel}</button>`:'';"
@@ -718,7 +742,7 @@
      ]
     },
     {
-     "at": 4034,
+     "at": 4049,
      "before": [
       "    const scene=observation||toy||branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result=\"${choice.slot||'rest'}\" role=\"status\" tabindex=\"-1\" style=\"display:grid;gap:5px;min-width:0\">"
      ],
@@ -728,7 +752,7 @@
      ]
     },
     {
-     "at": 4042,
+     "at": 4057,
      "before": [
       "      ${nextButton}${peerButtons}<button type=\"button\" data-home-furniture-action=\"again\" style=\"min-height:44px\" ${disabled}>べつの ふたつを みせる</button></div>`:'');"
      ],
@@ -737,7 +761,7 @@
      ]
     },
     {
-     "at": 4086,
+     "at": 4101,
      "before": [],
      "after": [
       "    if(tapAction==='follow'&&button.dataset.homeFurniturePlay==='ladder'){",
@@ -750,7 +774,7 @@
      ]
     },
     {
-     "at": 4099,
+     "at": 4114,
      "before": [
       "    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.peerKey){"
      ],
@@ -759,7 +783,7 @@
      ]
     },
     {
-     "at": 4111,
+     "at": 4126,
      "before": [
       "    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.peerKey){"
      ],
@@ -768,7 +792,7 @@
      ]
     },
     {
-     "at": 4113,
+     "at": 4128,
      "before": [
       "      if(!next||button.dataset.homeFurniturePlay!==next.kind||button.dataset.homeFurnitureDestination!==next.item.id)return;"
      ],
@@ -777,14 +801,14 @@
      ]
     },
     {
-     "at": 4182,
+     "at": 4197,
      "before": [],
      "after": [
       "    if(world.guestFriendships?.active)return null;"
      ]
     },
     {
-     "at": 4193,
+     "at": 4208,
      "before": [],
      "after": [
       "  function swingScene(slot,rider,watcher,angle,riderPose,watchPose){",
@@ -804,14 +828,14 @@
      ]
     },
     {
-     "at": 4216,
+     "at": 4231,
      "before": [
       "    const actor=(bird,pose,width)=>`<span data-swing-bird=\"${escape(bird.id)}\" data-room-pose=\"${pose}\" style=\"position:absolute;display:grid;width:${width}%;left:50%;transform:translate(-50%,-96%)${bird===rider&&bird.stage==='juvenile'&&/^(?:swing-cream-cozy|swing-aqua-cozy)$/.test(slot('swing')?.id)?' translateY(3.5%)':''}\">${birdSvg(bird.color,bird.stage,pose)}</span>`;"
      ],
      "after": []
     },
     {
-     "at": 4220,
+     "at": 4235,
      "before": [
       "        <span data-room-scene=\"swing\" aria-hidden=\"true\" style=\"display:block;position:relative;overflow:hidden;aspect-ratio:1.95;background:linear-gradient(#d6efeb,#ffefcf)\">",
       "          <span data-swing-pivot=\"${angle}\" style=\"display:grid;position:absolute;width:56%;left:${watcher?7:22}%;top:-4%;transform-origin:50% 7%;transform:rotate(${angle}deg)\">",
@@ -830,7 +854,7 @@
      ]
     },
     {
-     "at": 4224,
+     "at": 4239,
      "before": [
       "      ${!rock&&watcher?`<button type=\"button\" data-swing-act=\"swap\" style=\"min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere\">えだの ${escape(watcher.name)}に こうたい</button>`:''}"
      ],
@@ -839,7 +863,7 @@
      ]
     },
     {
-     "at": 4238,
+     "at": 4253,
      "before": [],
      "after": [
       "    finishSwingAction(key);",
@@ -852,7 +876,7 @@
      ]
     },
     {
-     "at": 4573,
+     "at": 4588,
      "before": [],
      "after": [
       "  // A temporary observation, never an instruction to change needs or the inventory.",
@@ -898,7 +922,7 @@
      ]
     },
     {
-     "at": 4636,
+     "at": 4651,
      "before": [],
      "after": [
       "    return `${wishPicture(b,i,pose,x,hanging)}<div role=\"status\">${escape(b.name)}　${line}</div>${rest?'':`<div style=\"${wishRow}\">${wishButton('call','よんでみる','',action==='call')}${wishButton('watch','みまもる','',action==='watch')}</div>`}`;",
@@ -908,7 +932,7 @@
      ]
     },
     {
-     "at": 4643,
+     "at": 4658,
      "before": [
       "    </div><div role=\"status\">${escape(b.name)}　${line}</div>${rest?'':`<div style=\"${wishRow}\">${wishButton('call','よんでみる','',action==='call')}${wishButton('watch','みまもる','',action==='watch')}</div>`}`;"
      ],
@@ -917,7 +941,7 @@
      ]
     },
     {
-     "at": 4721,
+     "at": 4736,
      "before": [
       "    const roomPreview=`<div class=\"game-decor-preview\" data-preview-item=\"${preview.id}\"><h4>おうちで試す</h4><div class=\"game-home-preview-viewport\" role=\"img\" aria-label=\"おうちでお飾りを試し置き\" style=\"--home-preview-ratio:${roomGeometry('tall').width/roomGeometry('tall').height}\"><div class=\"game-preview-room\" data-field=\"home\">${renderHomeScene({base:GAME_ART,furniture:sceneFurniture(preview,true)})}</div></div><div class=\"game-item-art\">${itemArt(preview)}</div><p>${escape(itemName(preview))}</p><small>${world.decor.equipped[slot.id]===preview.id?'使用中':previewOwned?'試着中':previewUnlocked?'いつか、おうちに':'Lv.'+itemTier(preview).level+'で出会える'}</small>${browsing&&!previewOwned&&shopItem&&roomKey(preview.id)&&roomModel(world)?`<button data-room-try=\"${roomKey(preview.id)}\">むりょうで ためす</button>`:browsing&&!previewOwned&&shopItem?`<button data-gold-buy=\"${preview.id}\" data-economy-world=\"${escape(world.worldId)}\" data-economy-revision=\"${world.revision}\" ${world.economy.gold<shopItem.gold||economyPending?'disabled':''}>選んで迎える · ${shopItem.gold} Gold</button>`:''}<p class=\"game-preview-note\">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?'まだ保存していないよ。気に入ったら「これでOK」。':previewOwned?'いま使っているおかざりだよ。':'まだ持っていないおかざりだよ。'}</p><div class=\"game-preview-actions\">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?`<button data-decor-equip=\"${preview.id}\">これでOK</button>`:''}<button data-decor-cancel>やめる</button></div></div>`;"
      ],
@@ -926,7 +950,7 @@
      ]
     },
     {
-     "at": 5400,
+     "at": 5415,
      "before": [],
      "after": [
       "          // Reserve the space below the dish for this bird's name even",
@@ -935,7 +959,7 @@
      ]
     },
     {
-     "at": 5411,
+     "at": 5426,
      "before": [
       "            return {left:fx-w*.54-4,right:fx+w*.46+4,top:fy-h*.975-2,bottom:fy+h*.025+(p.interactive?33:4)};"
      ],
@@ -944,7 +968,7 @@
      ]
     },
     {
-     "at": 5461,
+     "at": 5476,
      "before": [
       "        return pos.interactive?`<button ${attrs} type=\"button\" data-game-select=\"${b.id}\" data-game-scene-select aria-pressed=\"${isSelected}\" aria-label=\"${escape(b.name)}、${homeRole(world,b)}、${STAGES[b.stage]}、${ACTIONS[b.action.kind]}\">${birdSvg(b.color,b.stage,pose)}${homeBadge(homeRole(world,b),b.name,world.field.place==='home')}${careGesture&&careGesture.birdId===b.id&&careGesture.worldId===world.worldId?'<span class=\"game-care-cheer\" aria-hidden=\"true\">♪</span>':''}</button>`:`<span ${attrs} aria-hidden=\"true\">${birdSvg(b.color,b.stage,pose,world.field.place==='home')}${homeBadge(homeRole(world,b),b.name,world.field.place==='home')}</span>`;"
      ],
@@ -953,7 +977,7 @@
      ]
     },
     {
-     "at": 6189,
+     "at": 6204,
      "before": [],
      "after": [
       "      const anchor=birdId||entry.ids[0];",
@@ -962,7 +986,7 @@
      ]
     },
     {
-     "at": 6199,
+     "at": 6214,
      "before": [
       "      return `<li><details id=\"game-water-diary-${id}\" data-water-diary-card=\"${id}\" data-game-details=\"water-diary-${id}\"><summary style=\"min-height:44px;overflow-wrap:anywhere\">${birds.map(bird=>diaryDiscoveryBirdLabel(bird,all)).join('と')}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class=\"game-small\"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${outing||controls}${replay?`<div data-water-diary-now tabindex=\"-1\"><p class=\"game-small\"><strong>いまの ${companionWaterScenes[replay]}</strong></p>${renderWaterComparison(birds,replay,{base})}</div>`:''}${waterDiaryFamily(w,entry,base)}${saved}</details></li>`;"
      ],
@@ -971,7 +995,7 @@
      ]
     },
     {
-     "at": 6201,
+     "at": 6216,
      "before": [],
      "after": [
       "  }",
@@ -994,7 +1018,7 @@
      ]
     },
     {
-     "at": 6644,
+     "at": 6659,
      "before": [],
      "after": [
       "  // Local to this diary view. A comparison never creates a new journal event.",
@@ -1071,7 +1095,7 @@
      ]
     },
     {
-     "at": 6717,
+     "at": 6732,
      "before": [
       "    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+renderGuestVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`});"
      ],
@@ -1080,14 +1104,14 @@
      ]
     },
     {
-     "at": 6784,
+     "at": 6799,
      "before": [],
      "after": [
       "    if(bowlChoice&&!bowlContext(world.decor.inventory.find(i=>i.id===previewItem)))bowlChoice=null;"
      ]
     },
     {
-     "at": 6879,
+     "at": 6894,
      "before": [
       "    if(sheetOpen){sheet.dataset.birdId=selected;sheet.innerHTML=renderRaptorNotice(world)+birdSheet();if(opening)sheet.showModal();}else{if(sheet.open)sheet.close();sheet.innerHTML='';delete sheet.dataset.birdId;}"
      ],
@@ -1097,7 +1121,7 @@
      ]
     },
     {
-     "at": 7113,
+     "at": 7128,
      "before": [],
      "after": [
       "    const studyButton=ev.target.closest?.('[data-study-action]');",
@@ -1114,7 +1138,7 @@
      ]
     },
     {
-     "at": 7414,
+     "at": 7429,
      "before": [],
      "after": [
       "    if(button.hasAttribute('data-water-focus')){await paintWaterDiary(button);return;}",
@@ -1122,14 +1146,14 @@
      ]
     },
     {
-     "at": 7616,
+     "at": 7631,
      "before": [],
      "after": [
       "    if(button.dataset.bowl){observeBowl(button);return;}"
      ]
     },
     {
-     "at": 7650,
+     "at": 7665,
      "before": [],
      "after": [
       "    if(button.closest('[data-home-swing]')&&SWING_INVITATION_IDS.includes(world.decor.equipped.swing)){",
@@ -1138,7 +1162,7 @@
      ]
     },
     {
-     "at": 7654,
+     "at": 7669,
      "before": [
       "    if(button.dataset.homeLadderAction){useHomeLadder(button);return;}"
      ],
@@ -1147,14 +1171,14 @@
      ]
     },
     {
-     "at": 7763,
+     "at": 7778,
      "before": [],
      "after": [
       "    if(button.dataset.perchAction){await usePerch(button);return;}"
      ]
     },
     {
-     "at": 8082,
+     "at": 8097,
      "before": [
       "    if(alive&&(homeSwing||homeLadder||homeBath||homeFurnitureTurn||noticeObservationTurn)&&root.contains(details)&&details.matches('details[data-game-details=\"sheet-talk\"]')&&!details.open){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;render();}"
      ],
@@ -1163,7 +1187,7 @@
      ]
     },
     {
-     "at": 8104,
+     "at": 8119,
      "before": [
       "        const next=await store.transact(w=>{flight.before=economyToken(w);advanceObservedWorld(w,Date.now(),{returning:!!request,active:Date.now()-lastInteractionAt<=300000,advance:!independenceDialogToken&&!successorDialogToken,observedAt});syncCollectionEndings(w);return w;});"
      ],
@@ -1176,7 +1200,7 @@
      ]
     },
     {
-     "at": 8112,
+     "at": 8127,
      "before": [
       "        if(homeLadder&&flight.before?.worldId===homeLadder.worldId&&flight.before.revision===homeLadder.revision&&next.worldId===homeLadder.worldId)homeLadder.revision=next.revision;"
      ],
@@ -1193,7 +1217,7 @@
      ]
     },
     {
-     "at": 8133,
+     "at": 8148,
      "before": [
       "        if(!alive)return;const consentId=independenceDialogToken?.ids[0],successorId=successorDialogToken?.birdId;latest(next);"
      ],
@@ -1207,7 +1231,7 @@
      ]
     },
     {
-     "at": 8146,
+     "at": 8161,
      "before": [
       "  function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item], [data-toy-observation]'))render();void poll(true);}}"
      ],
@@ -1216,7 +1240,7 @@
      ]
     },
     {
-     "at": 8179,
+     "at": 8194,
      "before": [
       "  const disposeGame=()=>{cancelResetTouch();for(const [type,handler] of resetTouchBindings)root.removeEventListener(type,handler);homeAutonomy.destroy();endingPlayer?.destroy();document.removeEventListener('visibilitychange',observeVisibility);root.ownerDocument.defaultView.removeEventListener('pagehide',rememberPresence);root.ownerDocument.defaultView.removeEventListener('pageshow',observePageShow);pendingGachaAudio?.close()?.catch(()=>{});drawMotion?.destroy();feedbackTimer.destroy();raptorController?.destroy();raptorReturnPrompt.destroy();captionObserver.disconnect();guideViewport.removeEventListener('resize',placeSceneCaption);guideViewport.visualViewport?.removeEventListener('resize',placeSceneCaption);const resultDialog=root.querySelector('.game-draw-result');if(resultDialog?.open)resultDialog.close();resultDialog?.remove();closeAdoptionDialog(false);closeIndependenceDialog(false);closeSuccessorDialog(false);encounterController?.destroy();encounterController=null;encounterRoot=null;document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:null,worldId:world.worldId}}));closeResetDialog(false);document.removeEventListener('buncho-world-action',worldAction);disposeRelations();root.ownerDocument.defaultView.removeEventListener('storage',syncCarePreference);document.removeEventListener('click',unlockCareCapture,true);root.ownerDocument.defaultView.removeEventListener('pagehide',cancelCareEffects);root.ownerDocument.defaultView.removeEventListener('pagehide',suspendAtmosphere);alive=false;importRequest++;soundRequest++;cancelCareEffects();audio.close();clearInterval(timer);clearInterval(poseTimer);root.ownerDocument.defaultView.removeEventListener('resize',resizeFamily);document.removeEventListener('visibilitychange',holdPoses);document.removeEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.removeEventListener?.('change',changeReducedMotion);poseLayout?.removeEventListener?.('change',reframePoses);compactLayout?.removeEventListener?.('change',reframeCompact);channel?.close();store.close();root.querySelector('.game-bird-sheet')?.close();for(const type of ['click','keydown','input'])root.removeEventListener(type,noteInteraction,true);root.removeEventListener('toggle',openFullDiary,true);root.removeEventListener('toggle',toggleWelcomeReports,true);root.removeEventListener('toggle',openHomeComparison,true);root.removeEventListener('cancel',sheetCancel,true);root.removeEventListener('keydown',menuKeydown);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);root.removeEventListener('input',rememberDraft);root.removeEventListener('pointerdown',pointerStart);root.removeEventListener('dragstart',preventHomeNativeDrag,true);root.removeEventListener('keydown',careRubKey);root.removeEventListener('lostpointercapture',lostCareRub);root.removeEventListener('load',careArtLoaded,true);root.removeEventListener('load',photoFurnitureState,true);root.removeEventListener('error',photoFurnitureState,true);root.ownerDocument.defaultView.removeEventListener('blur',blurCareRub);document.removeEventListener('pointermove',moveCareRub);document.removeEventListener('pointermove',moveHomeCamera);document.removeEventListener('pointerup',pointerEnd);document.removeEventListener('pointercancel',pointerEnd);clearTimeout(releaseTimer);pressedPointers.clear();drafts.clear();};"
      ],
@@ -1228,7 +1252,7 @@
   },
   "src/studio.js": {
    "before": "eac98806694f107dea81ad0d609ed90b241a36f21b6d71272a3eba8eb56e019a",
-   "after": "5f81404f18471de713f882593ba27d0aaa666cc81ac4d6c5134eccc2adb452c4",
+   "after": "e7f0fc07c8eb41b0e58549b30323bd463107b78219ed3ed329a48695d369d50f",
    "edits": [
     {
      "at": 0,
@@ -1352,6 +1376,14 @@
       " function requestExit(go,cancel=()=>{}){",
       "   requestId++;attempt={go,cancel};checkExit();",
       " }",
+      " // The browser returned to this already mounted history entry. Close the",
+      " // obsolete route attempt without invoking its cancel callback or cancelling",
+      " // pending writes. Keep composition, drag, memory, undo and save protection.",
+      " function cancelExit(){",
+      "   attempt=null;",
+      "   if(exitBox.open)exitBox.close();",
+      "   syncUnload();",
+      " }",
       " on(exitBox,'cancel',e=>{e.preventDefault();finishExit(false);});",
       " on(exitBox.querySelector('[data-stay]'),'click',()=>finishExit(false));",
       " on(exitBox.querySelector('[data-png]'),'click',()=>{finishExit(false);btn('export').click();});",
@@ -1413,7 +1445,7 @@
      ]
     },
     {
-     "at": 478,
+     "at": 486,
      "before": [],
      "after": [
       "  const words=q('[data-water-transcript]');",
@@ -1421,7 +1453,7 @@
      ]
     },
     {
-     "at": 484,
+     "at": 492,
      "before": [
       "  btn('undo').disabled=!undo.length;btn('redo').disabled=!redo.length;el('format').value=state.format;el('background').value=String(state.background);el('title').value=state.title;el('palette-name').textContent=STUDIO_PALETTES[state.palette][0];el('art-backgrounds').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.artBackground)===state.background)));el('palettes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===state.palette)));"
      ],
@@ -1430,7 +1462,7 @@
      ]
     },
     {
-     "at": 487,
+     "at": 495,
      "before": [
       "  if(state.items.length>=MAX_ITEMS){tell('そざいは36個まで。いらないものを消してから入れてね。');return;}",
       "  if(o.kind==='photo'&&!state.items.some(x=>x.photoId===o.photoId)&&new Set(state.items.filter(x=>x.kind==='photo').map(x=>x.photoId)).size>=MAX_PHOTOS){tell('写真は6種類まで。クレジットを読みやすく残すための上限です。');return;}",
@@ -1443,7 +1475,7 @@
      ]
     },
     {
-     "at": 509,
+     "at": 517,
      "before": [
       " on(el('layers'),'change',()=>{const next=el('layers').value;if(drag)finishDrag({pointerId:drag.pointer});selected=next;if(current()?.kind==='text')el('text').value=current().text;refresh();});"
      ],
@@ -1452,7 +1484,7 @@
      ]
     },
     {
-     "at": 512,
+     "at": 520,
      "before": [
       " on(btn('title'),'click',()=>edit(()=>state.title=clean(el('title').value),'タイトルを入れました。'));on(el('title'),'keydown',e=>{if(e.key==='Enter')btn('title').click();});",
       " on(btn('text'),'click',()=>{const t=clean(el('text').value,48).trim();if(t)add(item('text',.5,.5,480,{text:t,color:STUDIO_PALETTES[state.palette][2]}));else tell('入れたいことばを書いてね。');});"
@@ -1463,7 +1495,7 @@
      ]
     },
     {
-     "at": 515,
+     "at": 523,
      "before": [
       " on(btn('apply-text'),'click',()=>{const t=clean(el('text').value,48).trim();if(current()?.kind==='text'&&t)edit(()=>current().text=t,'選んだことばを変えました。');else tell('変えたいことばを入力してね。');});"
      ],
@@ -1472,7 +1504,7 @@
      ]
     },
     {
-     "at": 524,
+     "at": 532,
      "before": [
       " on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('undo');tell('ひとつ前にもどりました。');});",
       " on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('add');tell('やりなおしました。');});"
@@ -1483,7 +1515,7 @@
      ]
     },
     {
-     "at": 527,
+     "at": 535,
      "before": [],
      "after": [
       " function discardWater(){",
@@ -1549,14 +1581,14 @@
      ]
     },
     {
-     "at": 589,
+     "at": 597,
      "before": [],
      "after": [
       "  if(incomingWater){void useWater();return;}"
      ]
     },
     {
-     "at": 594,
+     "at": 602,
      "before": [
       " on(btn('reset'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!confirm('作品をまっさらにして、作り直しますか？\\nやめると今の作品を残します。作り直したあとも「もどす」で戻せます。')){tell('作り直すのをやめました。作品はそのままです。');return;}invalidSaved=false;edit(()=>{state=makeStudioTemplate(0);state.items=[];state.title='わたしの文鳥アート';selected=null;},'まっさらな作品にしました。「もどす」で戻せます。');});"
      ],
@@ -1565,7 +1597,7 @@
      ]
     },
     {
-     "at": 597,
+     "at": 605,
      "before": [
       " on(canvas,'pointerdown',e=>{if(e.button>0||drag)return;const p=point(e),o=hit(p);if(!o){selected=null;refresh();return;}selected=o.id;if(o.kind==='text')el('text').value=o.text;refresh();const L=layout(),pos=position(o,L);drag={pointer:e.pointerId,itemId:o.id,start:clone(state),x:p.x,y:p.y,ox:pos.x/1000,oy:(pos.y-L.top)/L.height,moved:false};canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});e.preventDefault();});",
       " on(canvas,'pointermove',e=>{if(!drag||drag.pointer!==e.pointerId)return;const o=state.items.find(o=>o.id===drag.itemId);if(!o)return;const p=point(e),L=layout();if(Math.hypot(p.x-drag.x,p.y-drag.y)<=3&&!drag.moved)return;const x=clamp(drag.ox+(p.x-drag.x)/1000,0,1),y=clamp(drag.oy+(p.y-drag.y)/L.height,0,1);if(o.x===x&&o.y===y)return;drag.moved=true;o.x=x;o.y=y;invalidate();draw();});",
@@ -1578,7 +1610,7 @@
      ]
     },
     {
-     "at": 651,
+     "at": 659,
      "before": [
       " refresh();if(!restored)persist();"
      ],
@@ -1587,28 +1619,28 @@
      ]
     },
     {
-     "at": 653,
+     "at": 661,
      "before": [],
      "after": [
       " if(incomingWater)void previewWater();"
      ]
     },
     {
-     "at": 655,
+     "at": 663,
      "before": [
       " return()=>{destroyed=true;abort.abort();if(musicTimer)clearInterval(musicTimer);if(audio)audio.close().catch(()=>{});if(exportURL)URL.revokeObjectURL(exportURL);images.forEach(img=>{img.onload=null;img.onerror=null;});artBackgroundImages.forEach(img=>{img.onload=null;img.onerror=null;});};"
      ],
      "after": [
       " syncUnload();",
       " const dispose=()=>{destroyed=true;attempt=null;syncUnload();if(exitBox.open)exitBox.close();abort.abort();if(musicTimer)clearInterval(musicTimer);if(audio)audio.close().catch(()=>{});if(exportURL)URL.revokeObjectURL(exportURL);images.forEach(img=>{img.onload=null;img.onerror=null;});artBackgroundImages.forEach(img=>{img.onload=null;img.onerror=null;});};",
-      " return Object.assign(dispose,{requestExit});"
+      " return Object.assign(dispose,{requestExit,cancelExit});"
      ]
     }
    ]
   },
   "src/app.js": {
    "before": "df66de0730b54b4c172c3747c218786816a8fe774065f842c411c902e1b5e3fb",
-   "after": "97d4d83b54fbbe2e2780d640d6c17c5ca65e30772d41e4dacd437b6717dea9b3",
+   "after": "0a2345a22a6db6f3ccc48325fed27a2a2d6f34a2782778e69b5c6bfc8eb377e7",
    "edits": [
     {
      "at": 158,
@@ -1616,6 +1648,13 @@
      "after": [
       "let routeStep=history.state?.bunchoStep??0;",
       "let studioLocation=null,restoring=null;",
+      "// Studio section links replace the fragment without remounting or creating",
+      "// another history entry. Match both its navigation step and document URL.",
+      "function sameStudioEntry(entry,href,step){",
+      "  if(!entry||entry.step!==step)return false;",
+      "  const target=new URL(href),mounted=new URL(entry.href);",
+      "  return target.origin===mounted.origin&&target.pathname===mounted.pathname&&target.search===mounted.search;",
+      "}",
       "function guardedLeave(go,cancel) {",
       "  if(restoring)return;",
       "  if(teardown.requestExit)teardown.requestExit(go,cancel);",
@@ -1624,7 +1663,7 @@
      ]
     },
     {
-     "at": 166,
+     "at": 173,
      "before": [],
      "after": [
       "  guardedLeave(()=>commitNavigation(route,replace));",
@@ -1633,7 +1672,7 @@
      ]
     },
     {
-     "at": 181,
+     "at": 188,
      "before": [
       "      {},"
      ],
@@ -1642,14 +1681,14 @@
      ]
     },
     {
-     "at": 600,
+     "at": 607,
      "before": [],
      "after": [
       "    studioLocation={href:location.href,step:routeStep};"
      ]
     },
     {
-     "at": 728,
+     "at": 735,
      "before": [
       "      window.location.reload();"
      ],
@@ -1658,21 +1697,26 @@
      ]
     },
     {
-     "at": 759,
+     "at": 766,
      "before": [],
      "after": [
       "  const step=history.state?.bunchoStep??0;",
-      "  if(restoring){",
-      "    const expected=restoring;restoring=null;",
-      "    if(location.href===expected.href){routeStep=expected.step;return;}",
-      "  }",
       "  const target=location.href;",
+      "  const expected=restoring;restoring=null;",
+      "  // A child can go back, then forward to the STILL MOUNTED workshop while",
+      "  // a departure is waiting. Cancel just that obsolete departure. Never remount,",
+      "  // re-save, discard edits, reset undo, or invoke its old history callback.",
+      "  if(teardown.cancelExit&&sameStudioEntry(studioLocation,target,step)){",
+      "    routeStep=step;studioLocation={href:target,step};teardown.cancelExit();return;",
+      "  }",
+      "  if(expected&&sameStudioEntry(expected,target,step)){routeStep=step;return;}",
+      "  const stillTarget=()=>location.href===target&&(history.state?.bunchoStep??0)===step;",
       "  guardedLeave(()=>{",
-      "    if(location.href!==target)return;",
+      "    if(!stillTarget())return;",
       "    routeStep=step;",
       "    commitTraversal();",
       "  },()=>{",
-      "    if(!studioLocation||location.href!==target)return;",
+      "    if(!studioLocation||!stillTarget())return;",
       "    const delta=studioLocation.step-step;",
       "    if(delta){restoring=studioLocation;history.go(delta);}",
       "    else history.replaceState(history.state,\"\",studioLocation.href);",
@@ -1682,7 +1726,7 @@
      ]
     },
     {
-     "at": 784,
+     "at": 796,
      "before": [
       "});"
      ],
