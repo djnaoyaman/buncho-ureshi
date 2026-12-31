@@ -293,3 +293,87 @@ test('music is optional after the canvas and changing a track does not reset the
   assert.equal(JSON.stringify(m.state()),before);assert(m.el('audio-status').textContent.includes('再生を押すと始まります'));
  }finally{cleanup?.();m.restore();}
 });
+
+// C02-RESTORE01. A browser/form-restoration or accessibility implementation may
+// change the DOM value without dispatching an input event. Do not equate this
+// fixture with a verified native BFCache restoration.
+const restoreFixture=()=>{
+ const state=makeStudioTemplate(0);state.title='元の作品';
+ state.items.push({id:'synthetic-text',kind:'text',text:'元のことば',x:.5,y:.45,w:300,r:0,tint:0,color:'#739681'});
+ assert(validateStudioState(state,[]));return JSON.stringify(state);
+};
+for(const mode of ['title-redraw','title-undo','text-layer','text-canvas','text-exit','change-only','quota-text','normal-selection','normal-add','normal-undo']){
+ test('restored form fixture '+mode,async()=>{
+  const m=mockEnvironment(),prior=restoreFixture();let cleanup;
+  try{
+   m.storage.set(KEY,prior);m.storage.set('synthetic-world-sentinel','keep');
+   cleanup=mountStudio(m.root);await turn();
+   let leave=0,stay=0;
+   const request=()=>cleanup.requestExit(()=>leave++,()=>stay++);
+   const cancel=async()=>{request();assert.equal(leave,0);await m.root.querySelector('[data-stay]').click();assert.equal(stay,1);};
+   const title=m.el('title'),text=m.el('text'),phrase='庭で見つけたことば';
+   if(mode==='title-redraw'||mode==='title-undo'){
+    if(mode==='title-undo'){title.value='保存済みの題名';await title.fire('input');await m.button('title').click();}
+    title.value='戻ってきた題名'; // intentional no input event
+    if(mode==='title-redraw'){m.el('background').value='1';await m.el('background').fire('change');}
+    else await m.button('undo').click();
+    assert.equal(title.value,'戻ってきた題名');
+    await cancel();await m.button('title').click();assert.equal(m.state().title,'戻ってきた題名');
+   }else if(['text-layer','text-canvas','text-exit','quota-text'].includes(mode)){
+    text.value=phrase; // intentional no input event
+    if(mode==='text-layer'){m.el('layers').value='synthetic-text';await m.el('layers').fire('change');}
+    if(mode==='text-canvas'){const canvas=m.el('canvas');await canvas.fire('pointerdown',{pointerId:77,clientX:250,clientY:268.5});await canvas.fire('pointercancel',{pointerId:77});assert.match(m.el('selected').textContent,/元のことば/);}
+    assert.equal(text.value,phrase);
+    await cancel();assert.equal(text.value,phrase);assert.equal(m.storage.get(KEY),prior);
+    if(mode==='quota-text')localStorage.setItem=()=>{throw new Error('synthetic quota')};
+    await m.button('text').click();
+    if(mode==='quota-text'){assert.equal(m.storage.get(KEY),prior);assert.equal(m.button('undo').disabled,false);request();assert.equal(leave,0);assert.equal(m.root.querySelector('[data-png]').hidden,false);}
+    else{assert(m.state().items.some(x=>x.text===phrase));request();assert.equal(leave,1);}
+   }else if(mode==='change-only'){
+    text.value=phrase;await text.fire('change');
+    assert.equal(window.listeners.beforeunload?.length,1);
+    await cancel();assert.equal(m.storage.get(KEY),prior);
+   }else if(mode==='normal-selection'){
+    m.el('layers').value='synthetic-text';await m.el('layers').fire('change');assert.equal(text.value,'元のことば');
+    request();assert.equal(leave,1);assert.equal(m.storage.get(KEY),prior);
+   }else if(mode==='normal-undo'){
+    title.value='いちど保存';await title.fire('input');await m.button('title').click();
+    await m.button('undo').click();assert.equal(title.value,'元の作品');request();assert.equal(leave,1);
+   }else{
+    text.value=phrase;await text.fire('input');await m.button('text').click();
+    assert(m.state().items.some(x=>x.text===phrase));request();assert.equal(leave,1);
+   }
+   assert.equal(m.storage.get('synthetic-world-sentinel'),'keep');
+  }finally{cleanup?.();m.restore();}
+ });
+}
+test('restored form fixture stale leave confirmation cannot discard a newly restored value',async()=>{
+ const m=mockEnvironment(),prior=restoreFixture();let cleanup;
+ try{
+  m.storage.set(KEY,prior);cleanup=mountStudio(m.root);await turn();
+  const text=m.el('text');text.value='はじめのことば';await text.fire('input');
+  let leave=0;cleanup.requestExit(()=>leave++);
+  // The open dialog represents the first value, not the later restored text.
+  text.value='あとから戻ったことば';
+  await m.root.querySelector('[data-leave]').click();
+  assert.equal(leave,0);assert.equal(text.value,'あとから戻ったことば');
+  assert.equal(m.storage.get(KEY),prior);
+  await m.root.querySelector('[data-leave]').click();assert.equal(leave,1);
+  assert.equal(m.storage.get(KEY),prior);
+ }finally{cleanup?.();m.restore();}
+});
+test('restored form fixture pageshow rechecks a recovered input and ordinary compose/cancel is clean',async()=>{
+ const m=mockEnvironment(),prior=restoreFixture();let cleanup;
+ try{
+  m.storage.set(KEY,prior);cleanup=mountStudio(m.root);await turn();
+  const text=m.el('text');m.el('layers').value='synthetic-text';await m.el('layers').fire('change');
+  await text.fire('compositionstart');text.value='未確定';await text.fire('input');
+  text.value='元のことば';await text.fire('input');await text.fire('compositionend');
+  assert.equal(window.listeners.beforeunload?.length||0,0);
+  await window.fire('pagehide');text.value='復帰したことば';await window.fire('pageshow');
+  assert.equal(window.listeners.beforeunload?.length,1);
+  let leave=0;cleanup.requestExit(()=>leave++);
+  assert.equal(leave,0);await m.root.querySelector('[data-stay]').click();
+  assert.equal(text.value,'復帰したことば');assert.equal(m.storage.get(KEY),prior);
+ }finally{cleanup?.();m.restore();}
+});

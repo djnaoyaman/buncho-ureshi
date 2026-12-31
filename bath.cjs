@@ -14,7 +14,14 @@ for(const file of files){
 }
 for(const a of Object.values(slots))a.sort((a,b)=>Number(a.file.split('-v')[1].split('.')[0])-Number(b.file.split('-v')[1].split('.')[0]));
 const rounds=Math.max(...Object.values(slots).map(a=>a.length));let seen=0;
-for(const width of [Number(process.argv[3])])for(const mode of [process.argv[4]])for(let index=0;index<16;index++){
+assert.equal(slots.bath.length,16);
+const caseIndices=Array.from({length:16},(_,i)=>i);
+for(const width of [Number(process.argv[3])])for(const mode of [process.argv[4]])for(const index of caseIndices){
+ const caseFile=slots.bath[index].file;
+ const tag=[project,width,mode,index,caseFile.split('-v')[0]].join('-');
+ let stage='starting';
+ const assetEvents=[];
+ console.log('BATH CASE',tag,caseFile);
  const errors=[],page=await browser.newPage({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:1});
  const w=(await import('./tests/fixtures/color-play.js')).colorPlayWorld();
  const check=[];
@@ -34,6 +41,7 @@ page.on('pageerror',e=>{errors.push(e.message);console.log('ERR',e.stack.slice(0
 await page.route('**/*',async r=>{
  const url=new URL(r.request().url()),p=url.pathname;
  if(url.hostname!=='synthetic.invalid')return r.abort();
+ if(check.includes(p.split('/').pop()))assetEvents.push({asset:p.split('/').pop(),intendedStatus:mode==='missing'?404:200});
  if(mode==='missing'&&check.includes(p.split('/').pop()))return r.fulfill({status:404,body:''});
  if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ja"><base href="/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/game.css"><body data-world="buncho" data-game-intro="done"><header class="site-header"><a id="brand"></a><button id="menu-toggle"></button><nav id="menu" hidden></nav></header><header class="game-world-title" data-game-title-slot></header><main class="game-app" id="root"></main><footer class="site-footer"></footer></body></html>'});
  if(/^\/src\/(?:[\w-]+\/)*[\w.-]+\.(js|css)$/.test(p)&&fs.existsSync('.'+p))return r.fulfill({path:'.'+p});
@@ -54,7 +62,13 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  await page.waitForFunction(()=>document.querySelector('[data-photo-furniture]')&&!document.querySelector('[data-photo-image=pending]'));
 
 
- const t=async s=>{const q=page.locator(s).first();await q.scrollIntoViewIfNeeded();await q.tap()};
+ const t=async s=>{
+   const q=page.locator(s).first();
+   stage='scroll '+s;
+   await q.scrollIntoViewIfNeeded();
+   stage='tap '+s;
+   await q.tap();
+ };
  try{
  await t('.game-scene-controls-toggle');await t('#game-open-bird');
  const talk='.game-bird-sheet[open] .game-sheet-talk';
@@ -64,7 +78,9 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  const scene=page.locator('[data-bath-scene]');
  for(const key of ['start','near','far']){
    if(key!=='start')await t('[data-home-bath-action="'+key+'"]');
+   stage='bath-image '+key;
    await page.waitForFunction(key=>document.querySelector('[data-bath-scene="'+key+'"] [data-photo-image]:not([data-photo-image=pending])'),key);
+   stage='bath-assert '+key;
    const im=scene.locator('[data-photo-image]');assert.equal(await im.getAttribute('data-photo-image'),mode==='normal'?'ready':'failed');
    assert((await im.getAttribute('href')).endsWith('/'+slots.bath[index].file));
    assert.equal(await scene.locator('[data-bath-splash]').count(),Number(key==='near'));
@@ -77,7 +93,25 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  assert.equal(await scene.count(),0);
  assert.deepEqual(await save(),w);assert.deepEqual(errors,[]);
  console.log('BATH PASS',width,mode,index,seen);
- }catch(e){console.log('FAIL',width,mode,index,errors,(await page.locator('body').innerText()).slice(-260));throw e}finally{await page.close()}
+ }catch(e){
+   console.log('BATH DIAGNOSTIC',JSON.stringify({tag,stage,assetEvents,errors,message:e.message}));
+   // Diagnostics are best effort, never replace the original failure or convert it
+   // into a success. The DOM/storage belongs solely to this synthetic fixture.
+   try{
+     const snapshot=await page.evaluate(()=>({
+       bodyText:document.body.innerText.slice(-1200),
+       scrollY:window.scrollY,innerHeight:window.innerHeight,
+       targets:[...document.querySelectorAll('.game-scene-controls-toggle,#game-open-bird,.game-bird-sheet[open] .game-sheet-talk,[data-home-bath-action]')].map(el=>{
+         const r=el.getBoundingClientRect(),s=getComputedStyle(el);
+         return {tag:el.tagName,key:el.id||el.getAttribute('data-home-bath-action')||el.className,rect:{x:r.x,y:r.y,w:r.width,h:r.height},visibility:s.visibility,display:s.display};
+       })
+     }));
+     fs.writeFileSync('error-bath-'+tag+'.json',JSON.stringify({tag,stage,assetEvents,errors,snapshot},null,2));
+   }catch(diagError){console.log('BATH DIAGNOSTIC DOM unavailable',diagError.message)}
+   try{await page.screenshot({path:'error-bath-'+tag+'.png',timeout:4000})}
+   catch(diagError){console.log('BATH DIAGNOSTIC screenshot unavailable',diagError.message)}
+   throw e;
+ }finally{await page.close()}
 }
 assert.equal(seen,48);
 }finally{await browser.close()}

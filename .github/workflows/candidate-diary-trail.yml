@@ -29,6 +29,7 @@ jobs:
           echo "df66de0730b54b4c172c3747c218786816a8fe774065f842c411c902e1b5e3fb  src/app.js" | sha256sum -c -
           git apply --check integration.patch
           git apply integration.patch
+          git apply scope.patch
           node --check src/app.js
           node --check scripts/build.mjs
           node --check src/game.js
@@ -180,6 +181,7 @@ jobs:
             start*.png
             study-*.png
             error*.png
+            error-bath-*.json
           if-no-files-found: warn
           retention-days: 7
   room-checks:
@@ -187,7 +189,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [chrome, webkit]
-        suite: [study-poll, cancel-write, observed, discovery, invite, album, meal-qa, check, swing, bowl, start, bath, input, multi, legacy]
+        suite: [field-restore, study-poll, cancel-write, observed, discovery, invite, album, meal-qa, check, swing, bowl, start, bath, input, multi, legacy]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -218,9 +220,15 @@ jobs:
           /opt/google/chrome/chrome --version
       - name: Inspect room, album and turns with original and missing images
         run: |
-          if [ "${{ matrix.suite }}" = input ] || [ "${{ matrix.suite }}" = observed ]; then
+          if [ "${{ matrix.suite }}" = field-restore ] || [ "${{ matrix.suite }}" = input ] || [ "${{ matrix.suite }}" = observed ]; then
             ENGINE=${{ matrix.project }} node ${{ matrix.suite }}.cjs
-          elif [ "${{ matrix.suite }}" = meal-qa ] || [ "${{ matrix.suite }}" = bath ] || [ "${{ matrix.suite }}" = multi ]; then
+          elif [ "${{ matrix.suite }}" = bath ]; then
+            for width in 320 390; do
+              for mode in normal missing; do
+                node bath.cjs "${{ matrix.project }}" "$width" "$mode"
+              done
+            done
+          elif [ "${{ matrix.suite }}" = meal-qa ] || [ "${{ matrix.suite }}" = multi ]; then
             for width in 320 390; do
               node ${{ matrix.suite }}.cjs "${{ matrix.project }}" "$width" normal &
               normal=$!
@@ -246,5 +254,6 @@ jobs:
             swing-*.png
             study-*.png
             error*.png
+            error-bath-*.json
           if-no-files-found: warn
           retention-days: 7

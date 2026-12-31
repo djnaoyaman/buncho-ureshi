@@ -1,0 +1,54 @@
+--- a/tests/fixtures/mobile-care-scope.js
++++ b/tests/fixtures/mobile-care-scope.js
+@@ -2,7 +2,26 @@
+ import {readFileSync} from 'node:fs';
+ import {createHash} from 'node:crypto';
+ const sha=source=>createHash('sha256').update(source).digest('hex');
+-const readGuestHomesRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
++const readTrail=file=>readFileSync(new URL('../../'+file,import.meta.url));
++const rawTrail=readTrail('docs/qa/room-trail-preview-scope.json');
++assert.equal(sha(rawTrail),'eb8159e9f07faafb6b886e543cd8520e9a6469fea61281a92a333939869f1aaa');
++const trail=JSON.parse(rawTrail);
++assert.equal(trail.baseCommit,'068d1e12a72035d331c2304f14f1200180c8f627');
++const beforeTrail=new Map();
++for(const [file,edge] of Object.entries(trail.changedSource)){
++ const raw=readTrail(file);
++ assert.equal(sha(raw),edge.after,file);
++ const lines=raw.toString('utf8').split('\n');
++ for(const {at,before,after} of [...edge.edits].reverse()){
++  assert.deepEqual(lines.slice(at,at+after.length),after,file);
++  lines.splice(at,after.length,...before);
++ }
++ const restored=Buffer.from(lines.join('\n'));
++ assert.equal(sha(restored),edge.before,file);
++ beforeTrail.set(file,restored);
++}
++for(const [file,hash] of Object.entries(trail.addedSource))assert.equal(sha(readTrail(file)),hash,file);
++const readGuestHomesRelease=file=>beforeTrail.get(file)??readTrail(file);
+ const guestHomes=JSON.parse(readGuestHomesRelease('docs/qa/guest-homes-scope.json'));
+ assert.equal(guestHomes.baseCommit,'2d5f60c2b14c07674bdd536b1d3c98a3636f12c1');
+ assert.deepEqual(Object.keys(guestHomes.changedSource),['scripts/build.mjs', 'src/encounter-ui.js', 'src/engine.js', 'src/game.js']);
+@@ -22,6 +41,12 @@
+  beforeGuestHomes.set(file,Buffer.from(source));
+ }
+ function afterGuestHomes(file,prior){
++ const hash=throughGuestHomes(file,prior),edge=trail.changedSource[file];
++ if(!edge)return hash;
++ assert.equal(hash,edge.before,file);
++ return edge.after;
++}
++function throughGuestHomes(file,prior){
+  const edge=guestHomes.changedSource[file];
+  if(!edge)return prior;
+  assert.equal(edge.before,prior,file);
+--- a/tests/mobile-care-scope-ledger.test.js
++++ b/tests/mobile-care-scope-ledger.test.js
+@@ -18,6 +18,8 @@
+  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
+ });
+ for(const [label,path,rewrite] of [
++ ['room trail source history','docs/qa/room-trail-preview-scope.json',text=>text+' '],
++ ['toy discovery source','src/home-toy-discovery.js',text=>text+'/* synthetic tamper */'],
+  ['water recall JS history','docs/qa/home-water-recall-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+  ['water recall pure helper history','docs/qa/home-water-recall-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/home-care-response.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
+  ['home bath JS history','docs/qa/home-bath-observation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);}],
