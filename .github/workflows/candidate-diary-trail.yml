@@ -64,13 +64,19 @@ jobs:
           npm run build
           node delta.mjs verify
           npm run check
-      - name: Preserve the original family swing, solo, ladder and stale-selection checks
+      - name: Compare the original two dew lenses, shop trials and the new choices in the built game
+        run: npx playwright test tests/browser/room-companion.spec.js --grep 'round window follows|dew window|dew drop|dew lenses' --project=${{ matrix.project }} --retries=0
+      - if: success() || failure()
+        name: Preserve the original family swing, solo, ladder and stale-selection checks
         run: npx playwright test tests/browser/room-companion.spec.js --grep 'home swing|home ladder fallback' --project=${{ matrix.project }} --retries=0
-      - name: Open the generated game HTML through the production entry in a synthetic context
+      - if: success() || failure()
+        name: Open the generated game HTML through the production entry in a synthetic context
         run: node boot.cjs ${{ matrix.project }}
-      - name: Check both choices, photo fallback and gaze seats on the four fitted toys
+      - if: success() || failure()
+        name: Check both choices, photo fallback and gaze seats on the four fitted toys
         run: npx playwright test tests/browser/home-furniture-choice.spec.js --grep 'actual chosen toy parts|actual noticed cautious toy|actual fitted toy remains' --project=${{ matrix.project }} --retries=0
-      - name: Existing ladder path, four personalities, photo failures and keyboard focus
+      - if: success() || failure()
+        name: Existing ladder path, four personalities, photo failures and keyboard focus
         run: npx playwright test tests/browser/room-companion.spec.js tests/browser/home-furniture-choice.spec.js --grep 'home ladder listens|home ladder gives|follow only the furniture' --project=${{ matrix.project }} --retries=0
       - name: All Node tests against the complete assembled preview
         if: (success() || failure()) && matrix.project == 'chrome'
@@ -199,7 +205,7 @@ jobs:
       fail-fast: false
       matrix:
         project: [chrome, webkit]
-        suite: [history-return, field-restore, ladder-poll, study-poll, cancel-write, observed, discovery, invite, album, meal-qa, check, swing, bowl, start, bath, input, multi, legacy]
+        suite: [window-poll, caption, history-return, field-restore, ladder-poll, study-poll, cancel-write, observed, discovery, invite, album, meal-qa, check, swing, bowl, start, bath, input, multi, legacy]
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -232,6 +238,10 @@ jobs:
         run: |
           if [ "${{ matrix.suite }}" = field-restore ] || [ "${{ matrix.suite }}" = input ] || [ "${{ matrix.suite }}" = observed ]; then
             ENGINE=${{ matrix.project }} node ${{ matrix.suite }}.cjs
+          elif [ "${{ matrix.suite }}" = window-poll ]; then
+            node --test tests/home-window-choice.test.mjs
+            node tests/window-engine-check.mjs src/engine.js
+            node window-poll.cjs ${{ matrix.project }}
           elif [ "${{ matrix.suite }}" = history-return ]; then
             node --test history-return.test.mjs
             node history-return.cjs . ${{ matrix.project }}
@@ -260,6 +270,8 @@ jobs:
         with:
           name: rooms-${{ matrix.project }}-${{ matrix.suite }}
           path: |
+            error-window.png
+            caption-evidence/*
             check-*.png
             bowl-*.png
             mealok-*.png

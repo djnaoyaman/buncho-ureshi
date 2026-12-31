@@ -46,7 +46,7 @@ else{
  for(const dir of ['game-fast/src','src','game-art/furniture']){
    for(const name of ls('dist/'+dir)){
      const p=dir+'/'+name;
-     if(dir==='src'&&!/^(?:garden-pair-water-(art|card)|garden-memory-trail|home-perch-(discovery(-ui)?|rest-entry)|studio-draft-(gate|exit)|home-ladder-choice|home-toy-discovery(-targets)?|water-workshop|lovely(-targets)?|drink-anchor|home-swing-invitation(-ui)?)\.js$/.test(name))continue;
+     if(dir==='src'&&!/^(?:garden-pair-water-(art|card)|garden-memory-trail|home-perch-(discovery(-ui)?|rest-entry)|studio-draft-(gate|exit)|home-ladder-choice|home-window-choice|caption-clearance|home-toy-discovery(-targets)?|water-workshop|lovely(-targets)?|drink-anchor|home-swing-invitation(-ui)?)\.js$/.test(name))continue;
      if(dir==='game-art/furniture'){
        const id=name.split('-v')[0];
        if(!Object.hasOwn(targets,id))continue;
@@ -57,6 +57,7 @@ else{
  }
  assert.equal(seen.size,143);
  const modules=[
+  "src/caption-clearance.js",
   "src/drink-anchor.js",
   "src/garden-memory-trail.js",
   "src/garden-pair-water-art.js",
@@ -69,6 +70,7 @@ else{
   "src/home-swing-invitation.js",
   "src/home-toy-discovery-targets.js",
   "src/home-toy-discovery.js",
+  "src/home-window-choice.js",
   "src/lovely-targets.js",
   "src/lovely.js",
   "src/studio-draft-exit.js",

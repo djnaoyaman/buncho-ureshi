@@ -1147,8 +1147,16 @@ for(const [profile,preference,curiosity,sociability,caution,pose,step,reply] of 
      return screen.width>0&&screen.height>0?screen.width>screen.height:matchMedia('(orientation: landscape)').matches;
    });
    const body=page.locator('body'),notice=page.locator('.game-environment-notice');
-   console.log('physical landscape guard',physicalLandscape);
-   if(physicalLandscape){
+   const touchDevice=await page.evaluate(()=>{
+     const ua=navigator.userAgent;
+     return /iPhone|iPad|iPod/i.test(ua)||
+       /Android/i.test(ua)&&(navigator.maxTouchPoints>0||/Mobile|Tablet/i.test(ua))||
+       /Mac/i.test(ua+' '+navigator.platform)&&navigator.maxTouchPoints>1||
+       navigator.userAgentData?.mobile===true;
+   });
+   await expect(body).toHaveAttribute('data-game-device',touchDevice?'touch':'other');
+   console.log('device and screen',touchDevice,physicalLandscape);
+   if(touchDevice&&physicalLandscape){
      await expect(body).toHaveAttribute('data-game-view-blocked','orientation');
      await expect(notice).toBeVisible();
      await expect(notice.getByRole('heading')).toHaveText('端末を縦に戻してください');
@@ -1185,7 +1193,7 @@ for(const [profile,preference,curiosity,sociability,caution,pose,step,reply] of 
        await checkLayout();
      }
    }else{
-     // Landscape-shaped only, physical screen still portrait: keep the original
+     // Desktop opt-in or a portrait display with a wide viewport: keep the original
      // width/height/44px assertion in this independently determined case.
      await expect(status).toHaveText(oldReply);await expect(scene).toHaveAttribute('data-ladder-scene',oldStep);
      await expect(body).not.toHaveAttribute('data-game-view-blocked','orientation');
@@ -1196,4 +1204,43 @@ for(const [profile,preference,curiosity,sociability,caution,pose,step,reply] of 
  await info.attach('ladder-choice',{body:await play.screenshot(),contentType:'image/png'});
  await act('close').tap();await expect(play).toHaveCount(0);expect(await record(page)).toEqual(before);
  expect(errors).toEqual([]);
+});
+
+for(const [pref,target,pose,word] of [
+ ['静かな枝','leaf','left','はなれて'],['探検','water','right','きょうみ'],
+ ['水浴び','water','right','のぞき'],['おしゃべり','leaf','left','ピピッ']
+])for(const missing of [false,true])test('round window follows the bird '+pref+' '+(missing?'fallback':'photo'),async({page},info)=>{
+ const initial=await openRoom(page,missing?320:390,missing?568:844),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ initial.decor.lifetimePoints=160;
+ const b=initial.birds[0];b.preference=pref;b.personality={curiosity:78,sociability:65,caution:pref==='静かな枝'?90:20};
+ b.needs.energy=b.needs.food=90;b.action={kind:'rest',target:null,startedTick:initial.tick};
+ const before=furnished(initial,'swing-sky-cozy');
+ if(missing)await page.route(/(dew-swing-v6|bird-garden-0[35])\.webp(?:\?.*)?$/,r=>r.fulfill({status:404,body:''}));
+ await record(page,before);await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await openHomeSwingBird(page);
+ const key=k=>page.locator('[data-dew-action='+k+']'),play=page.locator('[data-dew-play=home]'),status=play.locator('[role=status]');
+ const other=target==='water'?'leaf':'water';
+ await key('open').tap();await expect(key('leaf')).toBeFocused();
+ await page.addStyleTag({content:'html{font-size:200%!important}'});
+ const old=await key('ask-bird').elementHandle();
+ await key('ask-bird').tap();await expect(status).toBeFocused();
+ await expect(status).toContainText(word);await expect(key('ask-bird')).toHaveCount(0);
+ await expect(play.locator('[data-room-pose]')).toHaveAttribute('data-room-pose',pose);
+ await expect(key(target)).toHaveAttribute('data-dew-stage',pref==='静かな枝'?'0':'1');
+ const text=await status.innerText();
+ await old.evaluate(el=>el.click());await page.keyboard.press('Enter');await expect(status).toHaveText(text);
+ for(const stage of [pref==='静かな枝'?'1':'2','2','2']){
+   await key('watch').tap();await expect(key('watch')).toBeFocused();
+   await expect(key(target)).toHaveAttribute('data-dew-stage',stage);
+   await expect(key(other)).toHaveAttribute('data-dew-stage','0');
+   await expect(status).toContainText(target==='leaf'?'木のは':'水べ');
+ }
+ await expect(status).toContainText(target==='leaf'?'はねが':'ふりむいた');
+ expect(await play.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=43.99))).toBe(true);
+ await info.attach('bird-window',{body:await play.screenshot(),contentType:'image/png'});
+ await key(other).tap();await expect(key(other)).toHaveAttribute('data-dew-stage','1');
+ await key('close').tap();await expect(key('open')).toBeFocused();
+ await expect(play).toHaveCount(0);expect(await record(page)).toEqual(before);expect(errors).toEqual([]);
 });
