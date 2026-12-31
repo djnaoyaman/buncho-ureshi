@@ -90,8 +90,8 @@ function scene(l,f){
       l.profile==='water'?'水べを のぞきこんだよ。 '+glimpse:
       noun+'に きょうみしんしん。 '+glimpse;
   }else if(f.style==='watch'){
-    line=(l.profile==='quiet'?'すこし はなれて いっしょに。 ':'いっしょに じーっ。 ')+glimpse+
-      (f[target]===2?' そのまま ながめてる。':'');
+    // The bird and the discovery should fit together even with large type.
+    line=noun+'で '+glimpse;
   }
   return {target,pose:left?'left':'right',marginLeft:distant?(left?29:46):(left?14:61),
     distance:distant?'far':'near',focusLabel:noun+'を 見てる',caption:line,
@@ -101,7 +101,7 @@ function options(asked,closed){
   if(closed)return [];
   return [{id:'leaf',label:'木のは'},{id:'water',label:'水べ'},
     ...(!asked?[{id:'ask-bird',label:'どっちが きになる？'}]:[]),
-    {id:'watch',label:'いっしょに じっと みる'},{id:'close',label:'おしまい'}];
+    {id:'watch',label:'じっと みる'},{id:'close',label:'おしまい'}];
 }
 function snapshot(l,f,seq,asked,closed){
   const frame={leaf:f.leaf,water:f.water,last:f.last,focus:f.focus,style:f.style};

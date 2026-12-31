@@ -66,6 +66,15 @@ jobs:
           npm run check
       - name: Compare the original two dew lenses, shop trials and the new choices in the built game
         run: npx playwright test tests/browser/room-companion.spec.js --grep 'round window follows|dew window|dew drop|dew lenses' --project=${{ matrix.project }} --retries=0
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: window-diagnostics-${{ matrix.project }}
+          path: |
+            test-results/**/error-context.md
+            test-results/**/*.png
+          if-no-files-found: warn
+          retention-days: 2
       - if: success() || failure()
         name: Preserve the original family swing, solo, ladder and stale-selection checks
         run: npx playwright test tests/browser/room-companion.spec.js --grep 'home swing|home ladder fallback' --project=${{ matrix.project }} --retries=0

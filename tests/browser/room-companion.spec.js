@@ -423,6 +423,8 @@ for(const first of ['leaf','water'])test('dew window compares both garden lenses
  const before=await openRoom(page,320,568,first==='leaf');
  const pick=k=>page.locator('[data-room-try='+k+']').tap();
  await pick('leaf');await pick('berry');await pick('dew');
+ await expect(page.locator('[data-dew-play=trial]')).toHaveCount(1);
+ await expect(page.locator('[data-dew-action=watch],[data-dew-action=ask-bird]')).toHaveCount(0);
  const play=page.locator('[data-dew-play]'),lens=k=>play.locator('[data-dew-action='+k+']');
  const other=first==='leaf'?'water':'leaf';
  await expect(play.locator('[data-room-pose]')).toHaveAttribute('data-room-pose',first==='leaf'?'left':'right');
@@ -1221,26 +1223,37 @@ for(const [pref,target,pose,word] of [
  await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
  await openHomeSwingBird(page);
  const key=k=>page.locator('[data-dew-action='+k+']'),play=page.locator('[data-dew-play=home]'),status=play.locator('[role=status]');
+ // A saturated stage can have the same text and focus before and after
+ // the snapshot read. Prove that the trusted tap committed a new render.
+ const press=async k=>{
+   const held=await key(k).elementHandle();
+   await key(k).tap();
+   await page.waitForFunction(node=>!node.isConnected,held);
+   await held.dispose();
+ };
  const other=target==='water'?'leaf':'water';
- await key('open').tap();await expect(key('leaf')).toBeFocused();
+ await press('open');await expect(key('leaf')).toBeFocused();
  await page.addStyleTag({content:'html{font-size:200%!important}'});
  const old=await key('ask-bird').elementHandle();
- await key('ask-bird').tap();await expect(status).toBeFocused();
+ await press('ask-bird');await expect(status).toBeFocused();
  await expect(status).toContainText(word);await expect(key('ask-bird')).toHaveCount(0);
  await expect(play.locator('[data-room-pose]')).toHaveAttribute('data-room-pose',pose);
  await expect(key(target)).toHaveAttribute('data-dew-stage',pref==='静かな枝'?'0':'1');
  const text=await status.innerText();
  await old.evaluate(el=>el.click());await page.keyboard.press('Enter');await expect(status).toHaveText(text);
  for(const stage of [pref==='静かな枝'?'1':'2','2','2']){
-   await key('watch').tap();await expect(key('watch')).toBeFocused();
+   await press('watch');await expect(key('watch')).toBeFocused();
    await expect(key(target)).toHaveAttribute('data-dew-stage',stage);
    await expect(key(other)).toHaveAttribute('data-dew-stage','0');
    await expect(status).toContainText(target==='leaf'?'木のは':'水べ');
  }
  await expect(status).toContainText(target==='leaf'?'はねが':'ふりむいた');
  expect(await play.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=43.99))).toBe(true);
+ await expect(play.locator('[data-room-pose]')).toBeInViewport();
+ await expect(status).toBeInViewport();
+ await expect(key('watch')).toBeInViewport();
  await info.attach('bird-window',{body:await play.screenshot(),contentType:'image/png'});
- await key(other).tap();await expect(key(other)).toHaveAttribute('data-dew-stage','1');
- await key('close').tap();await expect(key('open')).toBeFocused();
+ await press(other);await expect(key(other)).toHaveAttribute('data-dew-stage','1');
+ await press('close');await expect(key('open')).toBeFocused();
  await expect(play).toHaveCount(0);expect(await record(page)).toEqual(before);expect(errors).toEqual([]);
 });

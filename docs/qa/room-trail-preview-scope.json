@@ -3,7 +3,7 @@
  "changedSource": {
   "src/game.js": {
    "before": "ff0ba0291627c6c48b8f2d6eaf06e3feceafe52f045817490fa795961ca1d6d8",
-   "after": "d6422d2009066455794fbd49d9b633a21bc81b59646f84141c3a00d4b3b7d9fe",
+   "after": "b14c6ec72840af3ccb14cc03b7b6a18889f0f806e45f76d7c8ce16c133cdcb70",
    "edits": [
     {
      "at": 0,
@@ -291,7 +291,7 @@
       "    const {leaf=0,water=0,last}=state,rest=boatRest(b);"
      ],
      "after": [
-      "    const turn=home&&state.turn,scene=turn?.scene;",
+      "    const turn=home?state.turn:null,scene=turn?.scene;",
       "    const {leaf=0,water=0,last}=turn?turn.frame:state,rest=boatRest(b);",
       "    const selectedLens=turn?.frame.focus||last;"
      ]
@@ -322,7 +322,7 @@
      ],
      "after": [
       "      <span data-room-pose=\"${pose}\" style=\"width:25%;display:grid;margin-left:${scene?.marginLeft??(rest?37:shy?(left?29:46):(left?14:61))}%\">${birdSvg(b.color,b.stage,pose)}</span>",
-      "      <span role=\"status\" tabindex=\"-1\" style=\"text-align:center;overflow-wrap:anywhere;line-height:1.4;font-size:max(15px,.95rem);font-weight:bold\">${scene?escape((turn.frame.style==='watch'?scene.focusLabel+'。 ':'')+scene.caption):caption+(last&&leaf<2&&water<2?' もういちど おすと？':'')}</span>",
+      "      <span role=\"status\" tabindex=\"-1\" style=\"text-align:center;overflow-wrap:anywhere;line-height:1.4;font-size:max(15px,.95rem);font-weight:bold\">${scene?escape(scene.caption):caption+(last&&leaf<2&&water<2?' もういちど おすと？':'')}</span>",
       "      ${turn?turn.options.filter(o=>o.id==='ask-bird'||o.id==='watch').map(o=>control(o.id,escape(o.label))).join(''):''}"
      ]
     },
@@ -341,33 +341,39 @@
       "      else if(key==='leaf'||key==='water'){",
       "        state[key]=state[key]===1?2:1;",
       "        state.last=key;",
-      "      }else return;",
-      "    }"
+      "      }else return;"
      ],
      "after": [
       "    const key=button.dataset.dewAction,b=roomModel(world);",
       "    if(!b||panel!=='decorate'||roomTrial?.kind!=='dew'||roomTrial.worldId!==world.worldId||roomTrial.bird!==b.id||",
       "      button.closest('[data-dew-play]')?.dataset.dewOwner!==b.id||!['leaf','water'].includes(key))return;",
       "    roomTrial[key]=roomTrial[key]===1?2:1;",
-      "    roomTrial.last=key;"
-     ]
-    },
-    {
-     "at": 2425,
-     "before": [
-      "    const target=root.querySelector('[data-dew-action=\"'+(key==='open'?'leaf':key==='close'?'open':key)+'\"]');"
-     ],
-     "after": [
+      "    roomTrial.last=key;",
+      "    render();",
       "    focusDew(key);",
       "  }",
       "  function focusDew(key){",
       "    const target=key==='ask-bird'?root.querySelector('[data-dew-play=home] [role=status]'):",
-      "      root.querySelector('[data-dew-action=\"'+(key==='open'?'leaf':key==='close'?'open':key)+'\"]');"
+      "      root.querySelector('[data-dew-action=\"'+(key==='open'?'leaf':key==='close'?'open':key)+'\"]');",
+      "    target?.focus({preventScroll:true});",
+      "    const frame=target?.closest('[data-dew-play=home]');",
+      "    if(frame&&['ask-bird','watch'].includes(key)){",
+      "      // Keep both lenses, the bird and its reply in view together when possible.",
+      "      const sheet=frame.closest('.game-bird-sheet');",
+      "      const watch=frame.querySelector('[data-dew-action=watch]');",
+      "      const available=Math.min(sheet?.clientHeight||0,frame.ownerDocument.documentElement.clientHeight);",
+      "      if(watch&&watch.getBoundingClientRect().bottom-frame.getBoundingClientRect().top+4<=available){",
+      "        frame.scrollIntoView({block:'start',behavior:'instant'});",
+      "        return;",
+      "      }"
      ]
     },
     {
-     "at": 2431,
+     "at": 2442,
      "before": [
+      "    render();",
+      "    const target=root.querySelector('[data-dew-action=\"'+(key==='open'?'leaf':key==='close'?'open':key)+'\"]');",
+      "    target?.focus({preventScroll:true});",
       "    (target?.closest('[data-dew-play]')||target)?.scrollIntoView({block:'nearest',behavior:'instant'});"
      ],
      "after": [
@@ -375,7 +381,7 @@
      ]
     },
     {
-     "at": 2560,
+     "at": 2571,
      "before": [],
      "after": [
       "    if(alive&&event.type==='error'&&root.contains(image)&&image.matches?.('[data-swing-bird] .game-sprite img')){",
@@ -386,7 +392,7 @@
      ]
     },
     {
-     "at": 2573,
+     "at": 2584,
      "before": [],
      "after": [
       "    // The v13 branch starts at SVG y=85.4..86.0. In the 3:2 photo,",
@@ -422,7 +428,7 @@
      ]
     },
     {
-     "at": 3024,
+     "at": 3035,
      "before": [
       "  function roomPrint(item,svg,finishVersion=9){"
      ],
@@ -434,7 +440,7 @@
      ]
     },
     {
-     "at": 3184,
+     "at": 3195,
      "before": [
       "      hostColor:host.color,guestColor:guest.color,perch,toy,place,tick:world.tick,finishVersion:perch===forkPairId?4:NEXT_FURNITURE[perch]||NEXT_FURNITURE[toy]?7:BATCH_FURNITURE[perch]||BATCH_FURNITURE[toy]?6:toy==='toy-rose-cozy'?5:4,"
      ],
@@ -443,7 +449,7 @@
      ]
     },
     {
-     "at": 3328,
+     "at": 3339,
      "before": [
       "      <span style=\"position:absolute;display:grid;left:50%;top:56%;width:${size}%;transform:translate(-54%,-97.5%)\">${birdSvg(bird.color,bird.stage,bird.pose)}</span>"
      ],
@@ -452,7 +458,7 @@
      ]
     },
     {
-     "at": 3394,
+     "at": 3405,
      "before": [
       "    return {bird:photoKey(b),stage:b.stage,color:b.color,pose,action:session.action||null,tick:world.tick,gap:placedLeafGap(),finishVersion:photoSlotIds.some(s=>V9_FURNITURE[world.decor.equipped[s]])?9:photoSlotIds.some(s=>NEXT_FURNITURE[world.decor.equipped[s]])?7:photoSlotIds.some(s=>BATCH_FURNITURE[world.decor.equipped[s]])?6:world.decor.equipped.toy==='toy-rose-cozy'?5:4,"
      ],
@@ -461,7 +467,7 @@
      ]
     },
     {
-     "at": 3455,
+     "at": 3466,
      "before": [],
      "after": [
       "  let swingSerial=0;",
@@ -569,7 +575,7 @@
      ]
     },
     {
-     "at": 3562,
+     "at": 3573,
      "before": [
       "    return `<div data-home-swing=\"${escape(context.key)}\" data-home-swing-revision=\"${world.revision}\" style=\"display:grid;gap:5px;max-width:335px;width:100%;margin:auto\">${active?swingView(b,homeSwing.trial,context.item,true)+control('close','おしまい'):control('open','ブランコで あそぶ')}</div>`;"
      ],
@@ -580,7 +586,7 @@
      ]
     },
     {
-     "at": 3574,
+     "at": 3585,
      "before": [
       "    if(key==='open'&&!activeHomeSwing(b)){"
      ],
@@ -589,21 +595,21 @@
      ]
     },
     {
-     "at": 3577,
+     "at": 3588,
      "before": [],
      "after": [
       "      if(key==='ask'){homeSwing.ask=true;inviteSwing(b,'initial');}"
      ]
     },
     {
-     "at": 3581,
+     "at": 3592,
      "before": [],
      "after": [
       "    if(homeSwing?.invitation){focusSwing();return;}"
      ]
     },
     {
-     "at": 3598,
+     "at": 3609,
      "before": [],
      "after": [
       "  let ladderSerial=0;",
@@ -622,7 +628,7 @@
      ]
     },
     {
-     "at": 3623,
+     "at": 3634,
      "before": [
       "    const frame=homeLadder;"
      ],
@@ -632,7 +638,7 @@
      ]
     },
     {
-     "at": 3633,
+     "at": 3644,
      "before": [
       "        <span role=\"status\" style=\"overflow-wrap:anywhere;font-size:max(15px,.96rem);line-height:1.5\">${escape(b.name)}、${frame.reply}</span>",
       "        ${button('invite','一段 さそってみる')}${button('wait','そっと まつ')}${button('close','おしまい')}"
@@ -644,7 +650,7 @@
      ]
     },
     {
-     "at": 3640,
+     "at": 3651,
      "before": [
       "      homeLadder={key:context.key,worldId:world.worldId,revision:world.revision,step:0,pose:'right',settled:false,reply:'下の 段に ちょこん。'};"
      ],
@@ -657,7 +663,7 @@
      ]
     },
     {
-     "at": 3646,
+     "at": 3657,
      "before": [
       "  function useHomeLadder(button){",
       "    if(!alive||document.hidden||fieldPending||economyPending||!root.contains(button))return;",
@@ -671,7 +677,7 @@
      ]
     },
     {
-     "at": 3651,
+     "at": 3662,
      "before": [
       "    if(!context||box?.dataset.homeLadder!==context.key||Number(box.dataset.homeLadderRevision)!==world.revision)return;"
      ],
@@ -694,7 +700,7 @@
      ]
     },
     {
-     "at": 3670,
+     "at": 3681,
      "before": [],
      "after": [
       "      else if(owner.turn){",
@@ -705,7 +711,7 @@
      ]
     },
     {
-     "at": 3691,
+     "at": 3702,
      "before": [
       "    const target=root.querySelector('[data-home-ladder-action=\"'+(key==='open'?'invite':key==='close'?'open':key)+'\"]');"
      ],
@@ -716,7 +722,7 @@
      ]
     },
     {
-     "at": 3783,
+     "at": 3794,
      "before": [],
      "after": [
       "    }",
@@ -728,7 +734,7 @@
      ]
     },
     {
-     "at": 3909,
+     "at": 3920,
      "before": [],
      "after": [
       "  // One read-only observation in the existing talk sheet. A freshly rendered",
@@ -903,7 +909,7 @@
      ]
     },
     {
-     "at": 4088,
+     "at": 4099,
      "before": [
       "    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ',tap:'コツンで あそぶ',observation:'おもちゃを よく みる'}[continuation?.kind];",
       "    const nextButton=continuation?`<button type=\"button\" data-home-furniture-action=\"follow\" data-home-furniture-play=\"${continuation.kind}\" data-home-furniture-destination=\"${escape(continuation.item.id)}\" style=\"min-height:44px;white-space:normal\" ${disabled}>${nextLabel}</button>`:'';"
@@ -914,7 +920,7 @@
      ]
     },
     {
-     "at": 4106,
+     "at": 4117,
      "before": [
       "    const scene=observation||toy||branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result=\"${choice.slot||'rest'}\" role=\"status\" tabindex=\"-1\" style=\"display:grid;gap:5px;min-width:0\">"
      ],
@@ -924,7 +930,7 @@
      ]
     },
     {
-     "at": 4114,
+     "at": 4125,
      "before": [
       "      ${nextButton}${peerButtons}<button type=\"button\" data-home-furniture-action=\"again\" style=\"min-height:44px\" ${disabled}>べつの ふたつを みせる</button></div>`:'');"
      ],
@@ -933,7 +939,7 @@
      ]
     },
     {
-     "at": 4158,
+     "at": 4169,
      "before": [],
      "after": [
       "    if(tapAction==='follow'&&button.dataset.homeFurniturePlay==='ladder'){",
@@ -946,7 +952,7 @@
      ]
     },
     {
-     "at": 4171,
+     "at": 4182,
      "before": [
       "    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.peerKey){"
      ],
@@ -955,7 +961,7 @@
      ]
     },
     {
-     "at": 4183,
+     "at": 4194,
      "before": [
       "    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.peerKey){"
      ],
@@ -964,7 +970,7 @@
      ]
     },
     {
-     "at": 4185,
+     "at": 4196,
      "before": [
       "      if(!next||button.dataset.homeFurniturePlay!==next.kind||button.dataset.homeFurnitureDestination!==next.item.id)return;"
      ],
@@ -973,14 +979,14 @@
      ]
     },
     {
-     "at": 4254,
+     "at": 4265,
      "before": [],
      "after": [
       "    if(world.guestFriendships?.active)return null;"
      ]
     },
     {
-     "at": 4265,
+     "at": 4276,
      "before": [],
      "after": [
       "  function swingScene(slot,rider,watcher,angle,riderPose,watchPose){",
@@ -1000,14 +1006,14 @@
      ]
     },
     {
-     "at": 4288,
+     "at": 4299,
      "before": [
       "    const actor=(bird,pose,width)=>`<span data-swing-bird=\"${escape(bird.id)}\" data-room-pose=\"${pose}\" style=\"position:absolute;display:grid;width:${width}%;left:50%;transform:translate(-50%,-96%)${bird===rider&&bird.stage==='juvenile'&&/^(?:swing-cream-cozy|swing-aqua-cozy)$/.test(slot('swing')?.id)?' translateY(3.5%)':''}\">${birdSvg(bird.color,bird.stage,pose)}</span>`;"
      ],
      "after": []
     },
     {
-     "at": 4292,
+     "at": 4303,
      "before": [
       "        <span data-room-scene=\"swing\" aria-hidden=\"true\" style=\"display:block;position:relative;overflow:hidden;aspect-ratio:1.95;background:linear-gradient(#d6efeb,#ffefcf)\">",
       "          <span data-swing-pivot=\"${angle}\" style=\"display:grid;position:absolute;width:56%;left:${watcher?7:22}%;top:-4%;transform-origin:50% 7%;transform:rotate(${angle}deg)\">",
@@ -1026,7 +1032,7 @@
      ]
     },
     {
-     "at": 4296,
+     "at": 4307,
      "before": [
       "      ${!rock&&watcher?`<button type=\"button\" data-swing-act=\"swap\" style=\"min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere\">えだの ${escape(watcher.name)}に こうたい</button>`:''}"
      ],
@@ -1035,7 +1041,7 @@
      ]
     },
     {
-     "at": 4310,
+     "at": 4321,
      "before": [],
      "after": [
       "    finishSwingAction(key);",
@@ -1048,7 +1054,7 @@
      ]
     },
     {
-     "at": 4645,
+     "at": 4656,
      "before": [],
      "after": [
       "  // A temporary observation, never an instruction to change needs or the inventory.",
@@ -1094,7 +1100,7 @@
      ]
     },
     {
-     "at": 4708,
+     "at": 4719,
      "before": [],
      "after": [
       "    return `${wishPicture(b,i,pose,x,hanging)}<div role=\"status\">${escape(b.name)}　${line}</div>${rest?'':`<div style=\"${wishRow}\">${wishButton('call','よんでみる','',action==='call')}${wishButton('watch','みまもる','',action==='watch')}</div>`}`;",
@@ -1104,7 +1110,7 @@
      ]
     },
     {
-     "at": 4715,
+     "at": 4726,
      "before": [
       "    </div><div role=\"status\">${escape(b.name)}　${line}</div>${rest?'':`<div style=\"${wishRow}\">${wishButton('call','よんでみる','',action==='call')}${wishButton('watch','みまもる','',action==='watch')}</div>`}`;"
      ],
@@ -1113,7 +1119,7 @@
      ]
     },
     {
-     "at": 4793,
+     "at": 4804,
      "before": [
       "    const roomPreview=`<div class=\"game-decor-preview\" data-preview-item=\"${preview.id}\"><h4>おうちで試す</h4><div class=\"game-home-preview-viewport\" role=\"img\" aria-label=\"おうちでお飾りを試し置き\" style=\"--home-preview-ratio:${roomGeometry('tall').width/roomGeometry('tall').height}\"><div class=\"game-preview-room\" data-field=\"home\">${renderHomeScene({base:GAME_ART,furniture:sceneFurniture(preview,true)})}</div></div><div class=\"game-item-art\">${itemArt(preview)}</div><p>${escape(itemName(preview))}</p><small>${world.decor.equipped[slot.id]===preview.id?'使用中':previewOwned?'試着中':previewUnlocked?'いつか、おうちに':'Lv.'+itemTier(preview).level+'で出会える'}</small>${browsing&&!previewOwned&&shopItem&&roomKey(preview.id)&&roomModel(world)?`<button data-room-try=\"${roomKey(preview.id)}\">むりょうで ためす</button>`:browsing&&!previewOwned&&shopItem?`<button data-gold-buy=\"${preview.id}\" data-economy-world=\"${escape(world.worldId)}\" data-economy-revision=\"${world.revision}\" ${world.economy.gold<shopItem.gold||economyPending?'disabled':''}>選んで迎える · ${shopItem.gold} Gold</button>`:''}<p class=\"game-preview-note\">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?'まだ保存していないよ。気に入ったら「これでOK」。':previewOwned?'いま使っているおかざりだよ。':'まだ持っていないおかざりだよ。'}</p><div class=\"game-preview-actions\">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?`<button data-decor-equip=\"${preview.id}\">これでOK</button>`:''}<button data-decor-cancel>やめる</button></div></div>`;"
      ],
@@ -1122,7 +1128,7 @@
      ]
     },
     {
-     "at": 5200,
+     "at": 5211,
      "before": [],
      "after": [
       "    placeSpeechBubble(main,caption);",
@@ -1132,7 +1138,7 @@
      ]
     },
     {
-     "at": 5208,
+     "at": 5219,
      "before": [],
      "after": [
       "    if(world.field.place==='home'){",
@@ -1156,7 +1162,7 @@
      ]
     },
     {
-     "at": 5494,
+     "at": 5505,
      "before": [],
      "after": [
       "          // Reserve the space below the dish for this bird's name even",
@@ -1165,7 +1171,7 @@
      ]
     },
     {
-     "at": 5505,
+     "at": 5516,
      "before": [
       "            return {left:fx-w*.54-4,right:fx+w*.46+4,top:fy-h*.975-2,bottom:fy+h*.025+(p.interactive?33:4)};"
      ],
@@ -1174,7 +1180,7 @@
      ]
     },
     {
-     "at": 5555,
+     "at": 5566,
      "before": [
       "        return pos.interactive?`<button ${attrs} type=\"button\" data-game-select=\"${b.id}\" data-game-scene-select aria-pressed=\"${isSelected}\" aria-label=\"${escape(b.name)}、${homeRole(world,b)}、${STAGES[b.stage]}、${ACTIONS[b.action.kind]}\">${birdSvg(b.color,b.stage,pose)}${homeBadge(homeRole(world,b),b.name,world.field.place==='home')}${careGesture&&careGesture.birdId===b.id&&careGesture.worldId===world.worldId?'<span class=\"game-care-cheer\" aria-hidden=\"true\">♪</span>':''}</button>`:`<span ${attrs} aria-hidden=\"true\">${birdSvg(b.color,b.stage,pose,world.field.place==='home')}${homeBadge(homeRole(world,b),b.name,world.field.place==='home')}</span>`;"
      ],
@@ -1183,7 +1189,7 @@
      ]
     },
     {
-     "at": 6283,
+     "at": 6294,
      "before": [],
      "after": [
       "      const anchor=birdId||entry.ids[0];",
@@ -1192,7 +1198,7 @@
      ]
     },
     {
-     "at": 6293,
+     "at": 6304,
      "before": [
       "      return `<li><details id=\"game-water-diary-${id}\" data-water-diary-card=\"${id}\" data-game-details=\"water-diary-${id}\"><summary style=\"min-height:44px;overflow-wrap:anywhere\">${birds.map(bird=>diaryDiscoveryBirdLabel(bird,all)).join('と')}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class=\"game-small\"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${outing||controls}${replay?`<div data-water-diary-now tabindex=\"-1\"><p class=\"game-small\"><strong>いまの ${companionWaterScenes[replay]}</strong></p>${renderWaterComparison(birds,replay,{base})}</div>`:''}${waterDiaryFamily(w,entry,base)}${saved}</details></li>`;"
      ],
@@ -1201,7 +1207,7 @@
      ]
     },
     {
-     "at": 6295,
+     "at": 6306,
      "before": [],
      "after": [
       "  }",
@@ -1224,7 +1230,7 @@
      ]
     },
     {
-     "at": 6738,
+     "at": 6749,
      "before": [],
      "after": [
       "  // Local to this diary view. A comparison never creates a new journal event.",
@@ -1301,7 +1307,7 @@
      ]
     },
     {
-     "at": 6811,
+     "at": 6822,
      "before": [
       "    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+renderGuestVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`});"
      ],
@@ -1310,7 +1316,7 @@
      ]
     },
     {
-     "at": 6870,
+     "at": 6881,
      "before": [
       "    if(homeDew&&(homeDew.worldId!==world.worldId||!canLookAtHome(chosen())||homeDew.id!==chosen().id))homeDew=null;"
      ],
@@ -1320,14 +1326,14 @@
      ]
     },
     {
-     "at": 6879,
+     "at": 6890,
      "before": [],
      "after": [
       "    if(bowlChoice&&!bowlContext(world.decor.inventory.find(i=>i.id===previewItem)))bowlChoice=null;"
      ]
     },
     {
-     "at": 6974,
+     "at": 6985,
      "before": [
       "    if(sheetOpen){sheet.dataset.birdId=selected;sheet.innerHTML=renderRaptorNotice(world)+birdSheet();if(opening)sheet.showModal();}else{if(sheet.open)sheet.close();sheet.innerHTML='';delete sheet.dataset.birdId;}"
      ],
@@ -1337,7 +1343,7 @@
      ]
     },
     {
-     "at": 7208,
+     "at": 7219,
      "before": [],
      "after": [
       "    const studyButton=ev.target.closest?.('[data-study-action]');",
@@ -1354,7 +1360,7 @@
      ]
     },
     {
-     "at": 7509,
+     "at": 7520,
      "before": [],
      "after": [
       "    if(button.hasAttribute('data-water-focus')){await paintWaterDiary(button);return;}",
@@ -1362,14 +1368,14 @@
      ]
     },
     {
-     "at": 7711,
+     "at": 7722,
      "before": [],
      "after": [
       "    if(button.dataset.bowl){observeBowl(button);return;}"
      ]
     },
     {
-     "at": 7733,
+     "at": 7744,
      "before": [
       "    if(button.dataset.dewAction){useDew(button);return;}"
      ],
@@ -1378,7 +1384,7 @@
      ]
     },
     {
-     "at": 7745,
+     "at": 7756,
      "before": [],
      "after": [
       "    if(button.closest('[data-home-swing]')&&SWING_INVITATION_IDS.includes(world.decor.equipped.swing)){",
@@ -1387,7 +1393,7 @@
      ]
     },
     {
-     "at": 7749,
+     "at": 7760,
      "before": [
       "    if(button.dataset.homeLadderAction){useHomeLadder(button);return;}"
      ],
@@ -1396,14 +1402,14 @@
      ]
     },
     {
-     "at": 7858,
+     "at": 7869,
      "before": [],
      "after": [
       "    if(button.dataset.perchAction){await usePerch(button);return;}"
      ]
     },
     {
-     "at": 8177,
+     "at": 8188,
      "before": [
       "    if(alive&&(homeSwing||homeLadder||homeBath||homeFurnitureTurn||noticeObservationTurn)&&root.contains(details)&&details.matches('details[data-game-details=\"sheet-talk\"]')&&!details.open){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;render();}"
      ],
@@ -1412,7 +1418,7 @@
      ]
     },
     {
-     "at": 8199,
+     "at": 8210,
      "before": [
       "        const next=await store.transact(w=>{flight.before=economyToken(w);advanceObservedWorld(w,Date.now(),{returning:!!request,active:Date.now()-lastInteractionAt<=300000,advance:!independenceDialogToken&&!successorDialogToken,observedAt});syncCollectionEndings(w);return w;});"
      ],
@@ -1426,7 +1432,7 @@
      ]
     },
     {
-     "at": 8208,
+     "at": 8219,
      "before": [
       "        if(homeLadder&&flight.before?.worldId===homeLadder.worldId&&flight.before.revision===homeLadder.revision&&next.worldId===homeLadder.worldId)homeLadder.revision=next.revision;"
      ],
@@ -1449,7 +1455,7 @@
      ]
     },
     {
-     "at": 8235,
+     "at": 8246,
      "before": [
       "        if(!alive)return;const consentId=independenceDialogToken?.ids[0],successorId=successorDialogToken?.birdId;latest(next);"
      ],
@@ -1463,7 +1469,7 @@
      ]
     },
     {
-     "at": 8248,
+     "at": 8259,
      "before": [
       "  function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item], [data-toy-observation]'))render();void poll(true);}}"
      ],
@@ -1472,7 +1478,7 @@
      ]
     },
     {
-     "at": 8281,
+     "at": 8292,
      "before": [
       "  const disposeGame=()=>{cancelResetTouch();for(const [type,handler] of resetTouchBindings)root.removeEventListener(type,handler);homeAutonomy.destroy();endingPlayer?.destroy();document.removeEventListener('visibilitychange',observeVisibility);root.ownerDocument.defaultView.removeEventListener('pagehide',rememberPresence);root.ownerDocument.defaultView.removeEventListener('pageshow',observePageShow);pendingGachaAudio?.close()?.catch(()=>{});drawMotion?.destroy();feedbackTimer.destroy();raptorController?.destroy();raptorReturnPrompt.destroy();captionObserver.disconnect();guideViewport.removeEventListener('resize',placeSceneCaption);guideViewport.visualViewport?.removeEventListener('resize',placeSceneCaption);const resultDialog=root.querySelector('.game-draw-result');if(resultDialog?.open)resultDialog.close();resultDialog?.remove();closeAdoptionDialog(false);closeIndependenceDialog(false);closeSuccessorDialog(false);encounterController?.destroy();encounterController=null;encounterRoot=null;document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:null,worldId:world.worldId}}));closeResetDialog(false);document.removeEventListener('buncho-world-action',worldAction);disposeRelations();root.ownerDocument.defaultView.removeEventListener('storage',syncCarePreference);document.removeEventListener('click',unlockCareCapture,true);root.ownerDocument.defaultView.removeEventListener('pagehide',cancelCareEffects);root.ownerDocument.defaultView.removeEventListener('pagehide',suspendAtmosphere);alive=false;importRequest++;soundRequest++;cancelCareEffects();audio.close();clearInterval(timer);clearInterval(poseTimer);root.ownerDocument.defaultView.removeEventListener('resize',resizeFamily);document.removeEventListener('visibilitychange',holdPoses);document.removeEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.removeEventListener?.('change',changeReducedMotion);poseLayout?.removeEventListener?.('change',reframePoses);compactLayout?.removeEventListener?.('change',reframeCompact);channel?.close();store.close();root.querySelector('.game-bird-sheet')?.close();for(const type of ['click','keydown','input'])root.removeEventListener(type,noteInteraction,true);root.removeEventListener('toggle',openFullDiary,true);root.removeEventListener('toggle',toggleWelcomeReports,true);root.removeEventListener('toggle',openHomeComparison,true);root.removeEventListener('cancel',sheetCancel,true);root.removeEventListener('keydown',menuKeydown);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);root.removeEventListener('input',rememberDraft);root.removeEventListener('pointerdown',pointerStart);root.removeEventListener('dragstart',preventHomeNativeDrag,true);root.removeEventListener('keydown',careRubKey);root.removeEventListener('lostpointercapture',lostCareRub);root.removeEventListener('load',careArtLoaded,true);root.removeEventListener('load',photoFurnitureState,true);root.removeEventListener('error',photoFurnitureState,true);root.ownerDocument.defaultView.removeEventListener('blur',blurCareRub);document.removeEventListener('pointermove',moveCareRub);document.removeEventListener('pointermove',moveHomeCamera);document.removeEventListener('pointerup',pointerEnd);document.removeEventListener('pointercancel',pointerEnd);clearTimeout(releaseTimer);pressedPointers.clear();drafts.clear();};"
      ],
@@ -2072,7 +2078,7 @@
   "src/home-swing-invitation.js": "837a15d8bdd19d89ac1bd898db4160f86e92c23c22899b435de26fb6045b9df7",
   "src/home-toy-discovery-targets.js": "dc2adf2546a065769fc9025954e7ee1cb8f84c78d2c304af86b67b8705d6197a",
   "src/home-toy-discovery.js": "0437ab06398c1b78ad5a61da967aa448a0631a7d08eaa1ee162bb540facdb20c",
-  "src/home-window-choice.js": "681944222c688f7fca45bf25a32bd8b787ac0b99878de1c3036095d232b022de",
+  "src/home-window-choice.js": "9b144beb12b7b28589055c4278005619a2517e024b9ac18fc7b0bbc02d72dcd7",
   "src/lovely-targets.js": "ae09961ba129d6fe3e173a40e7b463a13fac942165b8f21558fe0e0ebfb95235",
   "src/lovely.js": "805753ce2bde0ba94ee95186be2575b8a6f4e197750bb34d4a8d527ebc2e1ae1",
   "src/studio-draft-exit.js": "4bbe5cd355392bfd9eec8fa66d4e0fbf1302c67c0d196875fc2a727f655af581",
