@@ -492,10 +492,11 @@ test('bird sheet Tab loop excludes closed disclosure descendants and wraps visib
  for(let i=0;i<20;i++){key(false);assert.equal(sheet.contains(f.window.document.activeElement),true);assert.notEqual(f.window.document.activeElement.id,'game-words');assert.notEqual(f.window.document.activeElement.dataset.gameTalk,'あそぼう');assert.notEqual(f.window.document.activeElement.dataset.homeFurnitureAction,'open');}
  const talk=sheet.querySelector('.game-sheet-talk');
  talk.open=true;talk.querySelector('summary').focus();
+ step('[data-home-swing-action="ask"]');
  step('[data-home-swing-action="open"]');
  step('[data-home-bath-action="open"]');
  step('[data-home-furniture-action="open"]');
- step('#game-talk-0');step('[data-home-furniture-action="open"]',true);step('[data-home-bath-action="open"]',true);step('[data-home-swing-action="open"]',true);step('.game-sheet-talk > summary',true);
+ step('#game-talk-0');step('[data-home-furniture-action="open"]',true);step('[data-home-bath-action="open"]',true);step('[data-home-swing-action="open"]',true);step('[data-home-swing-action="ask"]',true);step('.game-sheet-talk > summary',true);
  talk.open=false;
  step('.game-sheet-footer [data-game-panel="settings"]');
 });

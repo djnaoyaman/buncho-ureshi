@@ -1,0 +1,2537 @@
+{
+ "baseCommit": "69e09b15d22ca9f0eebea5bd0b006265d722721f",
+ "changedSource": {
+  "src/game.js": {
+   "before": "ff0ba0291627c6c48b8f2d6eaf06e3feceafe52f045817490fa795961ca1d6d8",
+   "after": "1433d602890d9dc792651bbee1dc59363b7034d778f6ba2b409830a1ca733e33",
+   "edits": [
+    {
+     "at": 0,
+     "before": [],
+     "after": [
+      "import {captionClearance} from './caption-clearance.js';",
+      "import {openHomeEncore,currentHomeEncore,answerHomeEncore,refreshOwnHomeEncorePoll,ENCORE_PORTRAIT} from './home-signal-encore.js';",
+      "import {openBoatChoice,currentBoatChoice,advanceBoatChoice,refreshOwnBoatPoll} from './home-boat-choice.js';",
+      "import {openWindowChoice,currentWindowChoice,advanceWindowChoice,refreshOwnWindowPoll} from './home-window-choice.js';",
+      "import {openLadderChoice,currentLadderChoice,advanceLadderChoice,refreshOwnLadderPoll} from './home-ladder-choice.js';",
+      "import {TOY_DISCOVERY_IDS,openToyDiscovery,currentToyDiscovery,advanceToyDiscovery,presentToyDiscovery,fitToyDiscoveryFrame} from './home-toy-discovery.js';",
+      "import {SWING_INVITATION_IDS,startSwingInvitation,openSwingTurn,currentSwingTurn,advanceSwingTurn} from './home-swing-invitation.js';",
+      "import {renderSwingTurnPanel} from './home-swing-invitation-ui.js';",
+      "import {startPerchDiscovery,answerPerchDiscovery} from './home-perch-discovery.js';",
+      "import {renderPerchDiscoveryOffer,renderPerchDiscoveryPanel,bindPerchDiscoveryPhoto} from './home-perch-discovery-ui.js';",
+      "import {capturePerchRestNotice,bindPerchRestNoticeToSheet,perchRestSheetOffer} from './home-perch-rest-entry.js';",
+      "import {paintLovely,photoVersion} from './lovely.js';",
+      "import {drinkAnchor} from './drink-anchor.js';"
+     ]
+    },
+    {
+     "at": 47,
+     "before": [],
+     "after": [
+      "import {savedPairWaterObservation,gardenMemoryOptions,memoryTrailToken,compareGardenMemories,memoryTrailOutingProposal} from './garden-memory-trail.js';",
+      "import {comparisonWaterCardLinks} from './garden-comparison-card-links.js';"
+     ]
+    },
+    {
+     "at": 75,
+     "before": [
+      "import { poseGeometry, birdPose, createPoseClock, refreshPoseSubtrees } from './bird-poses.js';"
+     ],
+     "after": [
+      "import { poseAtlas, poseGeometry, birdPose, createPoseClock, refreshPoseSubtrees } from './bird-poses.js';"
+     ]
+    },
+    {
+     "at": 111,
+     "before": [
+      "const homeBadge = (role,name='',showName=false) => {const self=role==='自分',family=role==='家族',named=showName&&!self&&!!name,label=self?`自分＝${name}`:named?name:role;return `<span class=\"game-home-role\" data-home-role=\"${self?'self':family?'family':'friend'}\"${named?' data-home-name':''} aria-hidden=\"true\"><svg viewBox=\"0 0 20 20\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\">${self?'<path d=\"M10 2l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9L7.6 7Z\"/>':family?'<path d=\"M2 9l8-6 8 6M4 8v9h12V8M8 17v-5h4v5\"/>':'<path d=\"M4 15c-1-7 3-11 13-11 0 10-4 14-11 12M3 18L13 8\"/>'}</svg><span class=\"game-home-role-label\">${self?`<span class=\"game-home-self-prefix\">自分＝</span>${escape(name)}`:escape(label)}</span></span>`;};"
+     ],
+     "after": [
+      "const homeBadge = (role,name='',showName=false,clearance=0) => {const self=role==='自分',family=role==='家族',named=showName&&!self&&!!name,label=self?`自分＝${name}`:named?name:role;return `<span class=\"game-home-role\"${clearance>0?' style=\"top:calc(100% + '+clearance+'px)\"':''} data-home-role=\"${self?'self':family?'family':'friend'}\"${named?' data-home-name':''} aria-hidden=\"true\"><svg viewBox=\"0 0 20 20\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\">${self?'<path d=\"M10 2l2.4 5 5.6.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9L7.6 7Z\"/>':family?'<path d=\"M2 9l8-6 8 6M4 8v9h12V8M8 17v-5h4v5\"/>':'<path d=\"M4 15c-1-7 3-11 13-11 0 10-4 14-11 12M3 18L13 8\"/>'}</svg><span class=\"game-home-role-label\">${self?`<span class=\"game-home-self-prefix\">自分＝</span>${escape(name)}`:escape(label)}</span></span>`;};"
+     ]
+    },
+    {
+     "at": 185,
+     "before": [],
+     "after": [
+      "  let restNotice=null,perchTurn=null,disposePerch=null;",
+      "  function clearPerch(){restNotice=null;perchTurn=null;disposePerch?.();disposePerch=null;}"
+     ]
+    },
+    {
+     "at": 265,
+     "before": [],
+     "after": [
+      "  // B08 is presentation-only and belongs to this explicit bird-sheet visit.",
+      "  let encoreOwner=null,encorePending=null,encoreUsed=false,encoreSerial=0;",
+      "  let nativeSignalButtons=new WeakMap(),encoreButtons=new WeakMap();",
+      "  function clearEncore(){",
+      "    encoreOwner=null;encorePending=null;",
+      "    root.querySelector('[data-home-signal-encore]')?.remove();",
+      "  }",
+      "  function encoreView(b,serial,{snapshotCurrent=false,sameOwnerPoll=false,used=encoreUsed}={}){",
+      "    return {source:'ordinary',nativeReady:!!signalReply?.choice,",
+      "      otherFlow:!!(sheetReturn?.welcome||sheetReturn?.discovery||sheetReturn?.homeExchange||sheetReturn?.companionMemory||sheetReturn?.growth||",
+      "        firstCareExchange||firstCareText(true)||memoryGarden||waterReturnFor(b)||gladeReturnFor(b)||pairGuideReturnFor(b)||",
+      "        signalReply?.firstCare||signalReply?.memoryId||careFeedback||lastReply||currentHomeResponse()||",
+      "        homeSwing||homeLadder||homeBath||homeRain||homeDew||homeBoat||homeFurnitureTurn||toyStudy||noticeObservationTurn||perchTurn||endingPlayer?.active()),",
+      "      alive:alive&&root.isConnected,visible:!document.hidden&&!document.body.dataset.gameViewBlocked&&pagePresent,",
+      "      tabCurrent:!error&&!awayReturnRequest,sheetOpen,pending:!!(careRub||pendingCareIntent||economyPending||homeGoodbyePending||busy&&!pollFlight),",
+      "      moving:fieldPending,panel,selectedId:selected,viewKey:String(fieldViewRequest),tabKey:'this-mount',turnKey:String(serial),",
+      "      encoreUsed:used,snapshotCurrent,sameOwnerPoll};",
+      "  }",
+      "  function currentEncore(b=chosen()){",
+      "    const o=encoreOwner;",
+      "    if(!o||o.generation!==careGeneration||o.view!==fieldViewRequest||signalReply!==o.reply)return null;",
+      "    return currentHomeEncore(world,b,encoreView(b,o.serial),o.turn);",
+      "  }",
+      "  function isNativeOrdinary(button,lead){",
+      "    const t=nativeSignalButtons.get(button);",
+      "    return !!t&&t.view===fieldViewRequest&&t.generation===careGeneration&&t.birdId===selected&&",
+      "      t.snapshot===world&&t.choice===button.dataset.signalAnswer&&t.lead===JSON.stringify(lead)&&",
+      "      !button.disabled&&root.contains(button)&&lead?.choice===null;",
+      "  }",
+      "  function bindEncore(sheet){",
+      "    nativeSignalButtons=new WeakMap();encoreButtons=new WeakMap();",
+      "    const b=chosen(),lead=signalFor(b),owner=encoreOwner;",
+      "    if(lead?.choice===null&&!lead.memoryId&&!lead.firstCare)",
+      "      for(const button of sheet.querySelectorAll('[data-home-signal-offer] [data-signal-answer]'))",
+      "        nativeSignalButtons.set(button,{view:fieldViewRequest,generation:careGeneration,birdId:selected,snapshot:world,choice:button.dataset.signalAnswer,lead:JSON.stringify(lead)});",
+      "    if(owner&&currentEncore(b)){",
+      "      for(const button of sheet.querySelectorAll('[data-home-signal-encore] [data-encore-action]'))",
+      "        encoreButtons.set(button,{owner,token:owner.turn.token,action:button.dataset.encoreAction});",
+      "      const photo=sheet.querySelector('[data-encore-portrait] .game-sprite img');",
+      "      if(photo?.complete&&!photo.naturalWidth)encorePortraitError(photo);",
+      "    }",
+      "  }",
+      "  // A missing pose atlas must not leave an empty finger or a broken image.",
+      "  // Use the existing individual/stage photo; if that also fails, show the name.",
+      "  // The fallback is presentation-only and never modifies the reply or save.",
+      "  function encorePortraitError(image){",
+      "    const portrait=image.closest?.('[data-encore-portrait]');",
+      "    if(!alive||!portrait||!root.contains(portrait)||!portrait.contains(image))return false;",
+      "    const b=chosen(),section=portrait.closest('[data-home-signal-encore]');",
+      "    if(!b||section?.dataset.homeSignalEncore!==b.id)return true;",
+      "    if(image.matches('[data-encore-fallback-image]')){",
+      "      image.remove();portrait.dataset.encoreArt='name';portrait.querySelector('[data-encore-name]').hidden=false;",
+      "      return true;",
+      "    }",
+      "    if(portrait.dataset.encoreArt)return true;",
+      "    const color=Object.hasOwn(colorName,b.color)?b.color:'white';",
+      "    const asset=b.stage==='juvenile'?(color==='sakura'?'juvenile':'juvenile-'+color):color;",
+      "    const photo=portrait.ownerDocument.createElement('img'),name=portrait.ownerDocument.createElement('span');",
+      "    portrait.dataset.encoreArt='fallback';",
+      "    photo.dataset.encoreFallbackImage='';photo.alt='';photo.draggable=false;",
+      "    photo.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain';",
+      "    name.dataset.encoreName='';name.textContent=b.name;name.hidden=true;",
+      "    name.style.cssText='position:absolute;inset:auto 0 0;text-align:center;font-size:.8em;overflow-wrap:anywhere;background:#fff9dc;border-radius:10px;padding:4px';",
+      "    portrait.replaceChildren(photo,name);",
+      "    photo.src=GAME_ART+asset+'.webp';",
+      "    if(photo.complete&&!photo.naturalWidth)encorePortraitError(photo);",
+      "    return true;",
+      "  }",
+      "  async function openEncoreAfterNative(b,lead,reply){",
+      "    if(encoreUsed||encorePending)return;",
+      "    const ticket={view:fieldViewRequest,generation:careGeneration,serial:++encoreSerial,birdId:b.id,reply,snapshot:JSON.stringify(world)};",
+      "    const ready=()=>encorePending===ticket&&ticket.view===fieldViewRequest&&ticket.generation===careGeneration&&",
+      "      ticket.birdId===selected&&signalReply===reply&&alive&&!busy&&root.querySelector('.game-bird-sheet[open] [data-home-signal-offer]');",
+      "    // Check the pure gate before opening a read transaction. No write, no clock/feedback change.",
+      "    if(!openHomeEncore(world,b,encoreView(b,ticket.serial,{snapshotCurrent:true,used:false}),lead,reply))return;",
+      "    encorePending=ticket;",
+      "    try{",
+      "      const raw=JSON.stringify(JSON.parse(await store.exportSnapshot()));",
+      "      if(!ready())return;",
+      "      if(raw!==ticket.snapshot||raw!==JSON.stringify(world)){void poll();return;}",
+      "      const turn=openHomeEncore(world,chosen(),encoreView(chosen(),ticket.serial,{snapshotCurrent:true,used:false}),lead,reply);",
+      "      if(!turn)return;",
+      "      encoreUsed=true;encoreOwner={...ticket,turn};encorePending=null;render();",
+      "      root.querySelector('#game-signal-'+reply.choice)?.focus({preventScroll:true});",
+      "    }catch{/* The existing native reply remains available even if the save cannot be read. */}",
+      "    finally{if(encorePending===ticket)encorePending=null;}",
+      "  }",
+      "  async function chooseEncore(button){",
+      "    const receipt=encoreButtons.get(button),o=encoreOwner;",
+      "    const ready=()=>!!receipt&&encoreButtons.get(button)===receipt&&receipt.owner===o&&encoreOwner===o&&o.turn.token===receipt.token&&",
+      "      receipt.action===button.dataset.encoreAction&&!button.disabled&&root.contains(button)&&",
+      "      !!button.closest('.game-bird-sheet[open] [data-home-signal-encore]')&&!!currentEncore();",
+      "    if(!ready()||encorePending)return;",
+      "    const ticket={owner:o};encorePending=ticket;",
+      "    try{",
+      "      if(busy&&(!await settlePresentationPoll()||!ready()))return;",
+      "      const raw=JSON.stringify(JSON.parse(await store.exportSnapshot()));",
+      "      if(encorePending!==ticket||!ready()||busy)return;",
+      "      if(raw!==JSON.stringify(world)){clearEncore();render();void poll();return;}",
+      "      const b=chosen(),turn=answerHomeEncore(world,b,encoreView(b,o.serial,{snapshotCurrent:true}),o.turn,receipt.token,receipt.action);",
+      "      if(!turn)return;",
+      "      encoreOwner={...o,turn};encorePending=null;render();",
+      "      const target=root.querySelector('[data-encore-status]');",
+      "      target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});",
+      "    }catch{if(encoreOwner===o){clearEncore();render();}}",
+      "    finally{if(encorePending===ticket)encorePending=null;}",
+      "  }",
+      "  function encoreMarkup(b){",
+      "    const turn=currentEncore(b);",
+      "    if(!turn?.scene)return '';",
+      "    const {scene,options}=turn,{sprite,finger,aspect}=ENCORE_PORTRAIT;",
+      "    const pose=birdSvg(b.color,b.stage,scene.pose).replace('class=\"game-sprite\"','class=\"game-sprite\" style=\"position:absolute;overflow:visible;margin:0;max-width:none;left:'+sprite.x*100+'%;top:'+sprite.y*100+'%;width:'+sprite.width*100+'%;height:'+sprite.height*100+'%;transform:none\"');",
+      "    const hand=scene.perched?perchArt.replace('<svg ','<svg style=\"position:absolute;display:block;width:'+finger.width*100+'%;height:auto;left:'+finger.centerX*100+'%;top:'+finger.contactY*100+'%;transform:translate(-50%,-'+finger.anchorY*100+'%)\" '):'';",
+      "    return `<section data-home-signal-encore=\"${escape(b.id)}\" data-encore-phase=\"${turn.phase}\" aria-label=\"そのあと\" class=\"game-reply\" style=\"box-sizing:border-box;max-width:100%;overflow-wrap:anywhere\">",
+      "      <small>そのあと</small><div style=\"display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0\"><span data-encore-portrait aria-hidden=\"true\" style=\"position:relative;aspect-ratio:${aspect};width:112px;flex:0 0 112px;max-width:100%\">${hand}${pose}</span>",
+      "      <div style=\"flex:1 1 110px;min-width:0\">${scene.mark?`<span data-encore-mark aria-hidden=\"true\">${escape(scene.mark)}</span>`:''}<p data-encore-status role=\"status\" tabindex=\"-1\" style=\"margin:0\">${escape(scene.line)}</p></div></div>",
+      "      ${options.length?`<div class=\"game-talk-choices\" style=\"grid-template-columns:repeat(auto-fit,minmax(min(100%,8em),1fr));gap:6px;margin-bottom:0\">${options.map(x=>`<button id=\"game-encore-${x.id}\" type=\"button\" data-encore-action=\"${x.id}\" style=\"min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere\">${escape(x.label)}</button>`).join('')}</div>`:''}</section>`;",
+      "  }"
+     ]
+    },
+    {
+     "at": 721,
+     "before": [
+      "  const suspendAtmosphere=()=>{pagePresent=false;syncCareLife();poseClock.hold();const room=root.querySelector('.game-room');if(room)room.dataset.atmosphereMotion='false';};"
+     ],
+     "after": [
+      "  const suspendAtmosphere=()=>{pagePresent=false;homeBoat=null;syncCareLife();poseClock.hold();const room=root.querySelector('.game-room');if(room)room.dataset.atmosphereMotion='false';};"
+     ]
+    },
+    {
+     "at": 723,
+     "before": [
+      "  const observeGameView=()=>{holdPoses();if(!document.body.dataset.gameViewBlocked)updatePoses(true);};"
+     ],
+     "after": [
+      "  let interruptedLadderBird=null;",
+      "  const observeGameView=()=>{",
+      "    const blocked=document.body.dataset.gameViewBlocked;",
+      "    if(blocked==='orientation'&&sheetOpen&&homeLadder)interruptedLadderBird=selected;",
+      "    holdPoses();",
+      "    if(blocked)return;",
+      "    const interrupted=interruptedLadderBird;",
+      "    interruptedLadderBird=null;",
+      "    if(interrupted&&sheetOpen&&interrupted===selected&&!homeLadder){",
+      "      // The old controls belong to a canceled turn, even before the next poll.",
+      "      if(root.querySelector('[data-ladder-play]'))render();",
+      "      const entry=root.querySelector('[data-home-ladder-action=\"open\"]');",
+      "      if(entry){entry.focus({preventScroll:true});entry.scrollIntoView({block:'nearest',behavior:'instant'});}",
+      "    }",
+      "    if(sheetOpen&&!homeBoat&&root.querySelector('[data-boat-play=home]')){render();focusBoat('close');}",
+      "    if(sheetOpen&&!homeDew&&root.querySelector('[data-dew-play=home]')){",
+      "      render();",
+      "      root.querySelector('[data-dew-action=open]')?.focus();",
+      "    }",
+      "    updatePoses(true);",
+      "  };"
+     ]
+    },
+    {
+     "at": 828,
+     "before": [
+      "    if(caption.textContent!==(line||ACTIONS.rest))caption.textContent=line||ACTIONS.rest;"
+     ],
+     "after": [
+      "    const changed=caption.textContent!==(line||ACTIONS.rest);",
+      "    if(changed)caption.textContent=line||ACTIONS.rest;"
+     ]
+    },
+    {
+     "at": 831,
+     "before": [],
+     "after": [
+      "    // Only the bubble changed. Do not replay notices, discovery or pose updates.",
+      "    if(changed&&panel==='garden'&&world.field.place==='home'&&!sheetOpen){",
+      "      const bubble=caption.parentElement,main=bubble?.parentElement;",
+      "      if(main&&!main.querySelector(':scope > .game-welcome'))placeSpeechBubble(main,bubble);",
+      "    }"
+     ]
+    },
+    {
+     "at": 977,
+     "before": [
+      "    clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;artGesture=null;artReplay=null;clearCareFeedback();"
+     ],
+     "after": [
+      "    toyStudy=null;clearPerch();clearCareRub();pendingCareIntent=null;careGeneration++;homeSwing=null;homeLadder=null;homeDew=null;homeBoat=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;artGesture=null;artReplay=null;clearCareFeedback();"
+     ]
+    },
+    {
+     "at": 980,
+     "before": [
+      "    signalReply=null;firstCareExchange=null;memoryGarden=null;clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);careGesture=null;careFeedback=null;"
+     ],
+     "after": [
+      "    clearEncore();signalReply=null;firstCareExchange=null;memoryGarden=null;clearHomeResponse();audio.cancel();clearTimeout(gestureTimer);careGesture=null;careFeedback=null;"
+     ]
+    },
+    {
+     "at": 987,
+     "before": [
+      "  const latest = w => {"
+     ],
+     "after": [
+      "  const latest = (w,{preserveEncore=false}={}) => {",
+      "    if(!preserveEncore&&(encoreOwner||encorePending)&&JSON.stringify(w)!==JSON.stringify(world))clearEncore();",
+      "    if(homeBoat?.choice&&(homeBoat.worldId!==w.worldId||homeBoat.choice.revision!==w.revision))homeBoat=null;"
+     ]
+    },
+    {
+     "at": 995,
+     "before": [],
+     "after": [
+      "    if(w.worldId!==world.worldId||w.revision!==world.revision){toyStudy=null;clearPerch();}"
+     ]
+    },
+    {
+     "at": 1338,
+     "before": [
+      "  function switchBird(direction){const birds=switchableBirds();if(birds.length<2)return;const i=birds.findIndex(b=>b.id===selected);cancelCareEffects();fieldViewRequest++;selected=birds[(i+direction+birds.length)%birds.length].id;lastReply='';replyBird=null;setMessage('');error='';render();const heading=root.querySelector(sheetOpen?'#game-sheet-title':panel==='garden'?'.game-bird-carousel-face':'.game-profile h3');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}}"
+     ],
+     "after": [
+      "  function switchBird(direction){const birds=switchableBirds();if(birds.length<2)return;const i=birds.findIndex(b=>b.id===selected);cancelCareEffects();encoreUsed=false;fieldViewRequest++;selected=birds[(i+direction+birds.length)%birds.length].id;lastReply='';replyBird=null;setMessage('');error='';render();const heading=root.querySelector(sheetOpen?'#game-sheet-title':panel==='garden'?'.game-bird-carousel-face':'.game-profile h3');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}}"
+     ]
+    },
+    {
+     "at": 1513,
+     "before": [],
+     "after": [
+      "  function perchAllowed(){",
+      "    return alive&&panel==='garden'&&!fieldPending&&!economyPending&&!homeGoodbyePending&&!error&&!careRub&&",
+      "      !document.hidden&&!document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&!currentHomeResponse()&&",
+      "      !noticeObservationTurn&&!homeSwing&&!homeLadder&&!homeBath&&!homeBoat&&!homeDew&&!homeRain&&!world.guestFriendships?.active;",
+      "  }",
+      "  function captureRest(b){",
+      "    if(!b||!perchAllowed()||homeFurnitureTurn)return null;",
+      "    const room=root.querySelector('.game-room'),node=room?.querySelector('[data-game-scene-select][data-bird-id=\"'+b.id+'\"]');",
+      "    const perch=room?.querySelector('[data-equipped-slot=perch]');",
+      "    if(!canObserveRoom(room,node)||!perch||!node.getClientRects().length||!perch.getClientRects().length)return null;",
+      "    const clip=root.querySelector('.game-main').getBoundingClientRect();",
+      "    const viewport=root.ownerDocument.defaultView;",
+      "    if(!viewport||!(viewport.innerWidth>0&&viewport.innerHeight>0&&clip.width>0&&clip.height>0))return null;",
+      "    return capturePerchRestNotice(world,b,{phase:'room',allowed:true,selectedBirdId:selected,renderedBirdId:node.dataset.birdId,",
+      "      renderedPerchId:perch.dataset.equippedItem,parentViewKey:JSON.stringify([fieldViewRequest,careGeneration,currentSet(world)]),",
+      "      clip:{left:Math.max(0,clip.left),top:Math.max(0,clip.top),right:Math.min(viewport.innerWidth,clip.right),bottom:Math.min(viewport.innerHeight,clip.bottom)},",
+      "      birdRect:node.getBoundingClientRect(),perchRect:perch.getBoundingClientRect()});",
+      "  }",
+      "  function perchSheetView(notice){",
+      "    return {phase:'sheet',allowed:!!(sheetOpen&&perchAllowed()&&!homeFurnitureTurn),selectedBirdId:selected,",
+      "      parentViewKey:notice.parentViewKey,sheetKey:JSON.stringify([fieldViewRequest,careGeneration,currentSet(world)])};",
+      "  }",
+      "  function perchContext(b,source){",
+      "    if(!perchAllowed()||!sheetOpen||selected!==b?.id)return null;",
+      "    if(source==='resting'){",
+      "      if(!restNotice||noticeObservationContext(b))return null;",
+      "      const offer=perchRestSheetOffer(world,b,perchSheetView(restNotice),restNotice);",
+      "      if(!offer)return null;",
+      "      const context={source,resting:offer.observedRest,viewKey:offer.viewKey},plan=startPerchDiscovery(world,b,context);",
+      "      return plan&&plan.itemId===offer.itemId?{plan,context,turn:perchTurn}:null;",
+      "    }",
+      "    const t=homeFurnitureTurn;",
+      "    if(!t||t.picks.length!==2||t.peerKey||t.spot||t.tap||t.observation||t.key!==homeFurnitureContext(b)?.key)return null;",
+      "    const next=homeFurnitureContinuation(b,homeFurnitureChoice(world,b,t.picks),t.picks);",
+      "    return next?.kind==='perch'&&(!t.perch||t.perch.key===next.plan.key)?{...next,turn:t.perch}:null;",
+      "  }",
+      "  function perchPanel(b,plan,reply,disabled=false){",
+      "    return renderPerchDiscoveryPanel(b,plan,reply,{birdSvg,assetBase:GAME_ART+'furniture/',disabled,",
+      "      fallbackArt:id=>{const item=world.decor.inventory.find(i=>i.id===id);return item?itemArt(item,0):'';}});",
+      "  }",
+      "  function perchRestScene(b){",
+      "    const info=perchContext(b,'resting');",
+      "    if(!info){perchTurn=null;return '';}",
+      "    if(info.turn?.key===info.plan.key)return perchPanel(b,info.plan,info.turn.reply);",
+      "    return renderPerchDiscoveryOffer(info.plan);",
+      "  }",
+      "  async function usePerch(button){",
+      "    const scene=button.closest('[data-perch-discovery]'),source=scene?.dataset.perchSource||button.dataset.perchSource||'resting';",
+      "    const {perchAction:action,perchChoice:choice}=button.dataset;",
+      "    const key=(scene||button).dataset.perchKey,first=perchContext(chosen(),source);",
+      "    const valid=()=>{",
+      "      const info=perchContext(chosen(),source);",
+      "      return info&&info.plan.key===key&&info.turn===first?.turn&&root.contains(button)&&!button.disabled&&button.getClientRects().length&&",
+      "        button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&button.dataset.perchAction===action&&button.dataset.perchChoice===choice&&",
+      "        (scene?scene===button.closest('[data-perch-discovery]')&&scene.dataset.perchKey===key&&scene.dataset.perchSource===source&&",
+      "         scene.dataset.perchDiscovery===info.plan.itemId&&scene.dataset.perchBird===selected&&info.turn?.key===key:",
+      "         action==='open'&&!info.turn&&(button.dataset.perchSource||'resting')===source&&button.dataset.perchKey===key&&button.dataset.perchItem===info.plan.itemId);",
+      "    };",
+      "    if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;",
+      "    const set=next=>{if(source==='resting')perchTurn=next;else homeFurnitureTurn.perch=next;};",
+      "    if(action==='open'&&!scene)set({key,reply:null});",
+      "    else if(action==='close'&&scene)set(null);",
+      "    else if(action==='choice'&&scene){",
+      "      const reply=answerPerchDiscovery(world,chosen(),first.context,key,choice);",
+      "      if(!reply)return;",
+      "      set({key,reply});",
+      "    }else return;",
+      "    render();",
+      "    const el=root.querySelector(action!=='close'?'[data-perch-discovery] [role=status]':source==='resting'?'[data-perch-action=open]':'[data-home-furniture-result]');",
+      "    el?.focus({preventScroll:true});el?.scrollIntoView({block:'nearest',behavior:'instant'});",
+      "  }"
+     ]
+    },
+    {
+     "at": 1734,
+     "before": [
+      "    return `<section data-home-signal-offer${signal.firstCare?` data-first-play=\"${signal.view}\"`:memory} aria-label=\"${signal.companion?'親子の しぐさ':signal.water?'水べの おもいで':signal.memoryId?'庭の おもいで':'ふたりの あいず'}\"><p class=\"game-small\" role=\"status\">${escape(signal.line)}</p>${signal.inherited?'':reply}<div class=\"game-talk-choices\"><button type=\"button\" id=\"game-signal-copy\" data-signal-answer=\"copy\"${touch}>${signal.companion?'いっしょに やる':'まねする'}</button><button type=\"button\" id=\"game-signal-stay\" data-signal-answer=\"stay\"${touch}>${signal.companion||signal.water?'そっと みる':'そばにいる'}</button>${destination}</div>${signal.inherited?reply:''}${trip}</section>`;"
+     ],
+     "after": [
+      "    return `<section data-home-signal-offer${signal.firstCare?` data-first-play=\"${signal.view}\"`:memory} aria-label=\"${signal.companion?'親子の しぐさ':signal.water?'水べの おもいで':signal.memoryId?'庭の おもいで':'ふたりの あいず'}\"><p class=\"game-small\" role=\"status\">${escape(signal.line)}</p>${signal.inherited?'':reply}<div class=\"game-talk-choices\"><button type=\"button\" id=\"game-signal-copy\" data-signal-answer=\"copy\"${touch}>${signal.companion?'いっしょに やる':'まねする'}</button><button type=\"button\" id=\"game-signal-stay\" data-signal-answer=\"stay\"${touch}>${signal.companion||signal.water?'そっと みる':'そばにいる'}</button>${destination}</div>${signal.inherited?reply:''}${trip}</section>${encoreMarkup(bird)}`;"
+     ]
+    },
+    {
+     "at": 1949,
+     "before": [
+      "    return `<header class=\"game-sheet-heading\"><div><div><h2 id=\"game-sheet-title\">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id=\"game-sheet-close\" type=\"button\" data-game-close-bird aria-label=\"${fromDiary?back:'文鳥の操作をとじる'}\">${back}</button></header>${careGesture?.birdId===b.id?`<span class=\"game-sheet-cheer\" aria-hidden=\"true\">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${siblingReunion}${sharing}${pair?renderPairGuideReturn(pair):glade?renderGladeReturn(b,glade):water?renderWaterReturn(b,water)+waterPaperOffer(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class=\"game-sheet-talk\" data-game-details=\"sheet-talk\"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${rainAvailable(b)?rainPlay(b,homeRain,true):''}${canLookAtHome(b)?dewPlay(b,homeDew,true):''}${canBoatAtHome(b)?boatPlay(b,homeBoat?.turn,true):''}${homeSwingControls(b)}${homeLadderControls(b)}${homeBathControls(b)}${homeFurnitureControls(b)}${talkControls(b)}</details>${error?`<p class=\"game-warning\" role=\"alert\">${escape(error)}</p>`:''}<footer class=\"game-sheet-footer\"><button data-game-panel=\"settings\">音・暮らしの設定</button><button type=\"button\" data-game-panel=\"profile\">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class=\"game-sheet-message\" role=\"status\">${escape(message)}</p>`:''}`;"
+     ],
+     "after": [
+      "    return `<header class=\"game-sheet-heading\"><div><div><h2 id=\"game-sheet-title\">${escape(b.name)}</h2><p>${STAGES[b.stage]} · ${signal&&firstCareExchange?.playing?'ふれあい':ACTIONS[b.action.kind]}</p></div>${carePortrait(b)}</div><button id=\"game-sheet-close\" type=\"button\" data-game-close-bird aria-label=\"${fromDiary?back:'文鳥の操作をとじる'}\">${back}</button></header>${careGesture?.birdId===b.id?`<span class=\"game-sheet-cheer\" aria-hidden=\"true\">${careGesture.kind==='feed'?'もぐもぐ':'♪'}</span>`:''}${urgent?health:''}${leadWithReunion?reunion:''}${siblingReunion}${sharing}${pair?renderPairGuideReturn(pair):glade?renderGladeReturn(b,glade):water?renderWaterReturn(b,water)+waterPaperOffer(b,water):familyPlay?'':signalOffer(b,signal)||interest}${careControls(b)}${urgent?'':health}${leadWithReunion?'':reunion}${friendGoodbye(b)}<details class=\"game-sheet-talk\" data-game-details=\"sheet-talk\"><summary>${panel==='garden'&&world.field.place==='home'?'あそぶ・もっと話す':'もっと話す'}</summary>${signal?interest:''}${rainAvailable(b)?rainPlay(b,homeRain,true):''}${canLookAtHome(b)?dewPlay(b,homeDew,true):''}${canBoatAtHome(b)?boatPlay(b,homeBoat?.turn,true,world.decor.equipped.paper,homeBoat?.choice):''}${homeSwingControls(b)}${homeLadderControls(b)}${homeBathControls(b)}${perchRestScene(b)}${homeFurnitureControls(b)}${homeFurnitureTurn?'':studyControls(b)}${talkControls(b)}</details>${error?`<p class=\"game-warning\" role=\"alert\">${escape(error)}</p>`:''}<footer class=\"game-sheet-footer\"><button data-game-panel=\"settings\">音・暮らしの設定</button><button type=\"button\" data-game-panel=\"profile\">${b.home==='visitor'?'名前・お迎え':'紹介・名前'}</button></footer>${!error&&message?`<p class=\"game-sheet-message\" role=\"status\">${escape(message)}</p>`:''}`;"
+     ]
+    },
+    {
+     "at": 1953,
+     "before": [
+      "    fieldViewRequest++;cancelCareEffects();selected=birdId;sheetOpen=true;"
+     ],
+     "after": [
+      "    const rest=!welcomeKey&&!discovery&&!homeExchange&&!companionMemory&&!growth&&birdId===selected&&captureRest(chosen());",
+      "    fieldViewRequest++;cancelCareEffects();encoreUsed=false;selected=birdId;sheetOpen=true;",
+      "    if(rest)restNotice=bindPerchRestNoticeToSheet(world,chosen(),perchSheetView(rest),rest);"
+     ]
+    },
+    {
+     "at": 2150,
+     "before": [
+      "  const itemArt=(item,finishVersion=9)=>roomPrint(item,furnitureSvg(item.slot,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1),finishVersion);"
+     ],
+     "after": [
+      "  const itemArt=(item,finishVersion=17)=>roomPrint(item,furnitureSvg(item.slot,itemColor(item).hex,DECOR_TIERS.findIndex(t=>t.id===item.tier)+1),finishVersion);"
+     ]
+    },
+    {
+     "at": 2370,
+     "before": [
+      "  let homeBoat=null;"
+     ],
+     "after": [
+      "  let homeBoat=null,boatSerial=0;",
+      "  const boatButtons=new WeakMap();"
+     ]
+    },
+    {
+     "at": 2381,
+     "before": [
+      "  const boatPosition=turn=>turn==='send'?176:turn==='peek'?87:67;",
+      "  function boatPlay(b,turn,home,paper=world.decor.equipped.paper){",
+      "    const control=(id,label)=>`<button type=\"button\" data-boat-action=\"${id}\" style=\"min-height:44px;min-width:0;padding:4px;white-space:normal;line-height:1.35;font-size:max(15px,.95rem);border-radius:12px\" ${fieldPending||economyPending?'disabled':''}>${label}</button>`;"
+     ],
+     "after": [
+      "  const boatPosition=turn=>turn==='send'?176:turn==='peek'?87:turn==='mid'||turn==='mid-watch'?128:67;",
+      "  function boatPlay(b,turn,home,paper=world.decor.equipped.paper,choice=null){",
+      "    const control=(id,label)=>`<button type=\"button\" data-boat-action=\"${id}\" style=\"min-height:44px;min-width:0;padding:4px;white-space:normal;line-height:1.35;font-size:max(15px,.95rem);border-radius:12px\" ${(fieldPending||economyPending)&&!(home&&id==='close')?'disabled':''}>${label}</button>`;"
+     ]
+    },
+    {
+     "at": 2386,
+     "before": [],
+     "after": [
+      "    const custom=home&&choice&&!choice.scene.nativeTurn?choice.scene:null;"
+     ]
+    },
+    {
+     "at": 2392,
+     "before": [
+      "    const pose=rest?'rest':back?reply:peek?'tilt':away?'peck':'left';",
+      "    const birdX=rest?79:peek?(shy?57:38):away?78:back?66:81;",
+      "    const x=boatPosition(turn);",
+      "    const line=rest?'すいすい。とりは ひとやすみ。':back?words:away?'とどいたよ。そっと まってみる？':peek?(shy?'すこし はなれて じーっ。':'こぶねを のぞきこんだよ。'):'こぶねを とどけてみよう。';"
+     ],
+     "after": [
+      "    const pose=custom?custom.pose:rest?'rest':back?reply:peek?'tilt':away?'peck':'left';",
+      "    const birdX=custom?custom.birdX:rest?79:peek?(shy?57:38):away?78:back?66:81;",
+      "    const x=custom?custom.boatX:boatPosition(turn);",
+      "    const line=custom?custom.line:rest?'すいすい。とりは ひとやすみ。':back?words:away?'とどいたよ。そっと まってみる？':peek?(shy?'すこし はなれて じーっ。':'こぶねを のぞきこんだよ。'):'こぶねを とどけてみよう。';"
+     ]
+    },
+    {
+     "at": 2399,
+     "before": [
+      "    const wake=ring?[12,26,44]:[19];"
+     ],
+     "after": [
+      "    const wake=custom?custom.wakeRadii:ring?[12,26,44]:[19];",
+      "    const reverse=custom?custom.reverseHull:back;"
+     ]
+    },
+    {
+     "at": 2411,
+     "before": [
+      "          ${mirror?`<defs><clipPath id=\"boat-water\"><ellipse cx=\"150\" cy=\"89\" rx=\"133\" ry=\"28\"/></clipPath></defs><g clip-path=\"url(#boat-water)\"><g data-boat-drift><g data-boat-reflection transform=\"translate(${x} 104) scale(${back?-.9:.9} -.45)\" opacity=\".45\">${boatHull}</g></g></g>`:''}",
+      "          <g data-boat-drift><g data-boat-shore=\"${away?'bird':'child'}\" transform=\"translate(${x} 92) scale(${back?-.96:.96} .96)\">${boatHull}</g></g>"
+     ],
+     "after": [
+      "          ${mirror?`<defs><clipPath id=\"boat-water\"><ellipse cx=\"150\" cy=\"89\" rx=\"133\" ry=\"28\"/></clipPath></defs><g clip-path=\"url(#boat-water)\"><g data-boat-drift><g data-boat-reflection transform=\"translate(${x} 104) scale(${reverse?-.9:.9} -.45)\" opacity=\".45\">${boatHull}</g></g></g>`:''}",
+      "          <g data-boat-drift><g data-boat-shore=\"${custom?custom.shore:away?'bird':'child'}\" transform=\"translate(${x} 92) scale(${reverse?-.96:.96} .96)\">${boatHull}</g></g>"
+     ]
+    },
+    {
+     "at": 2414,
+     "before": [
+      "        <span data-room-pose=\"${pose}\" style=\"position:absolute;display:grid;width:25%;left:${birdX-12.5}%;bottom:${away||trail?40:49}%\">${sprite}</span>",
+      "        ${trail?`<svg aria-hidden=\"true\" data-boat-reply=\"${mark}\" viewBox=\"0 0 300 150\" style=\"position:absolute;inset:0;width:100%;height:100%\">${mark==='splash'?'<path d=\"M169 93q-36-12-27-22t27 22m1-9q-24-32-11-33t11 33m10 8q-1-21 8-17t-8 17\" fill=\"#b2ecfc\" stroke=\"#257ba3\" stroke-width=\"2\"/>':mark==='song'?'<path d=\"M150 54V30l24-6v23\" fill=\"none\" stroke=\"#9c4361\" stroke-width=\"5\"/><g fill=\"#9c4361\"><ellipse cx=\"144\" cy=\"54\" rx=\"9\" ry=\"6\"/><ellipse cx=\"168\" cy=\"47\" rx=\"9\" ry=\"6\"/></g>':mark==='soft'?'<ellipse cx=\"177\" cy=\"87\" rx=\"19\" ry=\"6\" fill=\"none\" stroke=\"white\" stroke-width=\"2\"/>':'<path d=\"M156 75l-12-7m17 1-3-12m-7 24-12 1\" stroke=\"#b34b1a\" stroke-width=\"4\" stroke-linecap=\"round\"/>'}</svg>`:''}"
+     ],
+     "after": [
+      "        <span data-room-pose=\"${pose}\"${custom?` data-boat-gaze=\"${custom.gaze||'self'}\" data-boat-target=\"${custom.target}\"`:''} style=\"position:absolute;display:grid;width:${custom?custom.birdWidth:25}%;left:${birdX-(custom?custom.birdWidth/2:12.5)}%;bottom:${custom?custom.birdBottom:away||trail?40:49}%\">${sprite}</span>",
+      "        ${custom?.mark==='song'?'<svg aria-hidden=\"true\" data-boat-reply=\"song\" viewBox=\"0 0 300 150\" style=\"position:absolute;inset:0;width:100%;height:100%\"><g transform=\"translate(173 27)\" fill=\"#9c4361\"><path d=\"M-3 5V-7l13-3v13\" stroke=\"#9c4361\" stroke-width=\"2\" fill=\"none\"/><ellipse cx=\"-7\" cy=\"6\" rx=\"5\" ry=\"3\"/><ellipse cx=\"6\" cy=\"3\" rx=\"5\" ry=\"3\"/></g></svg>':''}${trail?`<svg aria-hidden=\"true\" data-boat-reply=\"${mark}\" viewBox=\"0 0 300 150\" style=\"position:absolute;inset:0;width:100%;height:100%\">${mark==='splash'?'<path d=\"M169 93q-36-12-27-22t27 22m1-9q-24-32-11-33t11 33m10 8q-1-21 8-17t-8 17\" fill=\"#b2ecfc\" stroke=\"#257ba3\" stroke-width=\"2\"/>':mark==='song'?'<path d=\"M150 54V30l24-6v23\" fill=\"none\" stroke=\"#9c4361\" stroke-width=\"5\"/><g fill=\"#9c4361\"><ellipse cx=\"144\" cy=\"54\" rx=\"9\" ry=\"6\"/><ellipse cx=\"168\" cy=\"47\" rx=\"9\" ry=\"6\"/></g>':mark==='soft'?'<ellipse cx=\"177\" cy=\"87\" rx=\"19\" ry=\"6\" fill=\"none\" stroke=\"white\" stroke-width=\"2\"/>':'<path d=\"M156 75l-12-7m17 1-3-12m-7 24-12 1\" stroke=\"#b34b1a\" stroke-width=\"4\" stroke-linecap=\"round\"/>'}</svg>`:''}"
+     ]
+    },
+    {
+     "at": 2417,
+     "before": [
+      "      <span role=\"status\" style=\"font-size:max(15px,.95rem);line-height:1.4;text-align:center;font-weight:bold\">${line}</span>",
+      "      <div style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px\">${control('push','こぶねを おす')}${control('wait','そっと まつ')}</div>"
+     ],
+     "after": [
+      "      <span role=\"status\"${choice?' tabindex=\"-1\"':''} style=\"font-size:max(15px,.95rem);line-height:1.4;text-align:center;font-weight:bold\">${line}</span>",
+      "      <div style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px\">${choice?choice.options.filter(o=>o.id!=='close').map(o=>control(o.id,o.label)).join(''):control('push','こぶねを おす')+control('wait','そっと まつ')}</div>"
+     ]
+    },
+    {
+     "at": 2423,
+     "before": [],
+     "after": [
+      "    if(panel==='garden'){void visitBoat(button);return;}"
+     ]
+    },
+    {
+     "at": 2452,
+     "before": [],
+     "after": [
+      "  function boatView(b){",
+      "    return {alive,visible:!document.hidden&&!document.body.dataset.gameViewBlocked,sheetOpen,panel,selectedId:selected,",
+      "      nativeReady:!!canBoatAtHome(b),tabCurrent:alive&&pagePresent&&root.isConnected&&!awayReturnRequest&&!error,",
+      "      pending:!!(fieldPending||economyPending||busy&&!pollFlight),moving:!!(awayReturnRequest||world.field.place!=='home'),",
+      "      turnKey:String(boatSerial),tabKey:JSON.stringify([world.worldId,fieldViewRequest,careGeneration]),",
+      "      viewKey:JSON.stringify([selected,photoKey(b),currentSet(world)])};",
+      "  }",
+      "  function bindBoat(sheet){",
+      "    for(const button of sheet.querySelectorAll('[data-boat-action]')){",
+      "      boatButtons.set(button,{owner:homeBoat,token:homeBoat?.choice?.token,action:button.dataset.boatAction,",
+      "        bird:selected,revision:world.revision,serial:boatSerial,view:boatView(chosen()).tabKey});",
+      "    }",
+      "  }",
+      "  function focusBoat(action){",
+      "    const key=action==='open'?'push':action==='close'?'open':action;",
+      "    const target=root.querySelector('[data-boat-action=\"'+key+'\"]')||root.querySelector('[data-boat-play=home] [role=status]');",
+      "    target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});",
+      "  }",
+      "  async function visitBoat(button){",
+      "    const held=boatButtons.get(button);if(!held)return;",
+      "    const {owner,token,action}=held;",
+      "    const attached=()=>alive&&pagePresent&&!document.hidden&&!document.body.dataset.gameViewBlocked&&",
+      "      held.bird===selected&&held.serial===boatSerial&&canBoatAtHome(chosen())&&",
+      "      held.view===boatView(chosen()).tabKey&&button.dataset.boatAction===action&&root.contains(button)&&",
+      "      !button.disabled&&button.getClientRects().length&&button.closest('.game-bird-sheet[open] .game-sheet-talk[open]');",
+      "    const ownsBox=()=>button.closest('[data-boat-play=home]')?.dataset.boatOwner===selected;",
+      "    // Closing is screen memory only, so even a still-attached button from a normal",
+      "    // poll may close the same turn; not a replaced turn or any other bird.",
+      "    if(action==='close'){if(!attached()||!owner||!homeBoat||!ownsBox())return;homeBoat=null;render();focusBoat(action);return;}",
+      "    const valid=()=>attached()&&owner===homeBoat&&held.revision===world.revision;",
+      "    if(!valid())return;",
+      "    const ready=()=>valid()&&!homeGoodbyePending&&!careRub&&!endingPlayer?.active()&&!fieldPending&&!economyPending&&!awayReturnRequest&&!error;",
+      "    if(!ready()||busy&&(!await settlePresentationPoll()||!ready()))return;",
+      "    let saved;try{saved=JSON.parse(await store.exportSnapshot());}catch{return;}",
+      "    if(!ready()||busy&&(!await settlePresentationPoll()||!ready()))return;",
+      "    if(JSON.stringify(saved)!==JSON.stringify(world)){homeBoat=null;render();void poll();return;}",
+      "    const b=chosen();",
+      "    let distance=0;",
+      "    if(action==='open'&&!owner){",
+      "      homeFurnitureTurn=null;homeSwing=null;homeLadder=null;homeBath=null;homeRain=null;homeDew=null;",
+      "      boatSerial++;",
+      "      homeBoat={id:b.id,worldId:world.worldId,turn:'start',choice:openBoatChoice(world,b,boatView(b))};",
+      "    }else if(!owner||!ownsBox())return;",
+      "    else if(owner.choice){",
+      "      const choice=advanceBoatChoice(world,b,boatView(b),owner.choice,token,action);",
+      "      if(!choice)return;",
+      "      distance=boatPosition(owner.turn)-boatPosition(choice.state);",
+      "      homeBoat={...owner,turn:choice.state,choice};",
+      "    }else if(action==='push'||action==='wait'){",
+      "      const next=action==='push'?'send':(owner.turn==='send'||owner.turn==='return')?'return':'peek';",
+      "      distance=boatPosition(owner.turn)-boatPosition(next);homeBoat={...owner,turn:next};",
+      "    }else return;",
+      "    render();",
+      "    if(distance&&root.querySelector('.game-app')?.dataset.careMotion==='on'){",
+      "      for(const piece of root.querySelectorAll('[data-boat-play=home] [data-boat-drift]')){",
+      "        piece.animate?.([{transform:'translateX('+distance+'px)'},{transform:'translateX(0)'}],{duration:360,easing:'ease-out'});",
+      "      }",
+      "    }",
+      "    focusBoat(action);",
+      "  }"
+     ]
+    },
+    {
+     "at": 2514,
+     "before": [
+      "  let homeDew=null;"
+     ],
+     "after": [
+      "  let homeDew=null,dewSerial=0;",
+      "  const dewButtons=new WeakMap();",
+      "  function windowView(b){",
+      "    return {alive,visible:!document.hidden&&!document.body.dataset.gameViewBlocked,sheetOpen,panel,selectedId:selected,",
+      "      nativeReady:!!canLookAtHome(b),tabCurrent:alive&&pagePresent&&root.isConnected&&!awayReturnRequest&&!error,",
+      "      pending:!!(fieldPending||economyPending||busy&&!pollFlight),moving:!!(awayReturnRequest||world.field.place!=='home'),",
+      "      turnKey:String(dewSerial),tabKey:JSON.stringify([world.worldId,fieldViewRequest,careGeneration]),",
+      "      viewKey:JSON.stringify([selected,photoKey(b),currentSet(world)])};",
+      "  }",
+      "  function bindWindow(sheet){",
+      "    for(const button of sheet.querySelectorAll('[data-dew-action]')){",
+      "      dewButtons.set(button,{owner:homeDew,token:homeDew?.turn?.token,action:button.dataset.dewAction,",
+      "        bird:selected,revision:world.revision,view:windowView(chosen()).tabKey});",
+      "    }",
+      "  }",
+      "  async function visitWindow(button){",
+      "    const held=dewButtons.get(button);",
+      "    if(!held)return;",
+      "    const {owner,token,action}=held;",
+      "    const valid=()=>alive&&pagePresent&&!document.hidden&&!document.body.dataset.gameViewBlocked&&!homeGoodbyePending&&",
+      "      !careRub&&!endingPlayer?.active()&&!fieldPending&&!economyPending&&!awayReturnRequest&&!error&&",
+      "      owner===homeDew&&held.bird===selected&&held.revision===world.revision&&canLookAtHome(chosen())&&",
+      "      held.view===windowView(chosen()).tabKey&&button.dataset.dewAction===action&&root.contains(button)&&",
+      "      !button.disabled&&button.getClientRects().length&&button.closest('.game-bird-sheet[open] .game-sheet-talk[open]');",
+      "    if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;",
+      "    if(action!=='close'){",
+      "      let saved;",
+      "      try{saved=JSON.parse(await store.exportSnapshot());}catch{return;}",
+      "      if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;",
+      "      if(JSON.stringify(saved)!==JSON.stringify(world)){homeDew=null;render();void poll();return;}",
+      "    }",
+      "    const b=chosen();",
+      "    if(action==='open'&&!owner){",
+      "      homeFurnitureTurn=null;homeSwing=null;homeLadder=null;homeBath=null;homeRain=null;homeBoat=null;",
+      "      dewSerial++;",
+      "      homeDew={id:b.id,worldId:world.worldId,turn:openWindowChoice(world,b,windowView(b))};",
+      "    }else if(!owner||button.closest('[data-dew-play]')?.dataset.dewOwner!==b.id)return;",
+      "    else if(action==='close')homeDew=null;",
+      "    else if(owner.turn){",
+      "      const turn=advanceWindowChoice(world,b,windowView(b),owner.turn,token,action);",
+      "      if(!turn)return;",
+      "      homeDew={...owner,turn};",
+      "    }else if(action==='leaf'||action==='water'){",
+      "      homeDew={...owner,[action]:owner[action]===1?2:1,last:action};",
+      "    }else return;",
+      "    render();",
+      "    focusDew(action);",
+      "  }"
+     ]
+    },
+    {
+     "at": 2577,
+     "before": [
+      "    const {leaf=0,water=0,last}=state,rest=boatRest(b);"
+     ],
+     "after": [
+      "    const turn=home?state.turn:null,scene=turn?.scene;",
+      "    const {leaf=0,water=0,last}=turn?turn.frame:state,rest=boatRest(b);",
+      "    const selectedLens=turn?.frame.focus||last;"
+     ]
+    },
+    {
+     "at": 2583,
+     "before": [
+      "    const pose=rest?'rest':left?'left':'right';"
+     ],
+     "after": [
+      "    const pose=scene?.pose||(rest?'rest':left?'left':'right');"
+     ]
+    },
+    {
+     "at": 2591,
+     "before": [
+      "        <svg aria-hidden=\"true\" viewBox=\"0 0 100 100\" style=\"display:block;width:100%;max-width:112px;aspect-ratio:1;box-sizing:border-box;background:${foliage?'#84b456':'#68afbf'} url('${GAME_ART}gardens35/bird-garden-${bg}.webp') center top/cover;border-radius:50%;border:4px solid ${last===key?'#a54b28':'#956434'}\">"
+     ],
+     "after": [
+      "        <svg aria-hidden=\"true\" viewBox=\"0 0 100 100\" style=\"display:block;width:100%;max-width:112px;aspect-ratio:1;box-sizing:border-box;background:${foliage?'#84b456':'#68afbf'} url('${GAME_ART}gardens35/bird-garden-${bg}.webp') center top/cover;border-radius:50%;border:4px solid ${selectedLens===key?'#a54b28':'#956434'}\">"
+     ]
+    },
+    {
+     "at": 2599,
+     "before": [
+      "      <span data-room-pose=\"${pose}\" style=\"width:25%;display:grid;margin-left:${rest?37:shy?(left?29:46):(left?14:61)}%\">${birdSvg(b.color,b.stage,pose)}</span>",
+      "      <span role=\"status\" style=\"text-align:center;line-height:1.4;font-size:max(15px,.95rem);font-weight:bold\">${caption}${last&&leaf<2&&water<2?' もういちど おすと？':''}</span>"
+     ],
+     "after": [
+      "      <span data-room-pose=\"${pose}\" style=\"width:25%;display:grid;margin-left:${scene?.marginLeft??(rest?37:shy?(left?29:46):(left?14:61))}%\">${birdSvg(b.color,b.stage,pose)}</span>",
+      "      <span role=\"status\" tabindex=\"-1\" style=\"text-align:center;overflow-wrap:anywhere;line-height:1.4;font-size:max(15px,.95rem);font-weight:bold\">${scene?escape(scene.caption):caption+(last&&leaf<2&&water<2?' もういちど おすと？':'')}</span>",
+      "      ${turn?turn.options.filter(o=>o.id==='ask-bird'||o.id==='watch').map(o=>control(o.id,escape(o.label))).join(''):''}"
+     ]
+    },
+    {
+     "at": 2607,
+     "before": [
+      "    const key=button.dataset.dewAction,home=panel==='garden',b=home?chosen():roomModel(world);",
+      "    if(!b||(home?!canLookAtHome(b):panel!=='decorate'||roomTrial?.kind!=='dew'||roomTrial.worldId!==world.worldId||roomTrial.bird!==b.id))return;",
+      "    if(home&&key==='open'){",
+      "      homeFurnitureTurn=null;homeSwing=null;homeLadder=null;homeBath=null;homeRain=null;homeBoat=null;",
+      "      homeDew={id:b.id,worldId:world.worldId};",
+      "    }else{",
+      "      const state=home?homeDew:roomTrial;",
+      "      if(!state||button.closest('[data-dew-play]')?.dataset.dewOwner!==b.id)return;",
+      "      if(home&&key==='close')homeDew=null;",
+      "      else if(key==='leaf'||key==='water'){",
+      "        state[key]=state[key]===1?2:1;",
+      "        state.last=key;",
+      "      }else return;"
+     ],
+     "after": [
+      "    const key=button.dataset.dewAction,b=roomModel(world);",
+      "    if(!b||panel!=='decorate'||roomTrial?.kind!=='dew'||roomTrial.worldId!==world.worldId||roomTrial.bird!==b.id||",
+      "      button.closest('[data-dew-play]')?.dataset.dewOwner!==b.id||!['leaf','water'].includes(key))return;",
+      "    roomTrial[key]=roomTrial[key]===1?2:1;",
+      "    roomTrial.last=key;",
+      "    render();",
+      "    focusDew(key);",
+      "  }",
+      "  function focusDew(key){",
+      "    const target=key==='ask-bird'?root.querySelector('[data-dew-play=home] [role=status]'):",
+      "      root.querySelector('[data-dew-action=\"'+(key==='open'?'leaf':key==='close'?'open':key)+'\"]');",
+      "    target?.focus({preventScroll:true});",
+      "    const frame=target?.closest('[data-dew-play=home]');",
+      "    if(frame&&['ask-bird','watch'].includes(key)){",
+      "      // Keep both lenses, the bird and its reply in view together when possible.",
+      "      const sheet=frame.closest('.game-bird-sheet');",
+      "      const watch=frame.querySelector('[data-dew-action=watch]');",
+      "      const available=Math.min(sheet?.clientHeight||0,frame.ownerDocument.documentElement.clientHeight);",
+      "      if(watch&&watch.getBoundingClientRect().bottom-frame.getBoundingClientRect().top+4<=available){",
+      "        frame.scrollIntoView({block:'start',behavior:'instant'});",
+      "        return;",
+      "      }"
+     ]
+    },
+    {
+     "at": 2630,
+     "before": [
+      "    render();",
+      "    const target=root.querySelector('[data-dew-action=\"'+(key==='open'?'leaf':key==='close'?'open':key)+'\"]');",
+      "    target?.focus({preventScroll:true});",
+      "    (target?.closest('[data-dew-play]')||target)?.scrollIntoView({block:'nearest',behavior:'instant'});"
+     ],
+     "after": [
+      "    (panel==='garden'?target:target?.closest('[data-dew-play]')||target)?.scrollIntoView({block:'nearest',behavior:'instant'});"
+     ]
+    },
+    {
+     "at": 2759,
+     "before": [],
+     "after": [
+      "    if(event.type==='error'&&image?.matches?.('[data-encore-portrait] img')&&encorePortraitError(image))return;",
+      "    if(alive&&event.type==='error'&&root.contains(image)&&image.matches?.('[data-swing-bird] .game-sprite img')){",
+      "      const actor=image.closest('[data-swing-bird]'),badge=actor.querySelector('[data-swing-label]');",
+      "      if(badge){image.closest('.game-sprite').style.visibility='hidden';badge.hidden=false;}",
+      "      return;",
+      "    }"
+     ]
+    },
+    {
+     "at": 2773,
+     "before": [],
+     "after": [
+      "    // The v13 branch starts at SVG y=85.4..86.0. In the 3:2 photo,",
+      "    // 10% + (86/200 * .74 * 1.5) = 57.73%. Let toes meet the surface.",
+      "    // The original vector branch and every older photo keep their own baseline.",
+      "    if(['v13','v16'].includes(image.parentElement?.dataset.photoFurniture)){",
+      "      const piece=image.closest('[data-photo-piece^=\"perch-\"]');",
+      "      const actor=piece?.closest('[data-photo-frame]')?.querySelector('[data-photo-subject]');",
+      "      if(actor)actor.style.top=loaded?'58%':'56%';",
+      "      const hanging=image.closest('[data-photo-piece^=\"swing-\"],[data-photo-piece^=\"toy-\"]');",
+      "      if(hanging?.closest('[data-photo-frame]'))hanging.style.top=loaded?'0.5%':'-4%';",
+      "    }",
+      "    if(['v10','v11','v14','v15'].includes(image.parentElement?.dataset.photoFurniture)){",
+      "      const scene=image.closest('[data-wish-scene][data-pose=\"peck\"]');",
+      "      const actor=scene?.lastElementChild,bird=actor?.querySelector('.game-sprite');",
+      "      if(bird&&/^(water|feed)-/.test(scene.dataset.wishScene)){",
+      "        const anchor=drinkAnchor({id:scene.dataset.wishScene,asset:image.getAttribute('href')?.split('/').pop(),",
+      "          stage:bird.dataset.stage,color:bird.dataset.color,status:loaded?'ready':'failed',version:Number(image.parentElement.dataset.photoFurniture.slice(1))});",
+      "        scene.querySelector('[data-drink-perch]')?.remove();",
+      "        if(anchor){",
+      "          const {width,left,bottom,dx,dy,flip,ledge}=anchor;",
+      "          const perch=document.createElement('span');",
+      "          perch.dataset.drinkPerch='';",
+      "          perch.style.cssText=`position:absolute;left:0;top:${ledge.top}%;width:${ledge.width}%;height:${ledge.height}%;border-radius:0 8px 8px 0;background:linear-gradient(#ba834e,#ecc389 29%,#c18d56 58%,#805432);pointer-events:none`;",
+      "          scene.prepend(perch);",
+      "          actor.style.width=width+\"%\";actor.style.left=left+'%';actor.style.bottom=bottom+'%';",
+      "          actor.style.transform=`translate(${dx}%,${dy}%) scaleX(${flip})`;",
+      "        }else{",
+      "          actor.style.width=\"29%\";actor.style.left='38%';actor.style.bottom='18%';actor.style.transform='scaleX(-1)';",
+      "        }",
+      "      }",
+      "    }"
+     ]
+    },
+    {
+     "at": 3224,
+     "before": [
+      "  function roomPrint(item,svg,finishVersion=9){"
+     ],
+     "after": [
+      "  function roomPrint(item,svg,finishVersion=17){",
+      "    if(Number.isInteger(finishVersion)&&finishVersion>=10&&finishVersion<=17){",
+      "      return paintLovely(item,roomPrint(item,svg,9),GAME_ART+\"furniture/\",finishVersion);",
+      "    }"
+     ]
+    },
+    {
+     "at": 3384,
+     "before": [
+      "      hostColor:host.color,guestColor:guest.color,perch,toy,place,tick:world.tick,finishVersion:perch===forkPairId?4:NEXT_FURNITURE[perch]||NEXT_FURNITURE[toy]?7:BATCH_FURNITURE[perch]||BATCH_FURNITURE[toy]?6:toy==='toy-rose-cozy'?5:4,"
+     ],
+     "after": [
+      "      hostColor:host.color,guestColor:guest.color,perch,toy,place,tick:world.tick,finishVersion:perch===forkPairId?4:photoVersion([perch,toy],NEXT_FURNITURE[perch]||NEXT_FURNITURE[toy]?7:BATCH_FURNITURE[perch]||BATCH_FURNITURE[toy]?6:toy==='toy-rose-cozy'?5:4),"
+     ]
+    },
+    {
+     "at": 3528,
+     "before": [
+      "      <span style=\"position:absolute;display:grid;left:50%;top:56%;width:${size}%;transform:translate(-54%,-97.5%)\">${birdSvg(bird.color,bird.stage,bird.pose)}</span>"
+     ],
+     "after": [
+      "      <span data-photo-subject style=\"position:absolute;display:grid;left:50%;top:56%;width:${size}%;transform:translate(-54%,-97.5%)\">${birdSvg(bird.color,bird.stage,bird.pose)}</span>"
+     ]
+    },
+    {
+     "at": 3594,
+     "before": [
+      "    return {bird:photoKey(b),stage:b.stage,color:b.color,pose,action:session.action||null,tick:world.tick,gap:placedLeafGap(),finishVersion:photoSlotIds.some(s=>V9_FURNITURE[world.decor.equipped[s]])?9:photoSlotIds.some(s=>NEXT_FURNITURE[world.decor.equipped[s]])?7:photoSlotIds.some(s=>BATCH_FURNITURE[world.decor.equipped[s]])?6:world.decor.equipped.toy==='toy-rose-cozy'?5:4,"
+     ],
+     "after": [
+      "    return {bird:photoKey(b),stage:b.stage,color:b.color,pose,action:session.action||null,tick:world.tick,gap:placedLeafGap(),finishVersion:photoVersion(photoSlotIds.map(s=>world.decor.equipped[s]),photoSlotIds.some(s=>V9_FURNITURE[world.decor.equipped[s]])?9:photoSlotIds.some(s=>NEXT_FURNITURE[world.decor.equipped[s]])?7:photoSlotIds.some(s=>BATCH_FURNITURE[world.decor.equipped[s]])?6:world.decor.equipped.toy==='toy-rose-cozy'?5:4),"
+     ]
+    },
+    {
+     "at": 3655,
+     "before": [],
+     "after": [
+      "  let swingSerial=0;",
+      "  function swingParticipants(b){",
+      "    if(!activeHomeSwing(b)||!homeSwing.invitation)return null;",
+      "    const {phase,turnKey}=homeSwing.invitation;",
+      "    const cast=swingCast(b,homeSwing.trial);",
+      "    if(!cast||cast.state.rock)return null;",
+      "    const bird=phase==='initial'?cast.rider:cast.watcher;",
+      "    if(!bird)return null;",
+      "    const context={phase,viewKey:homeSwing.key,turnKey,tabKey:JSON.stringify([world.worldId,world.revision]),",
+      "      castKey:JSON.stringify([cast.state.id,!!cast.state.swap,!!cast.state.stopped]),",
+      "      selectedId:b.id,riderId:cast.rider.id,watcherId:cast.watcher?.id??null,alive,",
+      "      visible:!document.hidden&&!document.body.dataset.gameViewBlocked,",
+      "      tabCurrent:homeSwing.revision===world.revision,pending:!!(economyPending||fieldPending||awayReturnRequest),",
+      "      moving:!!cast.state.rock};",
+      "    return {bird,context,cast};",
+      "  }",
+      "  function inviteSwing(b,phase){",
+      "    const session=homeSwing.invitation={phase,revision:world.revision,turnKey:String(++swingSerial)};",
+      "    const live=swingParticipants(b);",
+      "    session.turn=live&&openSwingTurn(world,live.bird,live.context);",
+      "    if(!session.turn){",
+      "      if(phase==='swap')delete homeSwing.invitation;",
+      "      else homeSwing=null;",
+      "    }",
+      "  }",
+      "  function swingOfferView(b,slot){",
+      "    const live=swingParticipants(b);",
+      "    if(!live)return '';",
+      "    const {bird,context,cast}=live;",
+      "    const turn=homeSwing.invitation.turn;",
+      "    return renderSwingTurnPanel(world,bird,context,turn,{",
+      "      watchScene:({pose})=>swingScene(slot,context.phase==='swap'?cast.rider:null,bird,0,'right',pose),",
+      "      boardScene:({pose})=>swingScene(slot,bird,context.phase==='swap'?cast.rider:cast.watcher,0,pose,'left')",
+      "    });",
+      "  }",
+      "  function focusSwing(afterAsk=false){",
+      "    const target=afterAsk?root.querySelector('[data-home-swing-action=\"ask\"]'):root.querySelector('[data-swing-turn-token] [role=\"status\"],[data-home-swing] [data-swing-act],[data-home-swing-action=\"open\"]');",
+      "    target?.focus({preventScroll:true});target?.scrollIntoView({block:'nearest',behavior:'instant'});",
+      "  }",
+      "  // Keep the same choices across our own polls only if both birds, their",
+      "  // needs, the equipment and every reply are still the same.",
+      "  function refreshSwingOffer(){",
+      "    const session=homeSwing?.invitation;",
+      "    if(!session)return;",
+      "    const live=swingParticipants(chosen());",
+      "    if(!live){homeSwing=null;return;}",
+      "    const {bird,context}=live;",
+      "    const old=session.turn;",
+      "    const oldRevision=session.revision;",
+      "    const prior={...context,tabKey:JSON.stringify([world.worldId,oldRevision])};",
+      "    if(!currentSwingTurn({...world,revision:oldRevision},bird,prior,old)){homeSwing=null;return;}",
+      "    let turn=openSwingTurn(world,bird,context);",
+      "    for(const action of old.history)turn=turn&&advanceSwingTurn(world,bird,context,turn,turn.token,action);",
+      "    if(turn?.stage!==old.stage){homeSwing=null;return;}",
+      "    session.turn=turn;session.revision=world.revision;",
+      "  }",
+      "  async function swingInput(button){",
+      "    const view=button.closest('[data-home-swing]'),owner=homeSwing,session=owner?.invitation;",
+      "    const b=chosen(),token=button.closest('[data-swing-turn-token]')?.dataset.swingTurnToken;",
+      "    const action=button.dataset.swingTurnAction,entry=button.dataset.homeSwingAction,native=button.dataset.swingAct;",
+      "    if(!view||!b||!SWING_INVITATION_IDS.includes(world.decor.equipped.swing))return;",
+      "    const valid=()=>alive&&!document.hidden&&!document.body.dataset.gameViewBlocked&&!fieldPending&&!economyPending&&",
+      "      !awayReturnRequest&&chosen()?.id===b.id&&homeSwing===owner&&homeSwing?.invitation===session&&",
+      "      root.contains(button)&&!button.disabled&&button.getClientRects().length&&",
+      "      button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&",
+      "      currentHomeSwingButton(button,homeSwingContext(chosen()))&&",
+      "      action===button.dataset.swingTurnAction&&entry===button.dataset.homeSwingAction&&native===button.dataset.swingAct&&",
+      "      (session?token===session.turn.token&&action:!action&&!token);",
+      "    if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;",
+      "    if(action==='close'||entry==='close'){homeSwing=null;render();focusSwing(!!owner?.ask);return;}",
+      "    const revision=world.revision;",
+      "    let saved;",
+      "    try{saved=JSON.parse(await store.exportSnapshot());}catch{return;}",
+      "    if(!valid()||busy&&(!await settlePresentationPoll()||!valid())||revision!==world.revision)return;",
+      "    if(saved.worldId!==world.worldId||saved.revision!==revision||JSON.stringify(saved)!==JSON.stringify(world)){",
+      "      homeSwing=null;render();void poll();return;",
+      "    }",
+      "    if((entry==='open'||entry==='ask')&&!owner){useHomeSwingEntry(button);return;}",
+      "    if(!activeHomeSwing(chosen()))return;",
+      "    if(!session){",
+      "      if(native==='swap'&&owner.ask&&!swingCast(chosen(),owner.trial)?.state.rock){",
+      "        inviteSwing(chosen(),'swap');render();focusSwing();",
+      "      }else if(native==='start'||native==='stop'||native==='swap'&&!owner.ask)useSwing(button);",
+      "      return;",
+      "    }",
+      "    const live=swingParticipants(chosen());",
+      "    if(!live)return;",
+      "    const {bird,context,cast}=live;",
+      "    const next=advanceSwingTurn(world,bird,context,session.turn,token,action);",
+      "    if(!next)return;",
+      "    if(next.stage==='handoff'){",
+      "      const expected=next.nativeCast;",
+      "      const trial={...owner.trial,turns:{id:cast.state.id,swap:expected.toggleSwap?!cast.state.swap:!!cast.state.swap}};",
+      "      const check=swingCast(chosen(),trial);",
+      "      if(next.nativeAction!=='start'||check?.rider.id!==expected.riderId||(check.watcher?.id??null)!==expected.watcherId)return;",
+      "      owner.trial=trial;delete owner.invitation;",
+      "      startSwingMotion(trial,check.state);",
+      "      return;",
+      "    }",
+      "    session.turn=next;",
+      "    render();focusSwing();",
+      "  }"
+     ]
+    },
+    {
+     "at": 3762,
+     "before": [
+      "    return `<div data-home-swing=\"${escape(context.key)}\" data-home-swing-revision=\"${world.revision}\" style=\"display:grid;gap:5px;max-width:335px;width:100%;margin:auto\">${active?swingView(b,homeSwing.trial,context.item,true)+control('close','おしまい'):control('open','ブランコで あそぶ')}</div>`;"
+     ],
+     "after": [
+      "    const invite=!active&&startSwingInvitation(world,b,{phase:'initial',viewKey:context.key});",
+      "    const entry=invite?`<div style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px\">${control('ask','ブランコに さそう')}${control('open','いつもの ブランコ')}</div>`:control('open','ブランコで あそぶ');",
+      "    return `<div data-home-swing=\"${escape(context.key)}\" data-home-swing-revision=\"${world.revision}\" style=\"display:grid;gap:5px;max-width:335px;width:100%;margin:auto\">${active?homeSwing.invitation?swingOfferView(b,context.item)||control('close','おしまい'):swingView(b,homeSwing.trial,context.item,true)+control('close','おしまい'):entry}</div>`;"
+     ]
+    },
+    {
+     "at": 3774,
+     "before": [
+      "    if(key==='open'&&!activeHomeSwing(b)){"
+     ],
+     "after": [
+      "    if((key==='open'||key==='ask'&&SWING_INVITATION_IDS.includes(world.decor.equipped.swing))&&!activeHomeSwing(b)){"
+     ]
+    },
+    {
+     "at": 3777,
+     "before": [],
+     "after": [
+      "      if(key==='ask'){homeSwing.ask=true;inviteSwing(b,'initial');}"
+     ]
+    },
+    {
+     "at": 3781,
+     "before": [],
+     "after": [
+      "    if(homeSwing?.invitation){focusSwing();return;}"
+     ]
+    },
+    {
+     "at": 3798,
+     "before": [],
+     "after": [
+      "  let ladderSerial=0;",
+      "  const ladderPresses=new WeakMap();",
+      "  function ladderView(b,context){",
+      "    return {alive,visible:!document.hidden&&!document.body.dataset.gameViewBlocked,sheetOpen,panel,selectedId:selected,",
+      "      nativeReady:!!context,tabCurrent:alive&&pagePresent&&root.isConnected&&!awayReturnRequest&&!error,",
+      "      pending:!!(fieldPending||economyPending||busy&&!pollFlight),moving:b.action.kind!=='rest',",
+      "      turnKey:String(ladderSerial),tabKey:JSON.stringify([world.worldId,fieldViewRequest,careGeneration]),viewKey:context?.key};",
+      "  }",
+      "  function bindLadder(sheet){",
+      "    for(const button of sheet.querySelectorAll('[data-home-ladder-action]')){",
+      "      ladderPresses.set(button,{owner:homeLadder,token:homeLadder?.turn?.token,action:button.dataset.homeLadderAction});",
+      "    }",
+      "  }"
+     ]
+    },
+    {
+     "at": 3823,
+     "before": [
+      "    const frame=homeLadder;"
+     ],
+     "after": [
+      "    const turn=active&&homeLadder.turn?currentLadderChoice(world,b,ladderView(b,context),homeLadder.turn):null;",
+      "    const frame=turn?.frame||homeLadder?.turn?.frame||homeLadder;"
+     ]
+    },
+    {
+     "at": 3833,
+     "before": [
+      "        <span role=\"status\" style=\"overflow-wrap:anywhere;font-size:max(15px,.96rem);line-height:1.5\">${escape(b.name)}、${frame.reply}</span>",
+      "        ${button('invite','一段 さそってみる')}${button('wait','そっと まつ')}${button('close','おしまい')}"
+     ],
+     "after": [
+      "        <span tabindex=\"-1\" role=\"status\" style=\"overflow-wrap:anywhere;font-size:max(15px,.96rem);line-height:1.5\">${escape(b.name)}、${escape(frame.reply)}</span>",
+      "        ${turn?turn.options.map(o=>button(o.id,escape(o.label))).join(''):",
+      "          (homeLadder.turn?'':button('invite','一段 さそってみる')+button('wait','そっと まつ'))+button('close','おしまい')}"
+     ]
+    },
+    {
+     "at": 3840,
+     "before": [
+      "      homeLadder={key:context.key,worldId:world.worldId,revision:world.revision,step:0,pose:'right',settled:false,reply:'下の 段に ちょこん。'};"
+     ],
+     "after": [
+      "      ++ladderSerial;",
+      "      const b=chosen(),turn=openLadderChoice(world,b,ladderView(b,context));",
+      "      homeLadder={key:context.key,worldId:world.worldId,revision:world.revision,turn};",
+      "      // Retain all native actions when additional choices are unavailable.",
+      "      if(!turn)Object.assign(homeLadder,{step:0,pose:'right',settled:false,reply:'下の 段に ちょこん。'});"
+     ]
+    },
+    {
+     "at": 3846,
+     "before": [
+      "  function useHomeLadder(button){",
+      "    if(!alive||document.hidden||fieldPending||economyPending||!root.contains(button))return;",
+      "    const b=chosen(),context=homeLadderContext(b),key=button.dataset.homeLadderAction;"
+     ],
+     "after": [
+      "  async function useHomeLadder(button){",
+      "    const held=ladderPresses.get(button);",
+      "    if(!held)return;",
+      "    const {action:key,owner,token}=held;"
+     ]
+    },
+    {
+     "at": 3851,
+     "before": [
+      "    if(!context||box?.dataset.homeLadder!==context.key||Number(box.dataset.homeLadderRevision)!==world.revision)return;"
+     ],
+     "after": [
+      "    const valid=()=>alive&&pagePresent&&!document.hidden&&!document.body.dataset.gameViewBlocked&&!homeGoodbyePending&&!careRub&&",
+      "      !endingPlayer?.active()&&!fieldPending&&!economyPending&&",
+      "      root.contains(button)&&!button.disabled&&button.getClientRects().length&&owner===homeLadder&&",
+      "      button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&button.dataset.homeLadderAction===key&&",
+      "      box&&box.contains(button)&&box.dataset.homeLadder===homeLadderContext(chosen())?.key&&",
+      "      Number(box.dataset.homeLadderRevision)===world.revision;",
+      "    if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;",
+      "    if(key!=='close'){",
+      "      let saved;",
+      "      try{saved=JSON.parse(await store.exportSnapshot());}catch{return;}",
+      "      if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;",
+      "      if(JSON.stringify(saved)!==JSON.stringify(world)){homeLadder=null;render();void poll();return;}",
+      "    }",
+      "    const b=chosen(),context=homeLadderContext(b);",
+      "    if(!context)return;"
+     ]
+    },
+    {
+     "at": 3870,
+     "before": [],
+     "after": [
+      "      else if(owner.turn){",
+      "        const turn=advanceLadderChoice(world,b,ladderView(b,context),owner.turn,token,key);",
+      "        if(!turn)return;",
+      "        homeLadder={...owner,turn};",
+      "      }"
+     ]
+    },
+    {
+     "at": 3891,
+     "before": [
+      "    const target=root.querySelector('[data-home-ladder-action=\"'+(key==='open'?'invite':key==='close'?'open':key)+'\"]');"
+     ],
+     "after": [
+      "    const selector=key==='open'?'invite':key==='close'?'open':key;",
+      "    const target=root.querySelector('[data-home-ladder-action=\"'+selector+'\"]')||",
+      "      root.querySelector('[data-ladder-play] [role=status]');"
+     ]
+    },
+    {
+     "at": 3983,
+     "before": [],
+     "after": [
+      "    }",
+      "    if(choice.slot==='perch'&&!world.guestFriendships?.active){",
+      "      const context={source:'furniture',picks,viewKey:homeFurnitureContext(b)?.key};",
+      "      const plan=startPerchDiscovery(world,b,context);",
+      "      const item=plan&&world.decor.inventory.find(i=>i.id===plan.itemId&&i.id===choice.itemId);",
+      "      if(item)return {kind:'perch',item,context,plan};"
+     ]
+    },
+    {
+     "at": 4109,
+     "before": [],
+     "after": [
+      "  // One read-only observation in the existing talk sheet. A freshly rendered",
+      "  // button never inherits a prior bird's intent, even after a double tap.",
+      "  let toyStudy=null,studySerial=0;",
+      "  const studyGates={homeToyInterest,homeFurnitureChoice},studyActions=new WeakMap();",
+      "  function studyContext(b,source,serial){",
+      "    const view=homeFurnitureContext(b);",
+      "    if(!view||homeSwing||homeBath||homeLadder||perchTurn||noticeObservationTurn||homeRain||homeDew||homeBoat)return null;",
+      "    const t=homeFurnitureTurn;",
+      "    if(source==='furniture'?t?.key!==view.key||t.peerKey||t.observation||t.tap:!!t)return null;",
+      "    return {alive,open:sheetOpen,visible:!document.hidden,tabCurrent:true,",
+      "      pending:!!(fieldPending||economyPending||awayReturnRequest||error||busy&&!pollFlight),",
+      "      moving:b.action.kind!=='rest',selectedId:selected,viewKey:view.key,",
+      "      turnKey:String(serial),tabKey:JSON.stringify([world.worldId,world.revision]),source,",
+      "      noticed:toyLookStates().get(b.id)==='noticed',askOpen:true,picks:t?.picks};",
+      "  }",
+      "  // A poll also records elapsed time. Keep a read-only observation across",
+      "  // our own poll only, never across someone else's write or a changed bird.",
+      "  function studyFingerprint(b){",
+      "    return JSON.stringify([world.worldId,world.tick,world.paused,selected,fieldViewRequest,",
+      "      careGeneration,b,currentSet(world),world.field,world.guestFriendships?.active]);",
+      "  }",
+      "  function gazePlan(b,view,t,noticed){",
+      "    if(noticed)return noticeObservationContext(b);",
+      "    if(!t||t.picks.length!==2||!t.observation||",
+      "      Object.keys(t).some(k=>!['key','worldId','revision','picks','observation'].includes(k)))return null;",
+      "    const context={source:'furniture',picks:t.picks,viewKey:view.key};",
+      "    const plan=startToyObservation(world,b,context);",
+      "    return plan?{context,plan}:null;",
+      "  }",
+      "  function captureStudy(){",
+      "    if(!toyStudy&&!homeFurnitureTurn&&!noticeObservationTurn)return null;",
+      "    const b=chosen(),view=homeFurnitureContext(b),t=homeFurnitureTurn;",
+      "    if(!view)return null;",
+      "    const prior=noticeObservationTurn||t?.observation;",
+      "    if(prior){",
+      "      if(toyStudy||t&&noticeObservationTurn||t&&t.key!==view.key)return null;",
+      "      const active=gazePlan(b,view,t,noticeObservationTurn);",
+      "      if(!active||prior.key!==active.plan.key||noticeObservationTurn&&active.states!==prior.states)return null;",
+      "      return {session:null,notice:noticeObservationTurn,serial:studySerial,selection:t,",
+      "        gaze:prior,reply:prior.reply,fingerprint:studyFingerprint(b)};",
+      "    }",
+      "    if(!TOY_DISCOVERY_IDS.includes(world.decor.equipped.toy))return null;",
+      "    if(t&&(t.key!==view.key||Object.keys(t).some(k=>!['key','worldId','revision','picks'].includes(k))||",
+      "      t.picks.length===2&&homeFurnitureChoice(world,b,t.picks)?.slot!=='toy'))return null;",
+      "    if(toyStudy&&!currentToyDiscovery(world,b,studyContext(b,toyStudy.source,studySerial),studyGates,toyStudy.turn))return null;",
+      "    return {session:toyStudy,serial:studySerial,selection:t,fingerprint:studyFingerprint(b)};",
+      "  }",
+      "  function resumeStudy(previous){",
+      "    if(!previous||studySerial!==previous.serial||toyStudy||homeFurnitureTurn||noticeObservationTurn)return;",
+      "    const b=chosen(),view=homeFurnitureContext(b);",
+      "    if(!view||studyFingerprint(b)!==previous.fingerprint)return;",
+      "    const {selection,session,gaze,notice}=previous;",
+      "    if(gaze){",
+      "      // Rebuild the exact same scene and choice with a fresh view key.",
+      "      // No old button, reaction, selected bird or notice can cross a write.",
+      "      if((notice||selection?.observation)!==gaze||gaze.reply!==previous.reply)return;",
+      "      const active=gazePlan(b,view,selection,notice);",
+      "      if(!active||notice&&active.states!==notice.states)return;",
+      "      const key=active.plan.key,old=previous.reply;",
+      "      const reply=old?answerToyObservation(world,b,active.context,key,old.choiceId):null;",
+      "      if(old&&(!reply||JSON.stringify({...old,key})!==JSON.stringify(reply)))return;",
+      "      if(notice)noticeObservationTurn={key,states:active.states,reply};",
+      "      else homeFurnitureTurn={...selection,key:view.key,revision:world.revision,observation:{key,reply}};",
+      "      return;",
+      "    }",
+      "    if(selection)homeFurnitureTurn={...selection,key:view.key,revision:world.revision};",
+      "    if(!session)return;",
+      "    const source=session.source,ctx=studyContext(b,source,studySerial);",
+      "    let turn=openToyDiscovery(world,b,ctx,studyGates);",
+      "    for(const id of session.turn.history)",
+      "      turn=turn&&advanceToyDiscovery(world,b,ctx,studyGates,turn,turn.token,id);",
+      "    if(turn&&turn.stage===session.turn.stage&&JSON.stringify(turn.reply)===JSON.stringify(session.turn.reply))",
+      "      toyStudy={source,turn};",
+      "    else homeFurnitureTurn=null;",
+      "  }",
+      "  function studyActor(b,layout,position){",
+      "    const pose=layout.bird.pose,atlas=poseAtlas(b.color,b.stage),frame=atlas?.poses[pose];",
+      "    const fit=fitToyDiscoveryFrame(layout,pose,frame);",
+      "    if(!fit)return '';",
+      "    const [x,y,w,h]=frame.crop;",
+      "    const clip=frame.clip?'clip-path:polygon('+frame.clip.map(([x,y])=>x+'% '+y+'%').join(',')+');':'';",
+      "    return '<span data-study-actor style=\"'+position(fit.box)+';overflow:hidden;'+clip+'\">'+",
+      "      '<img alt=\"\" src=\"'+escape(GAME_ART+atlas.asset)+'\" style=\"position:absolute;max-width:none;max-height:none;width:'+100*atlas.width/w+'%;height:'+100*atlas.height/h+'%;left:'+-100*x/w+'%;top:'+-100*y/h+'%\"></span>';",
+      "  }",
+      "  function studyControls(b,fromFurniture=false){",
+      "    const noticed=toyLookStates().get(b.id)==='noticed';",
+      "    const source=fromFurniture?'furniture':toyStudy?.source||(noticed?'noticed':'ask');",
+      "    const ctx=studyContext(b,source,studySerial);",
+      "    const turn=toyStudy?currentToyDiscovery(world,b,ctx,studyGates,toyStudy.turn):openToyDiscovery(world,b,ctx,studyGates);",
+      "    if(!turn)return '';",
+      "    const button=(id,label)=>'<button type=\"button\" data-study-action=\"'+id+'\" style=\"min-height:46px;white-space:normal;overflow-wrap:anywhere\">'+escape(label)+'</button>';",
+      "    const wrap=html=>'<section data-toy-study=\"'+source+'\" style=\"display:grid;gap:6px;width:100%;max-width:335px;min-width:0;margin:auto\">'+html+'</section>';",
+      "    if(!toyStudy)return wrap(button('open',source==='noticed'?'気になる おもちゃを みる':'おもちゃを いっしょに みる'));",
+      "    const model=presentToyDiscovery(world,b,ctx,studyGates,turn);",
+      "    if(!model)return '';",
+      "    const {layout}=model;",
+      "    const pos=r=>'position:absolute;left:'+r.x/3.2+'%;top:'+r.y/2+'%;width:'+r.width/3.2+'%;height:'+r.height/2+'%';",
+      "    return wrap('<div aria-hidden=\"true\" style=\"position:relative;aspect-ratio:8/5;background:#faf6e7;border-radius:16px;overflow:hidden\">'+",
+      "      '<span style=\"position:absolute;left:2%;right:2%;top:90%;height:5%;border-radius:8px;background:#a57a52\"></span>'+",
+      "      '<span data-study-label hidden style=\"position:absolute;left:25%;width:50%;top:35%;text-align:center;color:#654622;font-size:1rem\">おもちゃ</span>'+",
+      "      '<img data-study-photo alt=\"\" src=\"'+escape(GAME_ART+'furniture/'+model.asset)+'\" style=\"visibility:hidden;'+pos(layout.photo)+'\">'+",
+      "      '<span data-study-ring hidden style=\"position:absolute;border:2px solid #12665c;box-shadow:0 0 0 2px white;border-radius:50%;box-sizing:border-box\"></span>'+",
+      "      studyActor(b,layout,pos)+'</div>'+",
+      "      '<div tabindex=\"-1\" role=\"status\" style=\"overflow-wrap:anywhere;line-height:1.55;font-size:max(16px,1rem)\">'+escape(b.name)+'　<span data-study-line>'+escape(model.line)+'</span> '+escape(model.prompt)+'</div>'+",
+      "      model.options.map(o=>button(o.id,o.label)).join(''));",
+      "  }",
+      "  function bindStudy(panel){",
+      "    if(!panel)return;",
+      "    const b=chosen(),source=panel.dataset.toyStudy,serial=studySerial,session=toyStudy;",
+      "    const ctx=studyContext(b,source,serial);",
+      "    if(!ctx)return;",
+      "    for(const el of panel.querySelectorAll('[data-study-action]'))",
+      "      studyActions.set(el,{source,serial,session,key:ctx.viewKey,action:el.dataset.studyAction});",
+      "    if(!session)return;",
+      "    const photo=panel.querySelector('[data-study-photo]'),actor=panel.querySelector('[data-study-actor] img');",
+      "    if(actor)actor.decode().catch(()=>{",
+      "      actor.hidden=true;",
+      "      const tag=document.createElement('span');",
+      "      tag.textContent=b.name;tag.dataset.studyName='';",
+      "      tag.style.cssText='position:absolute;bottom:10%;font-size:15px;overflow-wrap:anywhere;line-height:1.2;max-height:84%;overflow:auto;width:24%;text-align:center;'+",
+      "        (parseFloat(actor.parentElement.style.left)<50?'left:0':'right:0');",
+      "      actor.parentElement.after(tag);",
+      "    });",
+      "    if(!photo)return;",
+      "    const missing=()=>{panel.dataset.decoded='no';panel.querySelector('[data-study-label]').hidden=false;};",
+      "    photo.decode().then(()=>{",
+      "      if(!root.contains(panel)||session!==toyStudy||chosen()?.id!==b.id)return;",
+      "      const asset=session.turn.plan.asset;",
+      "      if(photo.currentSrc!==GAME_ART+'furniture/'+asset)return;",
+      "      const model=presentToyDiscovery(world,chosen(),studyContext(chosen(),source,serial),studyGates,session.turn,",
+      "        {asset,ready:true,width:photo.naturalWidth,height:photo.naturalHeight});",
+      "      if(!model?.photoReady)return missing();",
+      "      photo.style.visibility='visible';",
+      "      panel.dataset.decoded='yes';",
+      "      const m=model.layout.marker,ring=panel.querySelector('[data-study-ring]');",
+      "      if(m){",
+      "        Object.assign(ring.style,{left:(m.cx-m.rx)/3.2+'%',top:(m.cy-m.ry)/2+'%',width:m.rx/1.6+'%',height:m.ry+'%'});",
+      "        ring.hidden=false;",
+      "      }",
+      "      panel.querySelector('[data-study-line]').textContent=model.line;",
+      "      for(const o of model.options)panel.querySelector('[data-study-action=\"'+o.id+'\"]').textContent=o.label;",
+      "    }).catch(missing);",
+      "  }",
+      "  async function studyInput(button){",
+      "    const pressed=studyActions.get(button);",
+      "    if(!pressed)return;",
+      "    const {source,serial,session,key,action}=pressed;",
+      "    const valid=()=>root.contains(button)&&!button.disabled&&button.getClientRects().length&&",
+      "      button.closest('.game-bird-sheet[open] .game-sheet-talk[open]')&&",
+      "      studySerial===serial&&toyStudy===session&&button.dataset.studyAction===action&&",
+      "      studyContext(chosen(),source,serial)?.viewKey===key;",
+      "    if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;",
+      "    if(action==='close'){toyStudy=null;}",
+      "    else{",
+      "      let saved;",
+      "      try{saved=JSON.parse(await store.exportSnapshot());}catch{return;}",
+      "      if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;",
+      "      if(JSON.stringify(saved)!==JSON.stringify(world)){toyStudy=null;render();void poll();return;}",
+      "      const b=chosen(),ctx=studyContext(b,source,serial);",
+      "      const turn=session?advanceToyDiscovery(world,b,ctx,studyGates,session.turn,session.turn.token,action):",
+      "        action==='open'?openToyDiscovery(world,b,ctx,studyGates):null;",
+      "      if(!turn)return;",
+      "      toyStudy={source,turn};",
+      "    }",
+      "    if(!toyStudy)studySerial++;",
+      "    render();",
+      "    const focus=root.querySelector('[data-toy-study] [role=\"status\"],[data-study-action=\"open\"]');",
+      "    focus?.focus({preventScroll:true});focus?.closest('[data-toy-study]')?.scrollIntoView({block:'nearest',behavior:'instant'});",
+      "  }"
+     ]
+    },
+    {
+     "at": 4288,
+     "before": [
+      "    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ',tap:'コツンで あそぶ',observation:'おもちゃを よく みる'}[continuation?.kind];",
+      "    const nextButton=continuation?`<button type=\"button\" data-home-furniture-action=\"follow\" data-home-furniture-play=\"${continuation.kind}\" data-home-furniture-destination=\"${escape(continuation.item.id)}\" style=\"min-height:44px;white-space:normal\" ${disabled}>${nextLabel}</button>`:'';"
+     ],
+     "after": [
+      "    const nextLabel={bath:'水あびを いっしょに みる',ladder:'はしごで いっしょに あそぶ',branch:'この えだで あそぶ',tap:'コツンで あそぶ',observation:'おもちゃを よく みる',perch:'止まり木を いっしょに みる'}[continuation?.kind];",
+      "    const nextButton=continuation?.kind==='perch'?`<button type=\"button\" data-perch-source=\"furniture\" data-perch-action=\"open\" data-perch-key=\"${escape(continuation.plan.key)}\" data-perch-item=\"${escape(continuation.plan.itemId)}\" style=\"min-height:46px;white-space:normal\" ${disabled}>${nextLabel}</button>`:continuation?`<button type=\"button\" data-home-furniture-action=\"follow\" data-home-furniture-play=\"${continuation.kind}\" data-home-furniture-destination=\"${escape(continuation.item.id)}\" style=\"min-height:44px;white-space:normal\" ${disabled}>${nextLabel}</button>`:'';"
+     ]
+    },
+    {
+     "at": 4306,
+     "before": [
+      "    const scene=observation||toy||branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result=\"${choice.slot||'rest'}\" role=\"status\" tabindex=\"-1\" style=\"display:grid;gap:5px;min-width:0\">"
+     ],
+     "after": [
+      "    const perch=continuation?.kind==='perch'&&turn.perch?.key===continuation.plan.key&&!pair?perchPanel(b,continuation.plan,turn.perch.reply,!!disabled):'';",
+      "    const scene=perch||observation||toy||branch||(pair?homeFurniturePairScene(pair,turn,picks,context.options,disabled):'')|| (choice? `<div data-home-furniture-result=\"${choice.slot||'rest'}\" role=\"status\" tabindex=\"-1\" style=\"display:grid;gap:5px;min-width:0\">"
+     ]
+    },
+    {
+     "at": 4314,
+     "before": [
+      "      ${nextButton}${peerButtons}<button type=\"button\" data-home-furniture-action=\"again\" style=\"min-height:44px\" ${disabled}>べつの ふたつを みせる</button></div>`:'');"
+     ],
+     "after": [
+      "      ${nextButton}${choice.slot==='toy'?studyControls(b,true):''}${peerButtons}<button type=\"button\" data-home-furniture-action=\"again\" style=\"min-height:44px\" ${disabled}>べつの ふたつを みせる</button></div>`:'');"
+     ]
+    },
+    {
+     "at": 4358,
+     "before": [],
+     "after": [
+      "    if(tapAction==='follow'&&button.dataset.homeFurniturePlay==='ladder'){",
+      "      const owner=homeFurnitureTurn;",
+      "      let saved;",
+      "      try{saved=JSON.parse(await store.exportSnapshot());}catch{return;}",
+      "      if(!current()||busy&&(!await settlePresentationPoll()||!current())||owner!==homeFurnitureTurn||!pagePresent)return;",
+      "      if(JSON.stringify(saved)!==JSON.stringify(world)){homeFurnitureTurn=null;render();void poll();return;}",
+      "    }"
+     ]
+    },
+    {
+     "at": 4371,
+     "before": [
+      "    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.peerKey){"
+     ],
+     "after": [
+      "    else if(action==='pair'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.perch&&!turn.peerKey){"
+     ]
+    },
+    {
+     "at": 4383,
+     "before": [
+      "    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.peerKey){"
+     ],
+     "after": [
+      "    }else if(action==='follow'&&turn?.picks.length===2&&!turn.spot&&!turn.tap&&!turn.observation&&!turn.perch&&!turn.peerKey){"
+     ]
+    },
+    {
+     "at": 4385,
+     "before": [
+      "      if(!next||button.dataset.homeFurniturePlay!==next.kind||button.dataset.homeFurnitureDestination!==next.item.id)return;"
+     ],
+     "after": [
+      "      if(!next||next.kind==='perch'||button.dataset.homeFurniturePlay!==next.kind||button.dataset.homeFurnitureDestination!==next.item.id)return;"
+     ]
+    },
+    {
+     "at": 4454,
+     "before": [],
+     "after": [
+      "    if(world.guestFriendships?.active)return null;"
+     ]
+    },
+    {
+     "at": 4465,
+     "before": [],
+     "after": [
+      "  function swingScene(slot,rider,watcher,angle,riderPose,watchPose){",
+      "    const actor=(bird,pose,width)=>`<span data-swing-bird=\"${escape(bird.id)}\" data-room-pose=\"${pose}\" style=\"position:absolute;display:grid;width:${width}%;left:50%;transform:translate(-50%,-96%)${bird===rider&&bird.stage==='juvenile'&&/^(?:swing-cream-cozy|swing-aqua-cozy)$/.test(slot('swing')?.id)?' translateY(3.5%)':''}\">${birdSvg(bird.color,bird.stage,pose)}<span hidden data-swing-label style=\"position:absolute;bottom:0;left:50%;transform:translateX(-50%);background:#fff9dc;color:#493420;border-radius:10px;padding:3px;font-size:13px;line-height:1.2;max-width:140%;width:max-content;overflow-wrap:anywhere\">${escape(bird.name)}</span></span>`;",
+      "    return `<span data-room-scene=\"swing\" aria-hidden=\"true\" style=\"display:block;position:relative;overflow:hidden;aspect-ratio:1.95;background:linear-gradient(#d6efeb,#ffefcf)\">",
+      "          <span data-swing-pivot=\"${angle}\" style=\"display:grid;position:absolute;width:56%;left:${watcher?7:22}%;top:-4%;transform-origin:50% 7%;transform:rotate(${angle}deg)\">",
+      "            ${itemArt(slot('swing'))}",
+      "            <span style=\"position:absolute;top:73%;width:100%\">${rider?actor(rider,riderPose,rider.stage==='juvenile'?40:47):''}</span>",
+      "          </span>",
+      "          ${watcher?`<span data-swing-wait style=\"display:grid;position:absolute;width:39%;left:61%;top:45%;transform-origin:right center;transform:rotate(${angle?-6:0}deg)\">",
+      "            ${itemArt(slot('perch'))}",
+      "            <span style=\"position:absolute;top:48%;width:100%\">${actor(watcher,watchPose,watcher.stage==='juvenile'?53:62)}</span>",
+      "          </span>`:''}",
+      "          <span style=\"display:grid;position:absolute;width:78%;left:11%;bottom:-61%;transform:scaleY(.15)\">${itemArt(slot('paper'))}</span>",
+      "        </span>`;",
+      "  }"
+     ]
+    },
+    {
+     "at": 4488,
+     "before": [
+      "    const actor=(bird,pose,width)=>`<span data-swing-bird=\"${escape(bird.id)}\" data-room-pose=\"${pose}\" style=\"position:absolute;display:grid;width:${width}%;left:50%;transform:translate(-50%,-96%)${bird===rider&&bird.stage==='juvenile'&&/^(?:swing-cream-cozy|swing-aqua-cozy)$/.test(slot('swing')?.id)?' translateY(3.5%)':''}\">${birdSvg(bird.color,bird.stage,pose)}</span>`;"
+     ],
+     "after": []
+    },
+    {
+     "at": 4492,
+     "before": [
+      "        <span data-room-scene=\"swing\" aria-hidden=\"true\" style=\"display:block;position:relative;overflow:hidden;aspect-ratio:1.95;background:linear-gradient(#d6efeb,#ffefcf)\">",
+      "          <span data-swing-pivot=\"${angle}\" style=\"display:grid;position:absolute;width:56%;left:${watcher?7:22}%;top:-4%;transform-origin:50% 7%;transform:rotate(${angle}deg)\">",
+      "            ${itemArt(slot('swing'))}",
+      "            <span style=\"position:absolute;top:73%;width:100%\">${actor(rider,riderPose,rider.stage==='juvenile'?40:47)}</span>",
+      "          </span>",
+      "          ${watcher?`<span data-swing-wait style=\"display:grid;position:absolute;width:39%;left:61%;top:45%;transform-origin:right center;transform:rotate(${rock?-6:0}deg)\">",
+      "            ${itemArt(slot('perch'))}",
+      "            <span style=\"position:absolute;top:48%;width:100%\">${actor(watcher,watchPose,watcher.stage==='juvenile'?53:62)}</span>",
+      "          </span>`:''}",
+      "          <span style=\"display:grid;position:absolute;width:78%;left:11%;bottom:-61%;transform:scaleY(.15)\">${itemArt(slot('paper'))}</span>",
+      "        </span>"
+     ],
+     "after": [
+      "        ${swingScene(slot,rider,watcher,angle,riderPose,watchPose)}"
+     ]
+    },
+    {
+     "at": 4496,
+     "before": [
+      "      ${!rock&&watcher?`<button type=\"button\" data-swing-act=\"swap\" style=\"min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere\">えだの ${escape(watcher.name)}に こうたい</button>`:''}"
+     ],
+     "after": [
+      "      ${!rock&&watcher&&(!home||!homeSwing?.ask||startSwingInvitation(world,watcher,{phase:'swap',viewKey:homeSwing.key}))?`<button type=\"button\" data-swing-act=\"swap\" style=\"min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere\">えだの ${escape(watcher.name)}に こうたい</button>`:''}"
+     ]
+    },
+    {
+     "at": 4510,
+     "before": [],
+     "after": [
+      "    finishSwingAction(key);",
+      "  }",
+      "  function startSwingMotion(trial,state){",
+      "    trial.turns={...state,rock:true,stopped:false};",
+      "    finishSwingAction('start');",
+      "  }",
+      "  function finishSwingAction(key){"
+     ]
+    },
+    {
+     "at": 4845,
+     "before": [],
+     "after": [
+      "  // A temporary observation, never an instruction to change needs or the inventory.",
+      "  let bowlChoice=null;",
+      "  function bowlContext(item){",
+      "    if(!item||!['feed','water'].includes(item.slot)||!['lovely','special'].includes(item.tier)||",
+      "       panel!=='decorate'||decorFilter!=='owned'||decorSlot!==item.slot||previewItem!==item.id||",
+      "       roomTrial||roomBook||wish||drawResult||world.field.place!=='home'||world.guestFriendships?.active||",
+      "       world.encounters.garden.open||world.encounters.raptor?.active||",
+      "       !world.decor.inventory.some(x=>x.id===item.id))return null;",
+      "    const b=roomModel(world);",
+      "    if(!b||boatRest(b))return null;",
+      "    return {b,key:JSON.stringify([world.worldId,world.revision,b.id,b.stage,item.id])};",
+      "  }",
+      "  function bowlPreview(item){",
+      "    const ctx=bowlContext(item);",
+      "    if(!ctx){bowlChoice=null;return '';}",
+      "    const {b,key}=ctx,water=item.slot==='water';",
+      "    if(bowlChoice?.key!==key)bowlChoice=null;",
+      "    const action=bowlChoice?.action;",
+      "    const quiet=b.personality.caution>b.personality.curiosity||b.preference==='静かな枝';",
+      "    const close=action==='near',peck=!!action&&quiet!==close;",
+      "    const pose=peck?'peck':action?(close?'tilt':'right'):'rest';",
+      "    const line=!action?'どこで 見てみる？':peck?",
+      "      (quiet?'そっと 近づいて、':'となりで、')+(water?'お水を ひとくち。':'小さな つぶを ぱくっ。'):",
+      "      close?'うつわから 顔をあげて、きみを ちらっ。':'きみのほうへ ぴょん。そばが いいのかな？';",
+      "    const pick=(id,label)=>`<button type=\"button\" data-bowl=\"${id}\" data-bowl-key=\"${escape(key)}\" aria-pressed=\"${action===id}\" style=\"white-space:normal;min-width:0;min-height:44px;font-size:15px;line-height:1.35\">${label}</button>`;",
+      "    return `<div data-bowl-preview style=\"grid-column:1/-1;grid-row:6;display:grid;gap:6px;min-width:0\">",
+      "      ${wishPicture(b,item,pose,peck?38:action&&!close?6:22,false)}",
+      "      <div role=\"status\" style=\"font-size:16px;line-height:1.45;overflow-wrap:anywhere\">${escape(b.name)}　${line}</div>",
+      "      <div style=\"${wishRow}\">${pick('near','そばに いる')}${pick('far','少し はなれる')}</div></div>`;",
+      "  }",
+      "  function observeBowl(button){",
+      "    const item=world.decor.inventory.find(i=>i.id===previewItem);",
+      "    const ctx=bowlContext(item),action=button.dataset.bowl;",
+      "    if(!ctx||!alive||document.hidden||!root.contains(button)||fieldPending||economyPending||",
+      "       ctx.key!==button.dataset.bowlKey||!['near','far'].includes(action))return;",
+      "    bowlChoice={key:ctx.key,action};render();",
+      "    const next=root.querySelector('[data-bowl=\"'+action+'\"]');",
+      "    next?.focus({preventScroll:true});",
+      "    next?.closest('[data-bowl-preview]')?.scrollIntoView({block:'nearest',behavior:'instant'});",
+      "  }"
+     ]
+    },
+    {
+     "at": 4908,
+     "before": [],
+     "after": [
+      "    return `${wishPicture(b,i,pose,x,hanging)}<div role=\"status\">${escape(b.name)}　${line}</div>${rest?'':`<div style=\"${wishRow}\">${wishButton('call','よんでみる','',action==='call')}${wishButton('watch','みまもる','',action==='watch')}</div>`}`;",
+      "  }",
+      "  function wishPicture(b,i,pose,x,hanging){",
+      "    const peck=pose==='peck';"
+     ]
+    },
+    {
+     "at": 4915,
+     "before": [
+      "    </div><div role=\"status\">${escape(b.name)}　${line}</div>${rest?'':`<div style=\"${wishRow}\">${wishButton('call','よんでみる','',action==='call')}${wishButton('watch','みまもる','',action==='watch')}</div>`}`;"
+     ],
+     "after": [
+      "    </div>`;"
+     ]
+    },
+    {
+     "at": 4993,
+     "before": [
+      "    const roomPreview=`<div class=\"game-decor-preview\" data-preview-item=\"${preview.id}\"><h4>おうちで試す</h4><div class=\"game-home-preview-viewport\" role=\"img\" aria-label=\"おうちでお飾りを試し置き\" style=\"--home-preview-ratio:${roomGeometry('tall').width/roomGeometry('tall').height}\"><div class=\"game-preview-room\" data-field=\"home\">${renderHomeScene({base:GAME_ART,furniture:sceneFurniture(preview,true)})}</div></div><div class=\"game-item-art\">${itemArt(preview)}</div><p>${escape(itemName(preview))}</p><small>${world.decor.equipped[slot.id]===preview.id?'使用中':previewOwned?'試着中':previewUnlocked?'いつか、おうちに':'Lv.'+itemTier(preview).level+'で出会える'}</small>${browsing&&!previewOwned&&shopItem&&roomKey(preview.id)&&roomModel(world)?`<button data-room-try=\"${roomKey(preview.id)}\">むりょうで ためす</button>`:browsing&&!previewOwned&&shopItem?`<button data-gold-buy=\"${preview.id}\" data-economy-world=\"${escape(world.worldId)}\" data-economy-revision=\"${world.revision}\" ${world.economy.gold<shopItem.gold||economyPending?'disabled':''}>選んで迎える · ${shopItem.gold} Gold</button>`:''}<p class=\"game-preview-note\">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?'まだ保存していないよ。気に入ったら「これでOK」。':previewOwned?'いま使っているおかざりだよ。':'まだ持っていないおかざりだよ。'}</p><div class=\"game-preview-actions\">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?`<button data-decor-equip=\"${preview.id}\">これでOK</button>`:''}<button data-decor-cancel>やめる</button></div></div>`;"
+     ],
+     "after": [
+      "    const roomPreview=`<div class=\"game-decor-preview\" data-preview-item=\"${preview.id}\"><h4>おうちで試す</h4><div class=\"game-home-preview-viewport\" role=\"img\" aria-label=\"おうちでお飾りを試し置き\" style=\"--home-preview-ratio:${roomGeometry('tall').width/roomGeometry('tall').height}\"><div class=\"game-preview-room\" data-field=\"home\">${renderHomeScene({base:GAME_ART,furniture:sceneFurniture(preview,true)})}</div></div><div class=\"game-item-art\">${itemArt(preview)}</div><p>${escape(itemName(preview))}</p><small>${world.decor.equipped[slot.id]===preview.id?'使用中':previewOwned?'試着中':previewUnlocked?'いつか、おうちに':'Lv.'+itemTier(preview).level+'で出会える'}</small>${browsing&&!previewOwned&&shopItem&&roomKey(preview.id)&&roomModel(world)?`<button data-room-try=\"${roomKey(preview.id)}\">むりょうで ためす</button>`:browsing&&!previewOwned&&shopItem?`<button data-gold-buy=\"${preview.id}\" data-economy-world=\"${escape(world.worldId)}\" data-economy-revision=\"${world.revision}\" ${world.economy.gold<shopItem.gold||economyPending?'disabled':''}>選んで迎える · ${shopItem.gold} Gold</button>`:''}<p class=\"game-preview-note\">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?'まだ保存していないよ。気に入ったら「これでOK」。':previewOwned?'いま使っているおかざりだよ。':'まだ持っていないおかざりだよ。'}</p><div class=\"game-preview-actions\">${previewOwned&&world.decor.equipped[slot.id]!==preview.id?`<button data-decor-equip=\"${preview.id}\">これでOK</button>`:''}<button data-decor-cancel>やめる</button></div>${bowlPreview(preview)}</div>`;"
+     ]
+    },
+    {
+     "at": 5400,
+     "before": [],
+     "after": [
+      "    placeSpeechBubble(main,caption);",
+      "  }",
+      "  function placeSpeechBubble(main,caption){",
+      "    caption.style.visibility='';"
+     ]
+    },
+    {
+     "at": 5408,
+     "before": [],
+     "after": [
+      "    if(world.field.place==='home'){",
+      "      // Account for the pointed tail, including when only the label grew.",
+      "      const rects=obstacles.filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden').map(el=>el.getBoundingClientRect());",
+      "      const top=captionClearance({frame,caption:box,obstacles:rects});",
+      "      if(top!==null){",
+      "        caption.style.top=`${top-frame.top}px`;caption.style.bottom='auto';",
+      "        return;",
+      "      }",
+      "      // Preserve the familiar layout if it clears both controls even where",
+      "      // the rest of the room leaves no full band.",
+      "      const controls=[main.querySelector('.game-field-nav button[data-game-panel=\"outdoors\"]'),document.querySelector('.game-scene-controls-toggle')];",
+      "      if(controls.some(el=>{",
+      "        if(!el?.getClientRects().length||getComputedStyle(el).visibility==='hidden')return false;",
+      "        const r=el.getBoundingClientRect();",
+      "        return r.left<box.right+4&&r.right>box.left-4&&r.top<box.bottom+13&&r.bottom>box.top-4;",
+      "      })){caption.style.visibility='hidden';return;}",
+      "      return;",
+      "    }"
+     ]
+    },
+    {
+     "at": 5694,
+     "before": [],
+     "after": [
+      "          // Reserve the space below the dish for this bird's name even",
+      "          // when its siblings are on neighbouring branches.",
+      "          if(photoVersion([item.id],0)>=10)contact.dishClearance=Math.max(2,(180-y)*unit+2);"
+     ]
+    },
+    {
+     "at": 5705,
+     "before": [
+      "            return {left:fx-w*.54-4,right:fx+w*.46+4,top:fy-h*.975-2,bottom:fy+h*.025+(p.interactive?33:4)};"
+     ],
+     "after": [
+      "            return {left:fx-w*.54-4,right:fx+w*.46+4,top:fy-h*.975-2,bottom:fy+h*.025+(p.interactive?33+(p.dishClearance||0):4)};"
+     ]
+    },
+    {
+     "at": 5755,
+     "before": [
+      "        return pos.interactive?`<button ${attrs} type=\"button\" data-game-select=\"${b.id}\" data-game-scene-select aria-pressed=\"${isSelected}\" aria-label=\"${escape(b.name)}、${homeRole(world,b)}、${STAGES[b.stage]}、${ACTIONS[b.action.kind]}\">${birdSvg(b.color,b.stage,pose)}${homeBadge(homeRole(world,b),b.name,world.field.place==='home')}${careGesture&&careGesture.birdId===b.id&&careGesture.worldId===world.worldId?'<span class=\"game-care-cheer\" aria-hidden=\"true\">♪</span>':''}</button>`:`<span ${attrs} aria-hidden=\"true\">${birdSvg(b.color,b.stage,pose,world.field.place==='home')}${homeBadge(homeRole(world,b),b.name,world.field.place==='home')}</span>`;"
+     ],
+     "after": [
+      "        return pos.interactive?`<button ${attrs} type=\"button\" data-game-select=\"${b.id}\" data-game-scene-select aria-pressed=\"${isSelected}\" aria-label=\"${escape(b.name)}、${homeRole(world,b)}、${STAGES[b.stage]}、${ACTIONS[b.action.kind]}\">${birdSvg(b.color,b.stage,pose)}${homeBadge(homeRole(world,b),b.name,world.field.place==='home',(homeKind()==='tall'?mobile:pos).dishClearance)}${careGesture&&careGesture.birdId===b.id&&careGesture.worldId===world.worldId?'<span class=\"game-care-cheer\" aria-hidden=\"true\">♪</span>':''}</button>`:`<span ${attrs} aria-hidden=\"true\">${birdSvg(b.color,b.stage,pose,world.field.place==='home')}${homeBadge(homeRole(world,b),b.name,world.field.place==='home',(homeKind()==='tall'?mobile:pos).dishClearance)}</span>`;"
+     ]
+    },
+    {
+     "at": 6459,
+     "before": [],
+     "after": [
+      "  function trailWaterReturn(w,birdId,eventId){",
+      "    const pick=trailPick;",
+      "    if(!birdId||!pick||pick.world!==w.worldId||pick.view!==fieldViewRequest||pick.id!==birdId||!pick.a||!pick.b)return '';",
+      "    const link=comparisonWaterCardLinks(w,memoryTrailToken(w),birdId,pick.a,pick.b).find(row=>row.eventId===eventId);",
+      "    if(!link)return '';",
+      "    return '<button type=\"button\" data-trail-return=\"'+escape(eventId)+'\" data-trail-return-view=\"'+fieldViewRequest+'\" data-trail-return-world=\"'+escape(w.worldId)+'\" data-trail-return-rev=\"'+w.revision+'\" style=\"min-height:44px;max-width:100%;white-space:normal\">見くらべに もどる</button>';",
+      "  }",
+      "  async function returnTrailWater(button){",
+      "    const id=diaryBirdId(),view=fieldViewRequest,pick=trailPick,eventId=button.dataset.trailReturn;",
+      "    const card=button.closest('details[data-water-diary-card][open]');",
+      "    const current=()=>alive&&panel==='diary'&&id&&diaryBirdId()===id&&!button.disabled&&!sheetOpen&&!fieldPending&&!economyPending&&!document.hidden&&!document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&",
+      "      view===fieldViewRequest&&pick===trailPick&&pick?.world===world.worldId&&pick?.id===id&&pick?.view===view&&button.dataset.trailReturnView===String(view)&&button.dataset.trailReturnWorld===world.worldId&&button.dataset.trailReturnRev===String(world.revision)&&",
+      "      card?.open&&root.contains(card)&&card.contains(button)&&card.dataset.waterDiaryCard===eventId&&",
+      "      comparisonWaterCardLinks(world,memoryTrailToken(world),id,pick.a,pick.b).some(row=>row.eventId===eventId);",
+      "    if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;",
+      "    const trail=[...root.querySelectorAll('details[data-trail]')].find(value=>value.dataset.trail===id&&value.dataset.trailWorld===world.worldId&&value.dataset.trailView===String(view));",
+      "    if(!trail)return;",
+      "    trail.open=true;",
+      "    const focus=trail.querySelector('[data-trail-body]');",
+      "    focus?.focus({preventScroll:true});focus?.scrollIntoView({block:'nearest',behavior:'instant'});",
+      "  }"
+     ]
+    },
+    {
+     "at": 6504,
+     "before": [],
+     "after": [
+      "      const anchor=birdId||entry.ids[0];",
+      "      const canDraw=entry.ids.includes(anchor)&&!w.guestFriendships?.active&&w.field.place!=='friend'&&!w.encounters.raptor.active;",
+      "      const paint=canDraw?`<div role=\"group\" aria-label=\"あの日の 絵を かく\" data-water-paint=\"${escape(anchor)}\" data-world=\"${escape(w.worldId)}\" data-rev=\"${w.revision}\" data-view=\"${fieldViewRequest}\" style=\"display:flex;flex-wrap:wrap;gap:6px;margin-block:10px\"><strong style=\"flex-basis:100%\">どっちを 絵にする？</strong><button type=\"button\" data-water-focus=\"water\" style=\"min-height:46px;white-space:normal\">水べの けしき</button><button type=\"button\" data-water-focus=\"birds\" style=\"min-height:46px;white-space:normal\">ふたりの きろく</button></div>`:'';"
+     ]
+    },
+    {
+     "at": 6514,
+     "before": [
+      "      return `<li><details id=\"game-water-diary-${id}\" data-water-diary-card=\"${id}\" data-game-details=\"water-diary-${id}\"><summary style=\"min-height:44px;overflow-wrap:anywhere\">${birds.map(bird=>diaryDiscoveryBirdLabel(bird,all)).join('と')}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class=\"game-small\"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${outing||controls}${replay?`<div data-water-diary-now tabindex=\"-1\"><p class=\"game-small\"><strong>いまの ${companionWaterScenes[replay]}</strong></p>${renderWaterComparison(birds,replay,{base})}</div>`:''}${waterDiaryFamily(w,entry,base)}${saved}</details></li>`;"
+     ],
+     "after": [
+      "      return `<li><details id=\"game-water-diary-${id}\" data-water-diary-card=\"${id}\" data-game-details=\"water-diary-${id}\"><summary style=\"min-height:44px;overflow-wrap:anywhere\">${birds.map(bird=>diaryDiscoveryBirdLabel(bird,all)).join('と')}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class=\"game-small\"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${outing||controls}${replay?`<div data-water-diary-now tabindex=\"-1\"><p class=\"game-small\"><strong>いまの ${companionWaterScenes[replay]}</strong></p>${renderWaterComparison(birds,replay,{base})}</div>`:''}${paint}${trailWaterReturn(w,birdId,entry.id)}${waterDiaryFamily(w,entry,base)}${saved}</details></li>`;"
+     ]
+    },
+    {
+     "at": 6516,
+     "before": [],
+     "after": [
+      "  }",
+      "  async function paintWaterDiary(button){",
+      "    const card=button.closest('details[data-water-diary-card][open]'),panelEl=button.closest('[data-water-paint]');",
+      "    if(!card||!panelEl||store.mode==='memory')return;",
+      "    const {world:worldId,rev,view,waterPaint:subjectId}=panelEl.dataset;",
+      "    const eventId=card.dataset.waterDiaryCard,focus=button.dataset.waterFocus,bird=diaryBirdId();",
+      "    const current=()=>alive&&panel==='diary'&&!sheetOpen&&!fieldPending&&!economyPending&&!document.hidden&&",
+      "      !document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&!button.disabled&&",
+      "      !world.guestFriendships?.active&&world.field.place!=='friend'&&!world.encounters.raptor.active&&",
+      "      card.open&&root.contains(card)&&card.contains(button)&&card.dataset.waterDiaryCard===eventId&&",
+      "      worldId===world.worldId&&rev===String(world.revision)&&view===String(fieldViewRequest)&&",
+      "      bird===diaryBirdId()&&(!bird||bird===subjectId)&&focus===button.dataset.waterFocus&&['water','birds'].includes(focus);",
+      "    if(!current()||busy&&(!await settlePresentationPoll()||!current()))return;",
+      "    const row=savedPairWaterObservation(world,memoryTrailToken(world),eventId);",
+      "    if(!row?.participants.some(p=>p.id===subjectId))return;",
+      "    cancelCareEffects();",
+      "    goArt({source:'game',event:'pair-water-card',selection:{worldId,revision:world.revision,subjectId,eventId,focus}});"
+     ]
+    },
+    {
+     "at": 6959,
+     "before": [],
+     "after": [
+      "  // Local to this diary view. A comparison never creates a new journal event.",
+      "  let trailPick=null;",
+      "  function trailPlan(w,id,a,b,source,peer){",
+      "    if(encounterController?.hasCrowPending()||w.guestFriendships?.active)return null;",
+      "    const pair=compareGardenMemories(w,memoryTrailToken(w),id,a,b);",
+      "    if(!pair||![pair.first,pair.second].some(r=>r.participants.some(p=>p.id===peer)))return null;",
+      "    const trip=memoryTrailOutingProposal(w,memoryTrailToken(w),id,a,b,source,peer,Date.now());",
+      "    if(!trip)return null;",
+      "    const plan=Object.values(pairGuideChoices).find(p=>p.place===trip.place&&p.choice===trip.choice);",
+      "    const lead=findBird(w,id),other=findBird(w,peer);",
+      "    if(!lead||!other||[lead,other].some((bird,i)=>{",
+      "      const rel=bird.relations[i?id:peer];",
+      "      return bird.personality.caution>62&&(rel?.trust??0)<40&&(rel?.meetings??0)<3;",
+      "    }))return null;",
+      "    return pairGuideSafePlan(w,lead,other,plan);",
+      "  }",
+      "  function trailDiary(w,id){",
+      "    const token=memoryTrailToken(w),rows=gardenMemoryOptions(w,token,id);",
+      "    if(new Set(rows.map(r=>r.choice)).size<2)return '';",
+      "    const pick=trailPick?.world===w.worldId&&trailPick.view===fieldViewRequest&&trailPick.id===id?trailPick:null;",
+      "    const a=rows.find(r=>r.id===pick?.a),b=a&&rows.find(r=>r.id===pick.b&&r.choice!==a.choice);",
+      "    const pair=b&&compareGardenMemories(w,token,id,a.id,b.id);",
+      "    const roster=allBirds(w),name=p=>diaryDiscoveryBirdLabel(p,roster);",
+      "    const when=r=>'ゲームの '+(1+Math.floor(r.tick/24))+'日目 '+r.tick%24+'時';",
+      "    const btn=(key,label)=>'<button type=\"button\" data-trail-pick=\"'+escape(key)+'\" style=\"display:block;width:100%;min-height:46px;white-space:normal;overflow-wrap:anywhere;margin:5px 0\">'+label+'</button>';",
+      "    const choices=pair?'':rows.filter(r=>!a||r.choice!==a.choice).map(r=>btn(r.id,escape(r.label)+' <small>'+when(r)+'</small>')).join('');",
+      "    const show=r=>'<div class=\"game-reply\"><strong>'+escape(r.label)+'</strong> <small>'+when(r)+'</small>'+r.participants.map(p=>'<p style=\"overflow-wrap:anywhere\">'+name(p)+'　'+escape(p.reaction)+'</p>').join('')+'</div>';",
+      "    let body='';",
+      "    if(pair){",
+      "      const links=comparisonWaterCardLinks(w,token,id,a.id,b.id);",
+      "      const rowWithLink=r=>show(r)+links.filter(link=>link.eventId===r.id).map(link=>btn('diary/'+link.eventId,escape(link.label))).join('');",
+      "      body=rowWithLink(pair.first)+rowWithLink(pair.second)+'<p class=\"game-small\">名前は いまのもの。しぐさは その日の きろく。</p>';",
+      "      const peers=new Map([...a.participants,...b.participants].filter(p=>p.id!==id).map(p=>[p.id,p]));",
+      "      for(const p of peers.values()){",
+      "        for(const r of [a,b]){",
+      "          const plan=trailPlan(w,id,a.id,b.id,r.id,p.id);",
+      "          if(plan)body+=btn('go/'+r.id+'/'+p.id,name(p)+'と '+(plan.choice==='listen'?'葉の おとを きく':escape(plan.label)+'を 見にいく'));",
+      "        }",
+      "      }",
+      "    }else body=(a?show(a):'')+'<p>'+(a?'もうひとつ えらぼう':'どれを 覚えてる？')+'</p>'+choices;",
+      "    if(a)body+=btn('clear','えらびなおす');",
+      "    return '<details data-game-details=\"trail-'+id+'\" data-trail=\"'+id+'\" data-trail-rev=\"'+w.revision+'\" data-trail-world=\"'+escape(w.worldId)+'\" data-trail-view=\"'+fieldViewRequest+'\"><summary style=\"min-height:44px;padding:12px 0\">庭の しぐさを 見くらべる</summary><div data-trail-body tabindex=\"-1\">'+body+'</div></details>';",
+      "  }",
+      "  async function pickTrail(button){",
+      "    const card=button.closest('details[data-trail]'),id=diaryBirdId(),view=fieldViewRequest;",
+      "    const prior=trailPick,key=button.dataset.trailPick;",
+      "    const pre=()=>alive&&panel==='diary'&&id&&diaryBirdId()===id&&view===fieldViewRequest&&",
+      "      !sheetOpen&&!document.hidden&&!document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&",
+      "      card?.open&&root.contains(card)&&card.contains(button)&&button.dataset.trailPick===key&&",
+      "      card.dataset.trailWorld===world.worldId&&card.dataset.trail===id&&card.dataset.trailView===String(view)&&",
+      "      trailPick===prior;",
+      "    const valid=()=>pre()&&!fieldPending&&!economyPending&&!button.disabled&&card.dataset.trailRev===String(world.revision);",
+      "    if(!valid()||busy&&(!await settlePresentationPoll()||!valid()))return;",
+      "    const rows=gardenMemoryOptions(world,memoryTrailToken(world),id);",
+      "    const a=prior?.world===world.worldId&&prior.id===id&&prior.view===view&&rows.find(r=>r.id===prior.a);",
+      "    if(key.startsWith('diary/')){",
+      "      if(!a||!prior.b)return;",
+      "      const eventId=key.slice('diary/'.length);",
+      "      const link=comparisonWaterCardLinks(world,memoryTrailToken(world),id,a.id,prior.b).find(value=>value.eventId===eventId);",
+      "      if(!link||!valid())return;",
+      "      const target=document.getElementById(link.targetId);",
+      "      if(!target||!root.contains(target)||target.dataset.waterDiaryCard!==link.eventId||target.closest('[data-diary-focus]')?.dataset.diaryFocus!==id)return;",
+      "      target.open=true;",
+      "      const summary=target.querySelector('summary');",
+      "      summary?.focus({preventScroll:true});",
+      "      summary?.scrollIntoView({block:'nearest',behavior:'instant'});",
+      "      return;",
+      "    }",
+      "    if(key.startsWith('go/')){",
+      "      if(!a||!prior.b)return;",
+      "      const [,source,peer]=key.split('/');",
+      "      const offer=w=>trailPlan(w,id,a.id,prior.b,source,peer),plan=offer(world);",
+      "      if(plan)await commitHomePairGuide(button,id,peer,plan,pre,offer,'[data-trail] summary');",
+      "      return;",
+      "    }",
+      "    if(key==='clear')trailPick=null;",
+      "    else{",
+      "      const row=rows.find(x=>x.id===key);",
+      "      if(!row||a&&a.choice===row.choice)return;",
+      "      trailPick={world:world.worldId,id,view,a:a?a.id:key,b:a?key:null};",
+      "    }",
+      "    render();",
+      "    const focus=root.querySelector('[data-trail][open] [data-trail-body]');",
+      "    focus?.focus({preventScroll:true});",
+      "    focus?.scrollIntoView({block:'nearest',behavior:'instant'});",
+      "  }"
+     ]
+    },
+    {
+     "at": 7047,
+     "before": [
+      "    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+renderGuestVisitDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`});"
+     ],
+     "after": [
+      "    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+renderGuestVisitDiary(world,birdId)+trailDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`});"
+     ]
+    },
+    {
+     "at": 7105,
+     "before": [
+      "    if(homeBoat&&(homeBoat.worldId!==world.worldId||!canBoatAtHome(chosen())||homeBoat.id!==chosen().id))homeBoat=null;",
+      "    if(homeDew&&(homeDew.worldId!==world.worldId||!canLookAtHome(chosen())||homeDew.id!==chosen().id))homeDew=null;"
+     ],
+     "after": [
+      "    if(homeBoat&&(homeBoat.worldId!==world.worldId||!canBoatAtHome(chosen())||homeBoat.id!==chosen().id||",
+      "      homeBoat.choice&&!currentBoatChoice(world,chosen(),boatView(chosen()),homeBoat.choice)))homeBoat=null;",
+      "    if(homeDew&&(homeDew.worldId!==world.worldId||!canLookAtHome(chosen())||homeDew.id!==chosen().id||",
+      "      homeDew.turn&&!currentWindowChoice(world,chosen(),windowView(chosen()),homeDew.turn)))homeDew=null;"
+     ]
+    },
+    {
+     "at": 7116,
+     "before": [],
+     "after": [
+      "    if(bowlChoice&&!bowlContext(world.decor.inventory.find(i=>i.id===previewItem)))bowlChoice=null;"
+     ]
+    },
+    {
+     "at": 7211,
+     "before": [
+      "    if(sheetOpen){sheet.dataset.birdId=selected;sheet.innerHTML=renderRaptorNotice(world)+birdSheet();if(opening)sheet.showModal();}else{if(sheet.open)sheet.close();sheet.innerHTML='';delete sheet.dataset.birdId;}"
+     ],
+     "after": [
+      "    disposePerch?.();disposePerch=null;",
+      "    if(sheetOpen){sheet.dataset.birdId=selected;sheet.innerHTML=renderRaptorNotice(world)+birdSheet();if(opening)sheet.showModal();bindEncore(sheet);bindLadder(sheet);bindWindow(sheet);bindBoat(sheet);bindStudy(sheet.querySelector('[data-toy-study]'));disposePerch=bindPerchDiscoveryPhoto(sheet.querySelector('[data-perch-discovery]'));}else{if(sheet.open)sheet.close();sheet.innerHTML='';delete sheet.dataset.birdId;}"
+     ]
+    },
+    {
+     "at": 7445,
+     "before": [],
+     "after": [
+      "    const encoreButton=ev.target.closest?.('[data-encore-action]');",
+      "    if(encoreButton){await chooseEncore(encoreButton);return;}",
+      "    if((encoreOwner||encorePending)&&ev.target.closest?.('button,a,summary,input,select'))clearEncore();",
+      "    const studyButton=ev.target.closest?.('[data-study-action]');",
+      "    if(studyButton){await studyInput(studyButton);return;}",
+      "    if(toyStudy&&ev.target.closest?.('button')){",
+      "      const panel=root.querySelector('[data-toy-study]');",
+      "      toyStudy=null;studySerial++;",
+      "      if(panel){",
+      "        const entry=studyControls(chosen(),panel.dataset.toyStudy==='furniture');",
+      "        panel.outerHTML=entry;",
+      "        bindStudy(root.querySelector('[data-toy-study]'));",
+      "      }",
+      "    }"
+     ]
+    },
+    {
+     "at": 7749,
+     "before": [],
+     "after": [
+      "    if(button.hasAttribute('data-water-focus')){await paintWaterDiary(button);return;}",
+      "    if(button.hasAttribute('data-trail-pick')){await pickTrail(button);return;}",
+      "    if(button.hasAttribute('data-trail-return')){await returnTrailWater(button);return;}"
+     ]
+    },
+    {
+     "at": 7952,
+     "before": [],
+     "after": [
+      "    if(button.dataset.bowl){observeBowl(button);return;}"
+     ]
+    },
+    {
+     "at": 7974,
+     "before": [
+      "    if(button.dataset.dewAction){useDew(button);return;}"
+     ],
+     "after": [
+      "    if(button.dataset.dewAction){if(panel==='garden')await visitWindow(button);else useDew(button);return;}"
+     ]
+    },
+    {
+     "at": 7986,
+     "before": [],
+     "after": [
+      "    if(button.closest('[data-home-swing]')&&SWING_INVITATION_IDS.includes(world.decor.equipped.swing)){",
+      "      await swingInput(button);return;",
+      "    }"
+     ]
+    },
+    {
+     "at": 7990,
+     "before": [
+      "    if(button.dataset.homeLadderAction){useHomeLadder(button);return;}"
+     ],
+     "after": [
+      "    if(button.dataset.homeLadderAction){await useHomeLadder(button);return;}"
+     ]
+    },
+    {
+     "at": 8091,
+     "before": [],
+     "after": [
+      "      const genuine=!encoreUsed&&isNativeOrdinary(button,current);"
+     ]
+    },
+    {
+     "at": 8098,
+     "before": [],
+     "after": [
+      "      if(genuine)void openEncoreAfterNative(bird,current,next);"
+     ]
+    },
+    {
+     "at": 8101,
+     "before": [],
+     "after": [
+      "    if(button.dataset.perchAction){await usePerch(button);return;}"
+     ]
+    },
+    {
+     "at": 8420,
+     "before": [
+      "    if(alive&&(homeSwing||homeLadder||homeBath||homeFurnitureTurn||noticeObservationTurn)&&root.contains(details)&&details.matches('details[data-game-details=\"sheet-talk\"]')&&!details.open){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;render();}"
+     ],
+     "after": [
+      "    if(alive&&(homeSwing||homeLadder||homeBath||homeBoat||homeFurnitureTurn||noticeObservationTurn||perchTurn||toyStudy)&&root.contains(details)&&details.matches('details[data-game-details=\"sheet-talk\"]')&&!details.open){toyStudy=null;clearPerch();homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeFurnitureTurn=null;noticeObservationTurn=null;render();}"
+     ]
+    },
+    {
+     "at": 8426,
+     "before": [
+      "  if(globalThis.BroadcastChannel){channel=new BroadcastChannel('buncho-garden-updates');channel.onmessage=()=>poll();}"
+     ],
+     "after": [
+      "  if(globalThis.BroadcastChannel){channel=new BroadcastChannel('buncho-garden-updates');channel.onmessage=()=>{if(encoreOwner||encorePending){clearEncore();refreshPending=true;}if(homeBoat){homeBoat=null;if(busy||interactionActive())refreshPending=true;else render();}void poll();};}"
+     ]
+    },
+    {
+     "at": 8442,
+     "before": [
+      "        const next=await store.transact(w=>{flight.before=economyToken(w);advanceObservedWorld(w,Date.now(),{returning:!!request,active:Date.now()-lastInteractionAt<=300000,advance:!independenceDialogToken&&!successorDialogToken,observedAt});syncCollectionEndings(w);return w;});"
+     ],
+     "after": [
+      "        const next=await store.transact(w=>{flight.before=economyToken(w);",
+      "          if(!request&&encoreOwner&&!encorePending&&JSON.stringify(w)===JSON.stringify(world))flight.encore=encoreOwner;",
+      "          if(!request&&homeBoat?.choice&&JSON.stringify(w)===JSON.stringify(world))flight.boat=homeBoat;",
+      "          if(!request&&homeDew?.turn&&JSON.stringify(w)===JSON.stringify(world))flight.dew=homeDew;",
+      "          if(!request&&homeLadder?.turn&&JSON.stringify(w)===JSON.stringify(world))flight.ladder=homeLadder;",
+      "          if(!request&&(toyStudy||homeFurnitureTurn||noticeObservationTurn)&&w.worldId===world.worldId&&w.revision===world.revision&&",
+      "            JSON.stringify(w)===JSON.stringify(world))flight.study=captureStudy();",
+      "          advanceObservedWorld(w,Date.now(),{returning:!!request,active:Date.now()-lastInteractionAt<=300000,advance:!independenceDialogToken&&!successorDialogToken,observedAt});syncCollectionEndings(w);return w;});"
+     ]
+    },
+    {
+     "at": 8453,
+     "before": [
+      "        if(homeLadder&&flight.before?.worldId===homeLadder.worldId&&flight.before.revision===homeLadder.revision&&next.worldId===homeLadder.worldId)homeLadder.revision=next.revision;"
+     ],
+     "after": [
+      "        if(homeLadder&&flight.before?.worldId===homeLadder.worldId&&flight.before.revision===homeLadder.revision&&next.worldId===homeLadder.worldId){",
+      "          if(!homeLadder.turn)homeLadder.revision=next.revision;",
+      "          else if(next.revision!==homeLadder.revision){",
+      "            const b=chosen(),after=next.birds.find(bird=>bird.id===b?.id),context=activeHomeLadder(b);",
+      "            const turn=after&&context&&flight.ladder===homeLadder&&refreshOwnLadderPoll(next,after,",
+      "              {...ladderView(after,context),sameOwnerPoll:true},homeLadder.turn,homeLadder.revision);",
+      "            homeLadder=turn?{...homeLadder,turn,revision:next.revision}:null;",
+      "          }",
+      "        }",
+      "        if(homeBoat?.choice&&(request||flight.boat!==homeBoat||next.revision!==homeBoat.choice.revision)){",
+      "          const after=next.birds.find(b=>b.id===selected);",
+      "          const choice=after&&flight.boat===homeBoat&&refreshOwnBoatPoll(next,after,",
+      "            {...boatView(chosen()),sameOwnerPoll:true},homeBoat.choice,homeBoat.choice.revision);",
+      "          homeBoat=choice?{...homeBoat,choice}:null;",
+      "        }",
+      "        if(homeDew?.turn&&(request||flight.dew!==homeDew||next.revision!==homeDew.turn.revision)){",
+      "          const after=next.birds.find(b=>b.id===selected);",
+      "          const turn=after&&flight.dew===homeDew&&refreshOwnWindowPoll(next,after,",
+      "            {...windowView(chosen()),sameOwnerPoll:true},homeDew.turn,homeDew.turn.revision);",
+      "          homeDew=turn?{...homeDew,turn}:null;",
+      "        }"
+     ]
+    },
+    {
+     "at": 8486,
+     "before": [
+      "        if(!alive)return;const consentId=independenceDialogToken?.ids[0],successorId=successorDialogToken?.birdId;latest(next);"
+     ],
+     "after": [
+      "        if(!alive)return;",
+      "        const observation=changed&&flight.study&&flight.study.session===toyStudy&&",
+      "          flight.study.selection===homeFurnitureTurn&&(flight.study.notice??null)===noticeObservationTurn&&!interactionActive()?flight.study:null;",
+      "        let encoreRefresh=null;",
+      "        const o=encoreOwner;",
+      "        if(o&&flight.encore===o&&currentEncore()&&next.worldId===world.worldId&&next.revision!==world.revision){",
+      "          const b=next.birds.find(bird=>bird.id===selected);",
+      "          const turn=b&&refreshOwnHomeEncorePoll(next,b,encoreView(chosen(),o.serial,{sameOwnerPoll:true}),o.turn,world.revision);",
+      "          const reply=turn&&homeSignal(next,b,turn.firstChoice,homeSignal(next,b));",
+      "          if(reply)encoreRefresh={...o,turn,reply,snapshot:JSON.stringify(next)};",
+      "        }",
+      "        const consentId=independenceDialogToken?.ids[0],successorId=successorDialogToken?.birdId;latest(next,{preserveEncore:!!encoreRefresh});",
+      "        if(encoreRefresh&&encoreOwner===o){encoreOwner=encoreRefresh;signalReply=encoreRefresh.reply;}",
+      "        if(encoreOwner&&!currentEncore())clearEncore();",
+      "        resumeStudy(observation);",
+      "        if(changed)refreshSwingOffer();"
+     ]
+    },
+    {
+     "at": 8509,
+     "before": [
+      "  function observeVisibility(){if(document.hidden){homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;rememberPresence();}else {if(root.querySelector('[data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item], [data-toy-observation]'))render();void poll(true);}}",
+      "  function observePageShow(event){pagePresent=true;syncCareLife();updatePoses(true);if(event.persisted)void poll(true);}"
+     ],
+     "after": [
+      "  function observeVisibility(){if(document.hidden){clearEncore();toyStudy=null;clearPerch();homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;homeDew=null;homeBoat=null;rememberPresence();}else {if(root.querySelector('[data-boat-play=home], [data-dew-play=home], [data-toy-study], [data-swing-turn-token], [data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item], [data-toy-observation]'))render();void poll(true);}}",
+      "  function observePageShow(event){pagePresent=true;if(sheetOpen&&!homeBoat&&root.querySelector('[data-boat-play=home]'))render();syncCareLife();updatePoses(true);if(event.persisted)void poll(true);}"
+     ]
+    },
+    {
+     "at": 8542,
+     "before": [
+      "  const disposeGame=()=>{cancelResetTouch();for(const [type,handler] of resetTouchBindings)root.removeEventListener(type,handler);homeAutonomy.destroy();endingPlayer?.destroy();document.removeEventListener('visibilitychange',observeVisibility);root.ownerDocument.defaultView.removeEventListener('pagehide',rememberPresence);root.ownerDocument.defaultView.removeEventListener('pageshow',observePageShow);pendingGachaAudio?.close()?.catch(()=>{});drawMotion?.destroy();feedbackTimer.destroy();raptorController?.destroy();raptorReturnPrompt.destroy();captionObserver.disconnect();guideViewport.removeEventListener('resize',placeSceneCaption);guideViewport.visualViewport?.removeEventListener('resize',placeSceneCaption);const resultDialog=root.querySelector('.game-draw-result');if(resultDialog?.open)resultDialog.close();resultDialog?.remove();closeAdoptionDialog(false);closeIndependenceDialog(false);closeSuccessorDialog(false);encounterController?.destroy();encounterController=null;encounterRoot=null;document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:null,worldId:world.worldId}}));closeResetDialog(false);document.removeEventListener('buncho-world-action',worldAction);disposeRelations();root.ownerDocument.defaultView.removeEventListener('storage',syncCarePreference);document.removeEventListener('click',unlockCareCapture,true);root.ownerDocument.defaultView.removeEventListener('pagehide',cancelCareEffects);root.ownerDocument.defaultView.removeEventListener('pagehide',suspendAtmosphere);alive=false;importRequest++;soundRequest++;cancelCareEffects();audio.close();clearInterval(timer);clearInterval(poseTimer);root.ownerDocument.defaultView.removeEventListener('resize',resizeFamily);document.removeEventListener('visibilitychange',holdPoses);document.removeEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.removeEventListener?.('change',changeReducedMotion);poseLayout?.removeEventListener?.('change',reframePoses);compactLayout?.removeEventListener?.('change',reframeCompact);channel?.close();store.close();root.querySelector('.game-bird-sheet')?.close();for(const type of ['click','keydown','input'])root.removeEventListener(type,noteInteraction,true);root.removeEventListener('toggle',openFullDiary,true);root.removeEventListener('toggle',toggleWelcomeReports,true);root.removeEventListener('toggle',openHomeComparison,true);root.removeEventListener('cancel',sheetCancel,true);root.removeEventListener('keydown',menuKeydown);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);root.removeEventListener('input',rememberDraft);root.removeEventListener('pointerdown',pointerStart);root.removeEventListener('dragstart',preventHomeNativeDrag,true);root.removeEventListener('keydown',careRubKey);root.removeEventListener('lostpointercapture',lostCareRub);root.removeEventListener('load',careArtLoaded,true);root.removeEventListener('load',photoFurnitureState,true);root.removeEventListener('error',photoFurnitureState,true);root.ownerDocument.defaultView.removeEventListener('blur',blurCareRub);document.removeEventListener('pointermove',moveCareRub);document.removeEventListener('pointermove',moveHomeCamera);document.removeEventListener('pointerup',pointerEnd);document.removeEventListener('pointercancel',pointerEnd);clearTimeout(releaseTimer);pressedPointers.clear();drafts.clear();};"
+     ],
+     "after": [
+      "  const disposeGame=()=>{clearPerch();cancelResetTouch();for(const [type,handler] of resetTouchBindings)root.removeEventListener(type,handler);homeAutonomy.destroy();endingPlayer?.destroy();document.removeEventListener('visibilitychange',observeVisibility);root.ownerDocument.defaultView.removeEventListener('pagehide',rememberPresence);root.ownerDocument.defaultView.removeEventListener('pageshow',observePageShow);pendingGachaAudio?.close()?.catch(()=>{});drawMotion?.destroy();feedbackTimer.destroy();raptorController?.destroy();raptorReturnPrompt.destroy();captionObserver.disconnect();guideViewport.removeEventListener('resize',placeSceneCaption);guideViewport.visualViewport?.removeEventListener('resize',placeSceneCaption);const resultDialog=root.querySelector('.game-draw-result');if(resultDialog?.open)resultDialog.close();resultDialog?.remove();closeAdoptionDialog(false);closeIndependenceDialog(false);closeSuccessorDialog(false);encounterController?.destroy();encounterController=null;encounterRoot=null;document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:null,worldId:world.worldId}}));closeResetDialog(false);document.removeEventListener('buncho-world-action',worldAction);disposeRelations();root.ownerDocument.defaultView.removeEventListener('storage',syncCarePreference);document.removeEventListener('click',unlockCareCapture,true);root.ownerDocument.defaultView.removeEventListener('pagehide',cancelCareEffects);root.ownerDocument.defaultView.removeEventListener('pagehide',suspendAtmosphere);alive=false;importRequest++;soundRequest++;cancelCareEffects();audio.close();clearInterval(timer);clearInterval(poseTimer);root.ownerDocument.defaultView.removeEventListener('resize',resizeFamily);document.removeEventListener('visibilitychange',holdPoses);document.removeEventListener(GAME_VIEW_EVENT,observeGameView);reducedMotion?.removeEventListener?.('change',changeReducedMotion);poseLayout?.removeEventListener?.('change',reframePoses);compactLayout?.removeEventListener?.('change',reframeCompact);channel?.close();store.close();root.querySelector('.game-bird-sheet')?.close();for(const type of ['click','keydown','input'])root.removeEventListener(type,noteInteraction,true);root.removeEventListener('toggle',openFullDiary,true);root.removeEventListener('toggle',toggleWelcomeReports,true);root.removeEventListener('toggle',openHomeComparison,true);root.removeEventListener('cancel',sheetCancel,true);root.removeEventListener('keydown',menuKeydown);root.removeEventListener('click',click);root.removeEventListener('submit',submit);root.removeEventListener('change',change);root.removeEventListener('input',rememberDraft);root.removeEventListener('pointerdown',pointerStart);root.removeEventListener('dragstart',preventHomeNativeDrag,true);root.removeEventListener('keydown',careRubKey);root.removeEventListener('lostpointercapture',lostCareRub);root.removeEventListener('load',careArtLoaded,true);root.removeEventListener('load',photoFurnitureState,true);root.removeEventListener('error',photoFurnitureState,true);root.ownerDocument.defaultView.removeEventListener('blur',blurCareRub);document.removeEventListener('pointermove',moveCareRub);document.removeEventListener('pointermove',moveHomeCamera);document.removeEventListener('pointerup',pointerEnd);document.removeEventListener('pointercancel',pointerEnd);clearTimeout(releaseTimer);pressedPointers.clear();drafts.clear();};"
+     ]
+    }
+   ]
+  },
+  "src/studio.js": {
+   "before": "eac98806694f107dea81ad0d609ed90b241a36f21b6d71272a3eba8eb56e019a",
+   "after": "fcaf14c0695c3ff8f19df527f10993d5c2535662a474052238383921648c0ec3",
+   "edits": [
+    {
+     "at": 0,
+     "before": [],
+     "after": [
+      "import {planStudioExit,chooseStudioExit} from './studio-draft-exit.js';",
+      "import {createStudioDraftGate} from './studio-draft-gate.js';"
+     ]
+    },
+    {
+     "at": 233,
+     "before": [],
+     "after": [
+      " const incomingWater=seed?.event==='pair-water-card'&&seed.source==='game';",
+      " const waterSelection=incomingWater?seed.selection:null;",
+      " if(incomingWater)seed=null;",
+      " const readRaw=()=>{try{return localStorage.getItem(STORE);}catch{return undefined;}};",
+      " let expectedRaw,waterPending=null,waterClosed=false,checkingWater=false;"
+     ]
+    },
+    {
+     "at": 240,
+     "before": [
+      " try{const raw=localStorage.getItem(STORE);if(raw!==null){const saved=typeof raw==='string'&&raw.length<=MAX_SAVE_CHARS?JSON.parse(raw):null;if(validateStudioState(saved,safePhotos.map(p=>p.id))){"
+     ],
+     "after": [
+      " try{const raw=expectedRaw=localStorage.getItem(STORE);if(raw!==null){const saved=typeof raw==='string'&&raw.length<=MAX_SAVE_CHARS?JSON.parse(raw):null;if(validateStudioState(saved,safePhotos.map(p=>p.id))){"
+     ]
+    },
+    {
+     "at": 307,
+     "before": [
+      " function persist(){if(invalidSaved)return;try{localStorage.setItem(STORE,JSON.stringify(state));}catch{tell('この端末では自動保存できません。「画像をつくる・保存」で残してください。');}}",
+      " function remember(){undo.push(clone(state));if(undo.length>HISTORY)undo.shift();redo=[];}",
+      " function invalidate(){revision++;prepared=null;preparedRoom=null;el('export-panel').hidden=true;if(exportURL){URL.revokeObjectURL(exportURL);exportURL=null;}}",
+      " function edit(fn,msg='作品を変えました。'){if(drag)finishDrag({pointerId:drag.pointer});remember();fn();noteEdit();invalidate();refresh();persist();tone('change');tell(msg);}"
+     ],
+     "after": [
+      " const gate=createStudioDraftGate({",
+      "   initialRaw:expectedRaw,readRaw,",
+      "   // In WebKit two queued writes can observe the same cached localStorage",
+      "   // value even after the first lock is released. Claim intent before queuing.",
+      "   // A competing tab waits for the same barrier but must never retry stale work.",
+      "   requestLock:(name,fn)=>navigator.locks.request(name+'-intent',{ifAvailable:true},intent=>",
+      "     navigator.locks.request(name,()=>intent?fn():{kind:'retain',reason:'stored-draft-changed'})),",
+      "   writeRaw:raw=>{localStorage.setItem(STORE,raw);expectedRaw=raw;},",
+      "   validateState:value=>validateStudioState(value,[...photoMap.keys()])",
+      " });",
+      " function warnDraft(reason){",
+      "   if(reason==='invalid-prior-preserve'||invalidSaved)tell('元の作品を残しています。今の絵はPNGで保存できます。');",
+      "   else if(reason==='stored-draft-changed')tell('別の画面の作品を残しました。今の絵はPNGで保存できます。');",
+      "   else tell('自動保存できません。PNGで残せます。「画像をつくる・保存」を押してね。');",
+      " }",
+      " // Normal edits remain mounted until their last write is confirmed.",
+      " let pendingWrites=0,authored=!!seed&&!restored,requestId=0,attempt=null,epoch=0,titleTyped=false,typed=false;",
+      " let listening=false,skipUnload=false,writeEpoch=0;",
+      " // Keep the exact last intentional field display separate from the canvas.",
+      " // Some restored/prefilled form values arrive without an input event.",
+      " const displayed={title:el('title').value,text:el('text').value};",
+      " const observed={...displayed};",
+      " function acknowledgeField(name){displayed[name]=observed[name]=el(name).value;}",
+      " function showField(name,value){el(name).value=value;acknowledgeField(name);}",
+      " function observeFields(){",
+      "   for(const name of ['title','text']){",
+      "     const value=el(name).value;",
+      "     if(value!==observed[name]){observed[name]=value;epoch++;}",
+      "   }",
+      " }",
+      " const titlePending=()=>titleTyped||el('title').value!==displayed.title;",
+      " const textPending=()=>typed||!!el('text').value&&el('text').value!==displayed.text;",
+      " const exitBox=document.createElement('dialog');",
+      " exitBox.setAttribute('aria-label','作品の保存');",
+      " exitBox.style.cssText='width:min(90vw,22rem);max-height:85dvh;overflow:auto;border:0;border-radius:18px;padding:18px;color:#403328;background:#fffbf3';",
+      " exitBox.innerHTML='<p role=\"status\"></p><div style=\"display:grid;gap:10px\"><button type=\"button\" data-stay autofocus>絵にもどる</button><button type=\"button\" data-png>画像をつくる・保存</button><button type=\"button\" data-leave>保存せずに移動する</button></div>';",
+      " root.append(exitBox);",
+      " for(const button of exitBox.querySelectorAll('button'))button.style.cssText='min-height:48px;font-size:16px;line-height:1.4;white-space:normal';",
+      " function snapshot(){",
+      "   observeFields();",
+      "   return {requestId,revision:epoch,authored,pendingWrites,applyingCard:checkingWater,",
+      "     inputPending:composing.size>0||titlePending()||textPending(),dragPending:!!drag?.moved,",
+      "     currentRaw:authored?JSON.stringify(state):null,storedRaw:readRaw(),",
+      "     draftValid:authored&&validateStudioState(state,[...photoMap.keys()])===true};",
+      " }",
+      " function unload(e){",
+      "   if(!skipUnload&&planStudioExit(snapshot()).kind!=='leave'){e.preventDefault();e.returnValue='';}",
+      " }",
+      " function syncUnload(){",
+      "   const need=!destroyed&&!skipUnload&&planStudioExit(snapshot()).kind!=='leave';",
+      "   if(need===listening)return;",
+      "   if(need)window.addEventListener('beforeunload',unload);",
+      "   else window.removeEventListener('beforeunload',unload);",
+      "   listening=need;",
+      " }",
+      " // A page that returns from history may still have a cancelled request waiting on a lock.",
+      " // Only writes started in the current display period can block leaving or exporting.",
+      " function cancelQueuedWrites(){writeEpoch++;pendingWrites=0;}",
+      " function finishExit(allow,discardUnconfirmed=false){",
+      "   const current=attempt;if(!current)return;",
+      "   // History can already point away from the departure that opened this",
+      "   // dialog. Its old consent may not cancel writes or suppress unload on",
+      "   // the still-mounted editor. Re-check before either effect, not in go().",
+      "   if(!current.isCurrent()){cancelExit();return;}",
+      "   attempt=null;",
+      "   if(exitBox.open)exitBox.close();",
+      "   if(allow){",
+      "     if(discardUnconfirmed)cancelQueuedWrites();",
+      "     skipUnload=true;syncUnload();",
+      "     current.go();",
+      "     if(!destroyed)setTimeout(()=>{skipUnload=false;syncUnload();},1000);",
+      "   }else current.cancel();",
+      " }",
+      " function checkExit(){",
+      "   if(destroyed)return;",
+      "   syncUnload();",
+      "   if(!attempt)return;",
+      "   const plan=planStudioExit(snapshot());",
+      "   if(plan.kind==='leave'){finishExit(true);return;}",
+      "   attempt.plan=plan;",
+      "   exitBox.querySelector('p').textContent=plan.kind==='wait'?'絵を保存しています。終わったら移動するよ。':",
+      "     plan.reason==='unfinished-edit'?'書きかけのことばや、動かしている素材があるよ。':",
+      "     'この絵はまだ保存できていないよ。画像にして残せるよ。';",
+      "   exitBox.querySelector('[data-png]').hidden=plan.kind==='wait'||plan.reason==='unfinished-edit';",
+      "   if(!exitBox.open)exitBox.showModal();",
+      " }",
+      " function requestExit(go,cancel=()=>{},isCurrent=()=>true){",
+      "   requestId++;attempt={go,cancel,isCurrent};checkExit();",
+      " }",
+      " // The browser returned to this already mounted history entry. Close the",
+      " // obsolete route attempt without invoking its cancel callback or cancelling",
+      " // pending writes. Keep composition, drag, memory, undo and save protection.",
+      " function cancelExit(){",
+      "   attempt=null;skipUnload=false;",
+      "   if(exitBox.open)exitBox.close();",
+      "   syncUnload();",
+      " }",
+      " on(exitBox,'cancel',e=>{e.preventDefault();finishExit(false);});",
+      " on(exitBox.querySelector('[data-stay]'),'click',()=>finishExit(false));",
+      " on(exitBox.querySelector('[data-png]'),'click',()=>{finishExit(false);btn('export').click();});",
+      " on(exitBox.querySelector('[data-leave]'),'click',()=>{",
+      "   if(!attempt)return;",
+      "   const consent={...attempt.plan,action:'leave-without-confirmed-save'};",
+      "   const chosen=chooseStudioExit(snapshot(),consent);",
+      "   if(chosen.kind==='leave')finishExit(true,chosen.reason==='explicit-unconfirmed-save');",
+      "   else checkExit();",
+      " });",
+      " on(window,'pagehide',()=>{",
+      "   cancelQueuedWrites();attempt=null;if(exitBox.open)exitBox.close();",
+      " });",
+      " // A non-cooperating older tab may not deliver a StorageEvent before this",
+      " // editor resumes. Compare actual bytes at observable resumption boundaries.",
+      " // If a difference is seen, preserve that conflict for this mount even if",
+      " // the other tab later restores equal bytes. Never write or create a new key.",
+      " function recheckResumedDraft(){",
+      "   const actual=readRaw();",
+      "   const readable=raw=>raw===null||typeof raw==='string';",
+      "   if(readable(expectedRaw)&&readable(actual)&&actual!==expectedRaw)",
+      "     gate.noteExternalStorageChange();",
+      "   checkExit();",
+      " }",
+      " on(window,'pageshow',()=>{skipUnload=false;recheckResumedDraft();});",
+      " on(window,'focus',recheckResumedDraft);",
+      " on(document,'visibilitychange',()=>{if(!document.hidden)recheckResumedDraft();});",
+      " on(window,'storage',event=>{",
+      "   if(event.key!==STORE&&event.key!==null)return;",
+      "   try{",
+      "     if(event.storageArea!==localStorage)return;",
+      "     // clear() with an absent draft cannot itself invalidate this mount.",
+      "     // An observed insertion/deletion of STORE always marks the editor stale.",
+      "     if(event.key===STORE||expectedRaw!==null)gate.noteExternalStorageChange();",
+      "   }catch{/* an unavailable store is already fail-closed by readRaw */}",
+      "   checkExit();",
+      " });",
+      " // Keep provisional Japanese text in the field until an explicit edit.",
+      " const composing=new Map();",
+      " for(const name of ['title','text']){",
+      "   const field=el(name);",
+      "   on(field,'compositionstart',()=>{",
+      "     if(!composing.has(name))composing.set(name,{value:field.value,pending:textPending()});",
+      "     epoch++;syncUnload();",
+      "   });",
+      "   const changed=previous=>{",
+      "     epoch++;observed[name]=field.value;",
+      "     if(name==='title')titleTyped=field.value!==displayed.title;",
+      "     else typed=previous?.value===field.value?previous.pending:!!field.value;",
+      "     syncUnload();",
+      "   };",
+      "   on(field,'input',()=>changed(composing.get(name)));",
+      "   on(field,'change',()=>{if(field.value!==observed[name])changed(composing.get(name));else syncUnload();});",
+      "   on(field,'compositionend',()=>{",
+      "     const previous=composing.get(name);",
+      "     composing.delete(name);changed(previous);",
+      "   });",
+      " }",
+      " function persist(explicitReset=false){",
+      "   const token=revision,writeToken=writeEpoch;",
+      "   if(invalidSaved){warnDraft('invalid-prior-preserve');checkExit();return false;}",
+      "   const nextRaw=JSON.stringify(state);",
+      "   pendingWrites++;syncUnload();",
+      "   gate.submit({nextRaw,explicitReset,stillCurrent:()=>!destroyed&&root.isConnected&&writeToken===writeEpoch}).then(result=>{",
+      "     if(writeToken===writeEpoch&&result.kind==='retain'&&!destroyed&&token===revision)warnDraft(result.reason);",
+      "   }).finally(()=>{if(writeToken===writeEpoch){pendingWrites--;checkExit();}});",
+      "   return true;",
+      " }",
+      " function remember(){authored=true;undo.push(clone(state));if(undo.length>HISTORY)undo.shift();redo=[];}",
+      " function invalidate(){epoch++;if(incomingWater&&!waterClosed)discardWater();revision++;prepared=null;preparedRoom=null;el('export-panel').hidden=true;if(exportURL){URL.revokeObjectURL(exportURL);exportURL=null;}}",
+      " function edit(fn,msg='作品を変えました。',saveMode='auto'){if(drag)finishDrag({pointerId:drag.pointer});remember();fn();noteEdit();invalidate();refresh();const savedOK=saveMode==='handled'||persist(saveMode==='reset');tone('change');if(savedOK)tell(msg);}"
+     ]
+    },
+    {
+     "at": 503,
+     "before": [],
+     "after": [
+      "  const words=q('[data-water-transcript]');",
+      "  if(words)words.hidden=!state.items.some(it=>it.id.startsWith('c-water-'+waterSelection.eventId+'-'+waterSelection.focus+'-'));"
+     ]
+    },
+    {
+     "at": 509,
+     "before": [
+      "  btn('undo').disabled=!undo.length;btn('redo').disabled=!redo.length;el('format').value=state.format;el('background').value=String(state.background);el('title').value=state.title;el('palette-name').textContent=STUDIO_PALETTES[state.palette][0];el('art-backgrounds').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.artBackground)===state.background)));el('palettes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===state.palette)));"
+     ],
+     "after": [
+      "  btn('undo').disabled=!undo.length;btn('redo').disabled=!redo.length;el('format').value=state.format;el('background').value=String(state.background);if(!titlePending()&&!composing.has('title'))showField('title',state.title);el('palette-name').textContent=STUDIO_PALETTES[state.palette][0];el('art-backgrounds').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.artBackground)===state.background)));el('palettes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===state.palette)));syncUnload();"
+     ]
+    },
+    {
+     "at": 512,
+     "before": [
+      "  if(state.items.length>=MAX_ITEMS){tell('そざいは36個まで。いらないものを消してから入れてね。');return;}",
+      "  if(o.kind==='photo'&&!state.items.some(x=>x.photoId===o.photoId)&&new Set(state.items.filter(x=>x.kind==='photo').map(x=>x.photoId)).size>=MAX_PHOTOS){tell('写真は6種類まで。クレジットを読みやすく残すための上限です。');return;}",
+      "  edit(()=>{state.items.push(o);selected=o.id;},label(o)+'を追加しました。');tone('add');trackEvent('studio_material_add',{site_area:'studio',material_type:o.kind});"
+     ],
+     "after": [
+      "  if(state.items.length>=MAX_ITEMS){tell('そざいは36個まで。いらないものを消してから入れてね。');return false;}",
+      "  if(o.kind==='photo'&&!state.items.some(x=>x.photoId===o.photoId)&&new Set(state.items.filter(x=>x.kind==='photo').map(x=>x.photoId)).size>=MAX_PHOTOS){tell('写真は6種類まで。クレジットを読みやすく残すための上限です。');return false;}",
+      "  edit(()=>{state.items.push(o);selected=o.id;},label(o)+'を追加しました。');tone('add');trackEvent('studio_material_add',{site_area:'studio',material_type:o.kind});return true;"
+     ]
+    },
+    {
+     "at": 534,
+     "before": [
+      " on(el('layers'),'change',()=>{const next=el('layers').value;if(drag)finishDrag({pointerId:drag.pointer});selected=next;if(current()?.kind==='text')el('text').value=current().text;refresh();});"
+     ],
+     "after": [
+      " on(el('layers'),'change',()=>{const next=el('layers').value;if(drag)finishDrag({pointerId:drag.pointer});selected=next;if(!textPending()&&!composing.has('text')&&current()?.kind==='text')showField('text',current().text);refresh();});"
+     ]
+    },
+    {
+     "at": 537,
+     "before": [
+      " on(btn('title'),'click',()=>edit(()=>state.title=clean(el('title').value),'タイトルを入れました。'));on(el('title'),'keydown',e=>{if(e.key==='Enter')btn('title').click();});",
+      " on(btn('text'),'click',()=>{const t=clean(el('text').value,48).trim();if(t)add(item('text',.5,.5,480,{text:t,color:STUDIO_PALETTES[state.palette][2]}));else tell('入れたいことばを書いてね。');});"
+     ],
+     "after": [
+      " on(btn('title'),'click',()=>{if(composing.has('title'))return;const value=clean(el('title').value);titleTyped=false;acknowledgeField('title');edit(()=>state.title=value,'タイトルを入れました。');});on(el('title'),'keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&!e.repeat&&e.keyCode!==229&&!composing.has('title'))btn('title').click();});",
+      " on(btn('text'),'click',()=>{if(composing.has('text'))return;const t=clean(el('text').value,48).trim();if(t){if(add(item('text',.5,.5,480,{text:t,color:STUDIO_PALETTES[state.palette][2]}))){typed=false;acknowledgeField('text');syncUnload();}}else tell('入れたいことばを書いてね。');});"
+     ]
+    },
+    {
+     "at": 540,
+     "before": [
+      " on(btn('apply-text'),'click',()=>{const t=clean(el('text').value,48).trim();if(current()?.kind==='text'&&t)edit(()=>current().text=t,'選んだことばを変えました。');else tell('変えたいことばを入力してね。');});"
+     ],
+     "after": [
+      " on(btn('apply-text'),'click',()=>{if(composing.has('text'))return;const t=clean(el('text').value,48).trim();if(current()?.kind==='text'&&t){typed=false;acknowledgeField('text');edit(()=>current().text=t,'選んだことばを変えました。');}else tell('変えたいことばを入力してね。');});"
+     ]
+    },
+    {
+     "at": 549,
+     "before": [
+      " on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('undo');tell('ひとつ前にもどりました。');});",
+      " on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('add');tell('やりなおしました。');});"
+     ],
+     "after": [
+      " on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();const savedOK=persist();tone('undo');if(savedOK)tell('ひとつ前にもどりました。');});",
+      " on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();const savedOK=persist();tone('add');if(savedOK)tell('やりなおしました。');});"
+     ]
+    },
+    {
+     "at": 552,
+     "before": [],
+     "after": [
+      " function discardWater(){",
+      "   waterClosed=true;waterPending=null;",
+      "   el('incoming-card').hidden=true;",
+      " }",
+      " function here(){return !destroyed&&root.isConnected&&!waterClosed;}",
+      " async function previewWater(){",
+      "   const token=revision;",
+      "   try{",
+      "     const api=await import('./water-workshop.js');",
+      "     const selection={...waterSelection},photoIds=[...photoMap.keys()];",
+      "     const pending=api.preparePairWaterCard(await api.readWaterDiary(),selection,photoIds);",
+      "     if(!here()||revision!==token)return;",
+      "     if(!pending||expectedRaw===undefined||expectedRaw!==readRaw())throw new Error();",
+      "     waterPending={api,pending,selection,token,raw:expectedRaw};",
+      "     const box=el('incoming-card'),paragraph=box.querySelector('p');",
+      "     paragraph.style.cssText='white-space:pre-line;overflow-wrap:anywhere;font-size:16px;line-height:1.5';",
+      "     paragraph.textContent=(selection.focus==='water'?'水べの けしき':'ふたりの きろく')+'を 絵にする？';",
+      "     btn('use-card').textContent='この絵を かく';",
+      "     btn('keep-work').textContent='今のままにする';",
+      "     box.hidden=false;",
+      "     tell('「もどす」で 今の作品に もどれるよ。');",
+      "   }catch{if(here()){discardWater();tell('今の絵は そのまま。日記を ひらいて もう一度 えらんでね。');}}",
+      " }",
+      " async function useWater(){",
+      "   if(checkingWater||!waterPending||!here())return;",
+      "   observeFields();",
+      "   const request=waterPending,inputEpoch=epoch,writeToken=writeEpoch,{api,pending,selection,token,raw}=request;",
+      "   const valid=()=>{observeFields();return here()&&waterPending===request&&revision===token&&epoch===inputEpoch&&writeToken===writeEpoch&&!composing.size&&!document.hidden&&!drag&&",
+      "     !titlePending()&&!textPending();};",
+      "   if(!valid()){tell('動かしている素材や、書きかけのことばを 確かめてね。');return;}",
+      "   checkingWater=true;syncUnload();",
+      "   try{",
+      "     let result;",
+      "     const decision=await gate.submit({requiredRaw:raw,stillCurrent:valid,prepare:async()=>{",
+      "       const w=await api.readWaterDiary();",
+      "       if(!valid())return null;",
+      "       result=api.decidePairWaterCard(w,pending,{selection,action:'use-card',photoIds:[...photoMap.keys()],",
+      "         dragActive:!!drag,previewRaw:raw,currentRaw:readRaw(),currentStudioState:state});",
+      "       return result.kind==='apply-via-native-edit'?JSON.stringify(result.state):null;",
+      "     }});",
+      "     if(!valid())return;",
+      "     if(result?.kind!=='apply-via-native-edit'||(decision.kind==='retain'&&",
+      "        !['write-failed','invalid-prior-preserve'].includes(decision.reason)))throw new Error();",
+      "     if(result.persistence==='png-only-preserve-raw')invalidSaved=true;",
+      "     discardWater();",
+      "     edit(()=>{state=clone(result.state);selected=state.items.at(-1)?.id??null;},'あの日の 絵が できたよ。「もどす」で 前の作品に もどれるよ。','handled');",
+      "     if(decision.kind==='retain')warnDraft(decision.reason);",
+      "       const words=document.createElement('div');",
+      "       words.dataset.waterTranscript='';words.style.cssText='font-size:16px;line-height:1.5;overflow-wrap:anywhere';",
+      "       for(const line of [...result.transcript.map(b=>[b.name,b.number,b.reaction].filter(Boolean).join('　')),result.note]){",
+      "         const p=document.createElement('p');p.textContent=line;words.append(p);",
+      "       }",
+      "     el('status').after(words);canvas.focus({preventScroll:true});",
+      "   }catch{if(here()){discardWater();tell('作品か 日記が 変わったかも。今の絵は そのままにしたよ。');}}",
+      "   finally{checkingWater=false;checkExit();}",
+      " }",
+      " if(incomingWater){",
+      "   on(window,'pagehide',discardWater);",
+      "   on(btn('keep-work'),'click',()=>{if(!here())return;discardWater();canvas.focus({preventScroll:true});tell('今の作品を続けよう。');});",
+      " }"
+     ]
+    },
+    {
+     "at": 614,
+     "before": [],
+     "after": [
+      "  if(incomingWater){void useWater();return;}"
+     ]
+    },
+    {
+     "at": 619,
+     "before": [
+      " on(btn('reset'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!confirm('作品をまっさらにして、作り直しますか？\\nやめると今の作品を残します。作り直したあとも「もどす」で戻せます。')){tell('作り直すのをやめました。作品はそのままです。');return;}invalidSaved=false;edit(()=>{state=makeStudioTemplate(0);state.items=[];state.title='わたしの文鳥アート';selected=null;},'まっさらな作品にしました。「もどす」で戻せます。');});"
+     ],
+     "after": [
+      " on(btn('reset'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!confirm('作品をまっさらにして、作り直しますか？\\nやめると今の作品を残します。作り直したあとも「もどす」で戻せます。')){tell('作り直すのをやめました。作品はそのままです。');return;}invalidSaved=false;edit(()=>{state=makeStudioTemplate(0);state.items=[];state.title='わたしの文鳥アート';selected=null;},'まっさらな作品にしました。「もどす」で戻せます。','reset');});"
+     ]
+    },
+    {
+     "at": 622,
+     "before": [
+      " on(canvas,'pointerdown',e=>{if(e.button>0||drag)return;const p=point(e),o=hit(p);if(!o){selected=null;refresh();return;}selected=o.id;if(o.kind==='text')el('text').value=o.text;refresh();const L=layout(),pos=position(o,L);drag={pointer:e.pointerId,itemId:o.id,start:clone(state),x:p.x,y:p.y,ox:pos.x/1000,oy:(pos.y-L.top)/L.height,moved:false};canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});e.preventDefault();});",
+      " on(canvas,'pointermove',e=>{if(!drag||drag.pointer!==e.pointerId)return;const o=state.items.find(o=>o.id===drag.itemId);if(!o)return;const p=point(e),L=layout();if(Math.hypot(p.x-drag.x,p.y-drag.y)<=3&&!drag.moved)return;const x=clamp(drag.ox+(p.x-drag.x)/1000,0,1),y=clamp(drag.oy+(p.y-drag.y)/L.height,0,1);if(o.x===x&&o.y===y)return;drag.moved=true;o.x=x;o.y=y;invalidate();draw();});",
+      " function finishDrag(e,cancel=false){if(!drag||e.pointerId!==drag.pointer)return;const finished=drag;drag=null;if(cancel){state=finished.start;invalidate();refresh();tell('移動を取り消しました。');}else if(finished.moved){noteEdit();undo.push(finished.start);if(undo.length>HISTORY)undo.shift();redo=[];invalidate();refresh();persist();tone('move');tell('素材を動かしました。');}if(canvas.hasPointerCapture?.(finished.pointer))canvas.releasePointerCapture(finished.pointer);}"
+     ],
+     "after": [
+      " on(canvas,'pointerdown',e=>{if(e.button>0||drag)return;const p=point(e),o=hit(p);if(!o){selected=null;refresh();return;}selected=o.id;if(!textPending()&&!composing.has('text')&&o.kind==='text')showField('text',o.text);refresh();const L=layout(),pos=position(o,L);drag={pointer:e.pointerId,itemId:o.id,start:clone(state),x:p.x,y:p.y,ox:pos.x/1000,oy:(pos.y-L.top)/L.height,moved:false};canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});e.preventDefault();});",
+      " on(canvas,'pointermove',e=>{if(!drag||drag.pointer!==e.pointerId)return;const o=state.items.find(o=>o.id===drag.itemId);if(!o)return;const p=point(e),L=layout();if(Math.hypot(p.x-drag.x,p.y-drag.y)<=3&&!drag.moved)return;const x=clamp(drag.ox+(p.x-drag.x)/1000,0,1),y=clamp(drag.oy+(p.y-drag.y)/L.height,0,1);if(o.x===x&&o.y===y)return;drag.moved=true;syncUnload();o.x=x;o.y=y;invalidate();draw();});",
+      " function finishDrag(e,cancel=false){if(!drag||e.pointerId!==drag.pointer)return;const finished=drag;drag=null;if(cancel){state=finished.start;invalidate();refresh();tell('移動を取り消しました。');}else if(finished.moved){authored=true;noteEdit();undo.push(finished.start);if(undo.length>HISTORY)undo.shift();redo=[];invalidate();refresh();const savedOK=persist();tone('move');if(savedOK)tell('素材を動かしました。');}if(canvas.hasPointerCapture?.(finished.pointer))canvas.releasePointerCapture(finished.pointer);syncUnload();}"
+     ]
+    },
+    {
+     "at": 676,
+     "before": [
+      " refresh();if(!restored)persist();"
+     ],
+     "after": [
+      " refresh();if(!restored&&!incomingWater)persist();"
+     ]
+    },
+    {
+     "at": 678,
+     "before": [],
+     "after": [
+      " if(incomingWater)void previewWater();"
+     ]
+    },
+    {
+     "at": 680,
+     "before": [
+      " return()=>{destroyed=true;abort.abort();if(musicTimer)clearInterval(musicTimer);if(audio)audio.close().catch(()=>{});if(exportURL)URL.revokeObjectURL(exportURL);images.forEach(img=>{img.onload=null;img.onerror=null;});artBackgroundImages.forEach(img=>{img.onload=null;img.onerror=null;});};"
+     ],
+     "after": [
+      " syncUnload();",
+      " const dispose=()=>{destroyed=true;attempt=null;syncUnload();if(exitBox.open)exitBox.close();abort.abort();if(musicTimer)clearInterval(musicTimer);if(audio)audio.close().catch(()=>{});if(exportURL)URL.revokeObjectURL(exportURL);images.forEach(img=>{img.onload=null;img.onerror=null;});artBackgroundImages.forEach(img=>{img.onload=null;img.onerror=null;});};",
+      " return Object.assign(dispose,{requestExit,cancelExit});"
+     ]
+    }
+   ]
+  },
+  "src/app.js": {
+   "before": "df66de0730b54b4c172c3747c218786816a8fe774065f842c411c902e1b5e3fb",
+   "after": "170d5ebb7196aac4f24d6c4ee56190d88cb0db1a91431b86c692e5992d94d65d",
+   "edits": [
+    {
+     "at": 158,
+     "before": [],
+     "after": [
+      "let routeStep=history.state?.bunchoStep??0;",
+      "let studioLocation=null,restoring=null;",
+      "// Studio section links replace the fragment without remounting or creating",
+      "// another history entry. Match both its navigation step and document URL.",
+      "function sameStudioEntry(entry,href,step){",
+      "  if(!entry||entry.step!==step)return false;",
+      "  const target=new URL(href),mounted=new URL(entry.href);",
+      "  return target.origin===mounted.origin&&target.pathname===mounted.pathname&&target.search===mounted.search;",
+      "}",
+      "function guardedLeave(go,cancel,isCurrent) {",
+      "  if(restoring)return;",
+      "  if(teardown.requestExit)teardown.requestExit(go,cancel,isCurrent);",
+      "  else go();",
+      "}"
+     ]
+    },
+    {
+     "at": 173,
+     "before": [],
+     "after": [
+      "  guardedLeave(()=>commitNavigation(route,replace));",
+      "}",
+      "function commitNavigation(route, replace) {"
+     ]
+    },
+    {
+     "at": 188,
+     "before": [
+      "      {},"
+     ],
+     "after": [
+      "      {bunchoStep:replace?routeStep:++routeStep},"
+     ]
+    },
+    {
+     "at": 607,
+     "before": [],
+     "after": [
+      "    studioLocation={href:location.href,step:routeStep};"
+     ]
+    },
+    {
+     "at": 735,
+     "before": [
+      "      window.location.reload();"
+     ],
+     "after": [
+      "      guardedLeave(()=>window.location.reload());"
+     ]
+    },
+    {
+     "at": 766,
+     "before": [],
+     "after": [
+      "  const step=history.state?.bunchoStep??0;",
+      "  const target=location.href;",
+      "  const expected=restoring;restoring=null;",
+      "  // A child can go back, then forward to the STILL MOUNTED workshop while",
+      "  // a departure is waiting. Cancel just that obsolete departure. Never remount,",
+      "  // re-save, discard edits, reset undo, or invoke its old history callback.",
+      "  if(teardown.cancelExit&&sameStudioEntry(studioLocation,target,step)){",
+      "    routeStep=step;studioLocation={href:target,step};teardown.cancelExit();return;",
+      "  }",
+      "  if(expected&&sameStudioEntry(expected,target,step)){routeStep=step;return;}",
+      "  const stillTarget=()=>location.href===target&&(history.state?.bunchoStep??0)===step;",
+      "  guardedLeave(()=>{",
+      "    if(!stillTarget())return;",
+      "    routeStep=step;",
+      "    commitTraversal();",
+      "  },()=>{",
+      "    if(!studioLocation||!stillTarget())return;",
+      "    const delta=studioLocation.step-step;",
+      "    if(delta){restoring=studioLocation;history.go(delta);}",
+      "    else history.replaceState(history.state,\"\",studioLocation.href);",
+      "  },stillTarget);",
+      "});",
+      "function commitTraversal(){"
+     ]
+    },
+    {
+     "at": 796,
+     "before": [
+      "});"
+     ],
+     "after": [
+      "}"
+     ]
+    }
+   ]
+  },
+  "scripts/build.mjs": {
+   "before": "dee1150941728dd10b9dc31f79f8a57aba581d3daa2eead894a91dad6c1c5af3",
+   "after": "38919cfe2b6c29faab48dda5ad5adb4cc19a38fc8179360d1b358842d9873e2d",
+   "edits": [
+    {
+     "at": 21,
+     "before": [
+      "const gameVersion = createHash(\"sha256\").update((await Promise.all([\"garden-companion-memory.js\", \"food-growth.js\", \"food-choice-ui.js\", \"game-scene-units.js\", \"garden-showcase.css\", \"garden-story-scenes.css\", \"garden-showcase.js\", \"garden-showcase-ui.js\", \"garden-event-status-ui.js\", \"garden-story-art-ui.js\", \"game-keepsake-card.css\", \"game-keepsake-bookmark.css\", \"garden-keepsake-layout.js\", \"garden-expedition.js\", \"garden-expedition-ui.js\", \"garden-leaf-event.js\", \"garden-leaf-event-ui.js\", \"collection-endings.js\", \"collection-ending-player.js\", \"game-next-goals.js\", \"care-rules.js\", \"home-scene.js\", \"home-autonomy.js\", \"home-autonomy-plan.js\", \"first-care-guide.js\", \"home-atmosphere.js\", \"home-care-response.js\", \"home-toy-observation.js\", \"guest-friend-reaction.js\", \"guest-friend-story-data.js\", \"guest-friend-story.js\", \"guest-home-route.js\", \"guest-journey.js\", \"guest-moment.js\", \"guest-ui.js\", \"guest-topic-reaction.js\", \"guest-visit-diary.js\", \"friend-sprites.js\", \"room-art.js\", \"away-reports.js\", \"away-session.js\", \"family-care.js\", \"care-guidance.js\", \"friend-cages.js\", \"gacha-machines.js\", \"gacha-motion.js\", \"world-birds.js\", \"game-environment.js\", \"game-feedback.js\", \"habitat-layout.js\", \"bird-poses.js\", \"data/pose-atlases.js\", \"garden-analytics.js\", \"garden-predator-clock.js\", \"garden-raptors.js\", \"garden-raptor-controller.js\", \"garden-raptor-ui.js\", \"garden-raptor-return-prompt.js\", \"data/raptor-species.js\", \"data/raptor-art.js\", \"garden-crows.js\", \"garden-crow-ui.js\", \"protagonist.js\", \"life-care.js\", \"life-care-ui.js\", \"caretaker-recruitment-ui.js\", \"memorial-designs.js\", \"memorial.css\", \"life-care.css\", \"caretaker-recruitment.css\", \"preservation-box.js\", \"preservation-box.css\", \"game.js\", \"life-menu-icons.js\", \"game-help.js\", \"game-help-guide.css\", \"encounters.js\", \"garden-visit-sessions.js\", \"garden-jog.js\", \"garden-jog-feedback.js\", \"garden35-migration.js\", \"data/garden35-music.js\", \"data/garden35-plan.js\", \"data/garden35-assets.js\", \"encounter-body-art.js\", \"encounter-controller.js\", \"encounter-pet-response.js\", \"pet-sounds.js\", \"data/pet-sound-pcm.js\", \"petting-clock.js\", \"encounter-media.js\", \"garden-bird-motion.js\", \"garden-actor-motion.js\", \"garden-actor-state.js\", \"garden-actor-flight.js\", \"data/garden-actor-terrain.js\", \"garden-actor-path.js\", \"garden-trail-adapter.js\", \"garden-trail-clearance.js\", \"garden-trail-lane.js\", \"garden-trail-runtime.js\", \"data/garden-trail-terrain.js\", \"garden-social-plan.js\", \"garden-terrain-plan.js\", \"garden-terrain-motion.js\", \"data/garden-motion-terrain.js\", \"encounter-ui.js\", \"encounter-ui.css\", \"garden-about-booklet.js\", \"garden-track-credit.js\", \"data/garden-track-credits.js\", \"garden-about-booklet.css\", \"garden-friend-cards.js\", \"garden-friend-card-art.js\", \"garden-friend-action-art.js\", \"garden-friend-cards.css\", \"garden-friends.js\", \"garden-companion-ui.js\", \"data/encounter-catalog.js\", \"data/gardens.js\", \"data/garden-assets.js\", \"economy.js\", \"game-chrome.js\", \"family-layout.js\", \"relationship-map.js\", \"relationship-map.css\", \"diary-paper.js\", \"diary-paper.css\", \"consultation-letter.js\", \"consultation-letter.css\", \"engine.js\", \"care-schedule.js\", \"bird-names.js\", \"game-store.js\", \"field-visuals.js\", \"furniture-forms.js\", \"furniture-styles.js\", \"game.css\", \"care-audio.js\", \"game-music.js\", \"game-music-ui.js\", \"game-music.css\", \"owner-profile.js\", \"owner-profile-data.js\", \"owner-peek.js\", \"owner-profile.css\"].map(name => readFile(new URL(\"../src/\" + name, import.meta.url))))).map(bytes=>bytes.toString()).join(\"\\n\")).update(await readFile(new URL(import.meta.url))).digest(\"hex\").slice(0,12);"
+     ],
+     "after": [
+      "const gameVersion = createHash(\"sha256\").update((await Promise.all([\"garden-companion-memory.js\", \"food-growth.js\", \"food-choice-ui.js\", \"game-scene-units.js\", \"garden-showcase.css\", \"garden-story-scenes.css\", \"garden-showcase.js\", \"garden-showcase-ui.js\", \"garden-event-status-ui.js\", \"garden-story-art-ui.js\", \"game-keepsake-card.css\", \"game-keepsake-bookmark.css\", \"garden-keepsake-layout.js\", \"garden-expedition.js\", \"garden-expedition-ui.js\", \"garden-leaf-event.js\", \"garden-leaf-event-ui.js\", \"collection-endings.js\", \"collection-ending-player.js\", \"game-next-goals.js\", \"care-rules.js\", \"home-scene.js\", \"home-autonomy.js\", \"home-autonomy-plan.js\", \"first-care-guide.js\", \"home-atmosphere.js\", \"home-care-response.js\", \"home-signal-encore.js\", \"home-toy-observation.js\", \"home-swing-invitation.js\", \"home-swing-invitation-ui.js\", \"home-ladder-choice.js\", \"home-window-choice.js\", \"home-boat-choice.js\", \"caption-clearance.js\", \"home-toy-discovery.js\", \"home-toy-discovery-targets.js\", \"home-perch-discovery.js\", \"home-perch-discovery-ui.js\", \"home-perch-rest-entry.js\", \"garden-memory-trail.js\", \"garden-comparison-card-links.js\", \"garden-pair-water-art.js\", \"garden-pair-water-card.js\", \"studio-draft-gate.js\", \"studio-draft-exit.js\", \"water-workshop.js\", \"lovely.js\", \"lovely-targets.js\", \"drink-anchor.js\", \"guest-friend-reaction.js\", \"guest-friend-story-data.js\", \"guest-friend-story.js\", \"guest-home-route.js\", \"guest-journey.js\", \"guest-moment.js\", \"guest-ui.js\", \"guest-topic-reaction.js\", \"guest-visit-diary.js\", \"friend-sprites.js\", \"room-art.js\", \"away-reports.js\", \"away-session.js\", \"family-care.js\", \"care-guidance.js\", \"friend-cages.js\", \"gacha-machines.js\", \"gacha-motion.js\", \"world-birds.js\", \"game-environment.js\", \"game-feedback.js\", \"habitat-layout.js\", \"bird-poses.js\", \"data/pose-atlases.js\", \"garden-analytics.js\", \"garden-predator-clock.js\", \"garden-raptors.js\", \"garden-raptor-controller.js\", \"garden-raptor-ui.js\", \"garden-raptor-return-prompt.js\", \"data/raptor-species.js\", \"data/raptor-art.js\", \"garden-crows.js\", \"garden-crow-ui.js\", \"protagonist.js\", \"life-care.js\", \"life-care-ui.js\", \"caretaker-recruitment-ui.js\", \"memorial-designs.js\", \"memorial.css\", \"life-care.css\", \"caretaker-recruitment.css\", \"preservation-box.js\", \"preservation-box.css\", \"game.js\", \"life-menu-icons.js\", \"game-help.js\", \"game-help-guide.css\", \"encounters.js\", \"garden-visit-sessions.js\", \"garden-jog.js\", \"garden-jog-feedback.js\", \"garden35-migration.js\", \"data/garden35-music.js\", \"data/garden35-plan.js\", \"data/garden35-assets.js\", \"encounter-body-art.js\", \"encounter-controller.js\", \"encounter-pet-response.js\", \"pet-sounds.js\", \"data/pet-sound-pcm.js\", \"petting-clock.js\", \"encounter-media.js\", \"garden-bird-motion.js\", \"garden-actor-motion.js\", \"garden-actor-state.js\", \"garden-actor-flight.js\", \"data/garden-actor-terrain.js\", \"garden-actor-path.js\", \"garden-trail-adapter.js\", \"garden-trail-clearance.js\", \"garden-trail-lane.js\", \"garden-trail-runtime.js\", \"data/garden-trail-terrain.js\", \"garden-social-plan.js\", \"garden-terrain-plan.js\", \"garden-terrain-motion.js\", \"data/garden-motion-terrain.js\", \"encounter-ui.js\", \"encounter-ui.css\", \"garden-about-booklet.js\", \"garden-track-credit.js\", \"data/garden-track-credits.js\", \"garden-about-booklet.css\", \"garden-friend-cards.js\", \"garden-friend-card-art.js\", \"garden-friend-action-art.js\", \"garden-friend-cards.css\", \"garden-friends.js\", \"garden-companion-ui.js\", \"data/encounter-catalog.js\", \"data/gardens.js\", \"data/garden-assets.js\", \"economy.js\", \"game-chrome.js\", \"family-layout.js\", \"relationship-map.js\", \"relationship-map.css\", \"diary-paper.js\", \"diary-paper.css\", \"consultation-letter.js\", \"consultation-letter.css\", \"engine.js\", \"care-schedule.js\", \"bird-names.js\", \"game-store.js\", \"field-visuals.js\", \"furniture-forms.js\", \"furniture-styles.js\", \"game.css\", \"care-audio.js\", \"game-music.js\", \"game-music-ui.js\", \"game-music.css\", \"owner-profile.js\", \"owner-profile-data.js\", \"owner-peek.js\", \"owner-profile.css\"].map(name => readFile(new URL(\"../src/\" + name, import.meta.url))))).map(bytes=>bytes.toString()).join(\"\\n\")).update(await readFile(new URL(import.meta.url))).digest(\"hex\").slice(0,12);"
+     ]
+    },
+    {
+     "at": 36,
+     "before": [
+      "for (const name of [\"garden-companion-memory.js\", \"food-growth.js\", \"food-choice-ui.js\", \"game-environment.js\", \"garden-showcase.js\", \"garden-showcase-ui.js\", \"garden-event-status-ui.js\", \"garden-story-art-ui.js\", \"garden-keepsake-layout.js\", \"garden-expedition.js\", \"garden-expedition-ui.js\", \"garden-leaf-event.js\", \"garden-leaf-event-ui.js\", \"collection-endings.js\", \"collection-ending-player.js\", \"data/garden35-music.js\", \"data/encounter-catalog.js\", \"garden35-migration.js\", \"data/garden35-plan.js\", \"data/garden35-assets.js\", \"game-next-goals.js\", \"care-schedule.js\", \"care-rules.js\", \"home-scene.js\", \"home-autonomy.js\", \"home-autonomy-plan.js\", \"first-care-guide.js\", \"home-atmosphere.js\", \"home-care-response.js\", \"home-toy-observation.js\", \"guest-friend-reaction.js\", \"guest-friend-story-data.js\", \"guest-friend-story.js\", \"guest-home-route.js\", \"guest-journey.js\", \"guest-moment.js\", \"guest-ui.js\", \"guest-topic-reaction.js\", \"guest-visit-diary.js\", \"friend-sprites.js\", \"away-reports.js\", \"away-session.js\", \"family-care.js\", \"friend-cages.js\", \"care-guidance.js\", \"gacha-motion.js\", \"family-layout.js\", \"relationship-map.js\", \"bird-names.js\", \"life-care.js\", \"world-birds.js\", \"editorial-parallax.js\", \"bird-poses.js\", \"garden-analytics.js\", \"garden-predator-clock.js\", \"garden-raptors.js\", \"garden-raptor-controller.js\", \"garden-raptor-ui.js\", \"garden-raptor-return-prompt.js\", \"garden-crows.js\", \"garden-crow-ui.js\", \"protagonist.js\", \"life-care-ui.js\", \"caretaker-recruitment-ui.js\", \"memorial-designs.js\", \"app.js\", \"studio.js\", \"metadata.js\", \"engine.js\", \"game.js\", \"diary-paper.js\", \"game-help.js\", \"game-store.js\", \"field-visuals.js\", \"game-music.js\", \"game-music-ui.js\", \"encounters.js\", \"garden-visit-sessions.js\", \"encounter-controller.js\", \"encounter-pet-response.js\", \"pet-sounds.js\", \"data/pet-sound-pcm.js\", \"petting-clock.js\", \"encounter-media.js\", \"garden-bird-motion.js\", \"garden-actor-motion.js\", \"garden-actor-state.js\", \"garden-actor-flight.js\", \"data/garden-actor-terrain.js\", \"garden-actor-path.js\", \"garden-trail-adapter.js\", \"garden-trail-clearance.js\", \"garden-trail-lane.js\", \"garden-trail-runtime.js\", \"data/garden-trail-terrain.js\", \"garden-social-plan.js\", \"garden-terrain-plan.js\", \"garden-terrain-motion.js\", \"data/garden-motion-terrain.js\", \"encounter-ui.js\", \"garden-about-booklet.js\", \"garden-track-credit.js\", \"data/garden-track-credits.js\", \"garden-friend-cards.js\", \"garden-friend-card-art.js\", \"garden-friend-action-art.js\", \"garden-friends.js\", \"garden-companion-ui.js\", \"economy.js\", \"data/gardens.js\", \"owner-peek.js\"]) {"
+     ],
+     "after": [
+      "for (const name of [\"garden-companion-memory.js\", \"food-growth.js\", \"food-choice-ui.js\", \"game-environment.js\", \"garden-showcase.js\", \"garden-showcase-ui.js\", \"garden-event-status-ui.js\", \"garden-story-art-ui.js\", \"garden-keepsake-layout.js\", \"garden-expedition.js\", \"garden-expedition-ui.js\", \"garden-leaf-event.js\", \"garden-leaf-event-ui.js\", \"collection-endings.js\", \"collection-ending-player.js\", \"data/garden35-music.js\", \"data/encounter-catalog.js\", \"garden35-migration.js\", \"data/garden35-plan.js\", \"data/garden35-assets.js\", \"game-next-goals.js\", \"care-schedule.js\", \"care-rules.js\", \"home-scene.js\", \"home-autonomy.js\", \"home-autonomy-plan.js\", \"first-care-guide.js\", \"home-atmosphere.js\", \"home-care-response.js\", \"home-signal-encore.js\", \"home-toy-observation.js\", \"home-swing-invitation.js\", \"home-swing-invitation-ui.js\", \"home-ladder-choice.js\", \"home-window-choice.js\", \"home-boat-choice.js\", \"caption-clearance.js\", \"home-toy-discovery.js\", \"home-toy-discovery-targets.js\", \"home-perch-discovery.js\", \"home-perch-discovery-ui.js\", \"home-perch-rest-entry.js\", \"garden-memory-trail.js\", \"garden-comparison-card-links.js\", \"garden-pair-water-art.js\", \"garden-pair-water-card.js\", \"studio-draft-gate.js\", \"studio-draft-exit.js\", \"water-workshop.js\", \"lovely.js\", \"lovely-targets.js\", \"drink-anchor.js\", \"guest-friend-reaction.js\", \"guest-friend-story-data.js\", \"guest-friend-story.js\", \"guest-home-route.js\", \"guest-journey.js\", \"guest-moment.js\", \"guest-ui.js\", \"guest-topic-reaction.js\", \"guest-visit-diary.js\", \"friend-sprites.js\", \"away-reports.js\", \"away-session.js\", \"family-care.js\", \"friend-cages.js\", \"care-guidance.js\", \"gacha-motion.js\", \"family-layout.js\", \"relationship-map.js\", \"bird-names.js\", \"life-care.js\", \"world-birds.js\", \"editorial-parallax.js\", \"bird-poses.js\", \"garden-analytics.js\", \"garden-predator-clock.js\", \"garden-raptors.js\", \"garden-raptor-controller.js\", \"garden-raptor-ui.js\", \"garden-raptor-return-prompt.js\", \"garden-crows.js\", \"garden-crow-ui.js\", \"protagonist.js\", \"life-care-ui.js\", \"caretaker-recruitment-ui.js\", \"memorial-designs.js\", \"app.js\", \"studio.js\", \"metadata.js\", \"engine.js\", \"game.js\", \"diary-paper.js\", \"game-help.js\", \"game-store.js\", \"field-visuals.js\", \"game-music.js\", \"game-music-ui.js\", \"encounters.js\", \"garden-visit-sessions.js\", \"encounter-controller.js\", \"encounter-pet-response.js\", \"pet-sounds.js\", \"data/pet-sound-pcm.js\", \"petting-clock.js\", \"encounter-media.js\", \"garden-bird-motion.js\", \"garden-actor-motion.js\", \"garden-actor-state.js\", \"garden-actor-flight.js\", \"data/garden-actor-terrain.js\", \"garden-actor-path.js\", \"garden-trail-adapter.js\", \"garden-trail-clearance.js\", \"garden-trail-lane.js\", \"garden-trail-runtime.js\", \"data/garden-trail-terrain.js\", \"garden-social-plan.js\", \"garden-terrain-plan.js\", \"garden-terrain-motion.js\", \"data/garden-motion-terrain.js\", \"encounter-ui.js\", \"garden-about-booklet.js\", \"garden-track-credit.js\", \"data/garden-track-credits.js\", \"garden-friend-cards.js\", \"garden-friend-card-art.js\", \"garden-friend-action-art.js\", \"garden-friends.js\", \"garden-companion-ui.js\", \"economy.js\", \"data/gardens.js\", \"owner-peek.js\"]) {"
+     ]
+    },
+    {
+     "at": 87,
+     "before": [],
+     "after": [
+      "    .replaceAll(\"./home-signal-encore.js\", `./home-signal-encore.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./home-swing-invitation.js\", `./home-swing-invitation.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./home-swing-invitation-ui.js\", `./home-swing-invitation-ui.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./caption-clearance.js\", `./caption-clearance.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./home-window-choice.js\", `./home-window-choice.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./home-boat-choice.js\", `./home-boat-choice.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./home-ladder-choice.js\", `./home-ladder-choice.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./home-toy-discovery.js\", `./home-toy-discovery.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./home-toy-discovery-targets.js\", `./home-toy-discovery-targets.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./home-perch-discovery.js\", `./home-perch-discovery.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./home-perch-discovery-ui.js\", `./home-perch-discovery-ui.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./home-perch-rest-entry.js\", `./home-perch-rest-entry.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./garden-memory-trail.js\", `./garden-memory-trail.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./garden-comparison-card-links.js\", `./garden-comparison-card-links.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./garden-pair-water-art.js\", `./garden-pair-water-art.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./garden-pair-water-card.js\", `./garden-pair-water-card.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./studio-draft-exit.js\", `./studio-draft-exit.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./studio-draft-gate.js\", `./studio-draft-gate.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./water-workshop.js\", `./water-workshop.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./lovely.js\", `./lovely.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./lovely-targets.js\", `./lovely-targets.js?v=${gameVersion}`)",
+      "    .replaceAll(\"./drink-anchor.js\", `./drink-anchor.js?v=${gameVersion}`)"
+     ]
+    }
+   ]
+  },
+  "src/home-toy-observation.js": {
+   "before": "8120265ba1d29d6ab54e3e80a6d3c0d15751e682f6a84d70ce7215a21b144632",
+   "after": "4aa97729193ba0df8adb2303ca2ef71c73d071da145e3669726e9fec1a7f61f6",
+   "edits": [
+    {
+     "at": 87,
+     "before": [
+      "const seats=deepFreeze({near:[.27,.43],side:[.23,.64],lower:[.26,.80],perch:[.14,.81]});"
+     ],
+     "after": [
+      "// The existing photo is on the RIGHT of the bird. Move only presentation",
+      "// seats closer; keep the cautious perch at the same point for each choice. All attentive poses face it.",
+      "const seats=deepFreeze({near:[.39,.48],side:[.30,.64],lower:[.40,.80],perch:[.18,.81]});",
+      "// A call can come from farther away; only inspection takes the closest",
+      "// vantage. A cautious bird stays at the same perch even if a toy is chosen.",
+      "function displayPosition(kind,seat,itemId){",
+      " const [x,y]=seats[seat];",
+      " // The larger lavender photo has side rings in front of the bottom ring.",
+      " // Leave a clear gap; don't look like a peck at the wrong ring.",
+      " if(itemId==='toy-lavender-cozy'&&seat==='lower'&&kind==='inspect')return [.34,.83];",
+      " if(seat==='lower'&&kind==='call')return [.32,.76];",
+      " if(seat==='lower'&&kind==='watch')return [.37,.80];",
+      " if(seat==='side'&&kind==='call')return [.28,y];",
+      " return [x,y];",
+      "}"
+     ]
+    },
+    {
+     "at": 141,
+     "before": [
+      " return {key:plan.key,itemId:plan.itemId,birdId:plan.birdId,choiceId,kind,seat,position:[...seats[seat]],",
+      "  pose:toPose(bird,pose),line,observation:choice.part,"
+     ],
+     "after": [
+      " return {key:plan.key,itemId:plan.itemId,birdId:plan.birdId,choiceId,kind,seat,position:displayPosition(kind,seat,plan.itemId),",
+      "  pose:kind==='settle'?toPose(bird,pose):'right',line,observation:choice.part,"
+     ]
+    }
+   ]
+  }
+ },
+ "addedSource": {
+  "src/caption-clearance.js": "f3321764b52f20eea88446a74e28eeb457e7a9399060bd26d567b717e25b9824",
+  "src/drink-anchor.js": "cc30dcbb09249fef41b072970dbee18e8834173dffcf94aff009aefe76f9aa0a",
+  "src/garden-comparison-card-links.js": "b2fa3c8df7da9d517fccb66e66975e875caa813138659904e31d0d1d14a294b9",
+  "src/garden-memory-trail.js": "5ee1ab53c3d505ffdf62473042b1c537bed52fb311b63e8c21b2c4bea58fd215",
+  "src/garden-pair-water-art.js": "954e8f8459e7af72b1a14f6f01cd914ca093684010c71608dbab2d935061f8e2",
+  "src/garden-pair-water-card.js": "c080d5ab8841d85f299ccbe8e6f67ddb2908c1e5ce67e24f8d0217f89fd76b9b",
+  "src/home-boat-choice.js": "b51666f24d37713469aa0529e7b08a25a78a8cf7d0fa293f637e37958a00425b",
+  "src/home-ladder-choice.js": "067073c4ea71800902f7df3327d929dda32b8b3366b4f99461b6d961f86dc8a5",
+  "src/home-perch-discovery-ui.js": "da69d7db20f8c2a1f9a242461a0c4d6ec5d8326cb60e2015f60f87b473148201",
+  "src/home-perch-discovery.js": "8bee2386da80e8a7f54824716c828d68ca7666dabe79dfdcda82dac25d239716",
+  "src/home-perch-rest-entry.js": "a40fbde88303706f5f32a2f19f0d9b6e5b8e809cdbdb6762b485491df36381ed",
+  "src/home-signal-encore.js": "f9211239cbf10a12582c4f2bc3e6a3ebbc69f65d1fbe9aac70f79777966012eb",
+  "src/home-swing-invitation-ui.js": "ea219dc34b6f1ef8d900908fdf10e82c01d71f125980273f1407604e9a1c00c8",
+  "src/home-swing-invitation.js": "837a15d8bdd19d89ac1bd898db4160f86e92c23c22899b435de26fb6045b9df7",
+  "src/home-toy-discovery-targets.js": "dc2adf2546a065769fc9025954e7ee1cb8f84c78d2c304af86b67b8705d6197a",
+  "src/home-toy-discovery.js": "0437ab06398c1b78ad5a61da967aa448a0631a7d08eaa1ee162bb540facdb20c",
+  "src/home-window-choice.js": "9b144beb12b7b28589055c4278005619a2517e024b9ac18fc7b0bbc02d72dcd7",
+  "src/lovely-targets.js": "ae09961ba129d6fe3e173a40e7b463a13fac942165b8f21558fe0e0ebfb95235",
+  "src/lovely.js": "805753ce2bde0ba94ee95186be2575b8a6f4e197750bb34d4a8d527ebc2e1ae1",
+  "src/studio-draft-exit.js": "4bbe5cd355392bfd9eec8fa66d4e0fbf1302c67c0d196875fc2a727f655af581",
+  "src/studio-draft-gate.js": "3a2412ff731a1f81e7c109f82097e4eba3c2f22b25fc67e50501b6c30f8dba6d",
+  "src/water-workshop.js": "9e8120d8817b6d7a031f2ff35c3d0df0ec6829d7b2ceb4535de425a898ada29a"
+ }
+}

@@ -1,0 +1,91 @@
+const project=process.argv[2],engine=require('@playwright/test')[project==='chrome'?'chromium':'webkit'],fs=require('fs'),assert=require('node:assert/strict');
+(async()=>{
+const browser=await engine.launch(project==='chrome'?{channel:'chrome'}:{});
+try{
+const {createBird,createWorld,validateWorld,parseSave,serializeWorld}=await import('./src/engine.js');
+const targets=JSON.parse(fs.readFileSync('targets.json'));
+const files=fs.readdirSync('public/game-art/furniture').filter(x=>x.endsWith('.webp')&&Object.hasOwn(targets,x.split('-v')[0]));
+for(const file of files)assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync('public/game-art/furniture/'+file)).digest('hex'),targets[file.split('-v')[0]]);
+assert.equal(files.length,143);
+const slots={};
+for(const file of files){
+ const id=file.split('-v')[0], [slot,color,tier]=id.split('-');
+ (slots[slot]??=[]).push({item:{id,slot,color,tier},file});
+}
+for(const a of Object.values(slots))a.sort((a,b)=>Number(a.file.split('-v')[1].split('.')[0])-Number(b.file.split('-v')[1].split('.')[0]));
+const rounds=Math.max(...Object.values(slots).map(a=>a.length));let seen=0;
+for(const width of [Number(process.argv[3])])for(const mode of [process.argv[4]])for(let index=0;index<16;index++){
+ const errors=[],page=await browser.newPage({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:1});
+ const w=(await import('./tests/fixtures/color-play.js')).colorPlayWorld();
+ const check=[];
+ w.decor.lifetimePoints=480;const count=2+(index%4);
+ for(let n=2;n<count;n++)createBird(w,{stage:"adult",color:"sakura",home:"resident",name:"おもち"});
+ const target=createBird(w,{stage:'juvenile',color:['silver','white','cinnamon','sakura'][index%4],home:'resident',name:'おもち'});
+ target.needs.food=50;target.needs.energy=92;target.action={kind:'rest',target:null,startedTick:w.tick};
+ for(const arr of Object.values(slots)){
+   const entry=arr[index];if(!entry)continue;
+   const {item,file}=entry;
+   if(!w.decor.inventory.some(i=>i.id===item.id))w.decor.inventory.push(item);
+   w.decor.equipped[item.slot]=item.id;check.push(file);
+ }
+ validateWorld(w);assert.deepEqual(parseSave(serializeWorld(w)),w);
+page.setDefaultTimeout(4000);
+
+page.on('pageerror',e=>{errors.push(e.message);console.log('ERR',e.stack.slice(0,400))});
+await page.route('**/*',async r=>{
+ const url=new URL(r.request().url()),p=url.pathname;
+ if(url.hostname!=='synthetic.invalid')return r.abort();
+ if(mode==='missing'&&check.includes(p.split('/').pop()))return r.fulfill({status:404,body:''});
+ if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ja"><base href="/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/game.css"><body data-world="buncho" data-game-intro="done"><header class="site-header"><a id="brand"></a><button id="menu-toggle"></button><nav id="menu" hidden></nav></header><header class="game-world-title" data-game-title-slot></header><main class="game-app" id="root"></main><footer class="site-footer"></footer></body></html>'});
+ if(/^\/src\/(?:[\w-]+\/)*[\w.-]+\.(js|css)$/.test(p)&&fs.existsSync('.'+p))return r.fulfill({path:'.'+p});
+ if(/^\/game-art\/(?:[\w-]+\/)*[\w.-]+\.(png|webp|svg|jpg)$/.test(p)&&fs.existsSync('public'+p))return r.fulfill({path:'public'+p});
+ if(/\.js$/.test(p))console.error('MISSING',p);
+ return r.fulfill({status:404,body:''});
+});
+await page.clock.setFixedTime(new Date(w.lastUpdated));
+await page.addInitScript(now=>{Date.now=()=>now;Math.random=()=>.99;localStorage.setItem('buncho.music.v1','{"enabled":false}');localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');},w.lastUpdated);
+await page.goto('https://synthetic.invalid/');
+await page.evaluate(async w=>{
+ await new Promise((ok,fail)=>{const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('world');req.onsuccess=()=>{const tx=req.result.transaction('world','readwrite');tx.objectStore('world').add(w,'current');tx.oncomplete=ok;tx.onabort=fail;}});
+ (await import('./src/game-chrome.js')).createWorldChrome(document).set(true);
+ await (await import('./src/game.js')).mountGame(document.querySelector('#root'));
+},w);
+const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onsuccess=()=>{const r=req.result.transaction('world').objectStore('world').get('current');r.onsuccess=()=>ok(r.result);r.onerror=fail;};}));
+
+ await page.waitForFunction(()=>document.querySelector('[data-photo-furniture]')&&!document.querySelector('[data-photo-image=pending]'));
+
+const tap=async x=>page.locator(x).tap();
+if((await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded'))==='true')await tap('.game-scene-controls-toggle');
+await tap('.game-room-bird[data-bird-id="'+target.id+'"]');await tap('#game-care-feed');
+await page.waitForFunction(()=>document.querySelector('[data-game-care="feed"]')&&!document.querySelector('[data-photo-image="pending"]')&&document.querySelector('.game-room-bird.is-selected')?.outerHTML.includes('peck'));
+await tap('#game-sheet-close');
+if((await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded'))==='true')await tap('.game-scene-controls-toggle');
+await page.waitForFunction(()=>!document.querySelector('[data-photo-image="pending"]'));
+const w2=await save();validateWorld(w2);assert.deepEqual(parseSave(serializeWorld(w2)),w2);
+const b=w2.birds.find(x=>x.id===target.id);assert.equal(b.action.kind,'eat');assert(b.needs.food>50);
+assert.equal(w2.events.filter(e=>e.kind==='user-feed').length,1);
+assert.deepEqual(w2.decor.inventory,w.decor.inventory);assert.deepEqual(w2.decor.equipped,w.decor.equipped);
+assert.deepEqual(errors,[]);
+const rects=await page.evaluate(()=>['.game-room-bird.is-selected>.game-home-role','.furnishing-feed svg','.furnishing-greens svg','.game-room-bird.is-selected'].map(sel=>{const {x,y,width,height}=document.querySelector(sel).getBoundingClientRect();return [x,y,width,height]}));
+const [name,dish,greens,bird]=rects;
+console.log('CHECK',count,target.color,rects,await page.locator(".game-room-bird.is-selected").getAttribute("data-tall-anchor"));
+await page.screenshot({path:'young-'+width+'-'+mode+'-'+index+'.png'});
+assert(name[1]>=dish[1]+dish[3]&&name[1]+name[3]<greens[1]);
+assert(name[0]>=0&&name[0]+name[2]<=width&&bird[2]>=44);
+assert.equal(await page.locator(".game-room-bird.is-selected").getAttribute("data-tall-anchor"),"home-meal-contact");
+const f=w2.decor.equipped.feed;
+assert.equal(await page.locator('.furnishing-feed [data-photo-image]').getAttribute('data-photo-image'),mode==='normal'?'ready':'failed');
+console.log('PASS',width,mode,f,++seen);
+assert.equal(w2.birds.length,count);
+assert.equal(w2.events.filter(e=>e.kind==='user-feed').every(e=>e.ids.includes(target.id)),true);
+assert(await page.evaluate(()=>{
+ const r=document.querySelector('.game-room-bird.is-selected .game-home-role').getBoundingClientRect();
+ return [...document.querySelectorAll('.game-room-bird:not(.is-selected),.game-room-bird:not(.is-selected) .game-home-role')].every(other=>{
+   const o=other.getBoundingClientRect();return r.right<=o.left||r.left>=o.right||r.top>=o.bottom||r.bottom<=o.top;
+ });
+}));
+await page.close();
+}
+assert.equal(seen,16);
+}finally{await browser.close()}
+})();

@@ -1,0 +1,434 @@
+[
+  {
+    "id": "swing-mint-cozy",
+    "slot": "swing",
+    "color": "mint",
+    "tier": "cozy",
+    "file": "arch-swing-v2.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "swing-mint-lovely",
+    "slot": "swing",
+    "color": "mint",
+    "tier": "lovely",
+    "file": "swing-mint-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "7ebdc5a3cd3e7f803183fa5148a2cf20184b73259f502843e56838c3bf616a91"
+  },
+  {
+    "id": "swing-mint-special",
+    "slot": "swing",
+    "color": "mint",
+    "tier": "special",
+    "file": "swing-mint-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "e55be99312a1c228050eb0a7178bdc421119573d817a28194c4de0700a6ba430"
+  },
+  {
+    "id": "swing-rose-cozy",
+    "slot": "swing",
+    "color": "rose",
+    "tier": "cozy",
+    "file": "lantern-swing-v6.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "swing-rose-lovely",
+    "slot": "swing",
+    "color": "rose",
+    "tier": "lovely",
+    "file": "swing-rose-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "58e5d47e95c8f655fa43ce37d5cac12ca0e021818e9b8369e434b52f35f33beb"
+  },
+  {
+    "id": "swing-rose-special",
+    "slot": "swing",
+    "color": "rose",
+    "tier": "special",
+    "file": "swing-rose-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "0d19897f98e80647ba6667e3b97a902b2c352c98c3b5d768fd39d1925e6f6635"
+  },
+  {
+    "id": "swing-sky-cozy",
+    "slot": "swing",
+    "color": "sky",
+    "tier": "cozy",
+    "file": "dew-swing-v6.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "swing-sky-lovely",
+    "slot": "swing",
+    "color": "sky",
+    "tier": "lovely",
+    "file": "swing-sky-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "576c2580cd525cfab7dd8a06853229f71ad855d3baf8b8efbb4ff64d07eec2ad"
+  },
+  {
+    "id": "swing-sky-special",
+    "slot": "swing",
+    "color": "sky",
+    "tier": "special",
+    "file": "swing-sky-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "c58b9bb2ad1044906cf3dc59e8e08fd98bf7d1d7792d51415b895de08c86499b"
+  },
+  {
+    "id": "swing-lemon-cozy",
+    "slot": "swing",
+    "color": "lemon",
+    "tier": "cozy",
+    "file": "sunset-swing-v6.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "swing-lemon-lovely",
+    "slot": "swing",
+    "color": "lemon",
+    "tier": "lovely",
+    "file": "swing-lemon-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "d7cf26f3a30066fc3176b47a8b11f0b98a446cbf4906098efc7195a662d6bd2b"
+  },
+  {
+    "id": "swing-lemon-special",
+    "slot": "swing",
+    "color": "lemon",
+    "tier": "special",
+    "file": "swing-lemon-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "85c053ed77a3100e00e926d809c4e7670ff649bd9e07288a7601242251bcea97"
+  },
+  {
+    "id": "swing-lavender-cozy",
+    "slot": "swing",
+    "color": "lavender",
+    "tier": "cozy",
+    "file": "wicker-swing-v6.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "swing-lavender-lovely",
+    "slot": "swing",
+    "color": "lavender",
+    "tier": "lovely",
+    "file": "swing-lavender-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "cfe3249829fe86b8adc518832e1804a1012317c571bd44111a139203adcfb4c2"
+  },
+  {
+    "id": "swing-lavender-special",
+    "slot": "swing",
+    "color": "lavender",
+    "tier": "special",
+    "file": "swing-lavender-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "36a63485fcd8abd4ae689d2a3969f0b962213d1d28617952969e2edb066b4489"
+  },
+  {
+    "id": "swing-peach-cozy",
+    "slot": "swing",
+    "color": "peach",
+    "tier": "cozy",
+    "file": "berry-swing-v6.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "swing-peach-lovely",
+    "slot": "swing",
+    "color": "peach",
+    "tier": "lovely",
+    "file": "swing-peach-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "a223747d68b47289456e0fe9b71a6f9a1e6c6c891bc77a669338ebb379791a1d"
+  },
+  {
+    "id": "swing-peach-special",
+    "slot": "swing",
+    "color": "peach",
+    "tier": "special",
+    "file": "swing-peach-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "6aad19f99dfc674e0737e47f76c0b0ec2128ee464c7cceba042aeacef69eb1d6"
+  },
+  {
+    "id": "swing-cream-cozy",
+    "slot": "swing",
+    "color": "cream",
+    "tier": "cozy",
+    "file": "swing-cream-cozy-v9.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "swing-cream-lovely",
+    "slot": "swing",
+    "color": "cream",
+    "tier": "lovely",
+    "file": "swing-cream-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "ab41623066a04db67ae6762f811ca33c8728db05d4e4a1f7c48193776690906f"
+  },
+  {
+    "id": "swing-cream-special",
+    "slot": "swing",
+    "color": "cream",
+    "tier": "special",
+    "file": "swing-cream-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "50615d80fcbdd18a8ecd4952bc0ebdcd0569cd2fc6f18a1af5ae43d06b0829a4"
+  },
+  {
+    "id": "swing-aqua-cozy",
+    "slot": "swing",
+    "color": "aqua",
+    "tier": "cozy",
+    "file": "swing-aqua-cozy-v9.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "swing-aqua-lovely",
+    "slot": "swing",
+    "color": "aqua",
+    "tier": "lovely",
+    "file": "swing-aqua-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "dc9d5d9cf7b3b8ad796d5df45f5339496b55a7684fbd377fc7ce9164808c7860"
+  },
+  {
+    "id": "swing-aqua-special",
+    "slot": "swing",
+    "color": "aqua",
+    "tier": "special",
+    "file": "swing-aqua-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "5e452b265eac350fe4171a314929c091eca76ed9ea1e4e8b95c1e10afdd6e419"
+  },
+  {
+    "id": "toy-mint-cozy",
+    "slot": "toy",
+    "color": "mint",
+    "tier": "cozy",
+    "file": "bell-toy-v2.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "toy-mint-lovely",
+    "slot": "toy",
+    "color": "mint",
+    "tier": "lovely",
+    "file": "toy-mint-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "0dc58e7333bacf8dc401a2a6ba01dc14f10dc33e547cda1e761471431f672a4f"
+  },
+  {
+    "id": "toy-mint-special",
+    "slot": "toy",
+    "color": "mint",
+    "tier": "special",
+    "file": "toy-mint-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "0321eb73651f699e5f34912d0641ed1e37d5da01057619a1af252eca9f11d0ff"
+  },
+  {
+    "id": "toy-rose-cozy",
+    "slot": "toy",
+    "color": "rose",
+    "tier": "cozy",
+    "file": "rings-mobile-v5.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "toy-rose-lovely",
+    "slot": "toy",
+    "color": "rose",
+    "tier": "lovely",
+    "file": "toy-rose-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "2dd2d198fee6fe9f031a9442456c25b06174550d039a374f27a338da8881a493"
+  },
+  {
+    "id": "toy-rose-special",
+    "slot": "toy",
+    "color": "rose",
+    "tier": "special",
+    "file": "toy-rose-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "5f817eb4bddb15de9d5a7f4afa3023ae003d4fed520b0a567e594dfdab69900f"
+  },
+  {
+    "id": "toy-sky-cozy",
+    "slot": "toy",
+    "color": "sky",
+    "tier": "cozy",
+    "file": "twig-mobile-v6.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "toy-sky-lovely",
+    "slot": "toy",
+    "color": "sky",
+    "tier": "lovely",
+    "file": "ladder-v6.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "toy-sky-special",
+    "slot": "toy",
+    "color": "sky",
+    "tier": "special",
+    "file": "toy-sky-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "2f90b7479448add49a0f0281d1bdba1d9ceb3d15709635655a21d1836c768ced"
+  },
+  {
+    "id": "toy-lemon-cozy",
+    "slot": "toy",
+    "color": "lemon",
+    "tier": "cozy",
+    "file": "flower-mobile-v7.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "toy-lemon-lovely",
+    "slot": "toy",
+    "color": "lemon",
+    "tier": "lovely",
+    "file": "toy-lemon-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "3722bd31200fcf284fa3300739e295a5bd97acbfcf12d8ae594a8f270763ef24"
+  },
+  {
+    "id": "toy-lemon-special",
+    "slot": "toy",
+    "color": "lemon",
+    "tier": "special",
+    "file": "toy-lemon-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "ab08b80b93f0e8fe37a7f9a1f1569cdfeec2e81a5eae2a17f73823c331535cd9"
+  },
+  {
+    "id": "toy-lavender-cozy",
+    "slot": "toy",
+    "color": "lavender",
+    "tier": "cozy",
+    "file": "loops-mobile-v7.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "toy-lavender-lovely",
+    "slot": "toy",
+    "color": "lavender",
+    "tier": "lovely",
+    "file": "toy-lavender-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "97b7a9fbcf6c1069fd0e8d2a6a31a667de82af1c80a9cb504274e032335e7b64"
+  },
+  {
+    "id": "toy-lavender-special",
+    "slot": "toy",
+    "color": "lavender",
+    "tier": "special",
+    "file": "toy-lavender-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "6c795889e157fc8ca062d1327406703e50be1dc9f32623155c362dc985b9417e"
+  },
+  {
+    "id": "toy-peach-cozy",
+    "slot": "toy",
+    "color": "peach",
+    "tier": "cozy",
+    "file": "leaf-mobile-v3.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "toy-peach-lovely",
+    "slot": "toy",
+    "color": "peach",
+    "tier": "lovely",
+    "file": "toy-peach-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "168e03569310a2323032f881f9d39209b899e0cfc02f13bddcceed37da8676bb"
+  },
+  {
+    "id": "toy-peach-special",
+    "slot": "toy",
+    "color": "peach",
+    "tier": "special",
+    "file": "toy-peach-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "6f8218ba805811d05ce8e756ac8b8c9180fd5c7fd2d22ea4022672fe1a796e57"
+  },
+  {
+    "id": "toy-cream-cozy",
+    "slot": "toy",
+    "color": "cream",
+    "tier": "cozy",
+    "file": "blocks-mobile-v7.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "toy-cream-lovely",
+    "slot": "toy",
+    "color": "cream",
+    "tier": "lovely",
+    "file": "toy-cream-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "f6d2f3a929ae3b7fefeb39d7805d3ddab547be5e99864133bcaf9f0b59e3c78f"
+  },
+  {
+    "id": "toy-cream-special",
+    "slot": "toy",
+    "color": "cream",
+    "tier": "special",
+    "file": "toy-cream-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "c810ff48e2411ef392313c3cd695b315828828bd65e42cfaedba28fc6d288be1"
+  },
+  {
+    "id": "toy-aqua-cozy",
+    "slot": "toy",
+    "color": "aqua",
+    "tier": "cozy",
+    "file": "rattan-mobile-v7.webp",
+    "status": "published",
+    "sha256": null
+  },
+  {
+    "id": "toy-aqua-lovely",
+    "slot": "toy",
+    "color": "aqua",
+    "tier": "lovely",
+    "file": "toy-aqua-lovely-v13.webp",
+    "status": "prior_candidate",
+    "sha256": "7c0915453fc2b233febb4c1ca041a7b8a8494874dee3c0c225474b100f601e6f"
+  },
+  {
+    "id": "toy-aqua-special",
+    "slot": "toy",
+    "color": "aqua",
+    "tier": "special",
+    "file": "toy-aqua-special-v16.webp",
+    "status": "A08_candidate",
+    "sha256": "b285f968cf36685464d7f926aa74fd2b38e0a8dfe48fa759ba75552e13e16a6a"
+  }
+]

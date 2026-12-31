@@ -2,7 +2,26 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const sha=source=>createHash('sha256').update(source).digest('hex');
-const readGuestHomesRelease=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const readTrail=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const rawTrail=readTrail('docs/qa/room-life-scope.json');
+assert.equal(sha(rawTrail),'6dad29675b9cb11bcdb905bac6e27af6a5455d492145eb1168808ba202f7aa5e');
+const trail=JSON.parse(rawTrail);
+assert.equal(trail.baseCommit,'69e09b15d22ca9f0eebea5bd0b006265d722721f');
+const beforeTrail=new Map();
+for(const [file,edge] of Object.entries(trail.changedSource)){
+ const raw=readTrail(file);
+ assert.equal(sha(raw),edge.after,file);
+ const lines=raw.toString('utf8').split('\n');
+ for(const {at,before,after} of [...edge.edits].reverse()){
+  assert.deepEqual(lines.slice(at,at+after.length),after,file);
+  lines.splice(at,after.length,...before);
+ }
+ const restored=Buffer.from(lines.join('\n'));
+ assert.equal(sha(restored),edge.before,file);
+ beforeTrail.set(file,restored);
+}
+for(const [file,hash] of Object.entries(trail.addedSource))assert.equal(sha(readTrail(file)),hash,file);
+const readGuestHomesRelease=file=>beforeTrail.get(file)??readTrail(file);
 const guestHomes=JSON.parse(readGuestHomesRelease('docs/qa/guest-homes-scope.json'));
 assert.equal(guestHomes.baseCommit,'2d5f60c2b14c07674bdd536b1d3c98a3636f12c1');
 assert.deepEqual(Object.keys(guestHomes.changedSource),['scripts/build.mjs', 'src/encounter-ui.js', 'src/engine.js', 'src/game.js']);
@@ -22,6 +41,12 @@ for(const [file,edge] of Object.entries(guestHomes.changedSource)){
  beforeGuestHomes.set(file,Buffer.from(source));
 }
 function afterGuestHomes(file,prior){
+ const hash=throughGuestHomes(file,prior),edge=trail.changedSource[file];
+ if(!edge)return hash;
+ assert.equal(hash,edge.before,file);
+ return edge.after;
+}
+function throughGuestHomes(file,prior){
  const edge=guestHomes.changedSource[file];
  if(!edge)return prior;
  assert.equal(edge.before,prior,file);

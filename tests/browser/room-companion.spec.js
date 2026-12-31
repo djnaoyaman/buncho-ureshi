@@ -423,6 +423,8 @@ for(const first of ['leaf','water'])test('dew window compares both garden lenses
  const before=await openRoom(page,320,568,first==='leaf');
  const pick=k=>page.locator('[data-room-try='+k+']').tap();
  await pick('leaf');await pick('berry');await pick('dew');
+ await expect(page.locator('[data-dew-play=trial]')).toHaveCount(1);
+ await expect(page.locator('[data-dew-action=watch],[data-dew-action=ask-bird]')).toHaveCount(0);
  const play=page.locator('[data-dew-play]'),lens=k=>play.locator('[data-dew-action='+k+']');
  const other=first==='leaf'?'water':'leaf';
  await expect(play.locator('[data-room-pose]')).toHaveAttribute('data-room-pose',first==='leaf'?'left':'right');
@@ -1080,4 +1082,269 @@ test('home bath fallback and changed equipment end only observation',async({page
  const changed=furnished(before,'bath-sky-cozy');await record(page,changed);await expect(play).toHaveCount(0);
  await bathEntry(page,'open').tap();await expect(play.locator('image[href$="bath-square-sky-v8.webp"]')).toHaveAttribute('data-photo-image','ready');
  await bathEntry(page,'close').tap();expect(await record(page)).toEqual(changed);
+});
+
+for(const [profile,preference,curiosity,sociability,caution,pose,step,reply] of [
+ ['quiet','静かな枝',40,35,90,'preen',0,'ひとやすみ'],
+ ['curious','探検',85,40,18,'right',1,'自分から'],
+ ['social','おしゃべり',44,85,20,'left',0,'ぴぴっ'],
+ ['calm','水浴び',35,32,25,'rest',0,'ゆっくり']
+])for(const missing of [false,true])test('home ladder gives the bird a turn and a way down '+profile+' '+(missing?'fallback':'photo'),async({page},info)=>{
+ const width=missing?320:390,initial=await openRoom(page,width,missing?568:844);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ initial.decor.lifetimePoints=160;
+ const b=initial.birds[0];b.personality={curiosity,sociability,caution};b.preference=preference;
+ b.needs.energy=b.needs.food=90;b.action={kind:'rest',target:null,startedTick:initial.tick};
+ const before=furnished(initial,'toy-sky-lovely');
+ if(missing)await page.route('**/ladder-v6.webp',r=>r.fulfill({status:404,body:''}));
+ await record(page,before);await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await openHomeSwingBird(page);
+ const act=k=>ladderEntry(page,k),play=page.locator('[data-ladder-play]'),scene=play.locator('[data-ladder-scene]');
+ const status=play.locator('[role=status]'),bird=play.locator('[data-ladder-bird]');
+ await act('open').tap();await expect(act('invite')).toBeFocused();
+ await expect(scene.locator('image[href$="ladder-v6.webp"]')).toHaveAttribute('data-photo-image',missing?'failed':'ready');
+ await expect(act('down')).toHaveCount(0);
+ await expect(act('bird-choice')).toHaveText('この子に まかせる');
+ const old=await act('bird-choice').elementHandle();
+ await act('bird-choice').tap();
+ await expect(act('bird-choice')).toHaveCount(0);await expect(status).toBeFocused();
+ await expect(status).toContainText(reply);await expect(bird).toHaveAttribute('data-room-pose',pose);
+ await expect(scene).toHaveAttribute('data-ladder-scene',String(step));
+ await old.evaluate(el=>el.click());await page.keyboard.press('Enter');
+ await expect(status).toContainText(reply);
+ if(!step){
+   await act('wait').tap();await expect(bird).toHaveAttribute('data-room-pose',profile==='quiet'?'preen':'tilt');
+   await act('invite').tap();await expect(scene).toHaveAttribute('data-ladder-scene','1');
+ }
+ if(profile==='quiet'){
+   await act('down').tap();await expect(status).toContainText('いまは この 段で');
+   await expect(scene).toHaveAttribute('data-ladder-scene','1');
+   await act('wait').tap();await expect(bird).toHaveAttribute('data-room-pose','preen');
+ }
+ await expect(act('bird-choice')).toHaveCount(0);
+ await act('down').tap();await expect(scene).toHaveAttribute('data-ladder-scene','0');
+ await expect(act('down')).toHaveCount(0);await expect(status).toBeFocused();
+ await expect(bird).toHaveAttribute('data-room-pose','left');
+ await expect(status).toContainText('一段 したへ');
+ await act('close').tap();await expect(act('open')).toBeFocused();
+ await act('open').tap();await expect(act('bird-choice')).toBeVisible();
+ await act('wait').tap();await expect(bird).toHaveAttribute('data-room-pose',profile==='quiet'?'preen':'tilt');
+ await act('bird-choice').tap();await expect(status).toBeFocused();
+ if(profile==='quiet')await expect(scene).toHaveAttribute('data-ladder-scene','1');
+ await page.addStyleTag({content:'html{font-size:200%!important}'});
+ const checkLayout=async()=>expect(await play.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=43.99))).toBe(true);
+ // Firmly check 200% in the supported portrait view before changing direction.
+ await checkLayout();
+ if(profile==='calm'){
+   const oldWait=await act('wait').elementHandle(),oldReply=await status.textContent(),oldStep=await scene.getAttribute('data-ladder-scene');
+   await page.setViewportSize({width:568,height:320});
+   // A mobile viewport resize can change physical screen orientation in Chrome,
+   // whereas WebKit may retain a portrait physical screen. Determine the
+   // expected native guard from the screen API, not from whether ladder exists.
+   const physicalLandscape=await page.evaluate(()=>{
+     const t=screen.orientation?.type;
+     if(/^(portrait|landscape)-/.test(t||''))return t.startsWith('landscape');
+     if(typeof window.orientation==='number')return Math.abs(window.orientation)===90;
+     return screen.width>0&&screen.height>0?screen.width>screen.height:matchMedia('(orientation: landscape)').matches;
+   });
+   const body=page.locator('body'),notice=page.locator('.game-environment-notice');
+   const touchDevice=await page.evaluate(()=>{
+     const ua=navigator.userAgent;
+     return /iPhone|iPad|iPod/i.test(ua)||
+       /Android/i.test(ua)&&(navigator.maxTouchPoints>0||/Mobile|Tablet/i.test(ua))||
+       /Mac/i.test(ua+' '+navigator.platform)&&navigator.maxTouchPoints>1||
+       navigator.userAgentData?.mobile===true;
+   });
+   await expect(body).toHaveAttribute('data-game-device',touchDevice?'touch':'other');
+   console.log('device and screen',touchDevice,physicalLandscape);
+   if(touchDevice&&physicalLandscape){
+     await expect(body).toHaveAttribute('data-game-view-blocked','orientation');
+     await expect(notice).toBeVisible();
+     await expect(notice.getByRole('heading')).toHaveText('端末を縦に戻してください');
+     await expect(notice.getByRole('heading')).toBeFocused();
+     // A stale hidden/removed action must do nothing, including to the save.
+     await oldWait.evaluate(el=>el.click());
+     expect(await record(page)).toEqual(before);
+     const exitLink=notice.locator('[data-game-device-exit]');
+     await exitLink.scrollIntoViewIfNeeded();await expect(exitLink).toBeInViewport();
+     await info.attach('ladder-orientation-guard',{body:await page.screenshot(),contentType:'image/png'});
+     await page.setViewportSize({width,height:missing?568:844});
+     await expect(notice).not.toBeVisible();
+     await expect(body).not.toHaveAttribute('data-game-view-blocked','orientation');
+     await expect(page.locator('.game-bird-sheet[open]')).toBeVisible();
+     await expect(page.locator('.game-bird-sheet[open]')).toHaveAttribute('data-bird-id',b.id);
+     await expect(play).toHaveCount(0);
+     await expect(act('open')).toBeVisible();
+     await act('open').tap();
+     await expect(act('invite')).toBeFocused();
+     await expect(scene).toHaveAttribute('data-ladder-scene','0');
+     await oldWait.evaluate(el=>el.click());
+     await expect(status).toContainText('下の 段に');
+     await act('invite').tap();
+     await expect(scene).toHaveAttribute('data-ladder-scene','1');
+     await expect(scene.locator('image[href$="ladder-v6.webp"]')).toHaveAttribute('data-photo-image',missing?'failed':'ready');
+     await checkLayout();
+     if(info.project.name==='chrome'){
+       // A landscape-shaped browser on a portrait display must still fit.
+       const cdp=await page.context().newCDPSession(page);
+       await cdp.send('Emulation.setDeviceMetricsOverride',{mobile:true,width:568,height:320,deviceScaleFactor:1,screenWidth:568,screenHeight:844,screenOrientation:{type:'portraitPrimary',angle:0}});
+       await expect.poll(()=>page.evaluate(()=>[innerWidth,innerHeight])).toEqual([568,320]);
+       await expect(body).not.toHaveAttribute('data-game-view-blocked','orientation');
+       await expect(scene).toHaveAttribute('data-ladder-scene','1');
+       await checkLayout();
+     }
+   }else{
+     // Desktop opt-in or a portrait display with a wide viewport: keep the original
+     // width/height/44px assertion in this independently determined case.
+     await expect(status).toHaveText(oldReply);await expect(scene).toHaveAttribute('data-ladder-scene',oldStep);
+     await expect(body).not.toHaveAttribute('data-game-view-blocked','orientation');
+     await checkLayout();
+   }
+   expect(await record(page)).toEqual(before);
+ }
+ // The 3 second render loop may replace the original element during screenshot.
+ // Capture the actual whole viewport, then re-check the choice and interaction.
+ await expect(play).toBeVisible();
+ const capturedStep=await scene.getAttribute('data-ladder-scene'),capturedReply=await status.textContent();
+ await info.attach('ladder-choice',{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
+ await expect(play).toBeVisible();
+ await expect(scene).toHaveAttribute('data-ladder-scene',capturedStep);
+ await expect(status).toHaveText(capturedReply);
+ await checkLayout();
+ await act('close').tap();await expect(play).toHaveCount(0);expect(await record(page)).toEqual(before);
+ expect(errors).toEqual([]);
+});
+
+for(const [pref,target,pose,word] of [
+ ['静かな枝','leaf','left','はなれて'],['探検','water','right','きょうみ'],
+ ['水浴び','water','right','のぞき'],['おしゃべり','leaf','left','ピピッ']
+])for(const missing of [false,true])test('round window follows the bird '+pref+' '+(missing?'fallback':'photo'),async({page},info)=>{
+ const initial=await openRoom(page,missing?320:390,missing?568:844),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ initial.decor.lifetimePoints=160;
+ const b=initial.birds[0];b.preference=pref;b.personality={curiosity:78,sociability:65,caution:pref==='静かな枝'?90:20};
+ b.needs.energy=b.needs.food=90;b.action={kind:'rest',target:null,startedTick:initial.tick};
+ const before=furnished(initial,'swing-sky-cozy');
+ if(missing)await page.route(/(dew-swing-v6|bird-garden-0[35])\.webp(?:\?.*)?$/,r=>r.fulfill({status:404,body:''}));
+ await record(page,before);await page.reload();
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await openHomeSwingBird(page);
+ const key=k=>page.locator('[data-dew-action='+k+']'),play=page.locator('[data-dew-play=home]'),status=play.locator('[role=status]');
+ // A saturated stage can have the same text and focus before and after
+ // the snapshot read. Prove that the trusted tap committed a new render.
+ const press=async k=>{
+   const held=await key(k).elementHandle();
+   await key(k).tap();
+   await page.waitForFunction(node=>!node.isConnected,held);
+   await held.dispose();
+ };
+ const other=target==='water'?'leaf':'water';
+ await press('open');await expect(key('leaf')).toBeFocused();
+ await page.addStyleTag({content:'html{font-size:200%!important}'});
+ const old=await key('ask-bird').elementHandle();
+ await press('ask-bird');await expect(status).toBeFocused();
+ await expect(status).toContainText(word);await expect(key('ask-bird')).toHaveCount(0);
+ await expect(play.locator('[data-room-pose]')).toHaveAttribute('data-room-pose',pose);
+ await expect(key(target)).toHaveAttribute('data-dew-stage',pref==='静かな枝'?'0':'1');
+ const text=await status.innerText();
+ await old.evaluate(el=>el.click());await page.keyboard.press('Enter');await expect(status).toHaveText(text);
+ for(const stage of [pref==='静かな枝'?'1':'2','2','2']){
+   await press('watch');await expect(key('watch')).toBeFocused();
+   await expect(key(target)).toHaveAttribute('data-dew-stage',stage);
+   await expect(key(other)).toHaveAttribute('data-dew-stage','0');
+   await expect(status).toContainText(target==='leaf'?'木のは':'水べ');
+ }
+ await expect(status).toContainText(target==='leaf'?'はねが':'ふりむいた');
+ expect(await play.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=43.99))).toBe(true);
+ await expect(play.locator('[data-room-pose]')).toBeInViewport();
+ await expect(status).toBeInViewport();
+ await expect(key('watch')).toBeInViewport();
+ await info.attach('bird-window',{body:await play.screenshot(),contentType:'image/png'});
+ await press(other);await expect(key(other)).toHaveAttribute('data-dew-stage','1');
+ await press('close');await expect(key('open')).toBeFocused();
+ await expect(play).toHaveCount(0);expect(await record(page)).toEqual(before);expect(errors).toEqual([]);
+});
+
+for(const [width,height] of [[320,568],[390,844]])for(const [preference,mark,pose,target,word] of [
+ ['静かな枝','', 'preen','self','羽づくろい'],['探検','','left','boat','ちかく'],
+ ['水浴び','','left','wake','水の わ'],['おしゃべり','song','left','boat','ピピッ']
+])for(const missing of [false,true])test('home boat midpoint listens to '+preference+' '+width+' '+(missing?'missing':'photo'),async({page},info)=>{
+ test.setTimeout(90000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.setViewportSize({width,height});
+ await page.addInitScript(n=>{Date.now=()=>n;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},NOW);
+ if(missing)await page.route('**/boat-bath-v6.webp*',r=>r.fulfill({status:404,body:''}));
+ const initial=createWorld(NOW);initial.paused=true;initial.settings.motion=false;initial.settings.careSound=false;
+ const b=initial.birds[0];b.preference=preference;b.personality={curiosity:85,sociability:65,caution:preference==='静かな枝'?95:20};
+ b.needs.energy=b.needs.food=90;b.action={kind:'rest',target:null,startedTick:initial.tick};
+ if(width===390)b.stage='juvenile';
+ initial.decor.lifetimePoints=480;
+ const paper=preference==='水浴び'?'paper-aqua-cozy':preference==='探検'?'paper-sky-cozy':'paper-mint-cozy';
+ const before=furnished(initial,'bath-cream-cozy',paper);validateWorld(before);
+ await page.goto('');await record(page,before);await page.goto('game/');
+ await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');
+ await expect(page.locator('.game-room .furnishing-bath image[href$="boat-bath-v6.webp"]')).toHaveAttribute('data-photo-image',missing?'failed':'ready');
+ await page.locator('.game-room-bird').tap();
+ const details=page.locator('.game-bird-sheet[open] .game-sheet-talk');if(!await details.evaluate(d=>d.open))await details.locator('summary').tap();
+ const action=key=>page.locator('.game-bird-sheet[open] [data-boat-action="'+key+'"]');
+ const box=page.locator('[data-boat-play=home]'),status=box.locator('[role=status]'),shore=box.locator('[data-boat-shore]');
+ const tap=async(key,turn)=>{await action(key).tap();if(turn)await expect(box).toHaveAttribute('data-boat-turn',turn)};
+ let expectedSave=structuredClone(before);
+ const unchanged=()=>expect.poll(()=>record(page)).toEqual(expectedSave);
+ await tap('open','start');await tap('mid','mid');
+ await expect(shore).toHaveAttribute('data-boat-shore','middle');await expect(status).toBeFocused();
+ const stale=await action('wait').elementHandle();
+ await tap('wait','mid-watch');await expect(status).toContainText(word);
+ await expect(box.locator('[data-room-pose]')).toHaveAttribute('data-room-pose',pose);
+ await expect(box.locator('[data-room-pose]')).toHaveAttribute('data-boat-target',target);
+ await expect(box.locator('[data-boat-reply]')).toHaveCount(mark?1:0);
+ const answer=await status.innerText(),position=await shore.getAttribute('transform');
+ await stale.evaluate(node=>node.click());await expect(status).toHaveText(answer);
+ await tap('wait','mid-watch');await expect(shore).toHaveAttribute('transform',position);await expect(status).toHaveText(answer);
+ await unchanged();
+ if(preference==='探検'){
+   const {advanceObservedWorld}=await import('../../src/away-session.js');
+   const {syncCollectionEndings}=await import('../../src/collection-endings.js');
+   const originalRevision=expectedSave.revision;
+   for(const seconds of [3,6,9,12,15]){
+     const instant=NOW+seconds*1000;
+     advanceObservedWorld(expectedSave,instant,{observedAt:instant,active:true});
+     syncCollectionEndings(expectedSave);
+     // Let the game's actual interval perform the read/write; do not send a
+     // BroadcastChannel message that would be an external tab notification.
+     await page.evaluate(n=>{Date.now=()=>n},instant);
+     await expect.poll(()=>record(page),{timeout:8000}).toEqual(expectedSave);
+     await expect(box).toHaveAttribute('data-boat-turn','mid-watch');
+     await expect(status).toHaveText(answer);
+     await expect(shore).toHaveAttribute('transform',position);
+   }
+   expect(expectedSave.revision).toBeGreaterThan(originalRevision);
+ }
+ await page.addStyleTag({content:'html{font-size:200%!important}'});
+ await expect.poll(()=>box.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&[...el.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=43.99))).toBe(true);
+ await info.attach('boat-midpoint',{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
+ await tap('return-child','child-return');await expect(status).toBeFocused();await expect(shore).toHaveAttribute('data-boat-shore','child');
+ await expect(box.locator('[data-boat-reply]')).toHaveCount(0);await unchanged();
+ await tap('push','send');await tap('wait','return');await tap('close');
+ await expect(box).toHaveCount(0);await expect(action('open')).toBeFocused();await unchanged();
+ if(preference==='水浴び'){
+   await tap('open','start');
+   const changed=furnished(expectedSave,'bath-rose-cozy');
+   // External write begins at the trusted click, before the source snapshot.
+   await page.evaluate(w=>new Promise((ok,fail)=>{
+     const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onerror=()=>fail(req.error);
+     req.onsuccess=()=>{const db=req.result;
+       document.addEventListener('click',event=>{
+         if(!event.isTrusted||!event.target.closest('[data-boat-action=mid]'))return;
+         const tx=db.transaction('world','readwrite');tx.objectStore('world').put(w,'current');
+         tx.oncomplete=()=>{window.testBoatExternalWrite=true;db.close();};
+       },{capture:true,once:true});ok();
+     };
+   }),changed);
+   await action('mid').tap();await expect.poll(()=>page.evaluate(()=>window.testBoatExternalWrite)).toBe(true);
+   await expect(box).toHaveCount(0);await expect(action('open')).toHaveCount(0);
+   expect(await record(page)).toEqual(changed);
+ }
+ expect(errors).toEqual([]);
 });
