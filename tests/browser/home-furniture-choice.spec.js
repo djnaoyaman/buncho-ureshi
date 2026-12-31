@@ -853,3 +853,51 @@ test('actual noticed cautious toy observation stays distant and does not survive
  await expect(scene).toHaveCount(0);await expect(start).toHaveCount(0);
  expect(await record(page)).toEqual(after);
 });
+
+for(const [toy,plan] of Object.entries(observationCases))for(const noticed of [false,true])
+test('actual fitted toy remains readable across five clock updates '+toy+' '+(noticed?'noticed':'furniture'),async({page})=>{
+ const {advanceObservedWorld}=await import('../../src/away-session.js');
+ const {syncCollectionEndings}=await import('../../src/collection-endings.js');
+ const {w,first,second,bath}=fixture();
+ first.preference='探検';first.personality={curiosity:85,sociability:60,caution:20};
+ second.preference='静かな枝';second.personality={curiosity:20,sociability:30,caution:90};
+ equipped(w,toy);w.paused=false;validateWorld(w);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ if(noticed)await page.route('**/'+plan.file,r=>r.fulfill({status:404,body:''}));
+ const box=await open(page,w,noticed?390:320);
+ if(noticed){
+   await page.locator('#game-sheet-close').click();
+   const bird=page.locator('.game-room-bird[data-bird-id="'+second.id+'"]');
+   await expect(bird).toHaveAttribute('data-home-toy-look','watch');
+   await bird.click();await page.locator('[data-notice-observation=open]').click();
+ }else{
+   const result=await choose(box,bath,toy);
+   await result.locator('[data-home-furniture-action=follow]').click();
+ }
+ const scene=page.locator('[data-toy-observation]'),status=scene.locator('[role=status]');
+ const part=i=>scene.locator('[data-observation-choice="'+plan.choices[i]+'"]');
+ await part(0).click();
+ const firstLine=await status.innerText(),expected=await record(page);
+ expect(expected).toEqual(w);
+ for(let i=1;i<=5;i++){
+  const instant=NOW+i*3000,old=await scene.getAttribute('data-observation-key');
+  const revision=expected.revision;
+  advanceObservedWorld(expected,instant,{active:true,observedAt:instant});syncCollectionEndings(expected);
+  expect(expected.revision).toBeGreaterThan(revision);
+  await page.evaluate(now=>{Date.now=()=>now;const bc=new BroadcastChannel('buncho-garden-updates');bc.postMessage('refresh');bc.close()},instant);
+  await expect.poll(()=>record(page)).toEqual(expected);
+  await expect(scene).toHaveAttribute('data-toy-observation',toy);
+  await expect(scene).not.toHaveAttribute('data-observation-key',old);
+  await expect(part(0)).toHaveAttribute('aria-pressed','true');
+  expect(await status.innerText()).toBe(firstLine);
+ }
+ await part(1).press('Enter');await expect(part(1)).toHaveAttribute('aria-pressed','true');
+ expect(await status.innerText()).not.toBe(firstLine);
+ expect(await record(page)).toEqual(expected);
+ const next=structuredClone(expected);equipped(next,'toy-sky-cozy');next.revision++;validateWorld(next);
+ await record(page,next);
+ await page.evaluate(()=>{const bc=new BroadcastChannel('buncho-garden-updates');bc.postMessage('refresh');bc.close()});
+ await expect(scene).toHaveCount(0);
+ expect(await record(page)).toEqual(next);
+ expect(errors).toEqual([]);
+});

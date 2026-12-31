@@ -9,10 +9,10 @@ for(const file of files)assert.equal(require('node:crypto').createHash('sha256')
 assert.equal(files.length,143);
 const ids=(await import('./src/home-toy-discovery.js')).TOY_DISCOVERY_IDS;
 assert.equal(ids.length,15);let seen=0;
-for(const width of [320,390])for(const mode of ['normal','missing'])for(const [index,id] of ids.slice(0,2).entries()){
+for(const paused of [true,false])for(const width of [320,390])for(const mode of ['normal','missing'])for(const [index,id] of ids.slice(0,2).entries()){
  const errors=[],context=await browser.newContext({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:1}),page=await context.newPage();
  const w=(await import('./tests/fixtures/color-play.js')).colorPlayWorld();
- const check=[];
+ w.paused=paused;
  const young=createBird(w,{stage:'juvenile',color:'silver',name:w.birds[0].name,home:'resident'});
  for(const b of [w.birds[0],young]){b.needs.energy=90;b.needs.food=90;b.action={kind:'rest',target:null,startedTick:w.tick};}
  w.decor.lifetimePoints=480;
@@ -92,8 +92,9 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  let expectedSave=structuredClone(w);
  async function tick(seconds){
    const instant=w.lastUpdated+seconds*1000;
+   const revision=expectedSave.revision;
    advanceObservedWorld(expectedSave,instant,{observedAt:instant,active:true});
-   syncCollectionEndings(expectedSave);
+   syncCollectionEndings(expectedSave);assert(expectedSave.revision>revision);
    const old=await page.locator('[data-home-furniture-key]').elementHandle();
    await page.evaluate(instant=>{
      Date.now=()=>instant;
@@ -105,7 +106,7 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  await clickStudy('open');await ready();
  await clickStudy('bird-choice');await part(quiet?1:0);
  const first=await page.locator('[data-study-line]').innerText();
- for(const seconds of [3,6,9]){
+ for(const seconds of [3,6,9,12,15]){
    await tick(seconds);await ready();
    assert.equal(await page.locator('[data-study-line]').innerText(),first);
  }
@@ -114,19 +115,19 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  if(!quiet){
     await t('[data-home-furniture-action="open"]');
     await t('[data-home-furniture-item="'+id+'"]');
-    await tick(12);
+    await tick(18);
     assert.equal(await page.locator('[data-home-furniture-item="'+id+'"]').getAttribute('aria-pressed'),'true');
     await t('[data-home-furniture-item="'+w.decor.equipped.bath+'"]');
-    await tick(15);
+    await tick(21);
     await page.locator('[data-home-furniture-result="toy"] [data-toy-study="furniture"]').waitFor();
     await clickStudy('open');await ready();await clickStudy('part-2');await part(1);
-    await tick(18);await part(1);await clickStudy('close');
+    await tick(24);await part(1);await clickStudy('close');
  }
  assert.deepEqual(await save(),expectedSave);assert.deepEqual(errors,[]);
- seen++;console.log('POLL PASS',width,mode,id,quiet);
+ seen++;console.log('POLL PASS',paused,width,mode,id,quiet);
  }catch(err){console.log(width,mode,index,errors,await page.locator('body').innerText().then(s=>s.slice(-330)));await page.screenshot({path:'error-poll.png'});throw err}
  await context.close();
 }
-assert.equal(seen,8);
+assert.equal(seen,16);
 }finally{await browser.close()}
 })();

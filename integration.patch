@@ -399,7 +399,7 @@
      }
      if(choice.slot==='perch'&&choice.itemId===roomPicks.get('natural')[0]&&naturalReady(b)){
        const item=world.decor.inventory.find(i=>i.id===choice.itemId&&i.slot==='perch');
-@@ -3558,6 +3791,146 @@
+@@ -3558,6 +3791,175 @@
        ${button('pair-back','ひとりの あそびに もどる')}
        <button type="button" data-home-furniture-action="again" style="min-height:44px" ${disabled}>べつの ふたつを みせる</button></div>`;
    }
@@ -424,21 +424,50 @@
 +    return JSON.stringify([world.worldId,world.tick,world.paused,selected,fieldViewRequest,
 +      careGeneration,b,currentSet(world),world.field,world.guestFriendships?.active]);
 +  }
++  function gazePlan(b,view,t,noticed){
++    if(noticed)return noticeObservationContext(b);
++    if(!t||t.picks.length!==2||!t.observation||
++      Object.keys(t).some(k=>!['key','worldId','revision','picks','observation'].includes(k)))return null;
++    const context={source:'furniture',picks:t.picks,viewKey:view.key};
++    const plan=startToyObservation(world,b,context);
++    return plan?{context,plan}:null;
++  }
 +  function captureStudy(){
-+    if(!toyStudy&&!homeFurnitureTurn)return null;
-+    const b=chosen(),view=homeFurnitureContext(b);
-+    if(!view||!TOY_DISCOVERY_IDS.includes(world.decor.equipped.toy))return null;
-+    const t=homeFurnitureTurn;
++    if(!toyStudy&&!homeFurnitureTurn&&!noticeObservationTurn)return null;
++    const b=chosen(),view=homeFurnitureContext(b),t=homeFurnitureTurn;
++    if(!view)return null;
++    const prior=noticeObservationTurn||t?.observation;
++    if(prior){
++      if(toyStudy||t&&noticeObservationTurn||t&&t.key!==view.key)return null;
++      const active=gazePlan(b,view,t,noticeObservationTurn);
++      if(!active||prior.key!==active.plan.key||noticeObservationTurn&&active.states!==prior.states)return null;
++      return {session:null,notice:noticeObservationTurn,serial:studySerial,selection:t,
++        gaze:prior,reply:prior.reply,fingerprint:studyFingerprint(b)};
++    }
++    if(!TOY_DISCOVERY_IDS.includes(world.decor.equipped.toy))return null;
 +    if(t&&(t.key!==view.key||Object.keys(t).some(k=>!['key','worldId','revision','picks'].includes(k))||
 +      t.picks.length===2&&homeFurnitureChoice(world,b,t.picks)?.slot!=='toy'))return null;
 +    if(toyStudy&&!currentToyDiscovery(world,b,studyContext(b,toyStudy.source,studySerial),studyGates,toyStudy.turn))return null;
 +    return {session:toyStudy,serial:studySerial,selection:t,fingerprint:studyFingerprint(b)};
 +  }
 +  function resumeStudy(previous){
-+    if(!previous||studySerial!==previous.serial||toyStudy||homeFurnitureTurn)return;
++    if(!previous||studySerial!==previous.serial||toyStudy||homeFurnitureTurn||noticeObservationTurn)return;
 +    const b=chosen(),view=homeFurnitureContext(b);
 +    if(!view||studyFingerprint(b)!==previous.fingerprint)return;
-+    const {selection,session}=previous;
++    const {selection,session,gaze,notice}=previous;
++    if(gaze){
++      // Rebuild the exact same scene and choice with a fresh view key.
++      // No old button, reaction, selected bird or notice can cross a write.
++      if((notice||selection?.observation)!==gaze||gaze.reply!==previous.reply)return;
++      const active=gazePlan(b,view,selection,notice);
++      if(!active||notice&&active.states!==notice.states)return;
++      const key=active.plan.key,old=previous.reply;
++      const reply=old?answerToyObservation(world,b,active.context,key,old.choiceId):null;
++      if(old&&(!reply||JSON.stringify({...old,key})!==JSON.stringify(reply)))return;
++      if(notice)noticeObservationTurn={key,states:active.states,reply};
++      else homeFurnitureTurn={...selection,key:view.key,revision:world.revision,observation:{key,reply}};
++      return;
++    }
 +    if(selection)homeFurnitureTurn={...selection,key:view.key,revision:world.revision};
 +    if(!session)return;
 +    const source=session.source,ctx=studyContext(b,source,studySerial);
@@ -546,7 +575,7 @@
    function homeFurnitureControls(b){
      const context=homeFurnitureContext(b);
      if(!context)return '';
-@@ -3568,8 +3941,8 @@
+@@ -3568,8 +3970,8 @@
      const label=slot=>({bath:'水あびばち',toy:'おもちゃ',perch:'止まり木'})[slot];
      const pose=choice?birdSvg(b.color,b.stage,choice.pose):'';
      const candidate=id=>context.options.find(item=>item.id===id);
@@ -557,7 +586,7 @@
      const branch=turn?.spot&&continuation?.kind==='branch'?`<div data-home-furniture-natural="${escape(continuation.item.id)}" data-home-furniture-natural-bird="${escape(b.id)}" style="display:grid;gap:5px;min-width:0">
        ${naturalPerchFrame(b,turn.spot,continuation.item)}
        <div class="game-talk-choices" role="group" aria-label="えだの 場所">
-@@ -3586,14 +3959,15 @@
+@@ -3586,14 +3988,15 @@
        const plan=homeFurniturePair(b,picks,peer);
        return `<button type="button" data-home-furniture-action="pair" data-home-furniture-peer="${escape(plan.key)}" style="min-height:44px;white-space:normal;overflow-wrap:anywhere" ${disabled}>${diaryDiscoveryBirdLabel(peer,world.birds)}・${colorName[peer.color]}${peer.home==='visitor'?'（あそびに 来た子）':''}にも みせる</button>`;
      }).join('')}</div>`:'';
@@ -575,7 +604,7 @@
      return `<section data-home-furniture-key="${escape(context.key)}" aria-label="どっちで あそぶ？" style="display:grid;gap:5px;max-width:335px;width:100%;margin:auto">
        ${turn? `${choice?'':`<p class="game-small">${picks.length?'もうひとつ えらんでね。':'ふたつ えらんで、どっちを 見るか まってみよう。'}</p>`}
        ${choice?scene:`<div class="game-talk-choices">${context.options.map(item=>`<button type="button" data-home-furniture-action="pick" data-home-furniture-item="${escape(item.id)}" aria-pressed="${picks.includes(item.id)}" style="min-height:44px" ${disabled}>${label(item.slot)}</button>`).join('')}</div>`}
-@@ -3643,7 +4017,7 @@
+@@ -3643,7 +4046,7 @@
        homeSwing=null;homeLadder=null;homeBath=null;homeBoat=null;homeDew=null;homeRain=null;noticeObservationTurn=null;
        homeFurnitureTurn={key:context.key,worldId:world.worldId,revision:world.revision,picks:[]};
      }else if(action==='close'&&turn)homeFurnitureTurn=null;
@@ -584,7 +613,7 @@
        const pair=homeFurniturePairPeer(b,turn.picks,button.dataset.homeFurniturePeer);
        if(!pair)return;
        turn.peerKey=pair.key;turn.swap=false;turn.watch=null;
-@@ -3655,9 +4029,9 @@
+@@ -3655,9 +4058,9 @@
        else if(action==='pair-wait'&&pair.mode==='water')turn.swap=!turn.swap;
        else if(action==='pair-watch'&&pair.mode!=='water'&&pair.birds.some((bird,i)=>bird.id===button.dataset.homeFurnitureWatch&&pair.choices[i].slot&&!pair.distance[i]))turn.watch=button.dataset.homeFurnitureWatch;
        else return;
@@ -596,7 +625,7 @@
        if(next.kind==='bath')beginHomeBath(next);
        else if(next.kind==='ladder')beginHomeLadder(next);
        else if(next.kind==='tap')turn.tap={first:tapPersonality(b,next.item.id).first};
-@@ -3726,6 +4100,7 @@
+@@ -3726,6 +4129,7 @@
    }
    // Motion never advances a turn; home and shop have separate state.
    function swingCast(b,trial){
@@ -604,7 +633,7 @@
      const ready=x=>x.home==='resident'&&x.action.kind!=='nest'&&photoStages.includes(x.stage)&&
        isAlive(world,x)&&!lifeStatus(world,x)?.condition&&x.needs.energy>=60&&x.needs.food>=60;
      if(world.field.place!=='home'||world.encounters.garden.open||world.encounters.raptor?.active||
-@@ -3736,6 +4111,20 @@
+@@ -3736,6 +4140,20 @@
      const state=trial.turns?.id===id?trial.turns:{id};
      return {state,rider:state.swap?other:b,watcher:state.swap?b:other};
    }
@@ -625,7 +654,7 @@
    function swingView(b,trial,slot,home=false){
      const cast=swingCast(b,trial);
      if(!cast)return '';
-@@ -3745,26 +4134,15 @@
+@@ -3745,26 +4163,15 @@
      const angle=rock?(shy?7:16):0;
      const riderPose=rock?(shy?'tilt':'right'):state.stopped?'preen':'right';
      const watchPose=rock?'tilt':state.stopped?'preen':'left';
@@ -654,7 +683,7 @@
      </div>`;
    }
    function useSwing(button){
-@@ -3778,6 +4156,13 @@
+@@ -3778,6 +4185,13 @@
      if(key==='swap'&&watcher&&!state.rock)trial.turns={id:state.id,swap:!state.swap};
      else if(key==='start'&&!state.rock||key==='stop'&&state.rock)trial.turns={...state,rock:key==='start',stopped:key==='stop'};
      else return;
@@ -668,7 +697,7 @@
      render();
      const view=root.querySelector('[data-swing-play]');
      view?.querySelector('button')?.focus({preventScroll:true});
-@@ -4106,6 +4491,46 @@
+@@ -4106,6 +4520,46 @@
        <span data-fork-bird style="position:absolute;display:grid;left:${x/2}%;top:${y/1.5}%;width:${young?20:25}%;transform:translate(-54%,-97.5%)">${birdSvg(b.color,b.stage,pose)}</span>
      </div><div role="status">${escape(b.name)}　${line}</div>${!ready?'':`<div style="${wishRow}">${wishButton('call','よんでみる','',action==='call')}${wishButton('watch','みまもる','',action==='watch')}</div>`}`;
    }
@@ -715,7 +744,7 @@
    function wishScene(b,i){
      const action=wish.action,rest=boatRest(b),shy=b.personality.caution>b.personality.curiosity;
      if(i.id==='perch-rose-cozy')return forkWishScene(b,i,action,rest,shy);
-@@ -4129,10 +4554,14 @@
+@@ -4129,10 +4583,14 @@
      }
      const peck=pose==='peck';
      if(peck)x=hanging?46:38;
@@ -731,7 +760,7 @@
    }
    function wishView(b){
      const items=wishCatalog(),list=wishes(items),i=items.find(it=>it.id===wish.id);
-@@ -4210,7 +4639,7 @@
+@@ -4210,7 +4668,7 @@
      const modes=`<div class="game-decor-filter" style="flex-wrap:wrap" role="group" aria-label="おかざりの遊び方"><button data-decor-filter="owned" aria-pressed="${decorFilter==='owned'}">手持ちでかざる</button><button data-decor-filter="all" aria-pressed="${decorFilter==='all'}">新しいおかざり</button>${model?roomChoice(model):''}</div>`;
      const shop=browsing?`<div class="game-decor-intro"><p>台とおかざりをえらんでね。</p><ol class="kids-steps"><li>ガチャの台をえらぶ</li><li>ほしい道具をえらぶ</li><li>Gemsでガチャをまわす</li></ol>${wallet()}</div><fieldset class="game-gacha-machines"><legend>ガチャを選ぶ</legend>${GACHA_MACHINES.map(m=>`<button type="button" data-gacha-machine="${m.id}" aria-pressed="${machine.id===m.id}" ${decorLevel(world)<m.level||(lastId&&machine.id!==m.id)?'disabled':''}><img src="${GAME_ART}gacha/${m.image}" alt="" width="1199" height="1312" loading="lazy"><strong>${m.name}</strong><span>${m.cost} Gems${decorLevel(world)<m.level?` · Lv.${m.level}`:''}</span></button>`).join('')}</fieldset><div class="game-gacha-feature" aria-label="えらんだガチャ"><img src="${GAME_ART}gacha/${machine.image}" alt="" width="1199" height="1312"><strong>${escape(machine.name)}</strong><span>1回 ${machine.cost} Gems</span></div>`:'';
      const categories=`<div class="game-decor-slots" aria-label="9種類のお飾り">${DECOR_SLOTS.map(s=>`<button data-decor-slot="${s.id}" aria-pressed="${s.id===slot.id}">${furnitureSvg(s.id,'#b5c8ad')}<span>${s.label}</span></button>`).join('')}</div>`;
@@ -740,7 +769,7 @@
      const draw=browsing?`<div class="game-decor-draw"><h4>${slot.label}のお飾りガチャ</h4><button class="game-draw-button" data-decor-draw="${slot.id}" data-draw-machine="${machine.id}" data-draw-cost="${machine.cost}" data-draw-last="${lastId}" data-draw-world="${escape(world.worldId)}" data-draw-revision="${world.revision}" ${canDraw?'':'disabled'}><svg class="game-gacha-icon" viewBox="0 0 80 86" aria-hidden="true" fill="none"><path d="M13 45h54l5 35H8z" fill="#fff9ef" stroke="currentColor" stroke-width="3"/><path d="M12 33a28 28 0 1 1 56 0v13H12z" fill="#fffdf7" stroke="currentColor" stroke-width="3"/><circle cx="27" cy="34" r="10" fill="#e2ecdf" stroke="currentColor" stroke-width="2"/><path d="M17 34h20" stroke="currentColor" stroke-width="2"/><circle cx="48" cy="25" r="10" fill="#f7e3b1" stroke="currentColor" stroke-width="2"/><path d="m39 29 18-8" stroke="currentColor" stroke-width="2"/><circle cx="53" cy="42" r="9" fill="#f5c9b8" stroke="currentColor" stroke-width="2"/><path d="M44 42h18" stroke="currentColor" stroke-width="2"/><circle cx="40" cy="59" r="8" fill="#75614f"/><path d="m35 63 10-8" stroke="#fffdf7" stroke-width="3" stroke-linecap="round"/><path d="M26 74h28" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg><span class="game-gacha-label">${drawStatus.complete?'コンプリート！':drawStatus.guaranteed?'新しいお飾りを迎える':'ガチャをまわす'}</span><span class="game-gacha-cost">${drawStatus.complete?'Gemsはへらないよ':'1回 · '+machine.cost+' Gems'}</span></button><p class="game-small" data-decor-guarantee="${drawStatus.complete?'complete':drawStatus.guaranteed?'ready':drawStatus.duplicateStreak}" role="status"><strong>${escape(drawProgress)}</strong>${drawStatus.complete?'':world.decor.points<machine.cost?` ${machine.cost} Gemsを集めよう。`:''}</p><details data-game-details="draw-odds"><summary>出やすさ・Gemsのしくみ</summary><section class="kids-guide"><h4>お金はかからないよ</h4><p>Gems（ジェム）はゲームの中でもらうポイントです。本物のお金は使いません。<ruby>広告<rt aria-hidden="true">こうこく</rt></ruby>を見ることも、Gemsを買うこともありません。</p><p>この台「${escape(machine.name)}」は1回${machine.cost} Gems。同じおかざりが出たら、${machine.refund} Gemsがもどります。</p><h4>同じものがつづいたら？</h4><ol class="kids-steps"><li>同じ道具のガチャで、持っているものが2回つづけて出る</li><li>次は、いま出会える「まだ持っていないもの」が必ず出る</li></ol><p>別の道具をえらんだり、画面を閉じたりしても、回数は残ります。新しいものが出ると、その道具の回数は0にもどります。いま出会えるものを全部持っているときは、Gemsを使いません。</p></section><p>${escape(drawOdds)}</p><p>%（パーセント）は、出やすさを表す数字です。数字が大きいほど出やすいよ。何回まわせば出る、という約束ではありません。</p><section class="kids-guide"><h4>レベルが上がると？</h4><ul><li>レベル1：ほっこり</li><li>レベル3：とっておき</li><li>レベル6：きらめき</li></ul><p>これまでにもらったGemsの合計が80ふえるたびに、レベルが1つ上がります。</p><h4>家族のお祝いでもらえるGems</h4><ul><li>家族になる：10</li><li>つがい（カップル）になる：30</li><li>卵をうむ：25</li><li>卵からひなが生まれる：35</li><li>ひなが育つ：20</li></ul><p>友だちとのふれあいでもらうプレゼントとは、別にもらえます。</p><h4>プレゼントのGems</h4><p>自動でとどくプレゼントは、日本時間で平日は1日30 Gemsまで。土・日・祝日は1日40 Gemsまでです。タップして受け取ってね。まだ受け取っていない分は、40 Gemsまで、いつまでも置いておけます。</p><h4>お世話でもらえるGems</h4><p>家族みんなで、日本時間の1日につき30 Gemsを受け取れます。ごはんやふれあいで本当に回復した分と、落とし物のお礼を合わせて、さらに1日10 Gemsまでもらえます。</p><h4>おこづかい</h4><p>おうちで1日30 Gemsと30 Goldがたまります。お休みした日も、あとから受け取れます。お世話は条件ではありません。ふつうのおかざりは、16 Goldでえらんで買えます。</p><h4>おなかと元気</h4><p>遊んでいる間にゆっくりへります。お休み中はへりません。いっぱいになるまで、お世話できます。</p></section></details></div>`:'';
      return `<section class="game-decoration" data-decor-mode="${decorFilter}"><div class="game-section-title"><div><p class="game-eyebrow">MAKE ROOM FOR JOY</p><h3>${browsing?'お飾りガチャ':'おうちをかざる'}</h3></div></div>${modes}${shop}${categories}<div class="game-decor-workbench">${browsing?draw+roomPreview:roomPreview}</div><div class="game-decor-tiers" aria-label="道具の仕上げ">${DECOR_TIERS.map(t=>`<button data-decor-tier="${t.id}" aria-pressed="${decorTier===t.id}" ${!browsing&&!owned.some(i=>i.tier===t.id)?'disabled':''}>${t.label}<small>Lv.${t.level} · ${owned.filter(i=>i.tier===t.id).length} / ${DECOR_COLORS.length}</small></button>`).join('')}</div><h4 class="game-collection-heading">${slot.label}のコレクション <small>${owned.length} / 24</small></h4><div class="game-collection">${DECOR_TIERS.map(tier=>`<section class="game-collection-tier" ${tier.id===decorTier?'':'hidden'}><h5>${tier.label}<span>${decorLevel(world)>=tier.level?'出会えるお飾り':'Lv.'+tier.level+'のお楽しみ'}</span></h5><div class="game-owned-items">${collection.filter(item=>item.tier===tier.id).map(item=>{const has=owned.some(i=>i.id===item.id),locked=decorLevel(world)<tier.level;return `<button ${decorFilter==='owned'&&!has?'hidden':''} data-decor-preview="${item.id}" data-owned="${has}" data-locked="${locked}" aria-label="${itemName(item)}、${has?'持っている':locked?'Lv.'+tier.level+'で解放':'まだ持っていない'}" aria-pressed="${item.id===preview.id}">${itemArt(item)}<span>${escape(furnitureFormName(item.slot,itemColor(item).hex))}<small>${itemColor(item).label}</small><small>${world.decor.equipped[slot.id]===item.id?'使用中':has?'持っている':locked?'Lv.'+tier.level:'未入手'}</small></span></button>`;}).join('')}</div></section>`).join('')}</div></section>`;
    }
-@@ -4889,6 +5318,9 @@
+@@ -4889,6 +5347,9 @@
          }
          if(size>=56&&x-g.left-size*SPRITE_CONTACT.x>=1&&x-g.left+size*(1-SPRITE_CONTACT.x)<=g.width-1){
            const contact={...pos,id:'home-meal-contact',x:x/g.planeWidth,y:footY,width:size/g.planeWidth,mealScale:Math.min(1,artSize/size)};
@@ -750,7 +779,7 @@
            if(actors.length===1){map.set(bird.id,contact);continue;}
            // Keep the genuine dining contact, including its zoomed name, clear
            // of every other bird. Use vacated/unused physical contacts for
-@@ -4897,7 +5329,7 @@
+@@ -4897,7 +5358,7 @@
              // Nestlings have no 44px button or visible name badge. Reserve
              // their real sprite and a margin, not a fictitious adult label.
              const w=p.interactive?Math.max(46,p.width*g.planeWidth):p.width*g.planeWidth,h=w/.85,fx=p.x*g.planeWidth-g.left,fy=p.y*g.planeHeight+g.top;
@@ -759,7 +788,7 @@
            };
            const overlap=(a,b)=>Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top);
            const chosen=bounds(contact),others=actors.filter(a=>a.id!==bird.id);
-@@ -4947,7 +5379,7 @@
+@@ -4947,7 +5408,7 @@
          const mealScale=(homeKind()==='tall'?mobile:pos).mealScale;
          const style=`--bird-x:${(compactLayout?.matches&&!cageGuests.length&&pos.interactive?(roomGeometry('wide').left+roomGeometry('wide').width*.5)/roomGeometry('wide').planeWidth:pos.x)*100}%;--bird-y:${pos.y*100}%;--bird-width:${pos.width*100}%;--bird-depth:${Math.round(pos.y*100)};--bird-tall-x:${(compactLayout?.matches&&!cageGuests.length&&mobile.interactive?(roomGeometry('tall').left+roomGeometry('tall').width*.5)/roomGeometry('tall').planeWidth:mobile.x)*100}%;--bird-tall-y:${mobile.y*100}%;--bird-tall-width:${mobile.width*100}%;--bird-tall-depth:${Math.round(mobile.y*100)};--foot-x:${SPRITE_CONTACT.x*100}%;--foot-y:${SPRITE_CONTACT.y*100}%${mealScale==null?'':';--meal-art-scale:'+mealScale}`;
          const attrs=`class="game-room-bird ${isSelected?'is-selected':''} ${pos.interactive?'':'game-nestling'}" style="${style}" data-bird-id="${b.id}" data-anchor="${pos.id}" data-tall-anchor="${mobile.id}" data-action="${b.action.kind}"`;
@@ -768,7 +797,7 @@
        }).join('')}
        ${cageGuests.map(guest=>{const p=positions.get(guest.id),m=mobilePositions.get(guest.id);return renderEncounterCageGuest(guest.entry,{base:new URL('../',GAME_ART).href,style:`--bird-x:${p.x*100}%;--bird-y:${p.y*100}%;--bird-width:${p.width*100}%;--bird-depth:${Math.round(p.y*100)};--bird-tall-x:${m.x*100}%;--bird-tall-y:${m.y*100}%;--bird-tall-width:${m.width*100}%;--bird-tall-depth:${Math.round(m.y*100)};--foot-x:50%;--foot-y:100%`}).replace('</button>',`${homeBadge('お友達')}</button>`);}).join('')}
  
-@@ -5675,6 +6107,9 @@
+@@ -5675,6 +6136,9 @@
          const art=soloWaterArtMemory(entry)&&roomArtMemoryReference(w,entry)?`<button type="button" data-game-event-art="${id}" style="min-height:44px">この日の えを かく</button>`:'';
          return `<li><details id="game-water-diary-${id}" data-water-diary-card="${id}" data-game-details="water-diary-${id}"><summary style="min-height:44px;overflow-wrap:anywhere">${diaryDiscoveryBirdLabel(bird,all)}と ${companionWaterScenes[choice]}</summary><div data-water-diary-past><p class="game-small"><strong>あの日の ${companionWaterScenes[choice]}</strong></p>${renderWaterComparison(past,choice,{base,replies})}</div>${play}${art}${waterDiaryFamily(w,entry,base)}</details></li>`;
        }
@@ -778,7 +807,7 @@
        const ready=waterDiaryReady(w,birds);
        const replay=ready&&waterDiaryPlay?.worldId===w.worldId&&waterDiaryPlay.entryId===entry.id?waterDiaryPlay.choice:null;
        const button=(value,label)=>`<button type="button" data-water-diary-play="${value}" aria-pressed="${replay===value}" style="min-height:44px;white-space:normal">${label}</button>`;
-@@ -5682,8 +6117,25 @@
+@@ -5682,8 +6146,25 @@
        const reunion=friendWaterReunion(w,entry);
        const outing=reunion?`<div role="group" aria-label="${diaryDiscoveryBirdLabel(reunion[0],all)}と また いっしょに にわへ" style="margin:.45rem 0"><p class="game-small"><strong>また いっしょに にわへ</strong></p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem">${Object.entries(friendGardenOptions).map(([place,{label}])=>`<button type="button" data-water-diary-outing="${place}" data-outing-world="${escape(w.worldId)}" data-outing-revision="${w.revision}" style="min-height:44px;min-width:0;white-space:normal">${label}</button>`).join('')}</div></div>`:'';
        const controls=ready?`<p class="game-small"><strong>ふたりで もういちど</strong></p><div class="game-talk-choices">${button('ripple','水の わを つくる')}${button('mirror','水を そっと のぞく')}</div>`:'<p class="game-small">この日の しぐさを ここで 見られるよ。</p>';
@@ -805,7 +834,7 @@
    }
    async function revisitDiaryWater(button){
      const card=button.closest('details[data-water-diary-card][open]');
-@@ -6110,9 +6562,80 @@
+@@ -6110,9 +6591,80 @@
      const buttons=Object.entries(growthChoices).map(([id,label])=>`<button type="button" data-diary-growth-choice="${id}" aria-pressed="${id===choice}" style="min-height:44px;min-width:0;white-space:normal">${label}</button>`).join('');
      return `<details data-game-details="diary-growth-${escape(bird.id)}" data-diary-growth-key="${escape(key)}" class="game-reply" style="margin:.6rem 0;padding:.6rem"><summary style="min-height:44px;padding:.5rem 0">ちいさいころと くらべる</summary><p class="game-small" style="margin:0 0 .25rem">日記の すがたで、しぐさを 想像して あそぼう。</p><div role="group" aria-label="ふたつの ころに おなじ ことを する" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem">${buttons}</div><div data-diary-growth-result="${choice??''}" tabindex="-1" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.4rem">${portrait(past,pastReply.label,pastReply[choice])}${portrait(bird.stage,'いま',nowReply[choice])}</div>${choice&&growthHomeAvailable()?'<button type="button" data-diary-growth-home style="min-height:44px">おうちで やってみる</button>':''}</details>`;
    }
@@ -887,7 +916,7 @@
      const otherMemories=friendVisitDiary(world)+renderGuestVisitDiary(world)+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);
      return renderDiaryPaper(world, {otherMemories,deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class="game-mini-bird">${birdSvg(b.color,b.stage,'left')}</span>`})+(world.away.reports.length?`<details class="game-away-history" data-game-details="away-history"><summary>留守の小さな記録（直近7日）</summary><ul class="game-away-reports">${world.away.reports.map(r=>`<li><time datetime="${r.day}">${r.day}</time><span>${escape(awayText(r))}</span></li>`).join('')}</ul></details>`:'');
    }
-@@ -6179,6 +6702,7 @@
+@@ -6179,6 +6731,7 @@
        if(panel!=='decorate'||b?.id!==roomTrial.bird||swingCast(b,roomTrial)?.state.id!==roomTrial.turns.id)delete roomTrial.turns;
      }
      if((separateTrial(roomTrial?.kind)||roomTrial?.kind==='rings')&&(panel!=='decorate'||world.worldId!==roomTrial.worldId||roomModel(world)?.id!==roomTrial.bird))roomTrial=null;
@@ -895,7 +924,7 @@
      if(wish&&(panel!=='decorate'||world.worldId!==wish.worldId||roomModel(world)?.id!==wish.bird))wish=null;
      if(roomBook&&(panel!=='decorate'||world.worldId!==roomBook.worldId||roomModel(world)?.id!==roomBook.bird||
          currentSet(world)!==roomBook.pages[0]||readLeafGap(world)!==roomBook.initialGap||
-@@ -6273,7 +6797,8 @@
+@@ -6273,7 +6826,8 @@
      const sheet=root.querySelector('.game-bird-sheet'),opening=sheetOpen&&!sheet.open;
      const oldSheetScroll=sameView&&sheetOpen&&sheet.dataset.birdId===selected?sheet.scrollTop:0;
      if(!sheetOpen||sheet.dataset.birdId!==selected)tapTurn=null;
@@ -905,7 +934,7 @@
      paintSaveNotice();
      for(const [id,value] of Object.entries(drafts.get(draftKey())||{})){const input=root.querySelector(`#${id}`);if(input)input.value=value;}
      root.querySelectorAll('details[data-game-details]').forEach(d=>{if(openDetails.has(d.dataset.gameDetails))d.open=true;});
-@@ -6506,6 +7031,17 @@
+@@ -6506,6 +7060,17 @@
      finally{lifeBusy=false;if(button.isConnected)button.disabled=false;}
    }
    async function click(ev) {
@@ -923,7 +952,7 @@
      const guestButton=ev.target.closest?.('[data-guest-action]');
      if(guestButton){
        // The existing garden controller may refresh its own observation menu independently.
-@@ -6796,6 +7332,8 @@
+@@ -6796,6 +7361,8 @@
      if(button.matches('[data-water-diary-outing],[data-water-family-outing]')){await revisitDiaryWater(button);return;}
      if(button.matches('[data-parent-water-days],[data-parent-water-day-id]')){chooseParentWaterDay(button);return;}
      if(button.hasAttribute('data-parent-water-diary-play')){playParentWaterDiary(button);return;}
@@ -932,7 +961,7 @@
      if(button.hasAttribute('data-water-diary-play')){playWaterDiary(button);return;}
      if(button.matches('[data-diary-glade-toggle],[data-diary-glade-peer],[data-diary-glade-go]')){await chooseDiaryGladeOuting(button);return;}
      if(button.hasAttribute('data-relay-garden')){await visitFamilyRelayGarden(button);return;}
-@@ -6996,6 +7534,7 @@
+@@ -6996,6 +7563,7 @@
      if(button.dataset.gamePanel==='garden'&&world.field.place==='home'&&
        !(panel==='outdoors'&&button.dataset.fieldTravel==='home')){fieldViewRequest++;cancelCareEffects();panel='garden';render();}
      if(button.hasAttribute('data-field-travel')||button.dataset.fieldInvite||button.dataset.decorDraw||button.dataset.decorEquip){await fieldAction(button);return;}
@@ -940,7 +969,7 @@
      if(button.dataset.wish){useWish(button);return;}
      if(button.dataset.book){await useBook(button);return;}
      if(button.dataset.leafGap){
-@@ -7028,6 +7567,9 @@
+@@ -7028,6 +7596,9 @@
        render();
        root.querySelector(`[data-pond-spot="${spot}"]`)?.focus({preventScroll:true});
        return;
@@ -950,7 +979,7 @@
      }
      if(button.dataset.homeSwingAction){useHomeSwingEntry(button);return;}
      if(button.dataset.homeLadderAction){useHomeLadder(button);return;}
-@@ -7139,6 +7681,7 @@
+@@ -7139,6 +7710,7 @@
        root.querySelector('#'+button.id)?.focus({preventScroll:true});
        return;
      }
@@ -958,7 +987,7 @@
      if(button.dataset.noticeObservation){await useNoticeObservation(button);return;}
      if(button.hasAttribute('data-tap-spot')){answerTap(button);return;}
      if(button.dataset.gameToyInvitation){
-@@ -7457,7 +8000,7 @@
+@@ -7457,7 +8029,7 @@
      const details=event.target;
      if(alive&&panel==='diary'&&root.contains(details)&&details.matches('.diary-paper details.game-full-diary[data-game-details]'))populateFullDiary(details,world,diaryArtReplay);
      if(alive&&panel==='garden'&&root.contains(details)&&details.matches('details[data-game-details="navigation"]'))placeGemDrops();
@@ -967,33 +996,33 @@
    };
    root.addEventListener('toggle',openFullDiary,true);root.addEventListener('toggle',toggleWelcomeReports,true);root.addEventListener('toggle',openHomeComparison,true);
    for(const type of ['click','keydown','input'])root.addEventListener(type,noteInteraction,true);
-@@ -7479,7 +8022,10 @@
+@@ -7479,7 +8051,10 @@
      busy++;const flight={before:null,after:null,promise:null};pollFlight=flight;
      flight.promise=(async()=>{
        try{
 -        const next=await store.transact(w=>{flight.before=economyToken(w);advanceObservedWorld(w,Date.now(),{returning:!!request,active:Date.now()-lastInteractionAt<=300000,advance:!independenceDialogToken&&!successorDialogToken,observedAt});syncCollectionEndings(w);return w;});
 +        const next=await store.transact(w=>{flight.before=economyToken(w);
-+          if(!request&&(toyStudy||homeFurnitureTurn)&&w.worldId===world.worldId&&w.revision===world.revision&&
++          if(!request&&(toyStudy||homeFurnitureTurn||noticeObservationTurn)&&w.worldId===world.worldId&&w.revision===world.revision&&
 +            JSON.stringify(w)===JSON.stringify(world))flight.study=captureStudy();
 +          advanceObservedWorld(w,Date.now(),{returning:!!request,active:Date.now()-lastInteractionAt<=300000,advance:!independenceDialogToken&&!successorDialogToken,observedAt});syncCollectionEndings(w);return w;});
          if(awayReturnRequest===request)awayReturnRequest=null;
          flight.after=economyToken(next);
          if(homeSwing&&flight.before?.worldId===homeSwing.worldId&&flight.before.revision===homeSwing.revision&&next.worldId===homeSwing.worldId)homeSwing.revision=next.revision;
-@@ -7496,7 +8042,12 @@
+@@ -7496,7 +8071,12 @@
              next.worldId===wish.worldId&&next.economy.gold===world.economy.gold?next.revision:null;
          }
          const replaced=next.worldId!==world.worldId,changed=replaced||next.revision!==world.revision||next.paused!==world.paused||awayViewKey(next)!==awayViewKey(world)||refreshPending;
 -        if(!alive)return;const consentId=independenceDialogToken?.ids[0],successorId=successorDialogToken?.birdId;latest(next);
 +        if(!alive)return;
 +        const observation=changed&&flight.study&&flight.study.session===toyStudy&&
-+          flight.study.selection===homeFurnitureTurn&&!interactionActive()?flight.study:null;
++          flight.study.selection===homeFurnitureTurn&&(flight.study.notice??null)===noticeObservationTurn&&!interactionActive()?flight.study:null;
 +        const consentId=independenceDialogToken?.ids[0],successorId=successorDialogToken?.birdId;latest(next);
 +        resumeStudy(observation);
 +        if(changed)refreshSwingOffer();
          if(changed){if(!replaced&&interactionActive())refreshPending=true;else{render();if(consentId&&!independenceDialogToken)focusIndependence(consentId);if(successorId&&!successorDialogToken)focusSuccessor(successorId);}}
        }catch(e){if(alive){error=saveErrorKind(e)?'保存できませんでした。':e.message;render();}}
        finally{busy--;if(pollFlight===flight)pollFlight=null;}
-@@ -7504,7 +8055,7 @@
+@@ -7504,7 +8084,7 @@
      await flight.promise;endingPlayer?.sync();syncFriendshipMovieOffer();
    }
    function rememberPresence(){if(!alive)return;const expected=world.worldId,at=Date.now();void store.transact(w=>{if(w.worldId===expected&&!familyTimeHeld(w)&&!crossesFamilyLifetime(w,at))notePresence(w,at);return w;}).catch(()=>{});}
@@ -1002,7 +1031,7 @@
    function observePageShow(event){pagePresent=true;syncCareLife();updatePoses(true);if(event.persisted)void poll(true);}
    document.addEventListener('visibilitychange',observeVisibility);
    root.ownerDocument.defaultView.addEventListener('pagehide',rememberPresence);
-@@ -7537,7 +8088,7 @@
+@@ -7537,7 +8117,7 @@
      const committed=await mutate(fn,'',()=>alive,{bump:false,advanceCurrent:false,renderAfter:false});if(!committed)throw new Error('保存できませんでした。');return world;
    },canPresent:canPresentEnding,onActive:value=>{if(value)cancelCareEffects();},onClose:session=>{if(!alive)return;if(session.friendship){syncFriendshipMovieOffer();if(document.activeElement===document.body)focusAfterFriendshipOffer(session.id);}else render();}});
    let raptorController;

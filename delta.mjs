@@ -46,7 +46,7 @@ else{
  for(const dir of ['game-fast/src','src','game-art/furniture']){
    for(const name of ls('dist/'+dir)){
      const p=dir+'/'+name;
-     if(dir==='src'&&!/^(?:garden-pair-water-(art|card)|garden-memory-trail|home-perch-(discovery(-ui)?|rest-entry)|studio-draft-(gate|exit)|water-workshop|lovely(-targets)?|drink-anchor|home-swing-invitation(-ui)?)\.js$/.test(name))continue;
+     if(dir==='src'&&!/^(?:garden-pair-water-(art|card)|garden-memory-trail|home-perch-(discovery(-ui)?|rest-entry)|studio-draft-(gate|exit)|home-toy-discovery(-targets)?|water-workshop|lovely(-targets)?|drink-anchor|home-swing-invitation(-ui)?)\.js$/.test(name))continue;
      if(dir==='game-art/furniture'){
        const id=name.split('-v')[0];
        if(!Object.hasOwn(targets,id))continue;
@@ -56,7 +56,31 @@ else{
    }
  }
  assert.equal(seen.size,143);
- assert.equal(Object.keys(edge.added).filter(x=>x.startsWith('src/')).length,14);
+ const modules=[
+  "src/drink-anchor.js",
+  "src/garden-memory-trail.js",
+  "src/garden-pair-water-art.js",
+  "src/garden-pair-water-card.js",
+  "src/home-perch-discovery-ui.js",
+  "src/home-perch-discovery.js",
+  "src/home-perch-rest-entry.js",
+  "src/home-swing-invitation-ui.js",
+  "src/home-swing-invitation.js",
+  "src/home-toy-discovery-targets.js",
+  "src/home-toy-discovery.js",
+  "src/lovely-targets.js",
+  "src/lovely.js",
+  "src/studio-draft-exit.js",
+  "src/studio-draft-gate.js",
+  "src/water-workshop.js"
+];
+ assert.deepEqual(Object.keys(edge.added).filter(x=>x.startsWith('src/')).sort(),modules);
+ for(const name of ls('dist/src'))if(name.endsWith('.js')){
+   const p='src/'+name;
+   if(!Object.hasOwn(base.files,p)&&!modules.includes(p))continue;
+   assert.equal(b.files[p],hash(read('dist/'+p)),p);
+ }
+ console.log('PREVIEW_MODULES',modules.length,modules.join(','));
  b.files=Object.fromEntries(Object.entries(b.files).sort(([a],[z])=>a<z?-1:a>z?1:0));
  b.source=process.env.PIN+' + isolated-room-preview';
  b.startupHistory.push(edge);
