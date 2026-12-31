@@ -4,7 +4,9 @@ const assert=require('node:assert/strict');
 const key='buncho-ureshi-studio-v1',origin='https://synthetic.invalid';
 const project=process.env.ENGINE||'chrome';
 const cases=['write-restore','delete-restore','clear-restore','unrelated-change','ordinary','absent-clear'];
-const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8b8AAAAASUVORK5CYII=','base64');
+const brand='/brand/wordmark-04-transparent.webp';
+const logo=fs.readFileSync('public'+brand);
+assert.equal(require('node:crypto').createHash('sha256').update(logo).digest('hex'),'76358acafbdb86ee214823d9778b2babef812caf6de9034a9c1f9794a62c0fec');
 (async()=>{
  const browser=project==='webkit'?await webkit.launch():await chromium.launch(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE,args:['--no-sandbox']}:{channel:'chrome'});
  let passed=0,failed=0;
@@ -18,7 +20,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
     if(url.origin!==origin)return r.abort();
     if(p==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/studio.css"><main id="root"></main></html>'});
     if(/^\/src\/[\w.-]+\.(js|css)$/.test(p)&&fs.existsSync('.'+p))return r.fulfill({path:'.'+p});
-    if(p.startsWith('/brand/'))return r.fulfill({contentType:'image/png',body:png});
+    if(p===brand)return r.fulfill({contentType:'image/webp',body:logo});
     return r.fulfill({status:404,body:''});
    });
    const keeper=await ctx.newPage(),editor=await ctx.newPage();
@@ -41,6 +43,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
     const title=editor.locator('[data-studio="title"]'),dlg=editor.locator('dialog[open]');
     assert.equal(await title.inputValue(),mode==='absent-clear'?'文鳥と、花のある日':'合成の元作品');
     await editor.bringToFront();
+    await editor.evaluate(async src=>{const img=new Image();img.src=src;await img.decode();if(!img.naturalWidth)throw Error('brand decode failed')},brand);
     await title.fill('書き残したい合成作品');
     await editor.locator('[data-action="title"]').tap();
     await keeper.waitForFunction(async key=>(await navigator.locks.query()).pending.some(x=>x.name===key),key);
@@ -90,7 +93,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
     assert.equal(await keeper.evaluate(()=>localStorage.getItem('synthetic-world-sentinel')),'unchanged-world-sentinel');
     assert.deepEqual(errors,[]);
     passed++;console.log('PASS',project,width,mode);
-   }catch(e){failed++;console.log('FAIL',project,width,mode,e.message.split('\n')[0]);}
+   }catch(e){failed++;console.log('FAIL',project,width,mode,e.stack.slice(0,1400),errors,await editor.locator('body').innerText().then(t=>t.slice(-230)).catch(()=>null));}
    finally{await ctx.close();}
   }
  }finally{await browser.close()}

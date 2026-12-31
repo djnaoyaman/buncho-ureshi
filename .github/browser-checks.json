@@ -1,5 +1,5 @@
 {
-  "base": "0dd28d318c6f3d06759693dc97d4ce8264aac1d4",
+  "base": "7f02ac670bbf11b1c3a048153a7aafa55c41e65b",
   "tests": [
     "tests/browser/guest-friends.spec.js",
     "tests/browser/garden-visits.spec.js",
@@ -12,5 +12,5 @@
     "tests/browser/room-companion.spec.js",
     "tests/browser/photo-furniture.spec.js"
   ],
-  "reason": "隔離検証のみ。友達・日記・工房と日本語変換・保存競合・離脱、家具143点と旧写真、起動・試着・給餌・水浴び・休息・交代・玩具15点の観察を合成データで両エンジン検証。直接マージ・配信禁止。別タブの書き戻し、断った後のEnter、本人にまかせる・もう一つを見る選択と休息を検査。"
+  "reason": "隔離検証のみ。友達・日記・工房と日本語変換・保存競合・離脱、家具143点と旧写真、起動・試着・給餌・水浴び・休息・交代・玩具15点の観察を合成データで両エンジン検証。直接マージ・配信禁止。非協調タブの上書き・削除・全消去と復元後、実ロゴからのPNG退避・元絵・Undo・再編集まで照合。玩具の240幅/横向きと200%文字も検査。"
 }

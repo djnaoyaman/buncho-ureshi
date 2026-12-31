@@ -110,6 +110,19 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  await clickStudy('close');
  }
  assert.deepEqual(await save(),w);assert.deepEqual(errors,[]);
+ if(index===1){
+   await t('[data-home-furniture-action="close"]');
+   await clickStudy('open');await ready();
+   const size=width===320?{width:240,height:480}:{width:568,height:320};
+   await page.setViewportSize(size);
+   await page.addStyleTag({content:'html{font-size:200% !important}'});
+   await ready();
+   await clickStudy('bird-choice');await part(quiet?1:0);
+   assert(await page.locator(controls+' button').evaluateAll(bs=>bs.every(b=>b.scrollWidth<=b.clientWidth+1)));
+   await clickStudy('close');
+   assert.deepEqual(await save(),w);assert.deepEqual(errors,[]);
+   console.log('LARGE TEXT PASS',size.width,mode);
+ }
  if(index===0){
    await t('[data-home-furniture-action="close"]');
    await clickStudy('open');await ready();
