@@ -38,7 +38,34 @@ await page.route('**/*',async r=>{
  return r.fulfill({status:404,body:''});
 });
 await page.clock.setFixedTime(new Date(w.lastUpdated));
-await page.addInitScript(now=>{Date.now=()=>now;Math.random=()=>.99;localStorage.setItem('buncho.music.v1','{"enabled":false}');localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');},w.lastUpdated);
+await page.addInitScript(now=>{
+ Date.now=()=>now;Math.random=()=>.99;
+ localStorage.setItem('buncho.music.v1','{"enabled":false}');localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');
+ // Keep unrelated animation and UI timers real. Gate only the actual named
+ // game poll interval so a wall-clock firing cannot overlap our synthetic
+ // time transition. At least one poll below uses the real interval callback.
+ const original=globalThis.setInterval.bind(globalThis),clock={registered:0,runs:0,next:null};
+ window.ladderPollClock=clock;
+ globalThis.setInterval=(callback,delay,...args)=>{
+   if(delay!==3000||callback.name!=='poll')return original(callback,delay,...args);
+   clock.registered++;
+   clock.manual=async(observedAt,processedAt)=>{
+     Date.now=()=>observedAt;
+     const pending=callback(...args); // captures observedAt synchronously
+     Date.now=()=>processedAt; // native IDB request listener hasn't run yet
+     await pending;
+     clock.runs++;
+   };
+   clock.scheduled=instant=>new Promise((resolve,reject)=>{
+     if(clock.next){reject(new Error('ladder poll already scheduled'));return;}
+     clock.next={instant,resolve,reject};
+   });
+   return original(()=>{
+     const next=clock.next;if(!next)return;clock.next=null;
+     clock.manual(next.instant,next.instant).then(next.resolve,next.reject);
+   },delay);
+ };
+},w.lastUpdated);
 await page.goto('https://synthetic.invalid/');
 await page.evaluate(async w=>{
  await new Promise((ok,fail)=>{const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('world');req.onsuccess=()=>{const tx=req.result.transaction('world','readwrite');tx.objectStore('world').add(w,'current');tx.oncomplete=ok;tx.onabort=fail;}});
@@ -58,17 +85,34 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  const {advanceObservedWorld}=await import('./src/away-session.js');
  const {syncCollectionEndings}=await import('./src/collection-endings.js');
  let expectedSave=structuredClone(w);
- async function tick(seconds){
-   const instant=w.lastUpdated+seconds*1000;
-   advanceObservedWorld(expectedSave,instant,{observedAt:instant,active:true});
+ assert.equal(await page.evaluate(()=>window.ladderPollClock.registered),1,'real game poll must register its 3s interval');
+ async function tick(seconds,{observedSeconds=seconds,via='manual',expectRefresh=true}={}){
+   const instant=w.lastUpdated+seconds*1000,observedAt=w.lastUpdated+observedSeconds*1000;
+   advanceObservedWorld(expectedSave,instant,{observedAt,active:true});
    syncCollectionEndings(expectedSave);
    const old=await page.locator('[data-ladder-play]').elementHandle();
-   await page.evaluate(instant=>{
-     Date.now=()=>instant;
-     const channel=new BroadcastChannel('buncho-garden-updates');channel.postMessage('refresh');channel.close();
-   },instant);
-   await page.waitForFunction(n=>!n.isConnected,old);
-   assert.deepEqual(await save(),expectedSave);
+   if(via==='broadcast'){
+     // Retain the actual BroadcastChannel refresh route, with time fixed
+     // throughout its transaction and the competing interval gated.
+     await page.evaluate(instant=>{
+       Date.now=()=>instant;
+       const channel=new BroadcastChannel('buncho-garden-updates');channel.postMessage('refresh');channel.close();
+     },instant);
+   }else{
+     // Wait for the registered game's poll Promise (including the native
+     // IDB commit and refresh), not merely any replaced DOM element.
+     const count=await page.evaluate(()=>window.ladderPollClock.runs);
+     await page.evaluate(({observedAt,instant,via})=>via==='interval'
+       ?window.ladderPollClock.scheduled(instant)
+       :window.ladderPollClock.manual(observedAt,instant),{observedAt,instant,via});
+     assert.equal(await page.evaluate(()=>window.ladderPollClock.runs),count+1);
+   }
+   if(expectRefresh)await page.waitForFunction(n=>!n.isConnected,old);
+   const actual=await save();
+   assert.deepEqual(actual,expectedSave);
+   assert.equal(actual.away.seenAt,observedAt);
+   assert.equal(actual.lastUpdated,instant);
+   await old.dispose();
  }
  const act=key=>'[data-home-ladder-action="'+key+'"]';
  const reply=page.locator('[data-ladder-play] [role=status]');
@@ -80,15 +124,23 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  assert.equal(await page.locator(act('bird-choice')).count(),1);
  await tap('wait');
  const before=await reply.innerText();
- for(const seconds of [3,6,9]){await tick(seconds);assert.equal(await reply.innerText(),before);}
+ for(const seconds of [3,6,9]){await tick(seconds,{via:seconds===3?'broadcast':'manual'});assert.equal(await reply.innerText(),before);}
  await tap('bird-choice');
  const result=await reply.innerText();
  assert(result.includes('自分から'),result);
  assert.equal(await page.locator('[data-ladder-scene]').getAttribute('data-ladder-scene'),'1');
- for(const seconds of [12,15]){
-    await tick(seconds);assert.equal(await reply.innerText(),result);
-    assert.equal(await page.locator(act('bird-choice')).count(),0);
- }
+ await tick(12);assert.equal(await reply.innerText(),result);
+ assert.equal(await page.locator(act('bird-choice')).count(),0);
+ // Reproduce the observed CI race deliberately: the poll starts at t=12,
+ // then its real IDB transaction processes at t=15. The older seenAt is
+ // correct until the next actual 3s interval completes at t=15. Both worlds
+ // must match the exact same authoritative advanceObservedWorld oracle.
+ await tick(15,{observedSeconds:12});
+ assert.equal(await reply.innerText(),result);
+ assert.equal(await page.locator(act('bird-choice')).count(),0);
+ await tick(15,{via:'interval',expectRefresh:false});
+ assert.equal(await reply.innerText(),result);
+ assert.equal(await page.locator(act('bird-choice')).count(),0);
  await tap('wait');await tap('down');
  assert.equal(await page.locator('[data-ladder-scene]').getAttribute('data-ladder-scene'),'0');
  assert.equal(await page.locator(act('down')).count(),0);

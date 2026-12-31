@@ -1,4 +1,11 @@
 const project=process.argv[2],engine=require('@playwright/test')[project==='chrome'?'chromium':'webkit'],fs=require('fs'),assert=require('node:assert/strict');
+// Optional single width/mode slice; no arguments still exercise all 164 cases.
+const selection=process.argv.slice(3);
+assert.ok(selection.length===0||selection.length===2,'album requires both width and mode');
+assert.ok(!selection.length||['320','390'].includes(selection[0]),'invalid album width');
+assert.ok(!selection.length||['normal','missing'].includes(selection[1]),'invalid album mode');
+const widths=selection.length?[Number(selection[0])]:[320,390];
+const modes=selection.length?[selection[1]]:['normal','missing'];
 (async()=>{
 const browser=await engine.launch(project==='chrome'?{channel:'chrome'}:{});
 try{
@@ -14,7 +21,7 @@ for(const file of files){
 }
 for(const a of Object.values(slots))a.sort((a,b)=>Number(a.file.split('-v')[1].split('.')[0])-Number(b.file.split('-v')[1].split('.')[0]));
 const rounds=Math.max(...Object.values(slots).map(a=>a.length));let seen=0;
-for(const width of [320,390])for(const mode of ['normal','missing'])for(let v=-24;v<=16;v++){
+for(const width of widths)for(const mode of modes)for(let v=-24;v<=16;v++){
  const paperOnly=v<-16||v>=10;
  const index=v<-16?-17-v:v<0?-1-v:0;
  const expected=v<0?4:v>=13?3:0;
@@ -96,6 +103,6 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  }catch(err){console.log(width,mode,v,errors,await page.locator('body').innerText().then(s=>s.slice(-160)));await page.screenshot({path:'photo-err.png'});throw err}
  await page.close();
 }
-assert.equal(seen,164);
+assert.equal(seen,widths.length*modes.length*41);
 }finally{await browser.close()}
 })();

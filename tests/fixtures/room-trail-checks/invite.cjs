@@ -9,7 +9,15 @@ for(const file of files)assert.equal(require('node:crypto').createHash('sha256')
 assert.equal(files.length,143);
 const ids=(await import('./src/home-swing-invitation.js')).SWING_INVITATION_IDS;
 assert.equal(ids.length,7);let seen=0;
-for(const width of [320,390])for(const mode of ['normal','furniture','missing'])for(const [index,id] of ids.entries()){
+const widths=[320,390],modes=['normal','furniture','missing'];
+const [widthArg,modeArg,...unexpected]=process.argv.slice(3);
+assert.equal(unexpected.length,0,'unexpected invitation args');
+assert.equal(widthArg===undefined,modeArg===undefined,'provide both width and mode or neither');
+assert(widthArg===undefined||widths.includes(Number(widthArg)),'invalid invitation width');
+assert(modeArg===undefined||modes.includes(modeArg),'invalid invitation mode');
+const cases=widths.flatMap(width=>modes.map(mode=>({width,mode}))).filter(c=>widthArg===undefined||c.width===Number(widthArg)&&c.mode===modeArg);
+assert.equal(cases.length,widthArg===undefined?6:1);let conflicts=0;
+for(const {width,mode} of cases)for(const [index,id] of ids.entries()){
  const errors=[],context=await browser.newContext({viewport:{width,height:width===320?568:844},hasTouch:true,isMobile:true,reducedMotion:'reduce',deviceScaleFactor:1}),page=await context.newPage();
  const w=(await import('./tests/fixtures/color-play.js')).colorPlayWorld();
  const check=[];
@@ -104,20 +112,125 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  await act('close');await resume();await open();await stage('offer');
  assert.deepEqual(await save(),w);assert.deepEqual(errors,[]);
  if(index===0){
-   const other=await page.context().newPage();await other.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<body>test</body>'}));
-   await other.goto('https://synthetic.invalid/other');
-   await other.evaluate(async()=>new Promise((ok,fail)=>{const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onsuccess=()=>{
-     const tx=req.result.transaction('world','readwrite'),s=tx.objectStore('world'),r=s.get('current');
-     r.onsuccess=()=>{const next=r.result;next.revision++;s.put(next,'current')};tx.oncomplete=ok;tx.onabort=fail;
-   }}));
-   await act('gentle');await page.locator(box+'[data-swing-turn-stage]').waitFor({state:'detached'});
-   assert.equal(await page.locator(box+'[data-swing-act]').count(),0);
-   assert.deepEqual(await save(),{...w,revision:w.revision+1});await other.close();
+   // Two independent conflicts. Keep the clock and visibility unchanged.
+   // The capture listener enqueues a separate IDB transaction before the
+   // real trusted click reaches the application's snapshot guard.
+   let prior=structuredClone(w),other=null;
+   const gentle=box+'[data-swing-turn-action="gentle"]';
+   for(const trigger of ['trusted-tap','next-poll']){
+     await stage('offer');
+     assert.deepEqual(await save(),prior);
+     const expected={...prior,revision:prior.revision+1};
+     validateWorld(expected);
+     const button=page.locator(gentle);
+     await button.scrollIntoViewIfNeeded();
+     const old=await button.elementHandle();
+     assert(old);
+     await page.evaluate(({changed,selector,trigger})=>new Promise((ok,fail)=>{
+       const old=document.querySelector(selector);
+       if(!old||!old.isConnected||document.hidden)return fail(Error('offer unavailable before conflict'));
+       const state={status:'pending',trusted:false,previous:null,unexpectedStages:[],hidden:[]};
+       window.swingConflict=state;
+       const stageOf=n=>{
+         if(n.nodeType!==1)return;
+         for(const el of [n,...n.querySelectorAll('[data-swing-turn-stage]')]){
+           const stage=el.dataset.swingTurnStage;
+           if(stage&&stage!=='offer')state.unexpectedStages.push(stage);
+         }
+       };
+       const observer=new MutationObserver(records=>{
+         for(const record of records){
+           for(const node of record.addedNodes)stageOf(node);
+           if(record.type==='attributes'&&record.target.dataset.swingTurnStage!=='offer')
+             state.unexpectedStages.push(record.target.dataset.swingTurnStage);
+         }
+       });
+       observer.observe(document.querySelector('#root'),{subtree:true,childList:true,attributes:true,attributeFilter:['data-swing-turn-stage']});
+       const visibility=()=>state.hidden.push(document.hidden);
+       document.addEventListener('visibilitychange',visibility);
+       state.stop=()=>{
+         observer.disconnect();
+         document.removeEventListener('visibilitychange',visibility);
+       };
+       if(trigger==='next-poll'){ok();return;}
+       const open=indexedDB.open('buncho-ureshi-garden-v1',1);
+       open.onerror=()=>{observer.disconnect();fail(open.error);};
+       open.onsuccess=()=>{
+         const db=open.result;
+         const write=()=>{
+           const tx=db.transaction('world','readwrite'),store=tx.objectStore('world'),read=store.get('current');
+           read.onsuccess=()=>{state.previous=read.result;store.put(changed,'current');};
+           tx.oncomplete=()=>{state.status='written';db.close();};
+           tx.onabort=()=>{state.status='aborted';db.close();};
+           tx.onerror=()=>{state.status='failed';};
+         };
+         const capture=event=>{
+           if(!event.isTrusted||event.target.closest(selector)!==old)return;
+           document.removeEventListener('click',capture,true);
+           state.trusted=true;
+           write();
+         };
+         document.addEventListener('click',capture,true);
+         ok();
+       };
+     }),{changed:expected,selector:gentle,trigger});
+     if(trigger==='trusted-tap')await button.tap();
+     else {
+       // A genuine second tab writes only its revision, while the visible
+       // game receives no tap and no explicit BroadcastChannel update.
+       assert(other);
+       const previous=await other.evaluate(changed=>new Promise((ok,fail)=>{
+         const open=indexedDB.open('buncho-ureshi-garden-v1',1);
+         open.onerror=()=>fail(open.error);
+         open.onsuccess=()=>{
+           const db=open.result,tx=db.transaction('world','readwrite'),store=tx.objectStore('world'),read=store.get('current');
+           let previous;
+           read.onsuccess=()=>{previous=read.result;store.put(changed,'current');};
+           tx.oncomplete=()=>{db.close();ok(previous);};
+           tx.onabort=()=>{db.close();fail(tx.error||Error('peer write aborted'));};
+         };
+       }),expected);
+       await page.evaluate(previous=>Object.assign(window.swingConflict,{status:'written',previous}),previous);
+     }
+     await page.waitForFunction(()=>window.swingConflict.status!=='pending');
+     await page.waitForFunction(node=>!node.isConnected,old);
+     await page.locator(box+'[data-swing-turn-stage]').waitFor({state:'detached'});
+     // The replacement ask control bears the new revision, proving the game
+     // observed the external update instead of merely closing the modal.
+     await page.locator('[data-home-swing][data-home-swing-revision="'+expected.revision+'"] [data-home-swing-action="ask"]').waitFor({state:'visible'});
+     const evidence=await page.evaluate(()=>{
+       const {stop,...result}=window.swingConflict;
+       stop();
+       return result;
+     });
+     assert.equal(evidence.status,'written',trigger);
+     assert.equal(evidence.trusted,trigger==='trusted-tap',trigger);
+     assert.deepEqual(evidence.previous,prior,trigger);
+     assert.deepEqual(evidence.unexpectedStages,[],trigger);
+     assert.deepEqual(evidence.hidden,[],trigger);
+     assert.equal(await page.locator(box+'[data-swing-act],'+gentle).count(),0);
+     assert.deepEqual(await save(),expected);
+     assert.deepEqual(errors,[]);
+     conflicts++;
+     console.log('INVITATION CONFLICT PASS',width,mode,trigger,expected.revision);
+     prior=expected;
+     if(trigger==='trusted-tap'){
+       // Establish the peer before opening another offer. Focusing its
+       // window cannot be mistaken for a poll removing an active offer.
+       other=await page.context().newPage();
+       await other.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<body>test</body>'}));
+       await other.goto('https://synthetic.invalid/other');
+       await page.bringToFront();
+       await page.waitForFunction(()=>!document.hidden);
+       await open();
+     }
+   }
+   await other.close();
  }
  seen++;console.log('INVITATION PASS',width,mode,id);
  }catch(err){console.log(width,mode,index,errors,await page.locator('body').innerText().then(s=>s.slice(-130)));await page.screenshot({path:'swing-err.png'});throw err}
  await context.close();
 }
-assert.equal(seen,42);
+assert.equal(seen,cases.length*7);assert.equal(conflicts,cases.length*2);
 }finally{await browser.close()}
 })();
