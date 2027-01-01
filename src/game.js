@@ -8568,7 +8568,9 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     }
     const request=awayReturnRequest,observedAt=request?.at??Date.now();
     busy++;const flight={before:null,after:null,promise:null,encoreNotice};pollFlight=flight;
-    if(!request&&!encoreExternal&&(sheetOpen||friendVisit))flight.encoreStart=JSON.stringify(world);
+    // A home-room poll can start just before a new bird sheet opens. Capture
+    // its bytes too, so only a byte-identical own poll may migrate fresh DOM receipts.
+    if(!request&&!encoreExternal&&(sheetOpen||friendVisit||(panel==='garden'&&world.field.place==='home')))flight.encoreStart=JSON.stringify(world);
     flight.promise=(async()=>{
       try{
         const next=await store.transact(w=>{flight.before=economyToken(w);
