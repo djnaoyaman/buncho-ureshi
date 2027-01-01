@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 const sha=source=>createHash('sha256').update(source).digest('hex');
 const disk=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const polishBytes=disk('docs/qa/decor-shelf-polish-scope.json');
-assert.equal(sha(polishBytes),'3cebcdb9e74ac5c286908a51e8b2b38031df2eebb231ed96e7fd547bc5d1069e');
+assert.equal(sha(polishBytes),'0c8cb10f96791975bc13d907cb1dc448c616548430510ac25eb849ffd2b56316');
 const polish=JSON.parse(polishBytes);
 assert.equal(polish.baseCommit,'aacd964dd09112929bde70d5ec9674fb9cdb6bc7');
 assert.deepEqual(Object.keys(polish.changedSource),['src/game.js','src/game.css']);
@@ -23,6 +23,20 @@ for(const [file,edge] of Object.entries(polish.changedSource)){
  beforePolish.set(file,restored);
 }
 const live=file=>beforePolish.get(file)??disk(file);
+export const readBeforeDecorShelf=live;
+export function previousDecorShelfCss(source){
+ const edge=polish.changedSource['src/game.css'];
+ assert.equal(sha(source),edge.after,'decor shelf CSS current bytes');
+ const prior=live('src/game.css').toString('utf8');
+ assert.equal(sha(prior),edge.before);
+ assert.ok(source.startsWith(prior),'decor shelf is an appended presentation block');
+ const appended=source.slice(prior.length).replace(/\/\*[\s\S]*?\*\//g,'');
+ const rules=[...appended.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>m[1].trim());
+ assert.ok(rules.length>20);
+ for(const selector of rules){assert.ok(selector.startsWith('body[data-world="buncho"]')&&selector.includes('.game-decoration'),selector);}
+ return prior;
+}
+
 const bytes=live('docs/qa/guest-cue-fallback-scope.json');
 assert.equal(sha(bytes),'8d4e78c74c15522c1804f8eefb9d42e69afbe1c5c54e7c310c15508d3cf50930');
 const cue=JSON.parse(bytes);

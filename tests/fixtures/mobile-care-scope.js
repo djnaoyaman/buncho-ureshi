@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const sha=source=>createHash('sha256').update(source).digest('hex');
 import {readBeforeGuestRecall,afterGuestRecall} from './guest-garden-recall-protection.js';
+import {previousDecorShelfCss} from './guest-cue-fallback-protection.js';
 const readTrail=readBeforeGuestRecall;
 const rawTrail=readTrail('docs/qa/room-life-scope.json');
 assert.equal(sha(rawTrail),'0747fa2593e7f201a3e0759da958707e02a4c2b6a86285de546983ef5696b6f7');
@@ -4660,6 +4661,7 @@ export function afterMobileCare(file,prior){
 }
 export function previousMobileCss(file,source){
  if(file!=='src/game.css')return source;
+ source=previousDecorShelfCss(source);
  // Undo only the new, measured short-nest CSS edge before checking every
  // older release; its previous hash must equal the prior room-art edge.
  const latestEdge=homeBath.changedSource[file];
