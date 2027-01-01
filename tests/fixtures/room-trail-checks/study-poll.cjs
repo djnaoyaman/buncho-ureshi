@@ -1,4 +1,19 @@
 const project=process.argv[2],engine=require('@playwright/test')[project==='chrome'?'chromium':'webkit'],fs=require('fs'),assert=require('node:assert/strict');
+const {isDeepStrictEqual}=require('node:util');
+// Only a complete authoritative previous save may appear before the expected
+// commit. The gated timer eliminates unsolicited intermediate poll writes;
+// the deliberate lagged observation below has its own exact expected save.
+async function awaitExactStudyPollSave(readSave,previous,expected,timeoutMs=12000){
+ const deadline=performance.now()+timeoutMs;
+ let actual=await readSave();
+ while(!isDeepStrictEqual(actual,expected)){
+  assert.deepEqual(actual,previous,'unexpected intermediate study-poll save');
+  if(performance.now()>=deadline)assert.deepEqual(actual,expected,'study-poll did not commit');
+  await new Promise(resolve=>setTimeout(resolve,25));
+  actual=await readSave();
+ }
+ assert.deepEqual(actual,expected);
+}
 (async()=>{
 const browser=await engine.launch(project==='chrome'?{channel:'chrome'}:{});
 try{
@@ -39,14 +54,50 @@ await page.route('**/*',async r=>{
  return r.fulfill({status:404,body:''});
 });
 await page.clock.setFixedTime(new Date(w.lastUpdated));
-await page.addInitScript(now=>{Date.now=()=>now;Math.random=()=>.99;localStorage.setItem('buncho.music.v1','{"enabled":false}');localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');},w.lastUpdated);
+await page.addInitScript(now=>{
+ Date.now=()=>now;Math.random=()=>.99;
+ localStorage.setItem('buncho.music.v1','{"enabled":false}');localStorage.setItem('buncho.care-sound-choice.v1','{"explicit":true,"enabled":false}');
+ // Like ladder-poll, gate only the real registered 3s game poll.  Otherwise
+ // a prior interval can capture observedAt=18s, then advance at our new
+ // fixed Date.now=21s before the explicit BroadcastChannel has run.
+ const original=globalThis.setInterval.bind(globalThis),clock={registered:0,runs:0,next:null};
+ window.studyPollClock=clock;
+ globalThis.setInterval=(callback,delay,...args)=>{
+  if(delay!==3000||callback.name!=='poll')return original(callback,delay,...args);
+  clock.registered++;
+  clock.manual=async(observedAt,processedAt)=>{
+   Date.now=()=>observedAt;
+   const pending=callback(...args); // the real poll captures observedAt before native IDB
+   Date.now=()=>processedAt;
+   await pending;
+   clock.runs++;
+  };
+  clock.scheduled=instant=>new Promise((resolve,reject)=>{
+   if(clock.next){reject(new Error('study poll already scheduled'));return;}
+   clock.next={instant,resolve,reject};
+  });
+  return original(()=>{
+   const next=clock.next;if(!next)return;clock.next=null;
+   clock.manual(next.instant,next.instant).then(next.resolve,next.reject);
+  },delay);
+ };
+},w.lastUpdated);
 await page.goto('https://synthetic.invalid/');
 await page.evaluate(async w=>{
  await new Promise((ok,fail)=>{const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('world');req.onsuccess=()=>{const tx=req.result.transaction('world','readwrite');tx.objectStore('world').add(w,'current');tx.oncomplete=ok;tx.onabort=fail;}});
  (await import('./src/game-chrome.js')).createWorldChrome(document).set(true);
  await (await import('./src/game.js')).mountGame(document.querySelector('#root'));
 },w);
-const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.open('buncho-ureshi-garden-v1',1);req.onsuccess=()=>{const r=req.result.transaction('world').objectStore('world').get('current');r.onsuccess=()=>ok(r.result);r.onerror=fail;};}));
+const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{
+ const req=indexedDB.open('buncho-ureshi-garden-v1',1);
+ req.onerror=()=>fail(req.error);
+ req.onsuccess=()=>{
+  const db=req.result,tx=db.transaction('world','readonly'),r=tx.objectStore('world').get('current');let actual;
+  r.onsuccess=()=>{actual=r.result;};
+  tx.oncomplete=()=>{db.close();ok(actual);};
+  tx.onabort=()=>{db.close();fail(tx.error??new Error('study readonly transaction aborted'));};
+ };
+}));
 
  await page.waitForSelector('.game-scene-controls-toggle');
 
@@ -90,18 +141,41 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  const {advanceObservedWorld}=await import('./src/away-session.js');
  const {syncCollectionEndings}=await import('./src/collection-endings.js');
  let expectedSave=structuredClone(w);
- async function tick(seconds){
-   const instant=w.lastUpdated+seconds*1000;
-   const revision=expectedSave.revision;
-   advanceObservedWorld(expectedSave,instant,{observedAt:instant,active:true});
-   syncCollectionEndings(expectedSave);assert(expectedSave.revision>revision);
+ assert.equal(await page.evaluate(()=>window.studyPollClock.registered),1,'real game poll must register its 3s interval');
+ async function tick(seconds,{observedSeconds=seconds,via='broadcast',expectRefresh=true,expectAdvance=true}={}){
+   const instant=w.lastUpdated+seconds*1000,observedAt=w.lastUpdated+observedSeconds*1000;
+   const previous=structuredClone(expectedSave),revision=expectedSave.revision;
+   advanceObservedWorld(expectedSave,instant,{observedAt,active:true});
+   syncCollectionEndings(expectedSave);
+   if(expectAdvance)assert(expectedSave.revision>revision);
+   assert(!isDeepStrictEqual(previous,expectedSave),'a no-op poll cannot prove a commit');
    const old=await page.locator('[data-home-furniture-key]').elementHandle();
-   await page.evaluate(instant=>{
-     Date.now=()=>instant;
-     const channel=new BroadcastChannel('buncho-garden-updates');channel.postMessage('refresh');channel.close();
-   },instant);
-   await page.waitForFunction(n=>!n.isConnected,old);
-   assert.deepEqual(await save(),expectedSave);
+   try{
+     if(via==='broadcast'){
+       // Retain the original real BroadcastChannel refresh path. The native
+       // readonly transaction may see the entire previous save until commit.
+       await page.evaluate(instant=>{
+         Date.now=()=>instant;
+         const channel=new BroadcastChannel('buncho-garden-updates');channel.postMessage('refresh');channel.close();
+       },instant);
+     }else{
+       const count=await page.evaluate(()=>window.studyPollClock.runs);
+       await page.evaluate(({observedAt,instant,via})=>via==='interval'
+         ?window.studyPollClock.scheduled(instant)
+         :window.studyPollClock.manual(observedAt,instant),{observedAt,instant,via});
+       assert.equal(await page.evaluate(()=>window.studyPollClock.runs),count+1);
+     }
+     // A new DOM can reflect an earlier tap or image callback. Require a
+     // full exact save, including during waits. A manual/interval callback
+     // has completed, so even the complete previous save is a failure there.
+     if(via==='broadcast')await awaitExactStudyPollSave(save,previous,expectedSave);
+     else assert.deepEqual(await save(),expectedSave);
+     if(expectRefresh)await page.waitForFunction(n=>!n.isConnected,old);
+     const actual=await save();
+     assert.equal(actual.away.seenAt,observedAt);
+     assert.equal(actual.lastUpdated,expectedSave.lastUpdated);
+     assert.deepEqual(actual,expectedSave);
+   }finally{await old.dispose();}
  }
  await clickStudy('open');await ready();
  await clickStudy('bird-choice');await part(quiet?1:0);
@@ -109,6 +183,25 @@ const save=()=>page.evaluate(()=>new Promise((ok,fail)=>{const req=indexedDB.ope
  for(const seconds of [3,6,9,12,15]){
    await tick(seconds);await ready();
    assert.equal(await page.locator('[data-study-line]').innerText(),first);
+ }
+ // In the first (quiet) case retain all original broadcast ticks and
+ // additionally reproduce 18s observation -> 21s processing, then verify
+ // the next real 3s interval transaction changes seenAt from 18s to 21s.
+ // The entire world must equal the authoritative lagged and recovered
+ // oracles; callback invocation alone is not sufficient.
+ if(seen===0){
+   assert(quiet);
+   await tick(18);await ready();assert.equal(await page.locator('[data-study-line]').innerText(),first);
+   await tick(21,{observedSeconds:18,via:'manual'});
+   await ready();assert.equal(await page.locator('[data-study-line]').innerText(),first);
+   const lagged=structuredClone(await save());
+   assert.equal(lagged.away.seenAt,w.lastUpdated+18000);
+   assert.equal(lagged.lastUpdated,w.lastUpdated+21000);
+   await tick(21,{via:'interval',expectRefresh:false,expectAdvance:false});
+   const recovered=await save();
+   assert.equal(recovered.away.seenAt,w.lastUpdated+21000);
+   assert(!isDeepStrictEqual(recovered,lagged));
+   await ready();assert.equal(await page.locator('[data-study-line]').innerText(),first);
  }
  await clickStudy(quiet?'part-1':'part-2');await part(quiet?0:1);
  await clickStudy('close');

@@ -271,9 +271,45 @@ test('touch selection and movement buttons work on a 390px touch viewport', asyn
   } finally { await context.close(); }
 });
 
+// Native Blob URLs are valid for img-src, but the site's unchanged CSP does
+// not allow blob: fetch via connect-src. Observe only the native URL→Blob
+// association; do not replace the blob, bypass CSP, or change native URL lifetime.
+function installExportBlobAudit() {
+  Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined });
+  const activePNG = new Map();
+  window.__studioExportBlobs = activePNG;
+  const create = URL.createObjectURL, revoke = URL.revokeObjectURL;
+  URL.createObjectURL = function (...args) {
+    const url = Reflect.apply(create, this, args);
+    const blob = args[0];
+    if (blob instanceof Blob && blob.type === 'image/png') activePNG.set(url, blob);
+    return url;
+  };
+  URL.revokeObjectURL = function (...args) {
+    const result = Reflect.apply(revoke, this, args);
+    activePNG.delete(String(args[0]));
+    return result;
+  };
+}
+async function visibleExportBlobHash(img) {
+  await img.decode();
+  const url = img.currentSrc;
+  const link = img.ownerDocument.querySelector('[data-studio="download"]');
+  if (!url || img.src !== url || !url.startsWith('blob:') || link?.href !== url || !img.complete || !img.naturalWidth || !img.naturalHeight) {
+    throw new Error('Visible preview and download must reference the same decoded native PNG URL');
+  }
+  const blob = window.__studioExportBlobs?.get(url);
+  if (!(blob instanceof Blob) || blob.type !== 'image/png' || !blob.size) throw new Error('No active native PNG Blob for decoded preview');
+  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+  if (img.currentSrc !== url || img.src !== url || link.href !== url || window.__studioExportBlobs.get(url) !== blob) {
+    throw new Error('Preview changed or its native URL was revoked while hashing');
+  }
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 for (const [format, width, height] of [['square', 1400, 1400], ['portrait', 1400, 1750]]) {
   test(`${format} PNG decodes at exact dimensions and retains actual photo, title, logo and credit pixels`, async ({ context, page }, testInfo) => {
-    await context.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined }); });
+    await context.addInitScript(installExportBlobAudit);
     await openStudio(page);
     await addPhoto(page);
     await control(page, 'title').fill('文鳥の記念アルバム');
@@ -297,13 +333,7 @@ for (const [format, width, height] of [['square', 1400, 1400], ['portrait', 1400
     expect(audit.brandImages).toBeGreaterThan(0);
     // The visible, decoded preview must be the exact bytes of the downloaded PNG.
     // A screenshot or the instrumentation alone cannot satisfy the pixel gates.
-    const previewHash = await preview.evaluate(async img => {
-      await img.decode();
-      const response = await fetch(img.currentSrc || img.src);
-      if (!response.ok) throw new Error('Cannot read current PNG preview');
-      const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
-      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-    });
+    const previewHash = await preview.evaluate(visibleExportBlobHash);
     await expect(action(page, 'share')).toBeHidden();
     await expect(control(page, 'share-help')).toContainText('保存してから共有');
     const promise = page.waitForEvent('download');
