@@ -3,7 +3,7 @@
  "changedSource": {
   "src/game.js": {
    "before": "90b661e04ded1c826a306bd5c1cf3a2840d7a8e8ddb4c2073c06ca80d8d10a78",
-   "after": "59f117d47fa4dd046e4460b989e58ccec03fbb884fd136d4eb6e0dc2a60ea5f6",
+   "after": "f9e017d6c83aef0911593275a877b4b83648da7efec3b6ab51e30b5e16847080",
    "edits": [
     {
      "at": 50,
@@ -26,7 +26,7 @@
       "  }",
       "  function recallDiaryMarkup(birdId=null){",
       "    return renderGuestGardenRecallDiary(world,birdId,{...recallDiaryView(),",
-      "      busy:!recallDiaryReady()||fieldPending||busy&&!pollFlight});",
+      "      busy:!recallDiaryReady()||fieldPending||!!busy&&!pollFlight});",
       "  }",
       "  function bindGuestRecall(overlay){",
       "    guestRecallRender=null;",

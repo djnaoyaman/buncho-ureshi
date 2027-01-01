@@ -2081,7 +2081,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
   }
   function recallDiaryMarkup(birdId=null){
     return renderGuestGardenRecallDiary(world,birdId,{...recallDiaryView(),
-      busy:!recallDiaryReady()||fieldPending||busy&&!pollFlight});
+      busy:!recallDiaryReady()||fieldPending||!!busy&&!pollFlight});
   }
   function bindGuestRecall(overlay){
     guestRecallRender=null;
