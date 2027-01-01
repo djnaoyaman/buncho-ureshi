@@ -2,6 +2,7 @@ import {rememberCompanionFamily,rememberCompanionGarden,rememberParentWater} fro
 import {syncCollectionEndings} from '../../src/collection-endings.js';
 import {clickWhileWorldIsBeingChecked} from '../fixtures/diary-poll-browser.js';
 import {test,expect} from '@playwright/test';
+import {makeStudioTemplate} from '../../src/studio.js';
 import {feedBird,petBird,talkToBird,economyToken,createBird,collectDropping,cleanGarden,validateWorld,inviteHomeCompanion,equipDecoration,acceptIndependence,familyReunionOffer,inviteIndependentFamily,dismissHomeFriend,inviteHomeDiscovery,travelTo,rememberCompanionWater} from '../../src/engine.js';
 import {COLOR_PLAY_NOW as NOW,colorPlayWorld} from '../fixtures/color-play.js';
 import {familyGuideWorld} from '../fixtures/family-garden-guide.js';
@@ -11,6 +12,54 @@ import {companionFamilyRecall,companionGardenObservation,companionGardenReply,co
 import {advanceObservedWorld} from '../../src/away-session.js';
 import {inviteHomePlay,homeToyChoice,inviteHomeArt,homeSignal} from '../../src/home-care-response.js';
 async function record(page,w){return page.evaluate(w=>new Promise((resolve,reject)=>{const r=indexedDB.open('buncho-ureshi-garden-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('world');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('world',w?'readwrite':'readonly'),s=t.objectStore('world'),q=w?s.put(w,'current'):s.get('current');t.oncomplete=()=>{db.close();resolve(q.result)};t.onerror=()=>reject(t.error)};}),w)}
+// The protected per-mount FIFO can still own a queued write after a DOM edit.
+// Its pending flag only confirms settlement, not success: check complete bytes.
+async function settledStudioRaw(page,key='buncho-ureshi-studio-v1'){
+ await expect(page.locator('[data-studio="status"]')).toHaveAttribute('data-draft-pending','false');
+ return page.evaluate(k=>localStorage.getItem(k),key);
+}
+async function expectTemplateRaw(page,index){
+ const template=makeStudioTemplate(index);
+ // Fresh IDs belong to the actual visible layer options, not the stored bytes.
+ const ids=await page.locator('[data-studio="layers"] option').evaluateAll(options=>options.map(o=>o.value));
+ expect(ids).toHaveLength(template.items.length);
+ expect(ids.every(Boolean)&&new Set(ids).size===ids.length).toBe(true);
+ const exact=JSON.stringify({...template,items:template.items.map((item,i)=>({...item,id:ids[i]}))});
+ const raw=await settledStudioRaw(page);
+ expect(raw).toBe(exact);
+ return raw;
+}
+// Unlike the other diary checks, this visit requires a purely local interval
+// observation. An external BroadcastChannel notice is deliberately ineligible.
+async function clickWhileLocalWorldIsBeingChecked(page,button){
+ await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const open=indexedDB.open('buncho-ureshi-garden-v1',1);
+  open.onerror=()=>reject(open.error);
+  open.onsuccess=()=>{
+   const db=open.result,transaction=IDBDatabase.prototype.transaction;
+   const hold=transaction.call(db,'world','readwrite'),records=hold.objectStore('world');
+   let held=true;
+   window.friendPollQueued=false;
+   window.releaseFriendPoll=()=>{held=false;};
+   const deadline=setTimeout(window.releaseFriendPoll,12000);
+   IDBDatabase.prototype.transaction=function(names,mode,...options){
+    const tx=transaction.call(this,names,mode,...options);
+    if(this.name===db.name&&names==='world'&&mode==='readwrite')window.friendPollQueued=true;
+    return tx;
+   };
+   hold.oncomplete=()=>{
+    clearTimeout(deadline);IDBDatabase.prototype.transaction=transaction;db.close();
+   };
+   hold.onerror=()=>reject(hold.error);
+   function keepReadTransaction(){if(held)records.get('current').onsuccess=keepReadTransaction;}
+   keepReadTransaction();resolve();
+  };
+ }));
+ try{
+  await page.waitForFunction(()=>window.friendPollQueued);
+  await button.click();
+ }finally{await page.evaluate(()=>window.releaseFriendPoll());}
+}
 async function start(page,w,width=375,now=NOW,height=width===402?874:667){
  validateWorld(w);await page.setViewportSize({width,height});await page.addInitScript(at=>{Date.now=()=>at;Math.random=()=>.99;localStorage.setItem('buncho.music.v1',JSON.stringify({enabled:false}));localStorage.setItem('buncho.care-sound-choice.v1',JSON.stringify({explicit:true,enabled:false}));},now);
  await page.goto('');await record(page,w);await page.goto('game/');await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');if(await page.locator('.game-scene-controls-toggle').getAttribute('aria-expanded')==='false')await page.locator('.game-scene-controls-toggle').click();
@@ -626,7 +675,10 @@ test('a visiting grown child can return either remembered discovery to the paren
   const choice=memories.locator(`[data-reunion-memory="${entry.id}"]`);
   await expect(choice).toContainText(label);
   expect((await choice.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  await choice.click();
+  // Match the CI's second-choice collision with a genuine queued local poll,
+  // retaining the original three distinct operations and exact-save checks.
+  if(approach==='look')await clickWhileLocalWorldIsBeingChecked(page,choice);
+  else await choice.click();
   await expect(choice).toHaveAttribute('aria-pressed','true');
   await expect(scene).toHaveAttribute('data-reunion-approach',approach);
   await expect(scene).toBeInViewport({ratio:.95});
@@ -768,16 +820,25 @@ test('a garden discovery becomes a different home activity for each bird and an 
  await expect(page.locator('[data-studio="background"]')).toHaveValue('4');
  expect(await record(page)).toEqual(expected);
  // Editing a genuine diary card preserves its source, including after reload.
- const title=page.locator('[data-studio="title"]');await title.fill('みずのおもいで');await title.press('Enter');
  const key='buncho-ureshi-studio-v1',frameKey='buncho-ureshi-room-art-v1';
+ const initialRaw=await settledStudioRaw(page,key),initialDraft=JSON.parse(initialRaw);
+ expect(initialRaw).toBe(JSON.stringify(initialDraft));
+ expect(initialDraft.title).toBe('みずの リズムを見せた日');
+ const title=page.locator('[data-studio="title"]');await title.fill('みずのおもいで');await title.press('Enter');
+ const exact=JSON.stringify({...initialDraft,title:'みずのおもいで'});
+ expect(await settledStudioRaw(page,key)).toBe(exact);
  const draft=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
  expect(draft.memory).toEqual({worldId:expected.worldId,eventId:expected.journal.at(-1).id,at:expected.journal.at(-1).at,ids:[b.id]});
  await page.reload();await expect(title).toHaveValue('みずのおもいで');
+ expect(await settledStudioRaw(page,key)).toBe(exact);
+ expect(await record(page)).toEqual(expected);
  // A different template is no longer that memory; undo restores the exact draft.
  page.on('dialog',d=>d.accept());
  await page.locator('[data-template="0"]').click();
+ await expectTemplateRaw(page,0);
  expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).memory,key)).toBeUndefined();
  await page.locator('[data-action="undo"]').click();
+ expect(await settledStudioRaw(page,key)).toBe(exact);
  expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)).toEqual(draft);
  await page.locator('[data-action="export"]').click();
  await expect(page.locator('[data-studio="export-panel"]')).toBeVisible({timeout:25000});
@@ -859,7 +920,7 @@ test('an atelier picture becomes a real room frame and a free individual play ch
  page.on('dialog',d=>d.accept());await page.goto('studio/');
  const exportFrame=async index=>{
   await page.locator('[data-template="'+index+'"]').click();
-  const draftBefore=await local(draft);expect(draftBefore).not.toBeNull();
+  const draftBefore=await expectTemplateRaw(page,index);expect(draftBefore).not.toBeNull();
   await page.locator('[data-action="export"]').click();
   await expect(page.locator('[data-studio="export-panel"]')).toBeVisible({timeout:25000});
   await page.locator('[data-action="room-art"]').click();await expect(page.locator('[data-studio="room-frame"]')).toBeVisible();
@@ -888,9 +949,9 @@ test('an atelier picture becomes a real room frame and a free individual play ch
  expect(expected.birds[1].action.kind).toBe('explore');
  await page.reload();await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art',first.id);
  await page.goto('studio/');
- await page.locator('[data-template="0"]').click();await page.locator('[data-action="export"]').click();
+ await page.locator('[data-template="0"]').click();const expectedEdited=await expectTemplateRaw(page,0);await page.locator('[data-action="export"]').click();
  await expect(page.locator('[data-studio="export-panel"]')).toBeVisible({timeout:25000});
- const edited=await local(draft);await page.locator('[data-action="room-art"]').click();
+ const edited=await local(draft);expect(edited).toBe(expectedEdited);await page.locator('[data-action="room-art"]').click();
  const replacement=JSON.parse(await local(key));expect(replacement.theme).toBe('nature');expect(replacement.id).not.toBe(first.id);expect(replacement.image).not.toBe(first.image);
  expect(await local(draft)).toBe(edited);expect(await record(page)).toEqual(expected);
  await page.locator('[data-studio="room-frame"] a').click();await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art',replacement.id);
@@ -991,12 +1052,15 @@ test('a genuine hatch picture becomes a family activity for the actual parent an
  await page.locator('.diary-paper-pages [data-game-event-art="'+e.id+'"]').click();
  await expect(page.locator('[data-studio="canvas"]')).toBeVisible();
  const key='buncho-ureshi-studio-v1',frameKey='buncho-ureshi-room-art-v1';
+ const exact=await settledStudioRaw(page,key);
  const draft=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+ expect(exact).toBe(JSON.stringify(draft));
  expect(draft.memory).toEqual({worldId:w.worldId,eventId:e.id,at:e.at,ids:[c.id,a.id,b.id]});
  await page.locator('[data-action="export"]').click();
  await expect(page.locator('[data-studio="export-panel"]')).toBeVisible({timeout:25000});
  await page.locator('[data-action="room-art"]').click();
  const frame=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),frameKey);expect(frame.memory).toEqual(draft.memory);
+ expect(await settledStudioRaw(page,key)).toBe(exact);
  expect(await record(page)).toEqual(expected);
  await page.locator('[data-studio="room-frame"] a').click();
  await expect(page.locator('[data-room-art]')).toHaveAttribute('data-room-art',frame.id);
@@ -1917,12 +1981,22 @@ test('friend home invitations reach the real garden and reveal two individual vi
   await page.locator('.game-field-nav [data-game-panel=friends]').click();
   await page.locator(`[data-field-travel=friend][data-field-host="${host.id}"]`).click();
   await expect(visit).toHaveAttribute('data-friend-visit-play',host.id);
-  await visit.getByRole('button',{name:'そっと みる'}).click();
+  const prior=await record(page),priorWrites=await writes();
+  const watch=visit.getByRole('button',{name:'そっと みる'});
+  // Reproduce an unchanged observation in flight, not a fixed sleep or retry.
+  if(place==='komorebi')await clickWhileLocalWorldIsBeingChecked(page,watch);
+  else await watch.click();
+  await expect(visit.locator('[data-friend-visit-result]')).toBeVisible();
+  await expect(watch).toHaveAttribute('aria-pressed','true');
+  expect(await record(page)).toEqual(prior);
+  expect(await writes()).toBe(priorWrites);
   const expected=structuredClone(await record(page));
   const beforeMoveWrites=await writes();
   expect(encounterSystem.selectGarden(expected,place,economyToken(expected)).changed).toBe(true);
   syncCollectionEndings(expected);
-  await visit.locator(`[data-friend-garden-go="${place}"]`).click();
+  const destination=visit.locator(`[data-friend-garden-go="${place}"]`);
+  if(place==='komorebi')await clickWhileLocalWorldIsBeingChecked(page,destination);
+  else await destination.click();
   await expect(stage).toHaveAttribute('data-garden-id',place);
   const card=page.locator(`[data-friend-garden-host="${host.id}"]`);
   const result=card.locator('[data-friend-garden-result]');

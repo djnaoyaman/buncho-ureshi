@@ -68,13 +68,28 @@ for(const [width,reduce,stage] of [[320,true,'juvenile'],[390,false,'adult']])te
  await expect(page.locator('[data-studio="canvas"]')).toBeVisible();
  const key='buncho-ureshi-studio-v1',frameKey='buncho-ureshi-room-art-v1';
  const saved=k=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),k);
+ // The first memorial save is also queued; read its confirmed exact raw.
+ const draftStatus=page.locator('[data-studio="status"]');
+ await expect(draftStatus).toHaveAttribute('data-draft-pending','false');
+ const raw=k=>page.evaluate(k=>localStorage.getItem(k),k);
+ const draftRaw=await raw(key);
  const draft=await saved(key);
+ expect(draftRaw).toBe(JSON.stringify(draft));
  expect(draft.memory).toEqual({worldId:w.worldId,eventId:entry.id,at:entry.at,ids:[a.id]});
  expect(draft.items.filter(x=>x.kind==='bird')).toHaveLength(1);
  expect(draft.items.find(x=>x.kind==='bird').birdStage).toBe(stage);
  expect(await record(page)).toEqual(before);
  const title=page.locator('[data-studio="title"]');await title.fill('わたしの水べ');await title.press('Enter');
+ // Enter submits the edit through the Studio FIFO/Web Lock. Reloading
+ // before settlement deliberately cancels an active save; wait for the
+ // real queue and independently verify every byte of the authored draft.
+ const editedRaw=JSON.stringify({...draft,title:'わたしの水べ'});
+ await expect(draftStatus).toHaveAttribute('data-draft-pending','false');
+ expect(await raw(key)).toBe(editedRaw);
+ expect(await record(page)).toEqual(before);
  await page.reload();await expect(title).toHaveValue('わたしの水べ');
+ expect(await raw(key)).toBe(editedRaw);
+ expect(await record(page)).toEqual(before);
  expect((await saved(key)).memory).toEqual(draft.memory);
  await page.locator('[data-action="export"]').click();
  await expect(page.locator('[data-studio="export-panel"]')).toBeVisible({timeout:25000});

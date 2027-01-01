@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {reviewedBrowserArgs,planReviewedBrowserMatrix,requireCompletedShard} from '../scripts/run-reviewed-browsers.mjs';
+import {reviewedBrowserArgs,planReviewedBrowserMatrix,requireCompletedShard,weightedFurnitureAvailable,browserListRecords,laneSelectors,requireExactLane} from '../scripts/run-reviewed-browsers.mjs';
 import {selectBrowserChecks,browserComparisonBase} from '../scripts/browser-scope.mjs';
 const base='abc',path='tests/browser/game.spec.js',review={base,tests:[path],reason:'保存と画面の連携が変わるため対象ケースだけ確認'};
 test('docs and CI-only changes do not start unrelated browsers',()=>assert.deepEqual(selectBrowserChecks({changed:['docs/plan.md','.github/workflows/pages.yml'],base,review}).tests,[]));
@@ -31,10 +31,39 @@ test('a renewed review on a protection-history-only retry still runs every reque
  assert.deepEqual(selectBrowserChecks({changed:['.github/browser-checks.json'],base,review:{...review,tests:[],reason:'文書変更のみでブラウザ不要'}}).tests,[]);
 });
 test('browser selection and runner changes also require a fresh review',()=>{
- for(const file of ['scripts/browser-scope.mjs','scripts/run-reviewed-browsers.mjs']){
+ for(const file of ['scripts/browser-scope.mjs','scripts/run-reviewed-browsers.mjs','scripts/browser-lane-plan.mjs']){
   assert.throws(()=>selectBrowserChecks({changed:[file],base,review}));
   assert.deepEqual(selectBrowserChecks({changed:[file,'.github/browser-checks.json'],base,review}).tests,[path]);
  }
+});
+
+test('weighted runner splits only reviewed bytes and retains legacy fallback when any wrapper changes',()=>{
+ const spec='tests/browser/room-trail-furniture.spec.js',files=[spec];
+ assert.equal(weightedFurnitureAvailable(files),true);
+ assert.equal(weightedFurnitureAvailable([]),false);
+ assert.equal(weightedFurnitureAvailable(files,()=>Buffer.from('changed')),false);
+ assert.equal(weightedFurnitureAvailable(files,()=>{throw Error('missing');}),false);
+});
+
+test('weighted selectors keep general files intact and audited furniture exact, independent of regex metacharacters',()=>{
+ const f='room-trail-furniture.spec.js',common='game.spec.js',files=[f,common].map(x=>'tests/browser/'+x);
+ const spec=(file,id,title)=>({file,id,title,line:7,column:2,tests:[{projectName:'chrome'}]});
+ const report={suites:[{title:f,file:f,specs:[spec(f,'one','x [a.*]'),spec(f,'two','x [b.*]')]},{title:common,file:common,suites:[{title:'nested',specs:[spec(common,'three','same'),spec(common,'four','same › child')]}]}]};
+ const rows=browserListRecords(report,files,'chrome');
+ assert.equal(rows.length,4);
+ assert.equal(rows[0].selector,'[chrome] › '+f+':7:2 › x [a.*]');
+ assert.equal(rows[2].selector,'[chrome] › '+common);
+ assert.equal(rows[3].selector,rows[2].selector);
+ assert.equal(laneSelectors(rows).trim().split('\n').length,3);
+ assert.throws(()=>browserListRecords({...report,suites:report.suites.slice(0,1)},files,'chrome'));
+ assert.throws(()=>laneSelectors([...rows,rows[0]]));
+ assert.throws(()=>laneSelectors([{...rows[0],selector:'x\ninvalid'}]));
+});
+
+test('weighted preflight fails closed on omission, substitute, duplicate and wrong engine',()=>{
+ const expected=['one:chrome','two:chrome'];
+ assert.doesNotThrow(()=>requireExactLane([...expected].reverse(),expected));
+ for(const actual of [[],['one:chrome'],['one:chrome','two:webkit'],['one:chrome','one:chrome'],['one:chrome','three:chrome']])assert.throws(()=>requireExactLane(actual,expected));
 });
 
 test('two independent browser lanes cover the exact same selected files without retries or omissions',()=>{

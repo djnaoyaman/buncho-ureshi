@@ -1,11 +1,20 @@
 import { test, expect } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import sharp from 'sharp';
 import { photos } from '../../src/data/photos.js';
 
 const KEY = 'buncho-ureshi-studio-v1';
 const artPhoto = photos.find(p => p.artAllowed);
 const control = (page, name) => page.locator(`[data-studio="${name}"]`);
 const action = (page, name) => page.locator(`[data-action="${name}"]`);
-const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
+// Since the protected draft gate is asynchronous, observe its real per-mount
+// queue settling, then inspect the exact stored bytes. This is not a success
+// signal: every original assertion on the stored composition still applies.
+async function savedRaw(page) {
+  await expect(control(page, 'status')).toHaveAttribute('data-draft-pending', 'false');
+  return page.evaluate(key => localStorage.getItem(key), KEY);
+}
+const saved = async page => JSON.parse(await savedRaw(page));
 async function selected(page) {
   const id = await control(page, 'layers').inputValue();
   return (await saved(page)).items.find(o => o.id === id);
@@ -14,6 +23,7 @@ async function openStudio(page) {
   await page.goto('studio/');
   await expect(control(page, 'canvas')).toBeVisible();
   await expect(control(page, 'templates').locator('button')).toHaveCount(6);
+  await expect(control(page, 'status')).toHaveAttribute('data-draft-pending', 'false');
 }
 async function setRange(page, name, value) {
   await control(page, name).evaluate((input, next) => {
@@ -34,6 +44,32 @@ async function downloadBytes(download) {
   const chunks = [];
   for await (const chunk of stream) chunks.push(Buffer.from(chunk));
   return Buffer.concat(chunks);
+}
+
+// Decode the actual, byte-verified download outside the browser's transient
+// Canvas backing store. The original header/footer pixel thresholds are unchanged.
+async function readExportPixelGates(bytes, width, height) {
+  const { data, info } = await sharp(bytes, { failOn: 'error' })
+    .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  if (info.width !== width || info.height !== height || info.channels !== 4) {
+    throw new Error('Unexpected decoded export dimensions or channels');
+  }
+  let green = 0, red = 0, headerOpaque = 0;
+  for (let y = 8; y < 8 + 244; y++) for (let x = 490; x < 490 + 420; x++) {
+    const i = (y * width + x) * 4, r = data[i], g = data[i + 1], b = data[i + 2];
+    if (g > r * 1.15 && g > b * 1.05 && r + g + b < 400) green++;
+    if (r > g * 1.3 && r > b * 1.3 && r > 100) red++;
+    if (data[i + 3] === 255) headerOpaque++;
+  }
+  let dark = 0, light = 0, opaque = 0;
+  for (let y = height - 200; y < height - 30; y++) for (let x = 60; x < width - 60; x++) {
+    const i = (y * width + x) * 4, r = data[i], g = data[i + 1], b = data[i + 2];
+    if (data[i + 3] === 255) opaque++;
+    if (r + g + b < 450) dark++;
+    else if (r + g + b > 630) light++;
+  }
+  return { green, red, headerOpaque, headerPixels: 420 * 244,
+    dark, light, opaque, pixels: (width - 120) * 170 };
 }
 
 // Observe native drawing/audio calls without substituting rendering or playback.
@@ -235,9 +271,45 @@ test('touch selection and movement buttons work on a 390px touch viewport', asyn
   } finally { await context.close(); }
 });
 
+// Native Blob URLs are valid for img-src, but the site's unchanged CSP does
+// not allow blob: fetch via connect-src. Observe only the native URL→Blob
+// association; do not replace the blob, bypass CSP, or change native URL lifetime.
+function installExportBlobAudit() {
+  Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined });
+  const activePNG = new Map();
+  window.__studioExportBlobs = activePNG;
+  const create = URL.createObjectURL, revoke = URL.revokeObjectURL;
+  URL.createObjectURL = function (...args) {
+    const url = Reflect.apply(create, this, args);
+    const blob = args[0];
+    if (blob instanceof Blob && blob.type === 'image/png') activePNG.set(url, blob);
+    return url;
+  };
+  URL.revokeObjectURL = function (...args) {
+    const result = Reflect.apply(revoke, this, args);
+    activePNG.delete(String(args[0]));
+    return result;
+  };
+}
+async function visibleExportBlobHash(img) {
+  await img.decode();
+  const url = img.currentSrc;
+  const link = img.ownerDocument.querySelector('[data-studio="download"]');
+  if (!url || img.src !== url || !url.startsWith('blob:') || link?.href !== url || !img.complete || !img.naturalWidth || !img.naturalHeight) {
+    throw new Error('Visible preview and download must reference the same decoded native PNG URL');
+  }
+  const blob = window.__studioExportBlobs?.get(url);
+  if (!(blob instanceof Blob) || blob.type !== 'image/png' || !blob.size) throw new Error('No active native PNG Blob for decoded preview');
+  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+  if (img.currentSrc !== url || img.src !== url || link.href !== url || window.__studioExportBlobs.get(url) !== blob) {
+    throw new Error('Preview changed or its native URL was revoked while hashing');
+  }
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 for (const [format, width, height] of [['square', 1400, 1400], ['portrait', 1400, 1750]]) {
   test(`${format} PNG decodes at exact dimensions and retains actual photo, title, logo and credit pixels`, async ({ context, page }, testInfo) => {
-    await context.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined }); });
+    await context.addInitScript(installExportBlobAudit);
     await openStudio(page);
     await addPhoto(page);
     await control(page, 'title').fill('文鳥の記念アルバム');
@@ -259,40 +331,9 @@ for (const [format, width, height] of [['square', 1400, 1400], ['portrait', 1400
     expect(text).toContain('色調整');
     expect(audit.images).toBeGreaterThan(0);
     expect(audit.brandImages).toBeGreaterThan(0);
-    // The actual PNG has the approved green lettering and red beak in its reserved header.
-    const brandPixels=await preview.evaluate(async img=>{
-      await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
-      const ctx=c.getContext('2d');ctx.drawImage(img,0,0);const pixels=ctx.getImageData(490,8,420,244).data;
-      let green=0,red=0;for(let i=0;i<pixels.length;i+=4){const[r,g,b]=pixels.slice(i,i+3);if(g>r*1.15&&g>b*1.05&&r+g+b<400)green++;if(r>g*1.3&&r>b*1.3&&r>100)red++;}return{green,red};
-    });
-    expect(brandPixels.green).toBeGreaterThan(200);expect(brandPixels.red).toBeGreaterThan(30);
-
-    // Decode the generated bitmap and confirm nonblank detailed pixels in its footer.
-    const readFooter = () => preview.evaluate(async img => {
-      await img.decode();
-      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
-      const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
-      const data = ctx.getImageData(60, c.height - 200, c.width - 120, 170).data;
-      let dark = 0, light = 0, opaque = 0;
-      for (let i = 0; i < data.length; i += 4) { if (data[i + 3] === 255) opaque++; if (data[i] + data[i + 1] + data[i + 2] < 450) dark++; else if (data[i] + data[i + 1] + data[i + 2] > 630) light++; }
-      return { dark, light, opaque, pixels: data.length / 4 };
-    });
-    // A decoded image can precede WebKit's usable Canvas readback. Keep both
-    // original pixel gates and require an opaque bitmap, rather than accepting
-    // transparent zeroes as dark "credit" pixels or retrying the whole test.
-    const footerReadbacks = [];
-    try {
-      await expect.poll(async () => {
-        const sample = await readFooter(); footerReadbacks.push(sample);
-        return sample.dark > 100 && sample.light > 1000 && sample.opaque === sample.pixels;
-      }, { message: 'decoded PNG footer contains real dark text and opaque light paper' }).toBe(true);
-    } finally {
-      await testInfo.attach(`studio-${format}-footer-readbacks`, { body: Buffer.from(JSON.stringify(footerReadbacks, null, 2)), contentType: 'application/json' });
-    }
-    const footer = footerReadbacks.at(-1);
-    expect(footer.dark).toBeGreaterThan(100);
-    expect(footer.light).toBeGreaterThan(1000);
-    expect(footer.opaque).toBe(footer.pixels);
+    // The visible, decoded preview must be the exact bytes of the downloaded PNG.
+    // A screenshot or the instrumentation alone cannot satisfy the pixel gates.
+    const previewHash = await preview.evaluate(visibleExportBlobHash);
     await expect(action(page, 'share')).toBeHidden();
     await expect(control(page, 'share-help')).toContainText('保存してから共有');
     const promise = page.waitForEvent('download');
@@ -303,6 +344,17 @@ for (const [format, width, height] of [['square', 1400, 1400], ['portrait', 1400
     expect(bytes.readUInt32BE(16)).toBe(width);
     expect(bytes.readUInt32BE(20)).toBe(height);
     expect(download.suggestedFilename()).toBe(`buncho-${format}.png`);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(previewHash);
+    const pixels = await readExportPixelGates(bytes, width, height);
+    await testInfo.attach(`studio-${format}-pixel-gates`, {
+      body: Buffer.from(JSON.stringify({ previewHash, ...pixels }, null, 2)), contentType: 'application/json'
+    });
+    expect(pixels.green).toBeGreaterThan(200);
+    expect(pixels.red).toBeGreaterThan(30);
+    expect(pixels.headerOpaque).toBe(pixels.headerPixels);
+    expect(pixels.dark).toBeGreaterThan(100);
+    expect(pixels.light).toBeGreaterThan(1000);
+    expect(pixels.opaque).toBe(pixels.pixels);
     await testInfo.attach(`studio-${format}-export`, { body: bytes, contentType: 'image/png' });
   });
 }
@@ -418,7 +470,7 @@ test('320px edited and resumed work survives cancelling a template choice, inclu
  expect((await saved(page)).format).toBe('portrait');
  await control(page,'title').fill('つくりかけの作品');await action(page,'title').click();
  await page.locator('[data-material="flower"]').click();
- const raw=()=>page.evaluate(key=>localStorage.getItem(key),KEY),before=await saved(page),exact=await raw();
+ const raw=()=>savedRaw(page),before=await saved(page),exact=await raw();
  const cancel=async()=>{
   let message;page.once('dialog',dialog=>{message=dialog.message();return dialog.dismiss();});
   await page.locator('[data-template="2"]').click();
@@ -438,7 +490,7 @@ test('320px incoming memorial keeps a pre-existing draft on explicit keep and on
  await page.setViewportSize({width:320,height:700});
  await openStudio(page);
  await control(page,'title').fill('花の絵');await action(page,'title').click();
- const raw=()=>page.evaluate(key=>localStorage.getItem(key),KEY),before=await raw();
+ const raw=()=>savedRaw(page),before=await raw();
  await page.evaluate(()=>sessionStorage.setItem('buncho-studio-transfer:/buncho-ureshi/',JSON.stringify({at:Date.now(),seed:{source:'game',title:'こめの家族',birds:[{name:'こめ',color:'sakura',stage:'adult'}]}})));
  await page.reload();
  await expect(control(page,'incoming-card')).toBeVisible();expect(await raw()).toBe(before);
@@ -493,3 +545,38 @@ for (const width of [390,1280]) {
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  });
 }
+
+
+test('queued draft writes settle before comparing storage; delayed lock retains every edit and undo',async({page})=>{
+  await openStudio(page);
+  const prior=await saved(page),exact=await savedRaw(page);
+  await page.evaluate(key=>new Promise(ready=>{
+    navigator.locks.request(key,()=>new Promise(done=>{window.__releaseStudioTestLock=done;ready();}));
+  }),KEY);
+  try {
+    await control(page,'title').fill('保存待ちの作品');
+    await action(page,'title').click();
+    await action(page,'duplicate').click();
+    await expect(control(page,'status')).toHaveAttribute('data-draft-pending','true');
+    // Intentionally inspect raw storage while the lock is held, never the
+    // savedRaw helper. The editor changed but the prior draft must remain.
+    expect(await page.evaluate(key=>localStorage.getItem(key),KEY)).toBe(exact);
+    await expect(control(page,'layers').locator('option')).toHaveCount(prior.items.length+1);
+    await expect(control(page,'title')).toHaveValue('保存待ちの作品');
+  } finally {
+    await page.evaluate(()=>window.__releaseStudioTestLock?.());
+  }
+  const after=await saved(page);
+  expect(after.title).toBe('保存待ちの作品');
+  expect(after.items).toHaveLength(prior.items.length+1);
+  await action(page,'undo').click();
+  expect(await saved(page)).toEqual({...prior,title:'保存待ちの作品'});
+  await action(page,'undo').click();
+  expect(await savedRaw(page)).toBe(exact);
+  await action(page,'redo').click();
+  await action(page,'redo').click();
+  expect(await saved(page)).toEqual(after);
+  await page.reload();
+  await expect(control(page,'title')).toHaveValue('保存待ちの作品');
+  expect(await saved(page)).toEqual(after);
+});

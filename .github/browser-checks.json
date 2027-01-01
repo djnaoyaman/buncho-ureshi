@@ -1,11 +1,30 @@
 {
-  "base": "2d5f60c2b14c07674bdd536b1d3c98a3636f12c1",
+  "base": "69e09b15d22ca9f0eebea5bd0b006265d722721f",
   "tests": [
     "tests/browser/guest-friends.spec.js",
     "tests/browser/garden-visits.spec.js",
     "tests/browser/companion-cards.spec.js",
     "tests/browser/friend-cages.spec.js",
-    "tests/browser/save-protection.spec.js"
+    "tests/browser/save-protection.spec.js",
+    "tests/browser/studio.spec.js",
+    "tests/browser/home-furniture-choice.spec.js",
+    "tests/browser/home-care-response.spec.js",
+    "tests/browser/room-companion.spec.js",
+    "tests/browser/photo-furniture.spec.js",
+    "tests/browser/home-signal-encore.spec.js",
+    "tests/browser/room-trail-furniture.spec.js",
+    "tests/browser/room-trail-studio.spec.js",
+    "tests/browser/room-trail-comparison.spec.js",
+    "tests/browser/home-group-meal-contact.spec.js",
+    "tests/browser/home-juvenile-meal-contact.spec.js",
+    "tests/browser/home-bath-contact.spec.js",
+    "tests/browser/home-upper-perch-controls.spec.js",
+    "tests/browser/game-startup.spec.js",
+    "tests/browser/game-sharing.spec.js",
+    "tests/browser/home-camera.spec.js",
+    "tests/browser/home-water-art.spec.js",
+    "tests/browser/home-water-recall.spec.js",
+    "tests/browser/home-identity-labels.spec.js"
   ],
-  "reason": "庭での出会い、招待と再会、2軒への訪問、選択別のしぐさと同名個体の日記、旧友達の家と同行、緊急帰宅、旧セーブ・復元、画像欠落時と狭幅での操作をChromeとWebKitで確認する。"
+  "reason": "143家具の写実・試着・給餌水浴び・写真・404/吊り復帰、個性別視線・誘い・休む選択、庭/日記/工房往復・Undo/Redo・保存競合/離脱/復元、3羽の友達と同名個体を合成セーブでChrome/WebKit検証。幼鳥食事・ブランコ・工房FIFO/保存完了、3spec全登録/検査漏れguard、album164・bowl512・invite42・発見60全条件分割、別タブと観測時計競合を維持。文鳥の誘い・友達訪問・親子再会は全保存bytes・通知epoch・真正DOMで同一自タブpollのみ保護。閉じた部屋からの再訪poll完了前後の実タップ2件追加。工房の別renderer実保存確認後の復帰、元PNGの画素閾値/寸法/不透明条件を維持し、実可視previewとdownloadのSHA256一致/独立デコードを追加。旧対象24specを維持。 工房PNGはCSPを変えずnative Blobの実バイト・URL/実リンク/画素を照合。発見観察は全世界一致と正規interval完了を検証。 検査時間の均等化・全ID照合、作品名保存完了と全rawを確認。 類似保存競合3経路も厳密化。"
 }

@@ -1,3 +1,5 @@
+import {planStudioExit,chooseStudioExit} from './studio-draft-exit.js';
+import {createStudioDraftGate} from './studio-draft-gate.js';
 import { ROOM_ART_KEY,validRoomArtMemory,studioRoomTheme,readRoomArt,writeRoomArt,clearRoomArt } from './room-art.js';
 import { trackEvent } from './analytics.js';
 import { BRAND_ASSET, BRAND_SIZE } from './visuals.js';
@@ -229,9 +231,14 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  const seenPhotos=new Set();
  const safePhotos=(Array.isArray(photos)?photos:[]).filter(p=>{if(!isRecord(p)||p.artAllowed!==true||!boundedText(p.id,100)||!p.id||seenPhotos.has(p.id)||!boundedText(p.author,512)||!p.author||!boundedText(p.license,32)||!/^(CC0|CC BY (2\.0|3\.0|4\.0))$/.test(p.license)||!boundedText(p.source,2048)||!boundedText(p.licenseUrl,2048)||!safeURL(p.source)||!safeURL(p.licenseUrl)||!sourceURL(p.src)||['title','credit','modifications','alt'].some(k=>p[k]!==undefined&&!boundedText(p[k],1024)))return false;seenPhotos.add(p.id);return true;}).map(p=>({...p,src:sourceURL(p.src),author:plain(p.author),license:plain(p.license),credit:plain(p.credit),source:safeURL(p.source),licenseUrl:safeURL(p.licenseUrl)}));
  const photoMap=new Map(safePhotos.map(p=>[p.id,p])),images=new Map();
+ const incomingWater=seed?.event==='pair-water-card'&&seed.source==='game';
+ const waterSelection=incomingWater?seed.selection:null;
+ if(incomingWater)seed=null;
+ const readRaw=()=>{try{return localStorage.getItem(STORE);}catch{return undefined;}};
+ let expectedRaw,waterPending=null,waterClosed=false,checkingWater=false;
  let state=makeStudioTemplate(seed?2:0,seed),invalidSaved=false,restored=false;
  let activeSeed=seed,pendingCard=null,protectDraft=!!seed;
- try{const raw=localStorage.getItem(STORE);if(raw!==null){const saved=typeof raw==='string'&&raw.length<=MAX_SAVE_CHARS?JSON.parse(raw):null;if(validateStudioState(saved,safePhotos.map(p=>p.id))){
+ try{const raw=expectedRaw=localStorage.getItem(STORE);if(raw!==null){const saved=typeof raw==='string'&&raw.length<=MAX_SAVE_CHARS?JSON.parse(raw):null;if(validateStudioState(saved,safePhotos.map(p=>p.id))){
   // Keep the existing draft and its exact stored bytes until the visitor
   // explicitly chooses the new memorial. No save-format migration.
   if(seed){pendingCard=state;activeSeed=null;}
@@ -298,10 +305,180 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  brandImage.onerror=()=>{if(!destroyed)tell('ロゴを読み込めません。通信を確かめて、もう一度開いてください。');};
  brandImage.src=new URL(BRAND_ASSET,document.baseURI).href;
 
- function persist(){if(invalidSaved)return;try{localStorage.setItem(STORE,JSON.stringify(state));}catch{tell('この端末では自動保存できません。「画像をつくる・保存」で残してください。');}}
- function remember(){undo.push(clone(state));if(undo.length>HISTORY)undo.shift();redo=[];}
- function invalidate(){revision++;prepared=null;preparedRoom=null;el('export-panel').hidden=true;if(exportURL){URL.revokeObjectURL(exportURL);exportURL=null;}}
- function edit(fn,msg='作品を変えました。'){if(drag)finishDrag({pointerId:drag.pointer});remember();fn();noteEdit();invalidate();refresh();persist();tone('change');tell(msg);}
+ const gate=createStudioDraftGate({
+   initialRaw:expectedRaw,readRaw,
+   // In WebKit two queued writes can observe the same cached localStorage
+   // value even after the first lock is released. Claim intent before queuing.
+   // A competing tab waits for the same barrier but must never retry stale work.
+   requestLock:(name,fn)=>navigator.locks.request(name+'-intent',{ifAvailable:true},intent=>
+     navigator.locks.request(name,()=>intent?fn():{kind:'retain',reason:'stored-draft-changed'})),
+   writeRaw:raw=>{localStorage.setItem(STORE,raw);expectedRaw=raw;},
+   validateState:value=>validateStudioState(value,[...photoMap.keys()])
+ });
+ function warnDraft(reason){
+   if(reason==='invalid-prior-preserve'||invalidSaved)tell('元の作品を残しています。今の絵はPNGで保存できます。');
+   else if(reason==='stored-draft-changed')tell('別の画面の作品を残しました。今の絵はPNGで保存できます。');
+   else tell('自動保存できません。PNGで残せます。「画像をつくる・保存」を押してね。');
+ }
+ // Normal edits remain mounted until their last write is confirmed.
+ let pendingWrites=0,authored=!!seed&&!restored,requestId=0,attempt=null,epoch=0,titleTyped=false,typed=false;
+ let listening=false,skipUnload=false,writeEpoch=0;
+ // Keep the exact last intentional field display separate from the canvas.
+ // Some restored/prefilled form values arrive without an input event.
+ const displayed={title:el('title').value,text:el('text').value};
+ const observed={...displayed};
+ function acknowledgeField(name){displayed[name]=observed[name]=el(name).value;}
+ function showField(name,value){el(name).value=value;acknowledgeField(name);}
+ function observeFields(){
+   for(const name of ['title','text']){
+     const value=el(name).value;
+     if(value!==observed[name]){observed[name]=value;epoch++;}
+   }
+ }
+ const titlePending=()=>titleTyped||el('title').value!==displayed.title;
+ const textPending=()=>typed||!!el('text').value&&el('text').value!==displayed.text;
+ const exitBox=document.createElement('dialog');
+ exitBox.setAttribute('aria-label','作品の保存');
+ exitBox.style.cssText='width:min(90vw,22rem);max-height:85dvh;overflow:auto;border:0;border-radius:18px;padding:18px;color:#403328;background:#fffbf3';
+ exitBox.innerHTML='<p role="status"></p><div style="display:grid;gap:10px"><button type="button" data-stay autofocus>絵にもどる</button><button type="button" data-png>画像をつくる・保存</button><button type="button" data-leave>保存せずに移動する</button></div>';
+ root.append(exitBox);
+ for(const button of exitBox.querySelectorAll('button'))button.style.cssText='min-height:48px;font-size:16px;line-height:1.4;white-space:normal';
+ function snapshot(){
+   observeFields();
+   return {requestId,revision:epoch,authored,pendingWrites,applyingCard:checkingWater,
+     inputPending:composing.size>0||titlePending()||textPending(),dragPending:!!drag?.moved,
+     currentRaw:authored?JSON.stringify(state):null,storedRaw:readRaw(),
+     draftValid:authored&&validateStudioState(state,[...photoMap.keys()])===true};
+ }
+ function unload(e){
+   if(!skipUnload&&planStudioExit(snapshot()).kind!=='leave'){e.preventDefault();e.returnValue='';}
+ }
+ function syncUnload(){
+   // The native editor saves through a queued Web Lock, not synchronously
+   // inside the click handler. Expose queue settlement separately from draft
+   // validity: idle may still mean the write was rejected (e.g. quota/conflict).
+   const pending=String(!destroyed&&(pendingWrites>0||checkingWater));
+   if(el('status').getAttribute('data-draft-pending')!==pending)
+     el('status').setAttribute('data-draft-pending',pending);
+   const need=!destroyed&&!skipUnload&&planStudioExit(snapshot()).kind!=='leave';
+   if(need===listening)return;
+   if(need)window.addEventListener('beforeunload',unload);
+   else window.removeEventListener('beforeunload',unload);
+   listening=need;
+ }
+ // A page that returns from history may still have a cancelled request waiting on a lock.
+ // Only writes started in the current display period can block leaving or exporting.
+ function cancelQueuedWrites(){writeEpoch++;pendingWrites=0;}
+ function finishExit(allow,discardUnconfirmed=false){
+   const current=attempt;if(!current)return;
+   // History can already point away from the departure that opened this
+   // dialog. Its old consent may not cancel writes or suppress unload on
+   // the still-mounted editor. Re-check before either effect, not in go().
+   if(!current.isCurrent()){cancelExit();return;}
+   attempt=null;
+   if(exitBox.open)exitBox.close();
+   if(allow){
+     if(discardUnconfirmed)cancelQueuedWrites();
+     skipUnload=true;syncUnload();
+     current.go();
+     if(!destroyed)setTimeout(()=>{skipUnload=false;syncUnload();},1000);
+   }else current.cancel();
+ }
+ function checkExit(){
+   if(destroyed)return;
+   syncUnload();
+   if(!attempt)return;
+   const plan=planStudioExit(snapshot());
+   if(plan.kind==='leave'){finishExit(true);return;}
+   attempt.plan=plan;
+   exitBox.querySelector('p').textContent=plan.kind==='wait'?'絵を保存しています。終わったら移動するよ。':
+     plan.reason==='unfinished-edit'?'書きかけのことばや、動かしている素材があるよ。':
+     'この絵はまだ保存できていないよ。画像にして残せるよ。';
+   exitBox.querySelector('[data-png]').hidden=plan.kind==='wait'||plan.reason==='unfinished-edit';
+   if(!exitBox.open)exitBox.showModal();
+ }
+ function requestExit(go,cancel=()=>{},isCurrent=()=>true){
+   requestId++;attempt={go,cancel,isCurrent};checkExit();
+ }
+ // The browser returned to this already mounted history entry. Close the
+ // obsolete route attempt without invoking its cancel callback or cancelling
+ // pending writes. Keep composition, drag, memory, undo and save protection.
+ function cancelExit(){
+   attempt=null;skipUnload=false;
+   if(exitBox.open)exitBox.close();
+   syncUnload();
+ }
+ on(exitBox,'cancel',e=>{e.preventDefault();finishExit(false);});
+ on(exitBox.querySelector('[data-stay]'),'click',()=>finishExit(false));
+ on(exitBox.querySelector('[data-png]'),'click',()=>{finishExit(false);btn('export').click();});
+ on(exitBox.querySelector('[data-leave]'),'click',()=>{
+   if(!attempt)return;
+   const consent={...attempt.plan,action:'leave-without-confirmed-save'};
+   const chosen=chooseStudioExit(snapshot(),consent);
+   if(chosen.kind==='leave')finishExit(true,chosen.reason==='explicit-unconfirmed-save');
+   else checkExit();
+ });
+ on(window,'pagehide',()=>{
+   cancelQueuedWrites();attempt=null;if(exitBox.open)exitBox.close();
+ });
+ // A non-cooperating older tab may not deliver a StorageEvent before this
+ // editor resumes. Compare actual bytes at observable resumption boundaries.
+ // If a difference is seen, preserve that conflict for this mount even if
+ // the other tab later restores equal bytes. Never write or create a new key.
+ function recheckResumedDraft(){
+   const actual=readRaw();
+   const readable=raw=>raw===null||typeof raw==='string';
+   if(readable(expectedRaw)&&readable(actual)&&actual!==expectedRaw)
+     gate.noteExternalStorageChange();
+   checkExit();
+ }
+ on(window,'pageshow',()=>{skipUnload=false;recheckResumedDraft();});
+ on(window,'focus',recheckResumedDraft);
+ on(document,'visibilitychange',()=>{if(!document.hidden)recheckResumedDraft();});
+ on(window,'storage',event=>{
+   if(event.key!==STORE&&event.key!==null)return;
+   try{
+     if(event.storageArea!==localStorage)return;
+     // clear() with an absent draft cannot itself invalidate this mount.
+     // An observed insertion/deletion of STORE always marks the editor stale.
+     if(event.key===STORE||expectedRaw!==null)gate.noteExternalStorageChange();
+   }catch{/* an unavailable store is already fail-closed by readRaw */}
+   checkExit();
+ });
+ // Keep provisional Japanese text in the field until an explicit edit.
+ const composing=new Map();
+ for(const name of ['title','text']){
+   const field=el(name);
+   on(field,'compositionstart',()=>{
+     if(!composing.has(name))composing.set(name,{value:field.value,pending:textPending()});
+     epoch++;syncUnload();
+   });
+   const changed=previous=>{
+     epoch++;observed[name]=field.value;
+     if(name==='title')titleTyped=field.value!==displayed.title;
+     else typed=previous?.value===field.value?previous.pending:!!field.value;
+     syncUnload();
+   };
+   on(field,'input',()=>changed(composing.get(name)));
+   on(field,'change',()=>{if(field.value!==observed[name])changed(composing.get(name));else syncUnload();});
+   on(field,'compositionend',()=>{
+     const previous=composing.get(name);
+     composing.delete(name);changed(previous);
+   });
+ }
+ function persist(explicitReset=false){
+   const token=revision,writeToken=writeEpoch;
+   if(invalidSaved){warnDraft('invalid-prior-preserve');checkExit();return false;}
+   const nextRaw=JSON.stringify(state);
+   pendingWrites++;syncUnload();
+   gate.submit({nextRaw,explicitReset,stillCurrent:()=>!destroyed&&root.isConnected&&writeToken===writeEpoch}).then(result=>{
+     if(writeToken===writeEpoch&&result.kind==='retain'&&!destroyed&&token===revision)warnDraft(result.reason);
+   }).finally(()=>{if(writeToken===writeEpoch){pendingWrites--;checkExit();}});
+   return true;
+ }
+ function remember(){authored=true;undo.push(clone(state));if(undo.length>HISTORY)undo.shift();redo=[];}
+ function invalidate(){epoch++;if(incomingWater&&!waterClosed)discardWater();revision++;prepared=null;preparedRoom=null;el('export-panel').hidden=true;if(exportURL){URL.revokeObjectURL(exportURL);exportURL=null;}}
+ function edit(fn,msg='作品を変えました。',saveMode='auto'){if(drag)finishDrag({pointerId:drag.pointer});remember();fn();noteEdit();invalidate();refresh();const savedOK=saveMode==='handled'||persist(saveMode==='reset');tone('change');if(savedOK)tell(msg);}
  function label(o){if(o.kind==='photo')return photoMap.get(o.photoId)?.alt||'文鳥の写真';if(o.kind==='text')return 'ことば「'+o.text+'」';return {bird:(o.birdName?o.birdName+' · ':'')+({white:'白文鳥',sakura:'桜文鳥',silver:'シルバー文鳥',cinnamon:'シナモン文鳥',juvenile:'幼鳥'}[o.birdColor]||'文鳥')+' · '+({egg:'卵',chick:'ひな',juvenile:'幼鳥',adult:'成鳥'}[o.birdStage||'adult'])+'のイラスト',branch:'葉の枝',leaf:'ひとひらの葉',flower:'花',ribbon:'曲線の帯',medallion:'花のメダリオン',egg:'たまご',nest:'巣'}[o.kind]||'素材';}
  function getImage(pid){if(images.has(pid))return images.get(pid);const p=photoMap.get(pid);if(!p)return null;const img=new Image();img.decoding='async';img.onload=()=>{if(!destroyed)draw();};img.onerror=()=>{if(!destroyed)tell('読み込めない写真があります。通信を確かめて、もう一度開いてください。');};img.src=p.src;images.set(pid,img);return img;}
  function creditLines(c){
@@ -330,16 +507,18 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
   L.lines.forEach((t,i)=>c.fillText(t,50,L.H-L.footer+57+i*14));if(!L.lines.length)c.fillText('オリジナルの文鳥・植物イラスト。作品は端末内で制作され、投稿・送信されません。',50,L.H-L.footer+57);return L;
  }
  function refresh(){
+  const words=q('[data-water-transcript]');
+  if(words)words.hidden=!state.items.some(it=>it.id.startsWith('c-water-'+waterSelection.eventId+'-'+waterSelection.focus+'-'));
   draw();const o=current();el('layers').replaceChildren();state.items.forEach((it,i)=>{const option=document.createElement('option');option.value=it.id;option.textContent=(i+1)+'. '+label(it);el('layers').append(option);});if(o)el('layers').value=o.id;
   el('selected').textContent=o?label(o):'そざいをえらんでね';el('size').value=o?.w||280;el('rotation').value=o?.r||0;el('color').value=o?.color||STUDIO_PALETTES[state.palette][3];el('tint').value=o?.tint||0;
   el('size-value').textContent=o?Math.round(o.w/10)+'%':'';el('rotation-value').textContent=o?o.r+'°':'';el('tint-value').textContent=o?.kind==='photo'?Math.round(o.tint*100)+'%':'';
   for(const n of ['size','rotation','color'])el(n).disabled=!o;el('color').disabled=!o||['bird','egg'].includes(o.kind);el('tint').disabled=o?.kind!=='photo';el('clip').disabled=o?.kind!=='photo';el('clip').value=o?.clip||'rectangle';btn('apply-text').disabled=o?.kind!=='text';for(const n of ['left','right','up','down','smaller','larger','rotate-left','rotate-right','back','front','duplicate','delete'])btn(n).disabled=!o;
-  btn('undo').disabled=!undo.length;btn('redo').disabled=!redo.length;el('format').value=state.format;el('background').value=String(state.background);el('title').value=state.title;el('palette-name').textContent=STUDIO_PALETTES[state.palette][0];el('art-backgrounds').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.artBackground)===state.background)));el('palettes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===state.palette)));
+  btn('undo').disabled=!undo.length;btn('redo').disabled=!redo.length;el('format').value=state.format;el('background').value=String(state.background);if(!titlePending()&&!composing.has('title'))showField('title',state.title);el('palette-name').textContent=STUDIO_PALETTES[state.palette][0];el('art-backgrounds').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.artBackground)===state.background)));el('palettes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===state.palette)));syncUnload();
  }
  function add(o){
-  if(state.items.length>=MAX_ITEMS){tell('そざいは36個まで。いらないものを消してから入れてね。');return;}
-  if(o.kind==='photo'&&!state.items.some(x=>x.photoId===o.photoId)&&new Set(state.items.filter(x=>x.kind==='photo').map(x=>x.photoId)).size>=MAX_PHOTOS){tell('写真は6種類まで。クレジットを読みやすく残すための上限です。');return;}
-  edit(()=>{state.items.push(o);selected=o.id;},label(o)+'を追加しました。');tone('add');trackEvent('studio_material_add',{site_area:'studio',material_type:o.kind});
+  if(state.items.length>=MAX_ITEMS){tell('そざいは36個まで。いらないものを消してから入れてね。');return false;}
+  if(o.kind==='photo'&&!state.items.some(x=>x.photoId===o.photoId)&&new Set(state.items.filter(x=>x.kind==='photo').map(x=>x.photoId)).size>=MAX_PHOTOS){tell('写真は6種類まで。クレジットを読みやすく残すための上限です。');return false;}
+  edit(()=>{state.items.push(o);selected=o.id;},label(o)+'を追加しました。');tone('add');trackEvent('studio_material_add',{site_area:'studio',material_type:o.kind});return true;
  }
  STUDIO_TEMPLATES.forEach((name,i)=>{
   const b=document.createElement('button');b.type='button';b.className='studio-template';b.dataset.template=String(i);const mini=document.createElement('canvas');mini.width=160;mini.height=160;mini.setAttribute('aria-hidden','true');const saved=state;state=makeStudioTemplate(i);const mc=mini.getContext('2d');mc.scale(.16,.16);background(mc,state.background,STUDIO_PALETTES[state.palette],1000);mc.translate(500,510);mc.scale(2.6,2.6);drawBird(mc,i===2?'sakura':'white');state=saved;
@@ -359,13 +538,13 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  materials.forEach(([kind,name,color])=>{const b=document.createElement('button');b.type='button';b.textContent='＋ '+name;b.dataset.material=kind+(color?'-'+color:'');on(b,'click',()=>add(item(kind,.5,.5,kind==='branch'?600:300,{birdColor:color||'white',color:kind==='flower'?STUDIO_PALETTES[state.palette][4]:STUDIO_PALETTES[state.palette][3]})));el('shapes').append(b);});
  safePhotos.forEach(p=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',p.alt+'を追加');b.dataset.photo=p.id;const img=new Image();img.src=p.src;img.alt=p.alt;img.loading='lazy';img.decoding='async';const span=document.createElement('span');span.textContent=String(p.alt).slice(0,28);b.append(img,span);on(b,'click',()=>add(item('photo',.5,.5,420,{photoId:p.id})));el('photos').append(b);});
  if(!safePhotos.length){const note=document.createElement('p');note.textContent='この環境では工房用写真を読み込めませんでした。イラストと図形は使えます。';el('photos').append(note);}
- on(el('layers'),'change',()=>{const next=el('layers').value;if(drag)finishDrag({pointerId:drag.pointer});selected=next;if(current()?.kind==='text')el('text').value=current().text;refresh();});
+ on(el('layers'),'change',()=>{const next=el('layers').value;if(drag)finishDrag({pointerId:drag.pointer});selected=next;if(!textPending()&&!composing.has('text')&&current()?.kind==='text')showField('text',current().text);refresh();});
  on(el('background'),'change',()=>edit(()=>state.background=Number(el('background').value),'背景を変えました。'));
  on(el('format'),'change',()=>edit(()=>state.format=el('format').value,'作品のかたちを変えました。'));
- on(btn('title'),'click',()=>edit(()=>state.title=clean(el('title').value),'タイトルを入れました。'));on(el('title'),'keydown',e=>{if(e.key==='Enter')btn('title').click();});
- on(btn('text'),'click',()=>{const t=clean(el('text').value,48).trim();if(t)add(item('text',.5,.5,480,{text:t,color:STUDIO_PALETTES[state.palette][2]}));else tell('入れたいことばを書いてね。');});
+ on(btn('title'),'click',()=>{if(composing.has('title'))return;const value=clean(el('title').value);titleTyped=false;acknowledgeField('title');edit(()=>state.title=value,'タイトルを入れました。');});on(el('title'),'keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&!e.repeat&&e.keyCode!==229&&!composing.has('title'))btn('title').click();});
+ on(btn('text'),'click',()=>{if(composing.has('text'))return;const t=clean(el('text').value,48).trim();if(t){if(add(item('text',.5,.5,480,{text:t,color:STUDIO_PALETTES[state.palette][2]}))){typed=false;acknowledgeField('text');syncUnload();}}else tell('入れたいことばを書いてね。');});
  on(el('clip'),'change',()=>{if(current()?.kind==='photo')edit(()=>current().clip=el('clip').value,'写真を切り抜きました。');});
- on(btn('apply-text'),'click',()=>{const t=clean(el('text').value,48).trim();if(current()?.kind==='text'&&t)edit(()=>current().text=t,'選んだことばを変えました。');else tell('変えたいことばを入力してね。');});
+ on(btn('apply-text'),'click',()=>{if(composing.has('text'))return;const t=clean(el('text').value,48).trim();if(current()?.kind==='text'&&t){typed=false;acknowledgeField('text');edit(()=>current().text=t,'選んだことばを変えました。');}else tell('変えたいことばを入力してね。');});
  for(const [key,prop] of [['size','w'],['rotation','r'],['color','color'],['tint','tint']])on(el(key),'change',()=>{if(current())edit(()=>current()[prop]=prop==='color'?el(key).value:Number(el(key).value));});
  const transform=(fn,msg)=>{if(current())edit(()=>fn(current()),msg);};
  for(const [name,dx,dy]of [['left',-.035,0],['right',.035,0],['up',0,-.035],['down',0,.035]])on(btn(name),'click',()=>transform(o=>{o.x=clamp(o.x+dx,0,1);o.y=clamp(o.y+dy,0,1);},'場所を動かしました。'));
@@ -374,21 +553,82 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  for(const [name,delta]of [['back',-1],['front',1]])on(btn(name),'click',()=>{const index=state.items.findIndex(o=>o.id===selected),next=clamp(index+delta,0,state.items.length-1);if(index>=0&&index!==next)edit(()=>{[state.items[index],state.items[next]]=[state.items[next],state.items[index]];},'重なり順を変えました。');});
  on(btn('duplicate'),'click',()=>{if(current())add({...clone(current()),id:uid(),x:clamp(current().x+.05,0,1),y:clamp(current().y+.05,0,1)});});
  on(btn('delete'),'click',()=>{if(current())edit(()=>{state.items=state.items.filter(o=>o.id!==selected);selected=state.items.at(-1)?.id??null;},'素材を消しました。「もどす」で戻せます。');});
- on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('undo');tell('ひとつ前にもどりました。');});
- on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();persist();tone('add');tell('やりなおしました。');});
+ on(btn('undo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!undo.length)return;redo.push(clone(state));state=undo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();const savedOK=persist();tone('undo');if(savedOK)tell('ひとつ前にもどりました。');});
+ on(btn('redo'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!redo.length)return;undo.push(clone(state));state=redo.pop();protectDraft=true;selected=state.items.at(-1)?.id;invalidate();refresh();const savedOK=persist();tone('add');if(savedOK)tell('やりなおしました。');});
  const closeCardChoice=()=>{pendingCard=null;el('incoming-card').hidden=true;canvas.focus({preventScroll:true});};
+ function discardWater(){
+   waterClosed=true;waterPending=null;
+   el('incoming-card').hidden=true;
+ }
+ function here(){return !destroyed&&root.isConnected&&!waterClosed;}
+ async function previewWater(){
+   const token=revision;
+   try{
+     const api=await import('./water-workshop.js');
+     const selection={...waterSelection},photoIds=[...photoMap.keys()];
+     const pending=api.preparePairWaterCard(await api.readWaterDiary(),selection,photoIds);
+     if(!here()||revision!==token)return;
+     if(!pending||expectedRaw===undefined||expectedRaw!==readRaw())throw new Error();
+     waterPending={api,pending,selection,token,raw:expectedRaw};
+     const box=el('incoming-card'),paragraph=box.querySelector('p');
+     paragraph.style.cssText='white-space:pre-line;overflow-wrap:anywhere;font-size:16px;line-height:1.5';
+     paragraph.textContent=(selection.focus==='water'?'水べの けしき':'ふたりの きろく')+'を 絵にする？';
+     btn('use-card').textContent='この絵を かく';
+     btn('keep-work').textContent='今のままにする';
+     box.hidden=false;
+     tell('「もどす」で 今の作品に もどれるよ。');
+   }catch{if(here()){discardWater();tell('今の絵は そのまま。日記を ひらいて もう一度 えらんでね。');}}
+ }
+ async function useWater(){
+   if(checkingWater||!waterPending||!here())return;
+   observeFields();
+   const request=waterPending,inputEpoch=epoch,writeToken=writeEpoch,{api,pending,selection,token,raw}=request;
+   const valid=()=>{observeFields();return here()&&waterPending===request&&revision===token&&epoch===inputEpoch&&writeToken===writeEpoch&&!composing.size&&!document.hidden&&!drag&&
+     !titlePending()&&!textPending();};
+   if(!valid()){tell('動かしている素材や、書きかけのことばを 確かめてね。');return;}
+   checkingWater=true;syncUnload();
+   try{
+     let result;
+     const decision=await gate.submit({requiredRaw:raw,stillCurrent:valid,prepare:async()=>{
+       const w=await api.readWaterDiary();
+       if(!valid())return null;
+       result=api.decidePairWaterCard(w,pending,{selection,action:'use-card',photoIds:[...photoMap.keys()],
+         dragActive:!!drag,previewRaw:raw,currentRaw:readRaw(),currentStudioState:state});
+       return result.kind==='apply-via-native-edit'?JSON.stringify(result.state):null;
+     }});
+     if(!valid())return;
+     if(result?.kind!=='apply-via-native-edit'||(decision.kind==='retain'&&
+        !['write-failed','invalid-prior-preserve'].includes(decision.reason)))throw new Error();
+     if(result.persistence==='png-only-preserve-raw')invalidSaved=true;
+     discardWater();
+     edit(()=>{state=clone(result.state);selected=state.items.at(-1)?.id??null;},'あの日の 絵が できたよ。「もどす」で 前の作品に もどれるよ。','handled');
+     if(decision.kind==='retain')warnDraft(decision.reason);
+       const words=document.createElement('div');
+       words.dataset.waterTranscript='';words.style.cssText='font-size:16px;line-height:1.5;overflow-wrap:anywhere';
+       for(const line of [...result.transcript.map(b=>[b.name,b.number,b.reaction].filter(Boolean).join('　')),result.note]){
+         const p=document.createElement('p');p.textContent=line;words.append(p);
+       }
+     el('status').after(words);canvas.focus({preventScroll:true});
+   }catch{if(here()){discardWater();tell('作品か 日記が 変わったかも。今の絵は そのままにしたよ。');}}
+   finally{checkingWater=false;checkExit();}
+ }
+ if(incomingWater){
+   on(window,'pagehide',discardWater);
+   on(btn('keep-work'),'click',()=>{if(!here())return;discardWater();canvas.focus({preventScroll:true});tell('今の作品を続けよう。');});
+ }
  on(btn('keep-work'),'click',()=>{if(!pendingCard)return;closeCardChoice();tell('今の作品を続けよう。');});
  on(btn('use-card'),'click',()=>{
+  if(incomingWater){void useWater();return;}
   if(!pendingCard)return;
   const card=pendingCard;activeSeed=seed;closeCardChoice();
   edit(()=>{state=card;selected=state.items.at(-1)?.id??null;},'記念カードをつくりました。前の作品は「もどす」で戻せます。');
  });
- on(btn('reset'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!confirm('作品をまっさらにして、作り直しますか？\nやめると今の作品を残します。作り直したあとも「もどす」で戻せます。')){tell('作り直すのをやめました。作品はそのままです。');return;}invalidSaved=false;edit(()=>{state=makeStudioTemplate(0);state.items=[];state.title='わたしの文鳥アート';selected=null;},'まっさらな作品にしました。「もどす」で戻せます。');});
+ on(btn('reset'),'click',()=>{if(drag)finishDrag({pointerId:drag.pointer});if(!confirm('作品をまっさらにして、作り直しますか？\nやめると今の作品を残します。作り直したあとも「もどす」で戻せます。')){tell('作り直すのをやめました。作品はそのままです。');return;}invalidSaved=false;edit(()=>{state=makeStudioTemplate(0);state.items=[];state.title='わたしの文鳥アート';selected=null;},'まっさらな作品にしました。「もどす」で戻せます。','reset');});
  function point(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*1000/r.width,y:(e.clientY-r.top)*canvas.height/r.height};}
  function hit(p){const L=layout();return [...state.items].reverse().find(o=>{const d=position(o,L),a=-o.r*Math.PI/180,x=p.x-d.x,y=p.y-d.y;return Math.abs(x*Math.cos(a)-y*Math.sin(a))<=d.w/2+12&&Math.abs(x*Math.sin(a)+y*Math.cos(a))<=d.h/2+12;});}
- on(canvas,'pointerdown',e=>{if(e.button>0||drag)return;const p=point(e),o=hit(p);if(!o){selected=null;refresh();return;}selected=o.id;if(o.kind==='text')el('text').value=o.text;refresh();const L=layout(),pos=position(o,L);drag={pointer:e.pointerId,itemId:o.id,start:clone(state),x:p.x,y:p.y,ox:pos.x/1000,oy:(pos.y-L.top)/L.height,moved:false};canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});e.preventDefault();});
- on(canvas,'pointermove',e=>{if(!drag||drag.pointer!==e.pointerId)return;const o=state.items.find(o=>o.id===drag.itemId);if(!o)return;const p=point(e),L=layout();if(Math.hypot(p.x-drag.x,p.y-drag.y)<=3&&!drag.moved)return;const x=clamp(drag.ox+(p.x-drag.x)/1000,0,1),y=clamp(drag.oy+(p.y-drag.y)/L.height,0,1);if(o.x===x&&o.y===y)return;drag.moved=true;o.x=x;o.y=y;invalidate();draw();});
- function finishDrag(e,cancel=false){if(!drag||e.pointerId!==drag.pointer)return;const finished=drag;drag=null;if(cancel){state=finished.start;invalidate();refresh();tell('移動を取り消しました。');}else if(finished.moved){noteEdit();undo.push(finished.start);if(undo.length>HISTORY)undo.shift();redo=[];invalidate();refresh();persist();tone('move');tell('素材を動かしました。');}if(canvas.hasPointerCapture?.(finished.pointer))canvas.releasePointerCapture(finished.pointer);}
+ on(canvas,'pointerdown',e=>{if(e.button>0||drag)return;const p=point(e),o=hit(p);if(!o){selected=null;refresh();return;}selected=o.id;if(!textPending()&&!composing.has('text')&&o.kind==='text')showField('text',o.text);refresh();const L=layout(),pos=position(o,L);drag={pointer:e.pointerId,itemId:o.id,start:clone(state),x:p.x,y:p.y,ox:pos.x/1000,oy:(pos.y-L.top)/L.height,moved:false};canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});e.preventDefault();});
+ on(canvas,'pointermove',e=>{if(!drag||drag.pointer!==e.pointerId)return;const o=state.items.find(o=>o.id===drag.itemId);if(!o)return;const p=point(e),L=layout();if(Math.hypot(p.x-drag.x,p.y-drag.y)<=3&&!drag.moved)return;const x=clamp(drag.ox+(p.x-drag.x)/1000,0,1),y=clamp(drag.oy+(p.y-drag.y)/L.height,0,1);if(o.x===x&&o.y===y)return;drag.moved=true;syncUnload();o.x=x;o.y=y;invalidate();draw();});
+ function finishDrag(e,cancel=false){if(!drag||e.pointerId!==drag.pointer)return;const finished=drag;drag=null;if(cancel){state=finished.start;invalidate();refresh();tell('移動を取り消しました。');}else if(finished.moved){authored=true;noteEdit();undo.push(finished.start);if(undo.length>HISTORY)undo.shift();redo=[];invalidate();refresh();const savedOK=persist();tone('move');if(savedOK)tell('素材を動かしました。');}if(canvas.hasPointerCapture?.(finished.pointer))canvas.releasePointerCapture(finished.pointer);syncUnload();}
  on(canvas,'pointerup',e=>finishDrag(e));on(canvas,'pointercancel',e=>finishDrag(e,true));on(canvas,'lostpointercapture',e=>{if(drag)finishDrag(e,true);});
  on(canvas,'keydown',e=>{const map={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Delete:'delete',Backspace:'delete'};if(map[e.key]){e.preventDefault();btn(map[e.key]).click();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();btn(e.shiftKey?'redo':'undo').click();}});
  async function loadNeeded(){await Promise.all([brandImage,...(state.background>=8?[getArtBackground(state.background)]:[]),...[...new Set(state.items.filter(o=>o.kind==='photo').map(o=>o.photoId))].map(getImage)].map(img=>new Promise((resolve,reject)=>{if(!img){reject(new Error('photo'));return;}let timer,settled=false;const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);img.removeEventListener('load',loaded);img.removeEventListener('error',failed);signal.removeEventListener('abort',cancelled);error?reject(new Error(img===brandImage&&error==='photo'?'brand':error)):resolve();},loaded=()=>{if(!img.naturalWidth){finish('photo');return;}try{Promise.resolve(typeof img.decode==='function'?img.decode():undefined).then(()=>finish(),()=>finish('photo'));}catch{finish('photo');}},failed=()=>finish('photo'),cancelled=()=>finish('cancelled');timer=setTimeout(()=>finish('timeout'),15000);signal.addEventListener('abort',cancelled,{once:true});if(signal.aborted){cancelled();return;}if(img.complete)loaded();else{img.addEventListener('load',loaded,{once:true});img.addEventListener('error',failed,{once:true});}})));}
@@ -440,8 +680,11 @@ export function mountStudio(root,{photos=[],birdSvg,seed}={}){
  on(btn('mute'),'click',()=>{muted=!muted;applyStudioMasterGain(master,audio,muted,volume);btn('mute').setAttribute('aria-pressed',String(muted));btn('mute').textContent=muted?'音をもどす':'ミュート';el('audio-status').textContent=muted?'すべての音をミュートしました。':'ミュートを解除しました。';});
  on(btn('sfx'),'click',()=>{if(!sfx&&!audioReady())return;sfx=!sfx;btn('sfx').setAttribute('aria-pressed',String(sfx));btn('sfx').textContent=sfx?'操作音を消す':'操作音をつける';el('audio-status').textContent=sfx?'操作に合わせた合成音が鳴ります。':'操作音を消しました。';tone('add');});
  on(document,'visibilitychange',()=>{if(document.hidden){stopMusic();if(audio)audio.suspend().catch(()=>{});}else if(audio&&sfx)audio.resume().catch(()=>{});});
- refresh();if(!restored)persist();
+ refresh();if(!restored&&!incomingWater)persist();
  el('incoming-card').hidden=!pendingCard;
+ if(incomingWater)void previewWater();
  if(invalidSaved)tell('以前の保存を読み込めませんでした。元のデータは上書きせず残しています。今の作品はPNGで保存できます。「作り直す」を確認すると端末の保存を置き換えます。');else if(pendingCard)tell('前の作品を残しています。記念カードにするかえらんでね。');else if(seed)tell('ゲームの記念カードをつくりました。');
- return()=>{destroyed=true;abort.abort();if(musicTimer)clearInterval(musicTimer);if(audio)audio.close().catch(()=>{});if(exportURL)URL.revokeObjectURL(exportURL);images.forEach(img=>{img.onload=null;img.onerror=null;});artBackgroundImages.forEach(img=>{img.onload=null;img.onerror=null;});};
+ syncUnload();
+ const dispose=()=>{destroyed=true;attempt=null;syncUnload();if(exitBox.open)exitBox.close();abort.abort();if(musicTimer)clearInterval(musicTimer);if(audio)audio.close().catch(()=>{});if(exportURL)URL.revokeObjectURL(exportURL);images.forEach(img=>{img.onload=null;img.onerror=null;});artBackgroundImages.forEach(img=>{img.onload=null;img.onerror=null;});};
+ return Object.assign(dispose,{requestExit,cancelExit});
 }

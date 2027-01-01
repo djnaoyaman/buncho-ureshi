@@ -1,0 +1,51 @@
+// F3-specific bridge tests. Only install/run after the F3 module exists.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {capturePerchRestNotice,bindPerchRestNoticeToSheet,perchRestSheetOffer} from '../src/home-perch-rest-entry.js';
+import {freezeTree} from './fixtures/toy-observation.js';
+import {createWorld,validateWorld,serializeWorld,economyToken,bumpRevision} from '../src/engine.js';
+import {encounterSystem} from '../src/encounters.js';
+import {GUEST_HOMES} from '../src/guest-friend-story-data.js';
+import {initialGuestFriendships,guestStoryTransition,validateGuestFriendships} from '../src/guest-friend-story.js';
+const NOW=Date.UTC(2026,11,30);
+const rect={left:0,top:0,right:100,bottom:100};
+for(const key of ['finches','cockatiel'])test('valid F3 '+key+': blocking during visit, fresh rest bridge after returning',()=>{
+ const w=createWorld(NOW,42),bird=w.birds[0];
+ bird.preference='静かな枝';bird.personality={curiosity:40,sociability:35,caution:90};
+ bird.needs.food=85;bird.needs.energy=85;
+ const perch='perch-peach-cozy';w.decor.inventory.push({id:perch,slot:'perch',color:'peach',tier:'cozy'});
+ w.decor.equipped.perch=perch;validateWorld(w);
+ const h=GUEST_HOMES[key],cueId=h.cues[0].id;
+ let state=initialGuestFriendships(w);
+ const ctx=panel=>({panel,selected:bird.id,view:12,busy:false,pendingReturn:false,crowPending:false,now:NOW});
+ function act(panel,action,extra={}){
+  const ui=ctx(panel),token={worldId:w.worldId,revision:w.revision,seq:state.seq,view:ui.view,key,action,birdId:bird.id,...extra};
+  const result=guestStoryTransition(w,state,token,ui);assert.equal(result.changed,true,JSON.stringify(result));
+  state=result.state;validateGuestFriendships(state,w);
+ }
+ assert.equal(encounterSystem.enterGarden(w,economyToken(w),bird.id).changed,true);
+ if(w.encounters.garden.id!==h.gardenId)assert.equal(encounterSystem.selectGarden(w,h.gardenId,economyToken(w)).changed,true);
+ const gardenVisit=w.encounters.garden.visits[h.gardenId];
+ act('outdoors','meet',{cueId,gardenVisit});act('outdoors','garden-play',{cueId,gardenVisit,choice:'watch'});
+ assert.equal(encounterSystem.leaveGarden(w,economyToken(w)).changed,true);
+ w.guestFriendships=state;bird.action={kind:'rest',target:null,startedTick:w.tick};bird.needs.energy=85;bird.needs.food=85;
+ validateWorld(w);
+ const shared={allowed:true,parentViewKey:'room-1',selectedBirdId:bird.id};
+ const room={...shared,phase:'room',renderedBirdId:bird.id,renderedPerchId:perch,birdRect:rect,perchRect:rect,clip:rect};
+ const sheet={...shared,phase:'sheet',sheetKey:'sheet-1'};
+ const notice=capturePerchRestNotice(w,bird,room),bound=bindPerchRestNoticeToSheet(w,bird,sheet,notice);assert.ok(bound);
+ act('friends','start-visit');w.guestFriendships=state;validateWorld(w);
+ const visiting=serializeWorld(w);
+ assert.ok(w.guestFriendships.active);assert.equal(capturePerchRestNotice(w,bird,room),null);
+ assert.equal(perchRestSheetOffer(w,bird,sheet,bound),null);assert.equal(serializeWorld(w),visiting);
+ const visitNo=state.active.visitNo;
+ act('friend-visit','home-play',{visitNo,playId:h.plays[0].id,choice:'watch'});w.guestFriendships=state;validateWorld(w);
+ assert.equal(capturePerchRestNotice(w,bird,room),null);
+ act('friend-visit','return',{visitNo});w.guestFriendships=state;bumpRevision(w);validateWorld(w);
+ assert.equal(perchRestSheetOffer(w,bird,sheet,bound),null);
+ const returned=serializeWorld(w);freezeTree(w);
+ const room2={...room,parentViewKey:'room-2'},sheet2={...sheet,parentViewKey:'room-2',sheetKey:'sheet-2'};
+ const after=bindPerchRestNoticeToSheet(w,bird,sheet2,capturePerchRestNotice(w,bird,room2));assert.ok(after);
+ assert.equal(perchRestSheetOffer(w,bird,sheet2,after).itemId,perch);assert.equal(serializeWorld(w),returned);
+ assert.equal(w.guestFriendships.homes[key][0].lastVisit.choice,'watch');
+});

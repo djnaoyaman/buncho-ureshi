@@ -156,7 +156,24 @@ function mountPageTools() {
     main.focus({ preventScroll: true });
   };
 }
+let routeStep=history.state?.bunchoStep??0;
+let studioLocation=null,restoring=null;
+// Studio section links replace the fragment without remounting or creating
+// another history entry. Match both its navigation step and document URL.
+function sameStudioEntry(entry,href,step){
+  if(!entry||entry.step!==step)return false;
+  const target=new URL(href),mounted=new URL(entry.href);
+  return target.origin===mounted.origin&&target.pathname===mounted.pathname&&target.search===mounted.search;
+}
+function guardedLeave(go,cancel,isCurrent) {
+  if(restoring)return;
+  if(teardown.requestExit)teardown.requestExit(go,cancel,isCurrent);
+  else go();
+}
 function navigate(route, replace = false) {
+  guardedLeave(()=>commitNavigation(route,replace));
+}
+function commitNavigation(route, replace) {
   const target = new URL(url(route), location.origin);
   if ((target.pathname === url("game/")) !== documentGameInstallation || gameOnly(target) !== roomDocument) {
     location[replace ? "replace" : "assign"](target.href);
@@ -169,7 +186,7 @@ function navigate(route, replace = false) {
   if (location.pathname + location.search !== path)
     (replace ? history.replaceState : history.pushState).call(
       history,
-      {},
+      {bunchoStep:replace?routeStep:++routeStep},
       "",
       path,
     );
@@ -588,6 +605,7 @@ function render(route) {
         seed: studioSeed || (() => { try { return takeStudioTransfer(sessionStorage, BASE); } catch { return null; } })(),
       }) || (() => {});
     studioSeed = null;
+    studioLocation={href:location.href,step:routeStep};
   } else if (route === "game/") {
     const gameRoot = document.querySelector("#game-root");
     teardown = mountGameEnvironment(gameRoot, { exitURL: url("encyclopedia/"), start() {
@@ -715,7 +733,7 @@ document.addEventListener("click", (e) => {
     try{
       if(choice.dataset.measurementChoice==='stop')localStorage.setItem('buncho.analytics.disabled','1');
       else localStorage.removeItem('buncho.analytics.disabled');
-      window.location.reload();
+      guardedLeave(()=>window.location.reload());
     }catch{choice.parentElement.querySelector('[role=status]').textContent='設定を保存できませんでした。ブラウザの保存設定を確かめてください。';}
     return;
   }
@@ -746,6 +764,29 @@ document.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("popstate", () => {
+  const step=history.state?.bunchoStep??0;
+  const target=location.href;
+  const expected=restoring;restoring=null;
+  // A child can go back, then forward to the STILL MOUNTED workshop while
+  // a departure is waiting. Cancel just that obsolete departure. Never remount,
+  // re-save, discard edits, reset undo, or invoke its old history callback.
+  if(teardown.cancelExit&&sameStudioEntry(studioLocation,target,step)){
+    routeStep=step;studioLocation={href:target,step};teardown.cancelExit();return;
+  }
+  if(expected&&sameStudioEntry(expected,target,step)){routeStep=step;return;}
+  const stillTarget=()=>location.href===target&&(history.state?.bunchoStep??0)===step;
+  guardedLeave(()=>{
+    if(!stillTarget())return;
+    routeStep=step;
+    commitTraversal();
+  },()=>{
+    if(!studioLocation||!stillTarget())return;
+    const delta=studioLocation.step-step;
+    if(delta){restoring=studioLocation;history.go(delta);}
+    else history.replaceState(history.state,"",studioLocation.href);
+  },stillTarget);
+});
+function commitTraversal(){
   if ((location.pathname === url("game/")) !== documentGameInstallation || gameOnly(new URL(location.href)) !== roomDocument) {
     location.reload();
     return;
@@ -753,7 +794,7 @@ window.addEventListener("popstate", () => {
   teardown();
   teardown = () => {};
   render(location.pathname.slice(BASE.length));
-});
+}
 applySettings();
 render(
   location.pathname.startsWith(BASE)
