@@ -18,6 +18,8 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['decor shelf source history','docs/qa/decor-shelf-polish-scope.json',text=>text+' '],
+ ['decor shelf reversible edge','docs/qa/decor-shelf-polish-scope.json',text=>{const doc=JSON.parse(text);doc.changedSource['src/game.js'].edits[0].before.push('/* synthetic tamper */');return JSON.stringify(doc);}],
  ['guest cue fallback source history','docs/qa/guest-cue-fallback-scope.json',text=>text+' '],
  ['guest cue fallback reversible edge','docs/qa/guest-cue-fallback-scope.json',text=>{const doc=JSON.parse(text);doc.changedSource['src/guest-ui.js'].edits[0].before.push('/* synthetic tamper */');return JSON.stringify(doc);}],
  ['guest garden recall source history','docs/qa/guest-garden-recall-scope.json',text=>text+' '],

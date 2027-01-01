@@ -24,6 +24,13 @@ for(const [width,height,large] of [[320,568,false],[390,844,false],[390,844,true
  await entry.tap();await expect(owned).toHaveAttribute('aria-pressed','true');await expect(owned).toBeFocused();
  expect(await owned.evaluate(el=>el.tabIndex)).toBe(0);
  await expect(page.locator('.game-gacha-machines,.game-gacha-feature,[data-decor-draw],[data-gold-buy]')).toHaveCount(0);
+ // The collection and native fitting controls precede the optional free-play shelf in DOM and visual order.
+ const arrangement=await page.locator('.game-decoration').evaluate(el=>{
+   const categories=el.querySelector('.game-decor-slots'),collection=el.querySelector('.game-collection'),play=el.querySelector('[data-room-play]');
+   return {collectionBeforePlay:!play||!!(collection.compareDocumentPosition(play)&Node.DOCUMENT_POSITION_FOLLOWING),categoriesBeforeCollection:categories.getBoundingClientRect().top<collection.getBoundingClientRect().top,playAfterCollection:!play||play.getBoundingClientRect().top>=collection.getBoundingClientRect().bottom-1};
+ });
+ expect(arrangement).toEqual({collectionBeforePlay:true,categoriesBeforeCollection:true,playAfterCollection:true});
+
  await expect(room).toHaveAttribute('data-preview-item',before.decor.equipped.perch);
  await hit(page.locator('[data-decor-slot=water]'));await page.locator('[data-decor-slot=water]').tap();
  await expect(item).toBeVisible();await expect(page.locator('[data-decor-preview=water-aqua-cozy]')).toBeHidden();

@@ -1,0 +1,44 @@
+name: Decor shelf polish byte audit
+on:
+  push:
+    branches: [qa/decor-shelf-polish-byte-20270101]
+    paths: ['.github/workflows/decor-shelf-byte-audit.yml', 'scripts/decor-shelf-byte-audit.mjs', 'src/**', 'public/**', 'docs/qa/decor-shelf-polish-scope.json']
+permissions:
+  contents: read
+jobs:
+  byte-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PIN: 'aacd964dd09112929bde70d5ec9674fb9cdb6bc7'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/checkout@v4
+        with:
+          ref: 'aacd964dd09112929bde70d5ec9674fb9cdb6bc7'
+          path: pinned
+          persist-credentials: false
+      - name: Verify pinned preimage previously built and published in 53135711047
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = "$PIN"
+          mv pinned "$RUNNER_TEMP/pinned"
+      - name: Generate candidate output, compare protected bytes and report hashes
+        run: |
+          npm ci
+          node scripts/prepare-ending02.mjs
+          node scripts/prepare-ending04.mjs
+          node scripts/build.mjs
+          node scripts/game-startup.mjs
+          node scripts/game-entry-bundle.mjs
+          node scripts/decor-shelf-byte-audit.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: decor-shelf-byte-delta
+          path: decor-shelf-byte-delta.json
+          if-no-files-found: error
+          retention-days: 2

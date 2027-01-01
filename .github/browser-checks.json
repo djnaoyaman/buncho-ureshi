@@ -1,12 +1,16 @@
 {
-  "base": "84f4ebd7c6d955acb2f62ef1f0aa55dc06130f8b",
+  "base": "aacd964dd09112929bde70d5ec9674fb9cdb6bc7",
   "tests": [
-    "tests/browser/guest-garden-recall.spec.js",
-    "tests/browser/guest-friends.spec.js",
-    "tests/browser/diary-paper.spec.js",
-    "tests/browser/garden-visits.spec.js",
-    "tests/browser/save-protection.spec.js",
+    "tests/browser/decor-owned-first.spec.js",
+    "tests/browser/decor-scroll.spec.js",
+    "tests/browser/decor-selection.spec.js",
+    "tests/browser/gacha-home-layout.spec.js",
+    "tests/browser/gacha-intro-layout.spec.js",
+    "tests/browser/gacha-machines.spec.js",
+    "tests/browser/decor-guarantee.spec.js",
+    "tests/browser/furniture-styles.spec.js",
+    "tests/browser/room-companion.spec.js",
     "tests/browser/game-startup.spec.js"
   ],
-  "reason": "固定NPC画像の404時のみ、庭・友達の家で題材の合図と残る鳥を隠さない独立の名前表示へ変更。新規6件は320/390・片/両404・200%・44px・題材と個体識別・実選択/帰宅・全セーブ不変を検査。既存の庭/家/日記、画像復帰と回転、保存/起動バージョンをChrome/WebKit両で回帰確認。別系統の家具・工房・親子水辺比較の処理と既存検査は変更せず、今回の直接対象外。全Node・MINA・verify・配信全bytesを維持する。"
+  "reason": "おかざりの手持ち一覧・試着と無料のおためしの表示順を調整し、陳列の配色・文字・余白を統一。既存のカテゴリ選択・スクロール・試着/装備・ガチャ価格/確率/保存・小画面・200%・遊びの回帰をChrome/WebKitで確認。家具実体の接地やエンジン、保存処理・素材は変更せず直接対象外。全Node・MINA・verify・配信全bytesを維持。"
 }

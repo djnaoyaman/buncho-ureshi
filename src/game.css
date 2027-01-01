@@ -3886,3 +3886,117 @@ body[data-world="buncho"] .game-welcome #game-away-summary{padding-inline:6px}
   top:auto;bottom:100%;
  }
 }
+
+/* The decorating shelf uses the same warm paper, timber and leaf colours as
+   the living home. Keep the actual room projection and every native action. */
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"] {
+  grid-template-columns:minmax(0,1fr); grid-auto-rows:auto; align-content:start;
+  gap:12px; padding:4px 0 20px; color:var(--play-ink,#304b42);
+}
+body[data-world="buncho"] .game-app .game-panel-overlay:has(.game-decoration[data-decor-mode="owned"])>.game-panel {
+  padding:10px 14px 20px; background:var(--play-cream,#faf4e7);
+}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-section-title {
+  display:block; grid-column:1; grid-row:auto; width:100%; margin:0; text-align:center;
+}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"]>.game-section-title h3 {
+  font-size:max(20px,1.25rem); color:#5c4935; line-height:1.4; letter-spacing:.04em;
+}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"]>.game-section-title .game-eyebrow {display:none}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-decor-filter {
+  grid-column:1;grid-row:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;
+  padding:4px;background:#eee5d3;border:1px solid #ded0b9;border-radius:19px;
+}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-filter button {
+  min-height:44px;border-radius:14px;font-weight:700;color:#5d4c37;
+  border-color:transparent;background:transparent;box-shadow:none;
+}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-filter button[aria-pressed="true"] {
+  background:#fffcf5;border:1px solid #b1c2a0;color:#355843;box-shadow:0 2px 4px #78644018;
+}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-decor-slots {grid-row:auto}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-decor-workbench {grid-row:auto}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-decor-tiers {grid-row:auto}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-collection-heading {grid-row:auto}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-collection {grid-row:auto}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"]>[data-room-play] {
+  grid-row:auto; border:1px solid #d7cbb4; border-radius:24px!important;
+  background:var(--play-paper,#fffcf5)!important; padding:12px!important;
+}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-slots {
+  grid-column:1;gap:6px;padding:2px 0 6px;scrollbar-width:thin;scrollbar-color:#b7ad91 transparent;
+}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-slots button {
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  flex:0 0 clamp(82px,25%,108px);min-height:70px;padding:6px 4px;gap:3px;
+  background:#fffcf5;border:1px solid #ddcfb6;border-radius:16px;box-shadow:none;color:#5d4c37;
+}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-slots button[aria-pressed="true"] {
+  background:#e8efdc;border-color:#849d76;color:#32563d;box-shadow:inset 0 -2px #b6c9a7;
+}
+body[data-world="buncho"] .game-decoration .game-decor-slots button svg {width:38px;height:32px}
+body[data-world="buncho"] .game-decoration .game-decor-slots button span {font-size:max(13px,.8125rem);line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-decor-workbench {grid-column:1}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"] .game-decor-preview {
+  background:#fffdf7;border:1px solid #d8c7ac;border-radius:22px;box-shadow:0 3px 10px #77654c12;gap:8px;padding:12px;
+}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-preview {
+  grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto;
+}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-home-preview-viewport {
+  border-radius:14px;outline:1px solid #d9c9ae;outline-offset:-1px;
+}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-preview>p:not(.game-preview-note){font-weight:700;color:#514633}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-preview>.game-preview-actions{background:transparent}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-preview-actions [data-decor-equip]{background:#dce9d0;border-color:#93ac85;color:#294b35;font-weight:700}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-tiers {grid-column:1;gap:5px}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-tiers button {
+  min-height:48px;border-radius:14px;background:#fffcf5;color:#5d4c37;box-shadow:none;font-size:max(13px,.8125rem);white-space:normal;
+}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-tiers button[aria-pressed="true"] {
+  background:#f7e8bb;border-color:#bda16d;box-shadow:inset 0 -2px #dcc28a;
+}
+body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-collection-heading {
+  display:flex;grid-column:1;align-items:baseline;justify-content:space-between;gap:8px;
+  margin:0;padding:0 2px;font-size:max(16px,1rem);line-height:1.4;color:#584833;
+}
+body[data-world="buncho"] .game-decoration .game-collection-heading small {font-size:max(12px,.75rem);color:#68573e;white-space:nowrap}
+body[data-world="buncho"] .game-decoration[data-decor-mode="owned"]>.game-collection {grid-column:1}
+body[data-world="buncho"] .game-decoration .game-collection .game-owned-items {
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,6.5rem),1fr));gap:8px;
+}
+body[data-world="buncho"] .game-decoration .game-collection .game-owned-items button {
+  min-height:104px;max-height:none;justify-content:flex-start;gap:5px;padding:8px 5px;
+  background:#fffdf7;border:1px solid #ddcfb6;border-radius:18px;color:#514633;box-shadow:0 2px 5px #7963410c;
+}
+body[data-world="buncho"] .game-decoration .game-owned-items button[aria-pressed="true"] {
+  background:#edf2e3;border:2px solid #829e73;padding:7px 4px;box-shadow:none;
+}
+body[data-world="buncho"] .game-decoration .game-owned-items button> :is(svg,img,picture) {
+  display:block;width:100%;max-width:88px;height:64px;flex:0 0 64px;object-fit:contain;
+}
+body[data-world="buncho"] .game-decoration .game-owned-items button>span {
+  display:block;max-width:100%;white-space:normal;overflow:visible;overflow-wrap:anywhere;
+  font-size:max(13px,.8125rem)!important;line-height:1.35;text-align:center;
+}
+body[data-world="buncho"] .game-decoration .game-owned-items button>span small {
+  display:block;margin:2px 0 0;font-size:max(11px,.6875rem)!important;white-space:normal;color:#65563e;
+}
+body[data-world="buncho"] .game-decoration .game-owned-items button[data-locked="true"] {opacity:.76}
+/* Keep the original shop's compact layout and all pricing/odds controls.
+   Only its surfaces and collection cards share the new shelf's palette. */
+body[data-world="buncho"] .game-decoration[data-decor-mode="all"] .game-gacha-feature {background:#fffdf7;border:1px solid #d8c7ac}
+body[data-world="buncho"] .game-decoration[data-decor-mode="all"] .game-gacha-machines button {background:#fffdf7;border:1px solid #ddcfb6;border-radius:16px}
+body[data-world="buncho"] .game-decoration[data-decor-mode="all"] .game-gacha-machines button[aria-pressed="true"] {background:#e8efdc;border-color:#829e73}
+body[data-world="buncho"] .game-decoration[data-decor-mode="all"] .game-decor-intro {background:#f3e8d5;border-radius:16px}
+body[data-world="buncho"] .game-decoration[data-decor-mode="all"] .game-decor-draw .game-draw-button {background:#f3e9d3;color:#554733}
+body[data-world="buncho"] .game-decoration .game-owned-items button[hidden] {display:none!important}
+@media(max-height:600px){
+ body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]{gap:6px;padding:0 0 14px}
+ body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"]>.game-section-title{display:none}
+ body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-slots button{min-height:48px;flex-basis:82px;padding:4px;gap:2px}
+ body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-slots button svg{width:30px;height:24px}
+ body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-home-preview-viewport{width:min(100%,calc(clamp(105px,27dvh,160px) * var(--home-preview-ratio)))}
+ body[data-world="buncho"] .game-app .game-decoration[data-decor-mode="owned"] .game-decor-preview{padding:8px;gap:4px;min-height:0}
+ body[data-world="buncho"] .game-decoration[data-decor-mode="owned"] .game-decor-tiers button{min-height:44px}
+}
