@@ -9,7 +9,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 function isolate(t){
  const dir=mkdtempSync(join(tmpdir(),'buncho-ledger-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
  mkdirSync(join(dir,'docs'),{recursive:true});mkdirSync(join(dir,'scripts'),{recursive:true});mkdirSync(join(dir,'tests/fixtures'),{recursive:true});
- for(const file of ['src','docs/qa','tests/fixtures/mobile-care-scope.js','scripts/build.mjs','package.json'])cpSync(join(root,file),join(dir,file),{recursive:true});
+ for(const file of ['src','docs/qa','tests/fixtures/mobile-care-scope.js','tests/fixtures/guest-garden-recall-protection.js','scripts/build.mjs','package.json'])cpSync(join(root,file),join(dir,file),{recursive:true});
  const run=()=>spawnSync(process.execPath,['tests/fixtures/mobile-care-scope.js'],{cwd:dir,encoding:'utf8',timeout:60000});
  const change=(path,rewrite)=>{const file=join(dir,path);writeFileSync(file,rewrite(readFileSync(file,'utf8')));};
  return {run,change};
@@ -18,6 +18,11 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['guest garden recall source history','docs/qa/guest-garden-recall-scope.json',text=>text+' '],
+ ['guest garden recall pure source','src/guest-garden-recall.js',text=>text+'/* synthetic tamper */'],
+ ['guest garden recall presentation source','src/guest-garden-recall-ui.js',text=>text+'/* synthetic tamper */'],
+ ['guest garden recall guest UI source','src/guest-ui.js',text=>text+'/* synthetic tamper */'],
+ ['guest garden recall guest journey source','src/guest-journey.js',text=>text+'/* synthetic tamper */'],
  ['room trail source history','docs/qa/room-life-scope.json',text=>text+' '],
  ['toy discovery source','src/home-toy-discovery.js',text=>text+'/* synthetic tamper */'],
  ['encore source','src/home-signal-encore.js',text=>text+'/* synthetic tamper */'],

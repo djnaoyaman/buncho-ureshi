@@ -20,11 +20,11 @@ export function guestStay(w,ui,birdSvg){
   const s=state(w);
   return guestVisitHTML(w,s,ui,resident(w,ui,s.active.key,birdSvg,'visit'));
 }
-export function gardenGuestSheet(w,ui,birdSvg,opened){
+export function gardenGuestSheet(w,ui,birdSvg,opened,offer=null){
   const key=place(w);
   if(!key||!w.encounters.garden.open||w.guestFriendships?.active||w.encounters.raptor.active||
      w.field.place!=='home'||w.encounters.active||w.encounters.queue.length||ui.crowPending||w.paused)return '';
-  const scene=opened===key&&guestGardenHTML(w,state(w),ui,resident(w,ui,key,birdSvg,'garden'));
+  const scene=opened===key&&guestGardenHTML(w,state(w),ui,resident(w,ui,key,birdSvg,'garden'),offer);
   if(!scene)return '';
   return '<div data-guest-sheet style="position:absolute;z-index:35;inset:calc(65px + env(safe-area-inset-top,0px)) 8px max(10px,env(safe-area-inset-bottom,0px));max-width:444px;margin:auto;overflow:auto;overscroll-behavior:contain;border-radius:21px;height:fit-content;max-height:calc(100% - 88px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));padding:2px;box-sizing:border-box;box-shadow:0 6px 24px #39291c4d;background:#fffaf0">'+scene+
     '<button type="button" data-guest-key="'+key+'" data-guest-action="fold" style="display:block;min-height:44px;margin:0 auto 6px;border:0;background:transparent;color:#605041">庭を みる</button></div>';

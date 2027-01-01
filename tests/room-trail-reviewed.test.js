@@ -1,4 +1,5 @@
 import test,{after} from 'node:test';
+import {readBeforeGuestRecall} from './fixtures/guest-garden-recall-protection.js';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -9,7 +10,7 @@ import {prepareRoomTrailWorkspace,runRoomTrailScript,repository} from './fixture
 
 const sha=raw=>createHash('sha256').update(raw).digest('hex');
 const scope=JSON.parse(readFileSync(new URL('../docs/qa/room-life-scope.json',import.meta.url),'utf8'));
-const raw=readFileSync(new URL('../src/game.js',import.meta.url));
+const raw=readBeforeGuestRecall('src/game.js');
 const edge=scope.changedSource['src/game.js'];
 assert.equal(sha(raw),edge.after);
 const lines=raw.toString('utf8').split('\n');

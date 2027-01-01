@@ -21,6 +21,8 @@ let homeSwing=null,homeBath=null,homeLadder=null,perchTurn=null,noticeObservatio
 let independenceDialogToken=null,successorDialogToken=null,adoptionDialogToken=null,seatPlay=null,wish=null,lastInteractionAt=now;
 // This older toy-observation-specific fixture has no active B08 view.
 let encoreOwner=null,encorePending=null,encoreNotice=0,friendVisit=null;
+// No garden diary or recall-arrival DOM is mounted in this home-study fixture.
+let guestRecallRender=null,guestRecallArrival=null;
 // No B08 DOM exists in this fixture; only its exact empty-view lookup is supported.
 const root={querySelectorAll(selector){assert.equal(selector,'.game-bird-sheet[open] [data-home-signal-offer] [data-signal-answer]');return []}},nativeSignalButtons=new WeakMap();
 const clearEncore=()=>{encoreOwner=null;encorePending=null};

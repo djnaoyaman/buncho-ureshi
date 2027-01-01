@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const sha=source=>createHash('sha256').update(source).digest('hex');
-const readTrail=file=>readFileSync(new URL('../../'+file,import.meta.url));
+import {readBeforeGuestRecall,afterGuestRecall} from './guest-garden-recall-protection.js';
+const readTrail=readBeforeGuestRecall;
 const rawTrail=readTrail('docs/qa/room-life-scope.json');
 assert.equal(sha(rawTrail),'0747fa2593e7f201a3e0759da958707e02a4c2b6a86285de546983ef5696b6f7');
 const trail=JSON.parse(rawTrail);
@@ -40,12 +41,13 @@ for(const [file,edge] of Object.entries(guestHomes.changedSource)){
  assert.equal(sha(source),edge.before,file);
  beforeGuestHomes.set(file,Buffer.from(source));
 }
-function afterGuestHomes(file,prior){
+function afterRoomLife(file,prior){
  const hash=throughGuestHomes(file,prior),edge=trail.changedSource[file];
  if(!edge)return hash;
  assert.equal(hash,edge.before,file);
  return edge.after;
 }
+function afterGuestHomes(file,prior){return afterGuestRecall(file,afterRoomLife(file,prior));}
 function throughGuestHomes(file,prior){
  const edge=guestHomes.changedSource[file];
  if(!edge)return prior;
