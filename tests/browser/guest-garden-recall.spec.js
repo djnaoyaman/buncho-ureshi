@@ -341,3 +341,82 @@ test('F3 same-revision competing world bytes reject an already offered guest cho
   await expect.poll(async()=>(await snapshot(page)).current).toEqual(returned);
   backups(await snapshot(page),before);
 });
+
+// A-workshop: preserve the actual topic cue, surviving bird and readable names
+// under image failure. Only a fresh synthetic world; existing checks remain.
+for(const scenario of [
+  [320,568,'finches','same',['awa','kibi']],
+  [320,568,'finches','other',['awa','kibi']],
+  [390,844,'finches','same',['awa']],
+  [390,844,'finches','other',['kibi']],
+  [320,568,'cockatiel','same',['edo-cockatiel']],
+  [390,844,'cockatiel','other',['edo-cockatiel']]
+])test('F3 recall missing portraits preserve cue '+scenario[0]+' '+scenario[2]+' '+scenario[3]+' '+scenario[4].join(','),async({page},info)=>{
+  const [width,height,key,mode,missing]=scenario;
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/game-art/guest-friends/**',route=>{
+    const file=new URL(route.request().url()).pathname.split('/').pop();
+    return missing.some(id=>file.startsWith(id+'-'))?route.fulfill({status:404,body:''}):route.continue();
+  });
+  await init(page,width,height,fixture());
+  const before=await snapshot(page),id='b1';
+  const row=guestGardenDiaryRows(before.current,id).find(r=>r.householdId===key);
+  const cue=GUEST_HOMES[key].cues.find(c=>mode==='same'?c.id===row.cueId:c.id!==row.cueId);
+  const section=await diary(page);
+  expect(raw(await snapshot(page))).toBe(raw(before));
+  await tap(buttonFor(section,row.sourceKey,mode));
+  const expected=nativeArrival(clone(before.current),id,key);
+  await expect.poll(async()=>(await snapshot(page)).current).toEqual(expected);
+  const pane=page.locator('[data-guest-garden="'+key+'"]'),offer=pane.locator('[data-guest-recall-offer="'+cue.id+'"]');
+  await expect(offer).toBeVisible();
+  async function checkLayout(phase){
+    for(const id of missing)await expect(pane.locator('[data-guest-label="'+id+'"]')).toBeVisible();
+    for(const id of GUEST_HOMES[key].hostIds.filter(id=>!missing.includes(id))){
+      const actor=pane.locator('img[data-guest-actor="'+id+'"]');
+      await expect(actor).toBeVisible();
+      await expect.poll(()=>actor.evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
+    }
+    const start=await snapshot(page);
+    await resetIO(page);
+    const originalStyle=await page.evaluate(()=>document.documentElement.getAttribute('style'));
+    try{
+      for(const font of [16,32]){
+        await page.evaluate(size=>document.documentElement.style.setProperty('font-size',size+'px','important'),font);
+        const metrics=await pane.evaluate(p=>{
+          const stage=p.querySelector(':scope > div[aria-hidden=true]'),cue=stage.querySelector(':scope > svg');
+          const fallback=p.querySelector('[data-guest-fallback-row]');
+          const rect=e=>e.getBoundingClientRect().toJSON();
+          return {stage:rect(stage),cue:rect(cue),fallback:fallback&&rect(fallback),resident:rect(stage.querySelector(':scope > span')),
+            names:[...p.querySelectorAll('[data-guest-label]')].map(el=>({id:el.dataset.guestLabel,text:el.textContent,rect:rect(el),font:parseFloat(getComputedStyle(el).fontSize)})),
+            actors:[...stage.querySelectorAll('img[data-guest-actor]')].map(rect),
+            controls:[...p.querySelectorAll('button')].map(rect),overflow:p.scrollWidth-p.clientWidth};
+        });
+        expect(metrics.fallback).not.toBeNull();
+        expect(metrics.fallback.top).toBeGreaterThanOrEqual(metrics.stage.bottom+4);
+        expect(metrics.overflow).toBeLessThanOrEqual(1);
+        expect(metrics.names.map(n=>n.id).sort()).toEqual([...missing].sort());
+        const gap=(a,b)=>Math.max(b.left-a.right,a.left-b.right,b.top-a.bottom,a.top-b.bottom);
+        for(const name of metrics.names){
+          expect(name.text).toBe(({awa:'あわ',kibi:'きび','edo-cockatiel':'エド'})[name.id]);
+          expect(name.font).toBeGreaterThanOrEqual(font*.9-.1);
+          for(const obstacle of [metrics.cue,metrics.resident,...metrics.actors,...metrics.names.filter(n=>n!==name).map(n=>n.rect)])expect(gap(name.rect,obstacle)).toBeGreaterThanOrEqual(4);
+        }
+        for(const control of metrics.controls){expect(control.width).toBeGreaterThanOrEqual(44);expect(control.height).toBeGreaterThanOrEqual(44);}
+        await pane.locator('[data-guest-fallback-row]').scrollIntoViewIfNeeded();
+        await page.screenshot({path:info.outputPath(phase+'-'+font+'.png')});
+      }
+    }finally{
+      await page.evaluate(style=>{if(style===null)document.documentElement.removeAttribute('style');else document.documentElement.setAttribute('style',style);},originalStyle);
+    }
+    await paidPoll(page);expect(raw(await snapshot(page))).toBe(raw(start));await zeroWrites(page);
+  }
+  await checkLayout('offer');
+  const expectedPlayed=step(clone(expected),id,key,'outdoors','garden-play',{guestCue:cue.id,guestChoice:'watch'});
+  await tap(pane.locator('[data-guest-action="garden-play"][data-guest-cue="'+cue.id+'"][data-guest-choice="watch"]'));
+  await expect.poll(async()=>(await snapshot(page)).current).toEqual(expectedPlayed);
+  await checkLayout('played');
+  await tap(pane.locator('[data-guest-action="garden-return"]'));
+  await expect.poll(async()=>(await snapshot(page)).current).toEqual(leave(clone(expectedPlayed)));
+  backups(await snapshot(page),before);
+  expect(errors).toEqual([]);
+});

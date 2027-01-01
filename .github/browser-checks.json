@@ -1,16 +1,12 @@
 {
-  "base": "30dd89d1c34256dceac70ad25ff54306aa42a713",
+  "base": "84f4ebd7c6d955acb2f62ef1f0aa55dc06130f8b",
   "tests": [
     "tests/browser/guest-garden-recall.spec.js",
     "tests/browser/guest-friends.spec.js",
     "tests/browser/diary-paper.spec.js",
     "tests/browser/garden-visits.spec.js",
-    "tests/browser/companion-cards.spec.js",
-    "tests/browser/friend-cages.spec.js",
-    "tests/browser/room-trail-comparison.spec.js",
-    "tests/browser/home-water-recall.spec.js",
     "tests/browser/save-protection.spec.js",
     "tests/browser/game-startup.spec.js"
   ],
-  "reason": "日記の最新実庭記録から固定NPCと同じ/別題材を選び、真正DOMと全保存bytes・通知世代を照合して正規庭へ移動し、実際の鳥の応答だけを記録する新経路。320/390・同名文鳥/別個体/旧記録の保全・取消・正規訪問と通常観測/別タブ競合をChrome/WebKitで合成検査。共通の日記描画・庭と既存友達家・親子水辺比較/再訪・保存・バージョン付きgame startupの既存仕様も回帰確認する。別系統家具/工房のみの検査は変更せず今回の直接対象外。全Node/MINA/verify/配信全bytesを維持。"
+  "reason": "固定NPC画像の404時のみ、庭・友達の家で題材の合図と残る鳥を隠さない独立の名前表示へ変更。新規6件は320/390・片/両404・200%・44px・題材と個体識別・実選択/帰宅・全セーブ不変を検査。既存の庭/家/日記、画像復帰と回転、保存/起動バージョンをChrome/WebKit両で回帰確認。別系統の家具・工房・親子水辺比較の処理と既存検査は変更せず、今回の直接対象外。全Node・MINA・verify・配信全bytesを維持する。"
 }
