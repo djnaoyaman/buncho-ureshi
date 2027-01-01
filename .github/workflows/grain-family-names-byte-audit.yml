@@ -1,0 +1,44 @@
+name: Grain family names byte audit
+on:
+  push:
+    branches: [qa/grain-family-names-byte-20270101]
+    paths: ['.github/workflows/grain-family-names-byte-audit.yml', 'scripts/grain-family-names-byte-audit.mjs', 'src/**', 'public/**', 'docs/qa/grain-family-names-scope.json']
+permissions:
+  contents: read
+jobs:
+  byte-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PIN: '5314837cb219ca11a3c641fdd06a32ac7a6272df'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/checkout@v4
+        with:
+          ref: '5314837cb219ca11a3c641fdd06a32ac7a6272df'
+          path: pinned
+          persist-credentials: false
+      - name: Verify pinned preimage previously built and published in 53143264340
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = "$PIN"
+          mv pinned "$RUNNER_TEMP/pinned"
+      - name: Generate candidate output, compare protected bytes and report hashes
+        run: |
+          npm ci
+          node scripts/prepare-ending02.mjs
+          node scripts/prepare-ending04.mjs
+          node scripts/build.mjs
+          node scripts/game-startup.mjs
+          node scripts/game-entry-bundle.mjs
+          node scripts/grain-family-names-byte-audit.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grain-family-names-byte-delta
+          path: grain-family-names-byte-delta.json
+          if-no-files-found: error
+          retention-days: 2

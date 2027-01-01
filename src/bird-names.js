@@ -23,28 +23,17 @@ export const DEFAULT_BIRD_NAMES = Object.freeze(`
 てまり こまり りぼん ぼたんゆき ゆきみ もちこ もちまる ふく まる まめ ぴの ぽぽ
 `.trim().split(/\s+/u));
 
-/** Short-form given names for future biological descendants of the original b1.
- * Keep the pool explicit and editable; existing names are never reassigned.
- * More than the world's 128 lifetime birds avoids numeric collision suffixes.
+/** Grain-inspired names for future biological descendants of the original b1.
+ * Keep names short and affectionate. The existing collision-safe combination
+ * fallback supplies distinct names for long family histories without numbers.
+ * The original founder and the garden's named NPC friends are not in this pool.
  */
 export const DIRECT_LINE_BIRD_NAMES = Object.freeze(`
-アル ベン サム マックス リズ ケイト ベス レオ ニック
-アベ アディ アルフ アルビ アン アニー アンジー アート アーチー アイク
-アレクス アレク イジー イヴ ウィル ウィリー ウォルト ウェス
-エイミー エディ エル エリー エルザ エミー エム エヴァ オリー オズ
-カル キャム キャシー キャット キム キット キキ クリス クレム
-ケン ケニー コリー コニー コーディ ココ コール サリー サンディ シド
-シンディ ジェイ ジェス ジェシー ジェニー ジム ジミー ジャック
-ジュード ジュディ ジュール ジョー ジョーイ ジョニー ジル ジーン スー スージー
-ステフ スタン スティヴ ヴィック ヴィン ヴィニー ダン ダニー デイヴ
-ディー ティム ティミー テス テディ テリー トッド トニー トム トミー
-ドム ドリー ドット ドッティ ナット ナンシー ニッキー ニール ネッド ネリー
-ノーラ ノーム ノリー ハリー ハンク パット パティ パム バート バリー
-バーニー ビー ビル ビリー フィル フィン フレッド フラン フランク フレディ
-ペグ ペギー ペニー ベニー ベル ボブ ボビー ポリー マギー マット
-マディ マイク ミック ミッキー ミミ ミリー メグ メル モリー モー
-ラリー リック リッキー リッチ リッチー ルー ルーク ルディ ルビー レイ
-レニー ロイ ロニー ロブ ロビー ロン ロージー ローリー
+こむぎ むぎ おこめ こめ いなほ こまち こがね ひかり
+ひえ はとむぎ もちむぎ もちきび もちあわ もろこし
+こめこ こつぶ つぶ ぽんせん こっぺ ぱん
+しらたま だいふく あられ おかき みたらし おはぎ もなか すあま
+だんご さくらもち もちこ もちまる まめもち くさもち ゆきもち
 `.trim().split(/\s+/u));
 
 function hash(text) {
@@ -66,8 +55,8 @@ function chooseFromPool(world, birdId, pool, excludeOmochi = false) {
     if (excludeOmochi && /^おもち[0-9]*$/u.test(comparisonName(name))) continue;
     if (!taken.has(name)) return name;
   }
-  // Impossible for the validated 128-bird world: do not introduce numeric fallback.
   // Continue with readable combinations after a long family history exhausts the pool.
+  // Never generate numeric suffixes.
   for(let size=2;size<=3;size++){
     const count=pool.length**size,start=hash(`${world.epoch}:${birdId}:${size}`)%count;
     for(let offset=0;offset<count;offset++){
