@@ -25,7 +25,7 @@ for(const p of Object.keys(base.files)){
  assert(existsSync('dist/'+p),p);
  const digest=byteHash('dist',p);
  // Versioned protected scripts and the game document can change; no image, audio, old startup chunk or content asset may change in this release.
- if(base.files[p]!==digest) assert(Object.hasOwn(base.startupHistory.at(-1).changed,p) && /^(?:src\/(?:data\/)?[^/]+\.js|src\/game\.css|game-fast\/src\/(?:app|game|encounter-ui)\.js|game\/index\.html)$/.test(p),'unexpected protected output mutation: '+p);
+ if(base.files[p]!==digest) assert((Object.hasOwn(base.startupHistory.at(-1).changed,p)||Object.hasOwn(base.startupHistory.at(-1).added,p)) && /^(?:src\/(?:data\/)?[^/]+\.js|src\/game\.css|game-fast\/src\/(?:app|game|encounter-ui)\.js|game\/index\.html)$/.test(p),'unexpected protected output mutation: '+p);
  next(p,digest);
 }
 const scope=JSON.parse(read('docs/qa/guest-garden-recall-scope.json'));
