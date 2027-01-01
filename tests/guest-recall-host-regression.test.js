@@ -1,5 +1,6 @@
+import {createLegacyEdWorld as createWorld} from './fixtures/legacy-ed-world.js';
 import assert from 'node:assert/strict';
-import {createWorld,createBird,validateWorld,serializeWorld,parseSave,economyToken,travelTo} from '../src/engine.js';
+import {createBird,validateWorld,serializeWorld,parseSave,economyToken,travelTo} from '../src/engine.js';
 import {encounterSystem} from '../src/encounters.js';
 import {guestToken,commitGuestChoice} from '../src/guest-journey.js';
 import {GUEST_HOMES} from '../src/guest-friend-story-data.js';
@@ -86,3 +87,4 @@ test('strict capacity / hunger guard unchanged and historical rows preserved',()
  const hungry=fixture();hungry.birds[0].needs.food=39;validateWorld(hungry);
  assert.equal(rows(render(hungry)),4);assert.equal(controls(render(hungry)),0);
 });
+

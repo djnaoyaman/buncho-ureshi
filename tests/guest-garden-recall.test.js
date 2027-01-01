@@ -1,6 +1,7 @@
+import {createLegacyEdWorld as createWorld} from './fixtures/legacy-ed-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld,createBird,validateWorld,serializeWorld,parseSave,economyToken,renameBird,chooseFamilyProtagonist} from '../src/engine.js';
+import {createBird,validateWorld,serializeWorld,parseSave,economyToken,renameBird,chooseFamilyProtagonist} from '../src/engine.js';
 import {encounterSystem} from '../src/encounters.js';
 import {accidentLifeBird} from '../src/life-care.js';
 import {GUEST_HOMES} from '../src/guest-friend-story-data.js';
@@ -123,3 +124,4 @@ test('same-name resident and NPC, selected vs focused owner and archived predece
  assert.equal(guestGardenRecallToken(w,ctx('diary',other.id),one.sourceKey,'same'),null);
  assert.ok(guestGardenRecallToken(w,ctx('diary',other.id),two.sourceKey,'same'));
 });
+

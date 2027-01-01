@@ -48,7 +48,7 @@ test('a name reply follows the individual, with silent captions and no gameplay 
  const reply=(feedback,previous)=>nameCallReply(w,receipt,b,feedback,NOW,previous);
  const before=structuredClone(w);
  const first=reply();
- assert.equal(first.tone,'bright');assert.match(first.text,/エドだよ。ぴぴっ！/);
+ assert.equal(first.tone,'bright');assert.match(first.text,/おもちだよ。ぴぴっ！/);
  assert.notEqual(reply(null,first.text).text,first.text);
  assert.equal(nameCallReply(w,null,b),null);
  for(const change of [{targets:['b2']},{kind:'talk'},{revision:w.revision-1},{worldId:'other'}])

@@ -23,7 +23,7 @@ test('a gap of several days is dated, never called yesterday; no invented time a
  const w=createWorld(t);feedBird(w,'b1',t);
  comeBack(w,t+18*day);
  const m=returnMemory(w,t+18*day);
- assert.match(m.text,/エド.*ごはん/);
+ assert.match(m.text,/おもち.*ごはん/);
  assert.equal(m.label,'2026年12月15日');
  assert.equal(returnMemory(w,t+10*day),null);
  w.clock.legacyEventMax=w.nextEvent-1;

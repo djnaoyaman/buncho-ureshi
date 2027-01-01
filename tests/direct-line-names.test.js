@@ -6,10 +6,10 @@ import {DIRECT_LINE_BIRD_NAMES,DEFAULT_BIRD_NAMES,directLineNameFields,newDefaul
 import {createWorld as createV4,serializeWorld as serializeV4} from './fixtures/engine-v4.js';
 
 
-test('only a newly created founder is Ed, with unchanged identity and naming schema',()=>{
+test('only a newly created founder is Omochi, with unchanged identity and naming schema',()=>{
  const w=createWorld(1000,842911);
- assert.equal(w.birds[0].name,'エド');
- assert.deepEqual(w.birds[0].naming,{version:1,source:'automatic',assignedName:'エド'});
+ assert.equal(w.birds[0].name,'おもち');
+ assert.deepEqual(w.birds[0].naming,{version:1,source:'automatic',assignedName:'おもち'});
  assert.equal(SAVE_VERSION,26);assert.equal(w.birds[0].id,'b1');
  assert.deepEqual(w.protagonist.lineage,['b1']);
  assert.deepEqual(parseSave(serializeWorld(w)),w);
@@ -39,15 +39,15 @@ test('game title remains Omochi while reset labels describe the new founder',()=
  const gameRoute=shell.split('} else if (route === "game/") {')[1].split('} else if (')[0];
  assert.ok(gameRoute.includes('title = "おもちの文鳥ぐらし";'));
  assert.match(gameRoute,/<h1 class="game-wordmark"><img [^>]*game-art\/game-title-c943fd309d38\.webp[^>]*alt="おもちの文鳥ぐらし"/);
- assert.ok(ui.includes('data-reset-kind="all">エド1羽から、最初から</button>'));
- assert.ok(ui.includes('エド1羽から、最初から始めますか？'));
- assert.ok(ui.includes('エド1羽の新しい庭になります。続けますか？'));
- assert.ok(!ui.includes('おもち1羽'));
+ assert.ok(ui.includes('data-reset-kind="all">おもち1羽から、最初から</button>'));
+ assert.ok(ui.includes('おもち1羽から、最初から始めますか？'));
+ assert.ok(ui.includes('おもち1羽の新しい庭になります。続けますか？'));
+ assert.ok(!ui.includes('エド1羽'));
 });
 
-test('short Katakana pool has lifetime capacity and does not mutate or consume RNG',()=>{
- assert.ok(DIRECT_LINE_BIRD_NAMES.length>128);assert.equal(new Set(DIRECT_LINE_BIRD_NAMES).size,DIRECT_LINE_BIRD_NAMES.length);
- for(const name of DIRECT_LINE_BIRD_NAMES)assert.match(name,/^[ァ-ヶー]{2,4}$/u);
+test('grain name pool has lifetime capacity and does not mutate or consume RNG',()=>{
+ assert.ok(DIRECT_LINE_BIRD_NAMES.length>=30);assert.equal(new Set(DIRECT_LINE_BIRD_NAMES).size,DIRECT_LINE_BIRD_NAMES.length);
+ for(const name of DIRECT_LINE_BIRD_NAMES){assert.match(name,/^[ぁ-ゖ]{2,6}$/u);assert.ok(!['おもち','きび','あわ','エド'].includes(name));}
  const w={worldId:'names',seed:123,birds:[]};
  for(let i=1;i<=128;i++)w.birds.push({id:`b${i}`,...directLineNameFields(w,`b${i}`)});
  assert.equal(new Set(w.birds.map(b=>b.name)).size,128);assert.equal(w.seed,123);
@@ -108,7 +108,7 @@ test('new unrelated automatic names exclude Omochi without changing the legacy p
 test('the former Omochi visitor collision now uses the next ordinary candidate with unchanged simulation seed',()=>{
  const w=createWorld(1793610000000,8888);w.settings.adoptionMode='auto';advanceTicks(w,1000);
  assert.equal(w.birds.find(b=>b.id==='b38').name,'しらたま');
- assert.ok(w.birds.every(b=>!/^おもち[0-9０-９]*$/u.test(b.name)));
+ assert.equal(w.birds[0].name,'おもち');assert.ok(w.birds.filter(b=>b.id!=='b1').every(b=>!/^おもち[0-9０-９]*$/u.test(b.name)));
 });
 test('existing automatic Omochi and numbered names and new manual Omochi stay permitted',()=>{
  const w=createWorld(1000);w.birds[0].name=w.birds[0].naming.assignedName='おもち';
@@ -122,3 +122,15 @@ test('new automatic selection never falls back to Omochi when other candidates a
  const before=structuredClone(w);assert.equal(chooseDefaultBirdName(w,'new'),'おもち');
  const n=newDefaultNameFields(w,'new').name;assert.ok(!/^おもち[0-9]*$/.test(n));assert.ok(!/[0-9]/.test(n));assert.ok(n.length<=16);assert.deepEqual(w,before);
 });
+
+
+test('former Ed and old short automatic child names survive load; only future births get grain names',()=>{
+ const w=createWorld(1000);w.birds[0].name=w.birds[0].naming.assignedName='エド';
+ const partner=createBird(w,{sex:'male',home:'resident'});
+ const old=createBird(w,{name:'アル',automaticName:true,stage:'egg',home:'resident',parents:['b1',partner.id],generation:1,skipNameDraw:true});
+ const before=structuredClone(w),loaded=parseSave(serializeWorld(w));assert.deepEqual(loaded,before);
+ const next=createBird(loaded,{stage:'egg',home:'resident',parents:['b1',partner.id],generation:1,skipNameDraw:true});
+ assert.ok(DIRECT_LINE_BIRD_NAMES.includes(next.name));assert.equal(loaded.birds.find(b=>b.id===old.id).name,'アル');assert.equal(loaded.birds[0].name,'エド');
+ assert.deepEqual(loaded.birds.slice(0,before.birds.length),before.birds);assert.deepEqual(parseSave(serializeWorld(loaded)),loaded);
+});
+

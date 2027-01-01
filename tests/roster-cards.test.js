@@ -95,7 +95,7 @@ function expectRoster(root,world,selected='b1'){
 
 for(const kind of ['fresh','manual-omochi'])test(`roster cards preserve ${kind} founder and show explicit empty groups`,async t=>{
   const f=await setup(t,kind),before=await f.read();expectRoster(f.root,before);
-  assert.equal(before.birds[0].name,kind==='fresh'?'エド':'おもち');
+  assert.equal(before.birds[0].name,'おもち');
   assert.equal(before.birds[0].naming.source,kind==='fresh'?'automatic':'manual');
   assert.deepEqual(before,f.initial,'opening the roster does not alter even the complete initial save');
   f.root.querySelector('[data-game-details="roster-capacity"]').open=true;

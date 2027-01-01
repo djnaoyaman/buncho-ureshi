@@ -1,6 +1,7 @@
+import {createLegacyEdWorld as createWorld} from '../fixtures/legacy-ed-world.js';
 import assert from 'node:assert/strict';
 import {test,expect} from '@playwright/test';
-import {createWorld,createBird,validateWorld,serializeWorld,parseSave,economyToken,travelTo} from '../../src/engine.js';
+import {createBird,validateWorld,serializeWorld,parseSave,economyToken,travelTo} from '../../src/engine.js';
 import {encounterSystem} from '../../src/encounters.js';
 import {guestToken,commitGuestChoice} from '../../src/guest-journey.js';
 import {GUEST_HOMES} from '../../src/guest-friend-story-data.js';
@@ -420,3 +421,4 @@ for(const scenario of [
   backups(await snapshot(page),before);
   expect(errors).toEqual([]);
 });
+

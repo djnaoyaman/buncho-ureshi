@@ -6,7 +6,11 @@ import {trailTerrainFor} from '../src/data/garden-trail-terrain.js';
 const baseline=JSON.parse(readFileSync(new URL('../docs/qa/garden-actors-native-dom.json',import.meta.url)));
 test('all 35 native garden buttons, labels, scene and control markup retain the public base; only scoped presentation identity and the surveyed courtyard foreground are added',()=>{
  assert.equal(Object.keys(baseline.rows).length,35);
- for(const g of GARDENS){const w=worldFor('attending',g.id),before=JSON.stringify(w),html=renderGardenStage(w);
+ for(const g of GARDENS){const w=worldFor('attending',g.id);
+  // The sealed DOM baseline was captured with the legacy automatic founder name.
+  // Keep that exact historical fixture; new-world name rendering is tested separately.
+  w.birds[0].name=w.birds[0].naming.assignedName='エド';
+  const before=JSON.stringify(w),html=renderGardenStage(w);
   const isTrail=!actorTerrainFor(g.id)&&!!trailTerrainFor(g.id);
   assert.equal(html.includes('data-garden-trail="true"'),isTrail,g.id);
   const overlays=html.match(/<span class="garden-actor-foreground"[^>]*><\/span>/g)||[];

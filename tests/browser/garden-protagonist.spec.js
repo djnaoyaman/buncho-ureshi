@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+import {GARDEN_IDS} from '../../src/data/gardens.js';
 
 async function ready(page, width, elect=true) {
   await page.setViewportSize({width, height: width === 320 ? 568 : 844});
@@ -31,19 +32,55 @@ async function optIn(page){
 }
 
 
+async function selectGarden(page, id) {
+  // The current garden selector is a jog control, not a list of buttons.
+  // Follow the same real keyboard pathway as garden-visits.spec.js.
+  const host=page.locator('.game-encounter-host'), jog=page.locator('[data-jog-center]');
+  await expect(host).toHaveAttribute('aria-busy','false');
+  let current=GARDEN_IDS.indexOf(await jog.getAttribute('data-garden-select'));
+  const target=GARDEN_IDS.indexOf(id);
+  expect(current).toBeGreaterThanOrEqual(0);
+  expect(target).toBeGreaterThanOrEqual(0);
+  while(current!==target){
+    const direction=target>current ? 1 : -1;
+    await expect(host).toHaveAttribute('aria-busy','false');
+    await expect(jog).toBeEnabled();
+    await jog.focus();
+    await page.keyboard.press(direction===1 ? 'ArrowDown' : 'ArrowUp');
+    current+=direction;
+    await expect(jog).toHaveAttribute('data-garden-select',GARDEN_IDS[current]);
+  }
+  await expect(host).toHaveAttribute('aria-busy','false');
+  await expect(page.locator('.finch-garden-stage')).toHaveAttribute('data-garden-id',id);
+}
+
+
 async function verifyTargets(page, width) {
   const birds = page.locator('.finch-garden-stage .finch-garden-friend, .finch-garden-stage [data-garden-household], .finch-garden-stage .finch-garden-visitor');
   const bounds = await birds.evaluateAll(elements => elements.map(element => {
     const r = element.getBoundingClientRect();
-    return {x:r.x,y:r.y,w:r.width,h:r.height,hit:element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};
+    const css=getComputedStyle(element), px=key=>parseFloat(css[key]);
+    const logicalWidth=px('width')+(css.boxSizing==='border-box' ? 0 : px('paddingLeft')+px('paddingRight')+px('borderLeftWidth')+px('borderRightWidth'));
+    const logicalHeight=px('height')+(css.boxSizing==='border-box' ? 0 : px('paddingTop')+px('paddingBottom')+px('borderTopWidth')+px('borderBottomWidth'));
+    // Translated rectangles may differ from the exact layout size by one
+    // float32 ULP of their endpoints (e.g. 43.99999237060547 at 44px).
+    // This is NOT a smaller touch-target allowance: exact CSS border-box
+    // dimensions remain >=44 independently, and hit/overlap use raw geometry.
+    const endpointULP=(a,b)=>2**(Math.floor(Math.log2(Math.max(1,Math.abs(a),Math.abs(b))))-23);
+    return {x:r.x,y:r.y,w:r.width,h:r.height,logicalWidth,logicalHeight,
+      epsW:endpointULP(r.left,r.right),epsH:endpointULP(r.top,r.bottom),
+      hit:element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};
   }));
+  const viewportHeight=await page.evaluate(() => innerHeight);
   for (const b of bounds) {
-    expect(b.w).toBeGreaterThanOrEqual(44);
-    expect(b.h).toBeGreaterThanOrEqual(44);
+    expect(b.logicalWidth).toBeGreaterThanOrEqual(44);
+    expect(b.logicalHeight).toBeGreaterThanOrEqual(44);
+    expect(b.w+b.epsW).toBeGreaterThanOrEqual(44);
+    expect(b.h+b.epsH).toBeGreaterThanOrEqual(44);
     expect(b.x).toBeGreaterThanOrEqual(0);
     expect(b.x+b.w).toBeLessThanOrEqual(width);
     expect(b.y).toBeGreaterThanOrEqual(0);
-    expect(b.y+b.h).toBeLessThanOrEqual(await page.evaluate(() => innerHeight));
+    expect(b.y+b.h).toBeLessThanOrEqual(viewportHeight);
     expect(b.hit).toBe(true);
   }
   for (let i=0;i<bounds.length;i++) for (let j=i+1;j<bounds.length;j++) {
@@ -54,19 +91,23 @@ async function verifyTargets(page, width) {
 }
 
 for (const width of [320,390]) test(`Ed optionally joins the garden and returns from care without overlapping friends ${width}`, async ({page}, info) => {
+  // This case now navigates the real jog between two gardens, then
+  // performs two care round trips. Keep each action/expectation unchanged.
+  test.setTimeout(120000);
   await ready(page,width);
   for (const garden of ['komorebi','mizukagami']) {
-    await page.locator(`[data-garden-select="${garden}"]`).click();
-    await expect(page.locator('.game-encounter-host')).toHaveAttribute('aria-busy','false');
+    await selectGarden(page,garden);
     const lead=page.locator('.finch-garden-stage [data-garden-household]');
     await expect(lead).toBeVisible();
-    await expect(lead).toContainText('エド');
-    await lead.locator('img').evaluate(image=>image.decode());
+    await expect(lead).toContainText('おもち');
+    const images=lead.locator('img');
+    await expect(images).toHaveCount(2); // pose atlas + flight frame
+    await images.evaluateAll(images=>Promise.all(images.map(image=>image.decode())));
     await verifyTargets(page,width);
     await page.screenshot({path:info.outputPath(`protagonist-${garden}-${width}.png`)});
     await lead.click();
     await expect(page.locator('.game-bird-sheet')).toBeVisible();
-    await expect(page.locator('#game-sheet-title')).toHaveText('エド');
+    await expect(page.locator('#game-sheet-title')).toHaveText('おもち');
     await page.locator('[data-game-close-bird]').click();
     await expect(page.locator('.game-bird-sheet')).not.toBeVisible();
     await expect(page.locator(`.finch-garden-stage[data-garden-id="${garden}"]`)).toBeVisible();
@@ -133,7 +174,8 @@ for(const width of [320,390])test(`family attendance is optional and changes onl
  await page.locator('[data-garden-details="companions"]>summary').click();await page.locator('[data-game-close-panel]').click();await expect(page.locator('.game-panel-overlay')).not.toBeVisible();await page.locator('[data-game-panel=outdoors]').click();await expect(page.locator('[data-garden-household="b1"]')).toBeVisible();
  await page.locator('[data-garden-details="companions"]>summary').click();await page.locator('[data-garden-accompany="false"]').click();await page.locator('[data-garden-companions-save]').click();await expect(page.locator('.finch-companion-feedback')).toContainText('覚えたよ');
  await expect(page.locator('[data-garden-household="b1"]')).toBeVisible();
- await page.locator('[data-garden-details="companions"]>summary').click();await page.locator('[data-garden-select="mizukagami"]').click();await expect(page.locator('[data-garden-household="b1"]')).toBeVisible();
+ await page.locator('[data-garden-details="companions"]>summary').click();await selectGarden(page,'mizukagami');await expect(page.locator('[data-garden-household="b1"]')).toBeVisible();
  await page.locator('[data-game-close-panel]').click();await expect(page.locator('.game-panel-overlay')).not.toBeVisible();await page.locator('[data-game-panel=outdoors]').click();await expect(page.locator('[data-garden-household]')).toHaveCount(0);
  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await page.locator('.game-scene-controls-toggle').click();await page.locator('[data-game-panel=outdoors]').click();await expect(page.locator('[data-garden-household]')).toHaveCount(0);
 });
+

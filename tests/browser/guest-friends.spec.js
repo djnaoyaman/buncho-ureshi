@@ -1,6 +1,7 @@
+import {createLegacyEdWorld as createWorld} from '../fixtures/legacy-ed-world.js';
 import assert from "node:assert/strict";
 import {test,expect} from '@playwright/test';
-import {createWorld,validateWorld} from '../../src/engine.js';
+import {validateWorld} from '../../src/engine.js';
 
 const NOW=Date.UTC(2026,11,30);
 test.use({actionTimeout:12000,hasTouch:true,isMobile:true,deviceScaleFactor:1,reducedMotion:'reduce'});
@@ -505,3 +506,4 @@ test('diary folds six memories by number even when three residents share the sam
   expect((await record(page)).guestFriendships).toEqual(w.guestFriendships);
   expect(errors).toEqual([]);
 });
+

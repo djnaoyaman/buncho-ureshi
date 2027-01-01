@@ -803,7 +803,7 @@ test('plain reset warnings explain changes and cancellation preserves the entire
  for(const [kind,phrase] of [['care','今の数字がそれより高いときは、下げません'],['furniture','集めた家具'],['all','消えるもの']]){
   f.root.querySelector(`[data-reset-kind="${kind}"]`).click();
   const dialog=f.root.querySelector('.game-reset-dialog');assert.match(dialog.textContent,new RegExp(phrase));assert.match(dialog.textContent,/残るもの/);
-  if(kind==='all'){dialog.querySelector('[data-game-action="reset-confirm"]').click();assert.match(dialog.textContent,/最後の確認/);assert.match(dialog.textContent,/エド1羽/);}
+  if(kind==='all'){dialog.querySelector('[data-game-action="reset-confirm"]').click();assert.match(dialog.textContent,/最後の確認/);assert.match(dialog.textContent,/おもち1羽/);}
   dialog.querySelector('[data-game-action="reset-back"]').click();
  }
  f.root.querySelector('[data-game-action="reset-cancel"]').click();

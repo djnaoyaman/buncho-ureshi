@@ -51,8 +51,10 @@ for(const id of ids)for(const profile of Object.keys(profiles))for(const stage o
  });
 }
 test('existing names and fixed NPC identity cannot authorize a new resident turn',()=>{
- const f=game(ids[0],'quiet','juvenile'),t=opened(f);
- assert.ok(t);const founder=f.w.birds[0];assert.equal(founder.name,f.b.name);
+ const f=game(ids[0],'quiet','juvenile');
+ // Preserve the saved pre-change same-name Ed pair and fixed NPC identity challenge.
+ const founder=f.w.birds[0];founder.name=founder.naming.assignedName='エド';
+ const t=opened(f);assert.ok(t);assert.equal(founder.name,f.b.name);
  assert.equal(current(f.w,founder,{...f.ctx,selectedId:founder.id},gates,t),null);
  assert.equal(open(f.w,{...f.b,id:'edo-cockatiel'},f.ctx,gates),null);
 });

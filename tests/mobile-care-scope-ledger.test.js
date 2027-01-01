@@ -18,6 +18,9 @@ test('optimized protection chain still validates the genuine complete history',t
  const f=isolate(t),r=f.run();assert.equal(r.error,undefined);assert.equal(r.status,0,r.stderr);
 });
 for(const [label,path,rewrite] of [
+ ['grain names source history','docs/qa/grain-family-names-scope.json',text=>text+' '],
+ ['grain names reversible edge','docs/qa/grain-family-names-scope.json',text=>{const doc=JSON.parse(text);doc.changedSource['src/bird-names.js'].edits[0].before.push('/* synthetic tamper */');return JSON.stringify(doc);}],
+ ['grain names runtime bytes','src/bird-names.js',text=>text+'\n/* synthetic tamper */'],
  ['decor shelf source history','docs/qa/decor-shelf-polish-scope.json',text=>text+' '],
  ['decor shelf reversible edge','docs/qa/decor-shelf-polish-scope.json',text=>{const doc=JSON.parse(text);doc.changedSource['src/game.js'].edits[0].before.push('/* synthetic tamper */');return JSON.stringify(doc);}],
  ['guest cue fallback source history','docs/qa/guest-cue-fallback-scope.json',text=>text+' '],
@@ -310,3 +313,4 @@ test('home bath observation review ledger refuses a tampered historical edit',t=
  const f=isolate(t);f.change('docs/qa/home-bath-observation-scope.json',text=>{const doc=JSON.parse(text);doc.sourceEdits['src/game.js'][0].before+='\n/* synthetic tamper */';return JSON.stringify(doc);});
  const r=f.run();assert.equal(r.error,undefined);assert.notEqual(r.status,0);
 });
+

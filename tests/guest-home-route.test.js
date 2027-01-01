@@ -1,6 +1,7 @@
+import {createLegacyEdWorld as createWorld} from './fixtures/legacy-ed-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld,serializeWorld,parseSave,friendHomeHost,travelTo,createBird} from '../src/engine.js';
+import {serializeWorld,parseSave,friendHomeHost,travelTo,createBird} from '../src/engine.js';
 import {guestCard,guestRoute} from '../src/guest-home-route.js';
 import {GARDENS} from '../src/data/gardens.js';
 const make=()=>createWorld(Date.UTC(2026,11,30),42);
@@ -59,3 +60,4 @@ test('front view of Edo has its own source and room for both crest and toes',()=
  assert.ok(html.includes('width="408" height="688"'));
  assert.doesNotMatch(html,/jpeg|exif|libfile|IMG_|[0-9]{16}/i);
 });
+
