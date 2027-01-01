@@ -2180,7 +2180,7 @@ export async function mountGame(root, { birdSvg = gameBirdSvg, goArticle = () =>
     fieldPending=true;
     try{
       committed=await mutate(w=>{
-        if(recall&&(!recallCurrent()||JSON.stringify(w)!==recall.owner.snapshot))return w;
+        if(recall&&(!recallCurrent()||JSON.stringify(w)!==recall.owner.snapshot)){guestRecallRender=null;guestRecallArrival=null;return w;}
         result=commitGuestChoice(w,token,guestView());
         return result?.world||w;
       },'',valid,{bump:false,advanceCurrent:false,recognizeEndings:false,renderAfter:false});

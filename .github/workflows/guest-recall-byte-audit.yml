@@ -2,7 +2,7 @@ name: Guest garden diary recall byte audit
 on:
   push:
     branches: [qa/guest-garden-recall-byte-20270101]
-    paths: ['.github/workflows/guest-recall-byte-audit.yml', 'scripts/guest-recall-byte-audit.mjs', 'src/**', 'public/**', 'docs/qa/guest-garden-recall-scope.json']
+    paths: ['.github/workflows/guest-recall-byte-audit.yml', 'scripts/guest-recall-byte-audit.mjs', 'src/**', 'public/**', 'docs/qa/guest-garden-recall-scope.json', 'scripts/build.mjs']
 permissions:
   contents: read
 jobs:
