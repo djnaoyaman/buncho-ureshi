@@ -35,14 +35,14 @@ function cueSign(play,choice){
 
 // Keep toes together on the foreground perch. The .79 anchor on Ed's
 // side view leaves the rest of his tail below it without clipping.
-function stage(home,visit,resident,play,moment){
+function stage(home,visit,resident,play,moment,offeredCue=null){
  const pair=home.id==='finches',actors=moment?.actors;
  const bg=visit?art+'friend-cages/cage-'+(pair?'05':'06')+'-v1.webp':
   new URL('../'+gardenById(home.gardenId).background.src,import.meta.url).href;
  const x=actors?.find(a=>a.role==='resident')?.foot.x??(pair?289:77);
  const sprites=home.hostIds.map(id=>{
   const actor=actors?.find(a=>a.id===id);
-  const pose=({awa:'idle',kibi:'listen','edo-cockatiel':play==='whistle-echo'?'crest-up':'crest-relaxed'})[id];
+  const pose=({awa:offeredCue==='swaying-stalks'?'watch':'idle',kibi:offeredCue==='little-song'?'tap':'listen','edo-cockatiel':play==='whistle-echo'?'crest-up':'crest-relaxed'})[id];
   const img=actor?.sprite||guestSprite(id,pose,{context:visit?'visit':'garden'});
   const left=actor?.foot.x??({awa:67,kibi:151,'edo-cockatiel':252})[id];
   return `<img data-guest-actor="${id}" src="${art}guest-friends/${img.file}" draggable="false" alt="${img.name}" width="${img.width}" height="${img.height}" style="position:absolute;display:block;left:${left/3.6}%;top:74%;width:${img.displayWidth390/3.6}%;height:auto;transform:translate(${-100*img.foot[0]}%,${-100*img.foot[1]}%);filter:drop-shadow(0 2px 1px #412b2038)">`;
@@ -75,20 +75,25 @@ function result(moment,name){
  return moment?line(`${moment.observation} ${name}${moment.residentLine}`):'';
 }
 
-export function guestGardenHTML(w,s,ui,residentHTML){
+export function guestGardenHTML(w,s,ui,residentHTML,offer=null){
  const key=GUEST_HOUSE_KEYS.find(id=>GUEST_HOMES[id].gardenId===w.encounters.garden.id);
  const g=key&&guestGardenProjection(w,s,key,ui);
  if(!g)return '';
  const h=GUEST_HOMES[key],pair=key==='finches',name=person(w,g.birdId,key);
- const cue=g.cues.find(c=>c.id===(g.previous||g.firstMeeting)?.cueId)||g.cues[0];
+ // Only the host's verified arrival offer can steer the next cue; it is a
+ // presentation of the host bird's own signal, not a resident's saved choice.
+ const offered=g.stage==='invited'&&g.previous?.gardenVisit!==w.encounters.garden.visits[h.gardenId]&&
+  g.cues.find(c=>c.id===offer?.cueId&&c.playId===offer?.playId&&c.speakerId===offer?.speakerId);
+ const cue=offered||g.cues.find(c=>c.id===(g.previous||g.firstMeeting)?.cueId)||g.cues[0];
  const moment=guestMoment(w,s,key,ui,'garden');
- let body=stage(h,false,residentHTML,cue.playId,moment);
+ let body=stage(h,false,residentHTML,cue.playId,moment,offered?.id);
  if(g.stage==='new'){
   body+=line(pair?'麦のほが ゆれるたび、ピッ。歌っているのは 十姉妹の きび。となりで 耳を すましているのは あわだよ。':
    '風が やんでも、ピウ、ピウッ。風車の うしろから、オカメインコの エドが 顔を 出したよ。');
   body+=`<div style="${grid}">${g.cues.map(c=>button(key,'meet',reactions[c.id][0],`data-guest-cue="${c.id}"`)).join('')}</div>`;
  }else if(g.previous?.gardenVisit!==w.encounters.garden.visits[h.gardenId]){
-  body+=line(g.stage==='met'?reactions[cue.id][1]:`「${name}、また 会えたね！」`);
+  body+=offered?`<p data-guest-recall-offer="${cue.id}" style="margin:0;font-size:1rem;line-height:1.55;text-align:left">${escapeName(offer.prompt)}</p>`:
+   line(g.stage==='met'?reactions[cue.id][1]:`「${name}、また 会えたね！」`);
   const reply=(id,text,color)=>button(key,'garden-play',text,`data-guest-cue="${cue.id}" data-guest-choice="${id}"`,color);
   body+=reply('play',reactions[cue.id][2])+`<div style="${grid}">${reply('chat','おはなしする','#f7d4c5')}${reply('watch',h.plays.find(p=>p.id===cue.playId).watch,'#e2ecdf')}</div>`;
   // Only on a later outing. Keep the first invitation and the last home visit.

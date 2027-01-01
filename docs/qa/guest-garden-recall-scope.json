@@ -1,0 +1,310 @@
+{
+ "baseCommit": "30dd89d1c34256dceac70ad25ff54306aa42a713",
+ "changedSource": {
+  "src/game.js": {
+   "before": "90b661e04ded1c826a306bd5c1cf3a2840d7a8e8ddb4c2073c06ca80d8d10a78",
+   "after": "5f541e7038be0828eec11fa32866650c58da8a5341cc868c79baf080e4ebd38c",
+   "edits": [
+    {
+     "at": 50,
+     "before": [],
+     "after": [
+      "import {renderGuestGardenRecallDiary} from './guest-garden-recall-ui.js';",
+      "import {guestGardenRecallToken,guestGardenRecallPlan,guestGardenRecallOffer} from './guest-garden-recall.js';"
+     ]
+    },
+    {
+     "at": 2074,
+     "before": [],
+     "after": [
+      "  const guestRecallButtons=new WeakMap(),guestRecallPlayButtons=new WeakMap();",
+      "  let guestRecallRender=null,guestRecallArrival=null;",
+      "  const recallDiaryView=()=>({...guestView(),diaryBird:diaryBirdId()});",
+      "  function recallDiaryReady(){",
+      "    return alive&&pagePresent&&root.isConnected&&panel==='diary'&&!sheetOpen&&!document.hidden&&",
+      "      !document.body.dataset.gameViewBlocked&&!endingPlayer?.active()&&!awayReturnRequest&&!economyPending&&!careRub;",
+      "  }",
+      "  function recallDiaryMarkup(birdId=null){",
+      "    return renderGuestGardenRecallDiary(world,birdId,{...recallDiaryView(),",
+      "      busy:!recallDiaryReady()||fieldPending||busy&&!pollFlight});",
+      "  }",
+      "  function bindGuestRecall(overlay){",
+      "    guestRecallRender=null;",
+      "    const buttons=overlay.querySelectorAll('[data-guest-recall-key][data-guest-recall-mode]');",
+      "    const playButtons=guestRecallArrival&&overlay.querySelector('[data-guest-recall-offer]')?",
+      "      overlay.querySelectorAll('[data-guest-sheet] [data-guest-action=\"garden-play\"]'):[];",
+      "    if(!playButtons.length&&(!buttons.length||!recallDiaryReady()))return;",
+      "    const owner=guestRecallRender={view:fieldViewRequest,selected,focus:diaryBirdId(),notice:encoreNotice,",
+      "      snapshot:JSON.stringify(world),revision:world.revision,worldId:world.worldId};",
+      "    for(const button of playButtons)guestRecallPlayButtons.set(button,{owner,arrival:guestRecallArrival,token:guestActions.get(button)});",
+      "    for(const button of buttons){",
+      "      const token=guestGardenRecallToken(world,recallDiaryView(),button.dataset.guestRecallKey,button.dataset.guestRecallMode);",
+      "      if(token)guestRecallButtons.set(button,{owner,token});",
+      "    }",
+      "  }",
+      "  async function chooseGuestRecall(button){",
+      "    const ticket=guestRecallButtons.get(button),owner=ticket?.owner,token=ticket?.token;",
+      "    if(!owner||!token)return;",
+      "    const valid=()=>recallDiaryReady()&&guestRecallRender===owner&&guestRecallButtons.get(button)===ticket&&",
+      "      root.contains(button)&&button.closest('.game-panel-overlay[open] [data-guest-garden-diary]')&&",
+      "      button.getClientRects().length&&!button.disabled&&",
+      "      token.sourceKey===button.dataset.guestRecallKey&&token.mode===button.dataset.guestRecallMode&&",
+      "      fieldViewRequest===owner.view&&selected===owner.selected&&diaryBirdId()===owner.focus&&",
+      "      owner.worldId===world.worldId&&owner.notice===encoreNotice;",
+      "    if(!valid()||fieldPending)return;",
+      "    if(busy){const flight=pollFlight;if(!flight)return;await flight.promise;if(busy||!valid()||fieldPending)return;}",
+      "    if(owner.revision!==world.revision||owner.snapshot!==JSON.stringify(world))return;",
+      "    let arrived=null,committed=false;",
+      "    fieldPending=true;",
+      "    try{",
+      "      committed=await mutate(w=>{",
+      "        if(!valid()||JSON.stringify(w)!==owner.snapshot)return w;",
+      "        const plan=guestGardenRecallPlan(w,recallDiaryView(),token);",
+      "        if(!plan)return w;",
+      "        const next={...w,encounters:structuredClone(w.encounters)};",
+      "        if(!encounterSystem.selectGarden(next,plan.gardenId,token).changed)return w;",
+      "        const attendees=next.encounters.gardenFriends.attendees;",
+      "        if(!attendees.includes(plan.residentId)){",
+      "          if(attendees.length>=4)return w;",
+      "          attendees.push(plan.residentId);",
+      "        }",
+      "        const candidate={...plan,arrivedRevision:next.revision,arrivedView:fieldViewRequest+1};",
+      "        const offer=guestGardenRecallOffer(next,{...guestView(),panel:'outdoors',selected:plan.residentId,view:candidate.arrivedView},candidate);",
+      "        if(!offer)return w;",
+      "        arrived=candidate;",
+      "        return next;",
+      "      },'',valid,{bump:false,advanceCurrent:false,recognizeEndings:false,renderAfter:false});",
+      "    }finally{fieldPending=false;}",
+      "    if(!valid())return;",
+      "    if(!committed||!arrived){render();return;}",
+      "    fieldViewRequest++;cancelCareEffects();selected=arrived.residentId;setMessage('');",
+      "    guestOpened=arrived.householdId;panel='outdoors';encounterMode='outdoors';",
+      "    guestRecallArrival={plan:arrived,notice:encoreNotice};",
+      "    render();",
+      "    document.dispatchEvent(new document.defaultView.CustomEvent('buncho-game-garden',{detail:{gardenId:world.encounters.garden.id,worldId:world.worldId}}));",
+      "    const pane=root.querySelector('[data-guest-sheet]'),heading=pane?.querySelector('h4');",
+      "    if(pane)pane.scrollTop=0;",
+      "    if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}",
+      "  }"
+     ]
+    },
+    {
+     "at": 2148,
+     "before": [
+      "    return '<div data-encounter-slot></div>'+gardenGuestSheet(world,guestView(),birdSvg,guestOpened);"
+     ],
+     "after": [
+      "    const offer=guestRecallArrival?.notice===encoreNotice&&",
+      "      guestGardenRecallOffer(world,guestView(),guestRecallArrival.plan);",
+      "    if(!offer)guestRecallArrival=null;",
+      "    return '<div data-encounter-slot></div>'+gardenGuestSheet(world,guestView(),birdSvg,guestOpened,offer||null);"
+     ]
+    },
+    {
+     "at": 2159,
+     "before": [],
+     "after": [
+      "    const recall=guestRecallPlayButtons.get(button);",
+      "    const recallCurrent=()=>!recall||guestRecallRender===recall.owner&&guestRecallArrival===recall.arrival&&",
+      "      recall.token===token&&recall.owner.notice===encoreNotice&&root.contains(button)&&",
+      "      button.closest('[data-guest-sheet]')&&button.getClientRects().length&&",
+      "      token.cueId===button.dataset.guestCue&&token.choice===button.dataset.guestChoice;",
+      "    if(!recallCurrent()||recall&&recall.owner.snapshot!==JSON.stringify(world))return;"
+     ]
+    },
+    {
+     "at": 2166,
+     "before": [
+      "    if(action==='fold'){guestOpened=null;render();return;}"
+     ],
+     "after": [
+      "    if(action==='fold'){guestOpened=null;guestRecallArrival=null;render();return;}"
+     ]
+    },
+    {
+     "at": 2182,
+     "before": [],
+     "after": [
+      "        if(recall&&(!recallCurrent()||JSON.stringify(w)!==recall.owner.snapshot))return w;"
+     ]
+    },
+    {
+     "at": 7213,
+     "before": [
+      "    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+renderGuestVisitDiary(world,birdId)+trailDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`});",
+      "    const otherMemories=friendVisitDiary(world)+renderGuestVisitDiary(world)+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);"
+     ],
+     "after": [
+      "    if(birdId)return renderDiaryPaper(world,{birdId,individualMemories:diaryGrowthPlay(birdId)+branchAlbum(findBird(world,birdId))+friendVisitDiary(world,birdId)+renderGuestVisitDiary(world,birdId)+recallDiaryMarkup(birdId)+trailDiary(world,birdId)+companionDiary(world,birdId)+waterDiary(world,birdId),deferFull:!fullLoaded,artReplay:diaryArtReplay,portrait:b=>`<span class=\"game-mini-bird\">${birdSvg(b.color,b.stage,'left')}</span>`});",
+      "    const otherMemories=friendVisitDiary(world)+renderGuestVisitDiary(world)+recallDiaryMarkup()+companionDiary(world)+waterDiary(world)+renderEndingDiary(world)+renderFriendshipMovieDiary(world)+renderLeafDiary(world)+renderExpeditionDiary(world,{shareDiscovery:diaryDiscoveryPicker,playTogether:diaryExchangePicker})+renderShowcaseDiary(world);"
+     ]
+    },
+    {
+     "at": 7314,
+     "before": [
+      "    if(panel!=='outdoors')guestOpened=null;"
+     ],
+     "after": [
+      "    if(panel!=='outdoors'){guestOpened=null;guestRecallArrival=null;}"
+     ]
+    },
+    {
+     "at": 7388,
+     "before": [],
+     "after": [
+      "    bindGuestRecall(overlay);"
+     ]
+    },
+    {
+     "at": 7626,
+     "before": [],
+     "after": [
+      "    const guestRecallButton=ev.target.closest?.('[data-guest-recall-key]');",
+      "    if(guestRecallButton){if(ev.isTrusted)await chooseGuestRecall(guestRecallButton);return;}"
+     ]
+    },
+    {
+     "at": 7636,
+     "before": [],
+     "after": [
+      "      if((guestRecallArrival||guestRecallPlayButtons.has(guestButton))&&!ev.isTrusted)return;"
+     ]
+    },
+    {
+     "at": 8641,
+     "before": [
+      "  if(globalThis.BroadcastChannel){channel=new BroadcastChannel('buncho-garden-updates');channel.onmessage=()=>{encoreNotice++;if(encoreOwner||encorePending){clearEncore();refreshPending=true;}else if(sheetOpen&&root.querySelector('.game-bird-sheet[open] [data-home-signal-offer]'))refreshPending=true;if(homeBoat){homeBoat=null;if(busy||interactionActive())refreshPending=true;else render();}void poll(false,true);};}"
+     ],
+     "after": [
+      "  if(globalThis.BroadcastChannel){channel=new BroadcastChannel('buncho-garden-updates');channel.onmessage=()=>{encoreNotice++;if(guestRecallRender||guestRecallArrival){guestRecallRender=null;guestRecallArrival=null;refreshPending=true;}if(encoreOwner||encorePending){clearEncore();refreshPending=true;}else if(sheetOpen&&root.querySelector('.game-bird-sheet[open] [data-home-signal-offer]'))refreshPending=true;if(homeBoat){homeBoat=null;if(busy||interactionActive())refreshPending=true;else render();}void poll(false,true);};}"
+     ]
+    },
+    {
+     "at": 8661,
+     "before": [],
+     "after": [
+      "          const recall=guestRecallRender;",
+      "          if(!request&&!encoreExternal&&recall&&recall.notice===encoreNotice&&JSON.stringify(w)===recall.snapshot)flight.guestRecall=recall;"
+     ]
+    },
+    {
+     "at": 8706,
+     "before": [],
+     "after": [
+      "        // Normal same-tab presence observations can change save bytes without",
+      "        // changing gameplay revision. Move only the genuine current receipt",
+      "        // whose exact pre-transaction bytes and external epoch were proved.",
+      "        if(guestRecallRender){",
+      "          const owner=guestRecallRender;",
+      "          if(flight.guestRecall===owner&&owner.notice===encoreNotice&&next.worldId===owner.worldId&&next.revision===owner.revision)",
+      "            owner.snapshot=JSON.stringify(next);",
+      "          else if(owner.snapshot!==JSON.stringify(next)||owner.notice!==encoreNotice){guestRecallRender=null;guestRecallArrival=null;refreshPending=true;}",
+      "        }"
+     ]
+    },
+    {
+     "at": 8750,
+     "before": [
+      "  function observeVisibility(){if(document.hidden){clearEncore();toyStudy=null;clearPerch();homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;homeDew=null;homeBoat=null;rememberPresence();}else {if(root.querySelector('[data-boat-play=home], [data-dew-play=home], [data-toy-study], [data-swing-turn-token], [data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item], [data-toy-observation]'))render();void poll(true);}}"
+     ],
+     "after": [
+      "  function observeVisibility(){if(document.hidden){guestRecallRender=null;guestRecallArrival=null;refreshPending=true;clearEncore();toyStudy=null;clearPerch();homeSwing=null;homeLadder=null;homeBath=null;homeFurnitureTurn=null;noticeObservationTurn=null;homeDew=null;homeBoat=null;rememberPresence();}else {if(root.querySelector('[data-boat-play=home], [data-dew-play=home], [data-toy-study], [data-swing-turn-token], [data-home-swing] [data-swing-play], [data-ladder-play], [data-bath-play], [data-home-furniture-result], [data-home-furniture-natural], [data-home-furniture-tap], [data-home-furniture-item], [data-toy-observation]'))render();void poll(true);}}"
+     ]
+    }
+   ]
+  },
+  "src/guest-ui.js": {
+   "before": "0198e1275bcd09478919a9219e34b4267b738d909a66a2c2efc662620251d988",
+   "after": "0ebb372076dfe94a582b1c73299a6ad4e2b2a923703f82e46320c6d4101123f4",
+   "edits": [
+    {
+     "at": 37,
+     "before": [
+      "function stage(home,visit,resident,play,moment){"
+     ],
+     "after": [
+      "function stage(home,visit,resident,play,moment,offeredCue=null){"
+     ]
+    },
+    {
+     "at": 44,
+     "before": [
+      "  const pose=({awa:'idle',kibi:'listen','edo-cockatiel':play==='whistle-echo'?'crest-up':'crest-relaxed'})[id];"
+     ],
+     "after": [
+      "  const pose=({awa:offeredCue==='swaying-stalks'?'watch':'idle',kibi:offeredCue==='little-song'?'tap':'listen','edo-cockatiel':play==='whistle-echo'?'crest-up':'crest-relaxed'})[id];"
+     ]
+    },
+    {
+     "at": 77,
+     "before": [
+      "export function guestGardenHTML(w,s,ui,residentHTML){"
+     ],
+     "after": [
+      "export function guestGardenHTML(w,s,ui,residentHTML,offer=null){"
+     ]
+    },
+    {
+     "at": 82,
+     "before": [
+      " const cue=g.cues.find(c=>c.id===(g.previous||g.firstMeeting)?.cueId)||g.cues[0];"
+     ],
+     "after": [
+      " // Only the host's verified arrival offer can steer the next cue; it is a",
+      " // presentation of the host bird's own signal, not a resident's saved choice.",
+      " const offered=g.stage==='invited'&&g.previous?.gardenVisit!==w.encounters.garden.visits[h.gardenId]&&",
+      "  g.cues.find(c=>c.id===offer?.cueId&&c.playId===offer?.playId&&c.speakerId===offer?.speakerId);",
+      " const cue=offered||g.cues.find(c=>c.id===(g.previous||g.firstMeeting)?.cueId)||g.cues[0];"
+     ]
+    },
+    {
+     "at": 88,
+     "before": [
+      " let body=stage(h,false,residentHTML,cue.playId,moment);"
+     ],
+     "after": [
+      " let body=stage(h,false,residentHTML,cue.playId,moment,offered?.id);"
+     ]
+    },
+    {
+     "at": 94,
+     "before": [
+      "  body+=line(g.stage==='met'?reactions[cue.id][1]:`「${name}、また 会えたね！」`);"
+     ],
+     "after": [
+      "  body+=offered?`<p data-guest-recall-offer=\"${cue.id}\" style=\"margin:0;font-size:1rem;line-height:1.55;text-align:left\">${escapeName(offer.prompt)}</p>`:",
+      "   line(g.stage==='met'?reactions[cue.id][1]:`「${name}、また 会えたね！」`);"
+     ]
+    }
+   ]
+  },
+  "src/guest-journey.js": {
+   "before": "2ea2b254af6c76f017491ddf402656327e14e64ef59046fc918fe1dc5b4e7191",
+   "after": "c81291d753137207d65b9ea9fe216c264eae35618815555e981b109da6f1ca59",
+   "edits": [
+    {
+     "at": 22,
+     "before": [
+      "export function gardenGuestSheet(w,ui,birdSvg,opened){"
+     ],
+     "after": [
+      "export function gardenGuestSheet(w,ui,birdSvg,opened,offer=null){"
+     ]
+    },
+    {
+     "at": 26,
+     "before": [
+      "  const scene=opened===key&&guestGardenHTML(w,state(w),ui,resident(w,ui,key,birdSvg,'garden'));"
+     ],
+     "after": [
+      "  const scene=opened===key&&guestGardenHTML(w,state(w),ui,resident(w,ui,key,birdSvg,'garden'),offer);"
+     ]
+    }
+   ]
+  }
+ },
+ "addedSource": {
+  "src/guest-garden-recall.js": "c25d27d64d9dcdf654fa2c567d60e085e6db808a0be1b826c7e160ef0764cdea",
+  "src/guest-garden-recall-ui.js": "e6dfe53a19218f7e875871d5263a297ab54017a3a143603e0148fe2ea0940ee6"
+ }
+}
