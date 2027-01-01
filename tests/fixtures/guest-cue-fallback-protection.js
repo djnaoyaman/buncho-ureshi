@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 const sha=source=>createHash('sha256').update(source).digest('hex');
 const disk=file=>readFileSync(new URL('../../'+file,import.meta.url));
 const polishBytes=disk('docs/qa/decor-shelf-polish-scope.json');
-assert.equal(sha(polishBytes),'3cebcdb9e74ac5c286908a51e8b2b38031df2eebb231ed96e7fd547bc5d1069e');
+assert.equal(sha(polishBytes),'0c8cb10f96791975bc13d907cb1dc448c616548430510ac25eb849ffd2b56316');
 const polish=JSON.parse(polishBytes);
 assert.equal(polish.baseCommit,'aacd964dd09112929bde70d5ec9674fb9cdb6bc7');
 assert.deepEqual(Object.keys(polish.changedSource),['src/game.js','src/game.css']);

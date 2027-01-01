@@ -30,6 +30,14 @@ for(const [width,height,large] of [[320,568,false],[390,844,false],[390,844,true
    return {collectionBeforePlay:!play||!!(collection.compareDocumentPosition(play)&Node.DOCUMENT_POSITION_FOLLOWING),categoriesBeforeCollection:categories.getBoundingClientRect().top<collection.getBoundingClientRect().top,playAfterCollection:!play||play.getBoundingClientRect().top>=collection.getBoundingClientRect().bottom-1};
  });
  expect(arrangement).toEqual({collectionBeforePlay:true,categoriesBeforeCollection:true,playAfterCollection:true});
+ if(!large){
+  const branch=page.locator('[data-room-try=branch]');
+  await branch.scrollIntoViewIfNeeded();await branch.tap();
+  await expect(page.locator('[data-room-play] [role=status]')).toBeInViewport();
+  expect(await record(page)).toEqual(before);
+  await page.locator('[data-room-undo]').tap();expect(await record(page)).toEqual(before);
+ }
+
 
  await expect(room).toHaveAttribute('data-preview-item',before.decor.equipped.perch);
  await hit(page.locator('[data-decor-slot=water]'));await page.locator('[data-decor-slot=water]').tap();

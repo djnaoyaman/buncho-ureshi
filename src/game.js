@@ -4744,6 +4744,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     const b=roomModel(world);
     if(!b||panel!=='decorate'||fieldPending||economyPending||(!roomPicks.has(key)&&key!=='both'&&key!=='currentSwing'))return;
     if(key==='natural'&&!world.decor.inventory.some(i=>i.id==='perch-mint-cozy'))return;
+    const entering=!roomTrial||roomTrial.worldId!==world.worldId||roomTrial.bird!==b.id;
     const pond=key==='ripple'||key==='mirror';
     const prior=key!=='currentSwing'&&!separateTrial(key)&&!separateTrial(roomTrial?.kind)&&!pond&&roomTrial?.worldId===world.worldId&&roomTrial.bird===b.id?roomTrial:null;
     const paper=pond||key==='sun'||key==='dusk',swing=key!=='dew'&&roomPicks.get(key)?.[0].startsWith('swing-');
@@ -4769,7 +4770,7 @@ function renderFurnitureBatch(item,legacySvg,assetBase,finishVersion=6){
     }
     fieldViewRequest++;previewItem=null;decorFilter='owned';showRoomPicks=true;keepOwnedDecorSelection();setMessage('');render();
     const scroll=root.querySelector('.game-panel-overlay > .game-panel');
-    if(scroll&&(fromShop||swing||paper||key==='both'||key==='twig'||key==='rings'))scroll.scrollTop=0;
+    if(scroll&&(entering||fromShop||swing||paper||key==='both'||key==='twig'||key==='rings'))scroll.scrollTop=0;
     if(separateTrial(key)){
       const play=root.querySelector('[data-'+(roomTrial.pieces?'rain':key)+'-play="trial"]');
       play?.querySelector('button')?.focus({preventScroll:true});
