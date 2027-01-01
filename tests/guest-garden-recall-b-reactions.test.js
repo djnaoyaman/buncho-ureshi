@@ -1,7 +1,8 @@
+import {createLegacyEdWorld as createWorld} from './fixtures/legacy-ed-world.js';
 // B-F3-recall reaction contract, independent test only. Existing supervisor pure module unchanged.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld,createBird,validateWorld,serializeWorld,parseSave,economyToken} from '../src/engine.js';
+import {createBird,validateWorld,serializeWorld,parseSave,economyToken} from '../src/engine.js';
 import {encounterSystem} from '../src/encounters.js';
 import {GUEST_HOMES} from '../src/guest-friend-story-data.js';
 import {guestToken,commitGuestChoice,gardenGuestSheet} from '../src/guest-journey.js';
@@ -134,4 +135,5 @@ for(const [key,h] of Object.entries(GUEST_HOMES))for(const prior of h.cues)for(c
   assert.equal(bytes(w),old);
  });
 }
+
 

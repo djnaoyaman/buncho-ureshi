@@ -243,7 +243,7 @@ test('the packed entry reduces cold script requests and preserves the exact firs
           tx.onerror=()=>reject(tx.error);
         };
       }));
-      expect(save.birds[0].name).toBe('エド');
+      expect(save.birds[0].name).toBe('おもち');
       expect(errors).toEqual([]);
       results.push({count,save,guide:await page.evaluate(()=>JSON.parse(localStorage.getItem('buncho.first-care-guide.v1')))});
     } finally { await context.close(); }
@@ -253,3 +253,4 @@ test('the packed entry reduces cold script requests and preserves the exact firs
   expect(results[1].save).toEqual(results[0].save);
   expect(results[1].guide).toEqual(results[0].guide);
 });
+

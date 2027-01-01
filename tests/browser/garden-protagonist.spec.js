@@ -60,13 +60,13 @@ for (const width of [320,390]) test(`Ed optionally joins the garden and returns 
     await expect(page.locator('.game-encounter-host')).toHaveAttribute('aria-busy','false');
     const lead=page.locator('.finch-garden-stage [data-garden-household]');
     await expect(lead).toBeVisible();
-    await expect(lead).toContainText('エド');
+    await expect(lead).toContainText('おもち');
     await lead.locator('img').evaluate(image=>image.decode());
     await verifyTargets(page,width);
     await page.screenshot({path:info.outputPath(`protagonist-${garden}-${width}.png`)});
     await lead.click();
     await expect(page.locator('.game-bird-sheet')).toBeVisible();
-    await expect(page.locator('#game-sheet-title')).toHaveText('エド');
+    await expect(page.locator('#game-sheet-title')).toHaveText('おもち');
     await page.locator('[data-game-close-bird]').click();
     await expect(page.locator('.game-bird-sheet')).not.toBeVisible();
     await expect(page.locator(`.finch-garden-stage[data-garden-id="${garden}"]`)).toBeVisible();
@@ -137,3 +137,4 @@ for(const width of [320,390])test(`family attendance is optional and changes onl
  await page.locator('[data-game-close-panel]').click();await expect(page.locator('.game-panel-overlay')).not.toBeVisible();await page.locator('[data-game-panel=outdoors]').click();await expect(page.locator('[data-garden-household]')).toHaveCount(0);
  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-game-intro','done');await page.locator('.game-scene-controls-toggle').click();await page.locator('[data-game-panel=outdoors]').click();await expect(page.locator('[data-garden-household]')).toHaveCount(0);
 });
+

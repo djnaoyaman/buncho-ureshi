@@ -1,6 +1,7 @@
+import {createLegacyEdWorld as createWorld} from './fixtures/legacy-ed-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld,createBird,validateWorld,serializeWorld,parseSave,economyToken,
+import {createBird,validateWorld,serializeWorld,parseSave,economyToken,
   renameBird,chooseFamilyProtagonist,prepareWorldReplacement,advanceTicks} from '../src/engine.js';
 import {encounterSystem} from '../src/encounters.js';
 import {accidentLifeBird} from '../src/life-care.js';
@@ -273,3 +274,4 @@ for(const key of GUEST_HOUSE_KEYS){
     });
   }
 }
+

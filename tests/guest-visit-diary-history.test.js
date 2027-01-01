@@ -1,6 +1,7 @@
+import {createLegacyEdWorld as createWorld} from './fixtures/legacy-ed-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld,createBird,validateWorld,serializeWorld,parseSave,advanceTicks,economyToken,
+import {createBird,validateWorld,serializeWorld,parseSave,advanceTicks,economyToken,
   chooseFamilyProtagonist,prepareWorldReplacement} from '../src/engine.js';
 import {encounterSystem} from '../src/encounters.js';
 import {accidentLifeBird} from '../src/life-care.js';
@@ -111,3 +112,4 @@ test('imported long history preserves all six independent memory keys and does n
  assert.ok(guestVisitDiaryProjection(incoming).every(m=>m.worldId==='synthetic-long-history-import'));
  assert.deepEqual(guestVisitDiaryProjection(other),[]);assert.equal(serializeWorld(other),before);
 });
+

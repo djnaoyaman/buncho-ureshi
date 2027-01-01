@@ -2,7 +2,27 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const sha=source=>createHash('sha256').update(source).digest('hex');
-const disk=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const rawDisk=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const namingBytes=rawDisk('docs/qa/grain-family-names-scope.json');
+assert.equal(sha(namingBytes),'642cdc93642a206a5e8519e66051901477a9ed23366ed45c67af024c600ec55d');
+const naming=JSON.parse(namingBytes);
+assert.equal(naming.baseCommit,'5314837cb219ca11a3c641fdd06a32ac7a6272df');
+assert.deepEqual(Object.keys(naming.changedSource),['src/bird-names.js','src/engine.js','src/game.js']);
+assert.deepEqual(Object.keys(naming.addedSource),[]);
+const beforeNaming=new Map();
+for(const [file,edge] of Object.entries(naming.changedSource)){
+ const raw=rawDisk(file);
+ assert.equal(sha(raw),edge.after,file);
+ const lines=raw.toString('utf8').split('\n');
+ for(const {at,before,after} of [...edge.edits].reverse()){
+  assert.deepEqual(lines.slice(at,at+after.length),after,file);
+  lines.splice(at,after.length,...before);
+ }
+ const restored=Buffer.from(lines.join('\n'));
+ assert.equal(sha(restored),edge.before,file);
+ beforeNaming.set(file,restored);
+}
+const disk=file=>beforeNaming.get(file)??rawDisk(file);
 const polishBytes=disk('docs/qa/decor-shelf-polish-scope.json');
 assert.equal(sha(polishBytes),'0c8cb10f96791975bc13d907cb1dc448c616548430510ac25eb849ffd2b56316');
 const polish=JSON.parse(polishBytes);
@@ -66,8 +86,17 @@ export function afterGuestCueFallback(file,prior){
   hash=edge.after;
  }
  const next=polish.changedSource[file];
- if(!next)return hash;
- assert.equal(next.before,hash,file);
- assert.equal(sha(disk(file)),next.after,file);
- return next.after;
+ if(next){
+  assert.equal(next.before,hash,file);
+  assert.equal(sha(disk(file)),next.after,file);
+  hash=next.after;
+ }
+ const nameEdge=naming.changedSource[file];
+ if(nameEdge){
+  assert.equal(nameEdge.before,hash,file);
+  assert.equal(sha(rawDisk(file)),nameEdge.after,file);
+  hash=nameEdge.after;
+ }
+ return hash;
 }
+

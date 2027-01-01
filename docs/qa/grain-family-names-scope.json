@@ -1,0 +1,112 @@
+{
+  "baseCommit": "5314837cb219ca11a3c641fdd06a32ac7a6272df",
+  "changedSource": {
+    "src/bird-names.js": {
+      "before": "46c0f277bde2e9dc2c01fba79890c1470374f7b4c03afa7345cc840c999ec18e",
+      "after": "dd1f279bf579127be4002ae6e59bd907a16cc0878fa6ad0a6a3fc21a9fce2696",
+      "edits": [
+        {
+          "at": 25,
+          "before": [
+            "/** Short-form given names for future biological descendants of the original b1.",
+            " * Keep the pool explicit and editable; existing names are never reassigned.",
+            " * More than the world's 128 lifetime birds avoids numeric collision suffixes."
+          ],
+          "after": [
+            "/** Grain-inspired names for future biological descendants of the original b1.",
+            " * Keep names short and affectionate. The existing collision-safe combination",
+            " * fallback supplies distinct names for long family histories without numbers.",
+            " * The original founder and the garden's named NPC friends are not in this pool."
+          ]
+        },
+        {
+          "at": 31,
+          "before": [
+            "アル ベン サム マックス リズ ケイト ベス レオ ニック",
+            "アベ アディ アルフ アルビ アン アニー アンジー アート アーチー アイク",
+            "アレクス アレク イジー イヴ ウィル ウィリー ウォルト ウェス",
+            "エイミー エディ エル エリー エルザ エミー エム エヴァ オリー オズ",
+            "カル キャム キャシー キャット キム キット キキ クリス クレム",
+            "ケン ケニー コリー コニー コーディ ココ コール サリー サンディ シド",
+            "シンディ ジェイ ジェス ジェシー ジェニー ジム ジミー ジャック",
+            "ジュード ジュディ ジュール ジョー ジョーイ ジョニー ジル ジーン スー スージー",
+            "ステフ スタン スティヴ ヴィック ヴィン ヴィニー ダン ダニー デイヴ",
+            "ディー ティム ティミー テス テディ テリー トッド トニー トム トミー",
+            "ドム ドリー ドット ドッティ ナット ナンシー ニッキー ニール ネッド ネリー",
+            "ノーラ ノーム ノリー ハリー ハンク パット パティ パム バート バリー",
+            "バーニー ビー ビル ビリー フィル フィン フレッド フラン フランク フレディ",
+            "ペグ ペギー ペニー ベニー ベル ボブ ボビー ポリー マギー マット",
+            "マディ マイク ミック ミッキー ミミ ミリー メグ メル モリー モー",
+            "ラリー リック リッキー リッチ リッチー ルー ルーク ルディ ルビー レイ",
+            "レニー ロイ ロニー ロブ ロビー ロン ロージー ローリー"
+          ],
+          "after": [
+            "こむぎ むぎ おこめ こめ いなほ こまち こがね ひかり",
+            "ひえ はとむぎ もちむぎ もちきび もちあわ もろこし",
+            "こめこ こつぶ つぶ ぽんせん こっぺ ぱん",
+            "しらたま だいふく あられ おかき みたらし おはぎ もなか すあま",
+            "だんご さくらもち もちこ もちまる まめもち くさもち ゆきもち"
+          ]
+        },
+        {
+          "at": 57,
+          "before": [
+            "  // Impossible for the validated 128-bird world: do not introduce numeric fallback."
+          ],
+          "after": []
+        },
+        {
+          "at": 58,
+          "before": [],
+          "after": [
+            "  // Never generate numeric suffixes."
+          ]
+        }
+      ]
+    },
+    "src/engine.js": {
+      "before": "e487be93a23d5015f007a7187228c22725c5252412991992008b45162a712ca0",
+      "after": "6406e2def55d9d2f7451ebb582a44154f5a9b2304ee06597144d093f98dc9cbd",
+      "edits": [
+        {
+          "at": 422,
+          "before": [
+            "  const b = createBird(w, { name: 'エド', automaticName:true, sex: 'female', color: 'white', home: 'resident' });"
+          ],
+          "after": [
+            "  const b = createBird(w, { name: 'おもち', automaticName:true, sex: 'female', color: 'white', home: 'resident' });"
+          ]
+        }
+      ]
+    },
+    "src/game.js": {
+      "before": "e17abd9b8e626178951cb8d870b17d38887121d838cc3df54c858105068a4e33",
+      "after": "392f007fcd1de38f6a8de6575846b5e42cc98f7435ec1b1568ce1349179e7349",
+      "edits": [
+        {
+          "at": 1054,
+          "before": [
+            "    const copy={care:['状態をリセットしますか？家族・Gem・家具などは残ります。','変わるもの：おなかと元気は80、気分は70、遊びは60まで回復します。今の数字がそれより高いときは、下げません。庭もきれいにします。','残るもの：家族・名前・卵・育ち具合・鳥どうしのつながり・日記・Gem・家具・図かん。お世話した時刻や音の設定も変わりません。'],furniture:['使っている家具だけ、最初のものにもどしますか？','変わるもの：9種類の道具を、最初に持っていたものに付けかえます。','残るもの：集めた家具・Gem・家族・おなかや元気・日記・図かん・設定。'],all:['エド1羽から、最初から始めますか？','消えるもの：今の家族・名前・卵・育ち具合・鳥どうしのつながり・日記・Gem・集めた家具。家具の置き方・図かん・これまで進めた記録も、最初にもどります。',`残るもの：サイトの観察ノート・音楽と音の大きさ・音と動きの設定。リセットする前の庭を、${store.mode==='memory'?'この画面を閉じるまで':'このブラウザに'}1件コピーして残します。`],restore:['リセット直前の庭に戻しますか？','今の庭が、リセットする前の庭に入れかわります。家族・Gem・家具・進めた記録も、そのときのものにもどります。','サイトの観察ノート・音楽設定は変えません。']}[resetKind];",
+            "    if(!copy){dialog.innerHTML=`<h3 id=\"game-reset-title\">何をリセットする？</h3><div class=\"game-reset-options\"><button data-reset-kind=\"care\">お世話の状態だけ回復</button><button data-reset-kind=\"furniture\">家具の配置だけ初期化</button><button class=\"game-reset-danger\" data-reset-kind=\"all\">エド1羽から、最初から</button><button data-reset-kind=\"restore\" ${resetBackupAvailable?'':'disabled'}>直前の庭を復元</button></div>`+cancel;}",
+            "    else{dialog.innerHTML=`<h3 id=\"game-reset-title\">${resetKind==='all'&&resetStage===2?'最後の確認：今の家族と、進めた記録を最初にもどします。':copy[0]}</h3><p>${copy[1]}</p><p>${copy[2]}</p>${resetKind==='all'&&resetStage===2?'<p>エド1羽の新しい庭になります。続けますか？</p>':''}${cancel}<button data-game-action=\"reset-back\">選び直す</button><button data-game-action=\"reset-confirm\">${resetKind==='all'?(resetStage===2?'確認して、最初から始める':'内容を確認して次へ'):resetKind==='restore'?'直前の庭に戻す':'リセットする'}</button>`;}"
+          ],
+          "after": [
+            "    const copy={care:['状態をリセットしますか？家族・Gem・家具などは残ります。','変わるもの：おなかと元気は80、気分は70、遊びは60まで回復します。今の数字がそれより高いときは、下げません。庭もきれいにします。','残るもの：家族・名前・卵・育ち具合・鳥どうしのつながり・日記・Gem・家具・図かん。お世話した時刻や音の設定も変わりません。'],furniture:['使っている家具だけ、最初のものにもどしますか？','変わるもの：9種類の道具を、最初に持っていたものに付けかえます。','残るもの：集めた家具・Gem・家族・おなかや元気・日記・図かん・設定。'],all:['おもち1羽から、最初から始めますか？','消えるもの：今の家族・名前・卵・育ち具合・鳥どうしのつながり・日記・Gem・集めた家具。家具の置き方・図かん・これまで進めた記録も、最初にもどります。',`残るもの：サイトの観察ノート・音楽と音の大きさ・音と動きの設定。リセットする前の庭を、${store.mode==='memory'?'この画面を閉じるまで':'このブラウザに'}1件コピーして残します。`],restore:['リセット直前の庭に戻しますか？','今の庭が、リセットする前の庭に入れかわります。家族・Gem・家具・進めた記録も、そのときのものにもどります。','サイトの観察ノート・音楽設定は変えません。']}[resetKind];",
+            "    if(!copy){dialog.innerHTML=`<h3 id=\"game-reset-title\">何をリセットする？</h3><div class=\"game-reset-options\"><button data-reset-kind=\"care\">お世話の状態だけ回復</button><button data-reset-kind=\"furniture\">家具の配置だけ初期化</button><button class=\"game-reset-danger\" data-reset-kind=\"all\">おもち1羽から、最初から</button><button data-reset-kind=\"restore\" ${resetBackupAvailable?'':'disabled'}>直前の庭を復元</button></div>`+cancel;}",
+            "    else{dialog.innerHTML=`<h3 id=\"game-reset-title\">${resetKind==='all'&&resetStage===2?'最後の確認：今の家族と、進めた記録を最初にもどします。':copy[0]}</h3><p>${copy[1]}</p><p>${copy[2]}</p>${resetKind==='all'&&resetStage===2?'<p>おもち1羽の新しい庭になります。続けますか？</p>':''}${cancel}<button data-game-action=\"reset-back\">選び直す</button><button data-game-action=\"reset-confirm\">${resetKind==='all'?(resetStage===2?'確認して、最初から始める':'内容を確認して次へ'):resetKind==='restore'?'直前の庭に戻す':'リセットする'}</button>`;}"
+          ]
+        },
+        {
+          "at": 1069,
+          "before": [
+            "      busy++;error='';try{const next=await (kind==='all'?store.resetWorld(expected):store.restoreResetBackup(expected));if(alive){latest(next);selected=getProtagonistId(world);panel='settings';setMessage(kind==='all'?'エドとの新しい暮らしが始まったよ。':'直前の庭に戻ったよ。');channel?.postMessage({revision:world.revision});}}catch(e){if(alive)error=e.message||'保存できませんでした。今の庭はそのままです。';}finally{busy--;if(alive)render();}"
+          ],
+          "after": [
+            "      busy++;error='';try{const next=await (kind==='all'?store.resetWorld(expected):store.restoreResetBackup(expected));if(alive){latest(next);selected=getProtagonistId(world);panel='settings';setMessage(kind==='all'?'おもちとの新しい暮らしが始まったよ。':'直前の庭に戻ったよ。');channel?.postMessage({revision:world.revision});}}catch(e){if(alive)error=e.message||'保存できませんでした。今の庭はそのままです。';}finally{busy--;if(alive)render();}"
+          ]
+        }
+      ]
+    }
+  },
+  "addedSource": {}
+}

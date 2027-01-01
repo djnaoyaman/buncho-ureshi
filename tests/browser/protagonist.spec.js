@@ -1,6 +1,7 @@
+import {createLegacyEdWorld as createWorld} from '../fixtures/legacy-ed-world.js';
 import {stripGrowthPace,withLegacyGrowth} from '../fixtures/growth-legacy.js';
 import {test,expect} from '@playwright/test';
-import {createWorld,createBird,validateWorld,renameBird} from '../../src/engine.js';
+import {createBird,validateWorld,renameBird} from '../../src/engine.js';
 import {lifeStatus} from '../../src/life-care.js';
 const NOW=Date.UTC(2026,10,4),DAY=86400000;
 function seed({children=true,grandchild=false,old=false}={}){
@@ -37,3 +38,4 @@ test('no child retains the household and shows a waiting message without selecti
 test('v8 save upgrades without resetting existing health, money, history or food deadlines',async({page})=>{
  const {w}=seed({old:true});await start(page,w,{at:NOW});const saved=await record(page);expect(saved.version).toBe(15);expect(saved.protagonist).toEqual({version:2,birdId:'b1',lineage:['b1'],familySelections:[]});expect(saved.lifecycle).toEqual(w.lifecycle);expect(saved.birds).toEqual(withLegacyGrowth(w.birds));expect(saved.events).toEqual(w.events);expect(saved.economy).toEqual({...w.economy,version:2,household:{startedDay:'2026-11-05',lastClaimedDay:null}});await page.reload();expect((await record(page)).protagonist).toEqual(saved.protagonist);
 });
+

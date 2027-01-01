@@ -1,6 +1,7 @@
+import {createLegacyEdWorld as createWorld} from './fixtures/legacy-ed-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld,createBird,validateWorld,serializeWorld,parseSave,economyToken,renameBird,chooseFamilyProtagonist} from '../src/engine.js';
+import {createBird,validateWorld,serializeWorld,parseSave,economyToken,renameBird,chooseFamilyProtagonist} from '../src/engine.js';
 import {encounterSystem} from '../src/encounters.js';
 import {accidentLifeBird} from '../src/life-care.js';
 import {GUEST_HOMES} from '../src/guest-friend-story-data.js';
@@ -89,3 +90,4 @@ test('full diary selected / personal diary focused same-name birds, escaped name
  const archived=noWrites(w,()=>renderGuestGardenRecallDiary(w,'b1',ctx('diary',other.id,{diaryBird:'b1'})));
  assert(archived.includes(r.sourceKey));assert.deepEqual(controls(archived),[]);
 });
+

@@ -1,6 +1,7 @@
+import {createLegacyEdWorld as createWorld} from './fixtures/legacy-ed-world.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld,createBird,validateWorld,serializeWorld,parseSave,economyToken,friendHomeHost,
+import {createBird,validateWorld,serializeWorld,parseSave,economyToken,friendHomeHost,
  travelTo,fieldBirds,rememberFriendVisit,chooseFamilyProtagonist} from '../src/engine.js';
 import {encounterSystem} from '../src/encounters.js';
 import {arriveGardenRaptor} from '../src/garden-raptors.js';
@@ -272,3 +273,4 @@ test('return rejects other household, other actor or past visit without deleting
  act(w,s,'finches','return',{visitNo:0},ctx('friend-visit'),false);
  assert.equal(s.active.visitNo,1);
 });
+
