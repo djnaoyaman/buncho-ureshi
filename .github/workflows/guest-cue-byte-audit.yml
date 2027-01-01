@@ -1,0 +1,44 @@
+name: Guest cue fallback byte audit
+on:
+  push:
+    branches: [qa/guest-cue-fallback-byte-20270101]
+    paths: ['.github/workflows/guest-cue-byte-audit.yml', 'scripts/guest-cue-byte-audit.mjs', 'src/**', 'public/**', 'docs/qa/guest-cue-fallback-scope.json']
+permissions:
+  contents: read
+jobs:
+  byte-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PIN: '84f4ebd7c6d955acb2f62ef1f0aa55dc06130f8b'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/checkout@v4
+        with:
+          ref: '84f4ebd7c6d955acb2f62ef1f0aa55dc06130f8b'
+          path: pinned
+          persist-credentials: false
+      - name: Verify pinned preimage previously built and published in 53128723595
+        run: |
+          test "$(git -C pinned rev-parse HEAD)" = "$PIN"
+          mv pinned "$RUNNER_TEMP/pinned"
+      - name: Generate candidate output, compare protected bytes and report hashes
+        run: |
+          npm ci
+          node scripts/prepare-ending02.mjs
+          node scripts/prepare-ending04.mjs
+          node scripts/build.mjs
+          node scripts/game-startup.mjs
+          node scripts/game-entry-bundle.mjs
+          node scripts/guest-cue-byte-audit.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guest-cue-byte-delta
+          path: guest-cue-byte-delta.json
+          if-no-files-found: error
+          retention-days: 2

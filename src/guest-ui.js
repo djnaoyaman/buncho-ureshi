@@ -154,12 +154,28 @@ export function bindGuestArtFallbacks(panel){
    if(image.hasAttribute('data-guest-diary-art')){
     image.hidden=true;image.style.display='none';return;
    }
+   const scene=image.parentElement;
+   // Missing portraits use their own row below the vignette. Enlarged
+   // names must never cover the other bird, the resident or the topic icon.
+   let names=scene.nextElementSibling;
+   if(!names?.hasAttribute('data-guest-fallback-row')){
+    names=image.ownerDocument.createElement('div');
+    names.setAttribute('data-guest-fallback-row','');
+    names.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;justify-items:center;align-items:center';
+    // Keep finch names under the left part of the perch, not under the
+    // resident on the right. Edo is on the right, with the resident left.
+    if(image.dataset.guestActor!=='edo-cockatiel')names.style.gridTemplateColumns='repeat(2,minmax(0,1fr)) 38%';
+    scene.after(names);
+   }
    const label=image.ownerDocument.createElement('span');
    label.dataset.guestLabel=image.dataset.guestActor;
    label.textContent=image.alt;
-   label.style.cssText='position:absolute;top:74%;transform:translate(-50%,-100%);white-space:nowrap;background:#fffbeb;color:#512d21;padding:.12em .24em;border-radius:6px;font-weight:bold;font-size:.9rem';
-   label.style.left=image.style.left;
-   image.replaceWith(label);
+   label.style.cssText='box-sizing:border-box;max-width:100%;text-align:center;overflow-wrap:anywhere;background:#fffbeb;color:#512d21;padding:.12em .24em;border-radius:6px;font-weight:bold;font-size:.9rem';
+   // Use the same left/right arrangement regardless of image failure order.
+   label.style.gridColumn=parseFloat(image.style.left)<30?'1':'2';
+   label.style.gridRow='1';
+   names.append(label);
+   image.remove();
   };
   image.addEventListener('error',fallback,{once:true});
   if(image.complete&&!image.naturalWidth)fallback();

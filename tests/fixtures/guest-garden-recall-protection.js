@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readBeforeGuestCueFallback,afterGuestCueFallback} from './guest-cue-fallback-protection.js';
 import {createHash} from 'node:crypto';
 const sha=source=>createHash('sha256').update(source).digest('hex');
-const live=file=>readFileSync(new URL('../../'+file,import.meta.url));
+const live=readBeforeGuestCueFallback;
 const bytes=live('docs/qa/guest-garden-recall-scope.json');
 assert.equal(sha(bytes),'526574d2fae71ef0ea4cf75123ef2d6738500991a8f7d18d639b8460191c8299');
 const recall=JSON.parse(bytes);
@@ -26,8 +26,8 @@ for(const [file,hash] of Object.entries(recall.addedSource))assert.equal(sha(liv
 export const readBeforeGuestRecall=file=>beforeRecall.get(file)??live(file);
 export function afterGuestRecall(file,prior){
  const edge=recall.changedSource[file];
- if(!edge)return prior;
+ if(!edge)return afterGuestCueFallback(file,prior);
  assert.equal(edge.before,prior,file);
  assert.equal(sha(live(file)),edge.after,file);
- return edge.after;
+ return afterGuestCueFallback(file,edge.after);
 }
