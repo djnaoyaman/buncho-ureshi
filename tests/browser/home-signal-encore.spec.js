@@ -325,6 +325,48 @@ test('B08 cloned first native button cannot mint a new encore',async({page})=>{
  await expectSaveBytes(page,before);
 });
 
+// A normal same-byte poll may begin in the room between two explicit sheet
+// visits. Hold its native IndexedDB completion while opening the second sheet,
+// then prove a genuine newly-rendered receipt survives; old buttons stay invalid.
+for(const when of ['after-completion','while-pending'])test('B08 room poll begun with sheet closed preserves fresh first reply '+when,async({page})=>{
+ const w=syntheticWorld({profile:'social'});await openBuiltGame(page,w);const id=w.birds[0].id;
+ await openBird(page,id);await reachOrdinarySignal(page);
+ const before=await readSave(page),expected=nativeReceipt(before,id,'copy');
+ await sheet(page).locator('#game-sheet-close').tap();await expect(sheet(page)).toHaveCount(0);
+ const writes=await page.evaluate(()=>window.__b08WorldWrites);
+ await page.evaluate(()=>{
+  const p=IDBTransaction.prototype,d=Object.getOwnPropertyDescriptor(p,'oncomplete');
+  if(!d?.set||!d.configurable)throw Error('cannot hold native poll completion');
+  window.__b08ClosedPollHeld=false;window.__b08ClosedPollRelease=null;window.__b08FreshTap=false;
+  Object.defineProperty(p,'oncomplete',{...d,set(fn){
+   if(this.mode==='readwrite'&&this.objectStoreNames.contains('world')&&this.db.name==='buncho-ureshi-garden-v1'&&!document.querySelector('.game-bird-sheet[open]')){
+    Object.defineProperty(p,'oncomplete',d);
+    return d.set.call(this,function(e){window.__b08ClosedPollHeld=true;window.__b08ClosedPollRelease=()=>fn.call(this,e);});
+   }return d.set.call(this,fn);
+  }});
+  document.addEventListener('click',e=>{
+   if(e.isTrusted&&e.target.closest?.('.game-bird-sheet[open] [data-signal-answer=copy]'))window.__b08FreshTap=true;
+  },true);
+ });
+ await page.waitForFunction(()=>window.__b08ClosedPollHeld===true);
+ await openBird(page,id);await expect(nativeLine(page)).toHaveText(expected.lead.line);
+ await expect(cue(page)).toHaveCount(0);
+ if(when==='after-completion'){
+  await page.evaluate(()=>window.__b08ClosedPollRelease());
+  await settleSyntheticReads(page);
+  await nativeButton(page,'copy').tap();
+ }else{
+  await nativeButton(page,'copy').tap();
+  await page.waitForFunction(()=>window.__b08FreshTap===true);
+  await page.evaluate(()=>window.__b08ClosedPollRelease());
+ }
+ await assertNative(page,expected.reply);
+ await expect(cue(page)).toHaveAttribute('data-encore-phase','cue');
+ await action(page,'rest').tap();await expect(cue(page)).toHaveAttribute('data-encore-phase','rested');
+ await expectSaveBytes(page,before);
+ expect(await page.evaluate(()=>window.__b08WorldWrites)).toBe(writes);
+});
+
 
 // Delay the genuine read completion, redraw with a real native control, then
 // reattach the exact old target. A matching owner/token alone is insufficient.

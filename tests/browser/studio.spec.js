@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import sharp from 'sharp';
 import { photos } from '../../src/data/photos.js';
 
 const KEY = 'buncho-ureshi-studio-v1';
@@ -42,6 +44,32 @@ async function downloadBytes(download) {
   const chunks = [];
   for await (const chunk of stream) chunks.push(Buffer.from(chunk));
   return Buffer.concat(chunks);
+}
+
+// Decode the actual, byte-verified download outside the browser's transient
+// Canvas backing store. The original header/footer pixel thresholds are unchanged.
+async function readExportPixelGates(bytes, width, height) {
+  const { data, info } = await sharp(bytes, { failOn: 'error' })
+    .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  if (info.width !== width || info.height !== height || info.channels !== 4) {
+    throw new Error('Unexpected decoded export dimensions or channels');
+  }
+  let green = 0, red = 0, headerOpaque = 0;
+  for (let y = 8; y < 8 + 244; y++) for (let x = 490; x < 490 + 420; x++) {
+    const i = (y * width + x) * 4, r = data[i], g = data[i + 1], b = data[i + 2];
+    if (g > r * 1.15 && g > b * 1.05 && r + g + b < 400) green++;
+    if (r > g * 1.3 && r > b * 1.3 && r > 100) red++;
+    if (data[i + 3] === 255) headerOpaque++;
+  }
+  let dark = 0, light = 0, opaque = 0;
+  for (let y = height - 200; y < height - 30; y++) for (let x = 60; x < width - 60; x++) {
+    const i = (y * width + x) * 4, r = data[i], g = data[i + 1], b = data[i + 2];
+    if (data[i + 3] === 255) opaque++;
+    if (r + g + b < 450) dark++;
+    else if (r + g + b > 630) light++;
+  }
+  return { green, red, headerOpaque, headerPixels: 420 * 244,
+    dark, light, opaque, pixels: (width - 120) * 170 };
 }
 
 // Observe native drawing/audio calls without substituting rendering or playback.
@@ -267,40 +295,15 @@ for (const [format, width, height] of [['square', 1400, 1400], ['portrait', 1400
     expect(text).toContain('色調整');
     expect(audit.images).toBeGreaterThan(0);
     expect(audit.brandImages).toBeGreaterThan(0);
-    // The actual PNG has the approved green lettering and red beak in its reserved header.
-    const brandPixels=await preview.evaluate(async img=>{
-      await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
-      const ctx=c.getContext('2d');ctx.drawImage(img,0,0);const pixels=ctx.getImageData(490,8,420,244).data;
-      let green=0,red=0;for(let i=0;i<pixels.length;i+=4){const[r,g,b]=pixels.slice(i,i+3);if(g>r*1.15&&g>b*1.05&&r+g+b<400)green++;if(r>g*1.3&&r>b*1.3&&r>100)red++;}return{green,red};
-    });
-    expect(brandPixels.green).toBeGreaterThan(200);expect(brandPixels.red).toBeGreaterThan(30);
-
-    // Decode the generated bitmap and confirm nonblank detailed pixels in its footer.
-    const readFooter = () => preview.evaluate(async img => {
+    // The visible, decoded preview must be the exact bytes of the downloaded PNG.
+    // A screenshot or the instrumentation alone cannot satisfy the pixel gates.
+    const previewHash = await preview.evaluate(async img => {
       await img.decode();
-      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
-      const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
-      const data = ctx.getImageData(60, c.height - 200, c.width - 120, 170).data;
-      let dark = 0, light = 0, opaque = 0;
-      for (let i = 0; i < data.length; i += 4) { if (data[i + 3] === 255) opaque++; if (data[i] + data[i + 1] + data[i + 2] < 450) dark++; else if (data[i] + data[i + 1] + data[i + 2] > 630) light++; }
-      return { dark, light, opaque, pixels: data.length / 4 };
+      const response = await fetch(img.currentSrc || img.src);
+      if (!response.ok) throw new Error('Cannot read current PNG preview');
+      const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
     });
-    // A decoded image can precede WebKit's usable Canvas readback. Keep both
-    // original pixel gates and require an opaque bitmap, rather than accepting
-    // transparent zeroes as dark "credit" pixels or retrying the whole test.
-    const footerReadbacks = [];
-    try {
-      await expect.poll(async () => {
-        const sample = await readFooter(); footerReadbacks.push(sample);
-        return sample.dark > 100 && sample.light > 1000 && sample.opaque === sample.pixels;
-      }, { message: 'decoded PNG footer contains real dark text and opaque light paper' }).toBe(true);
-    } finally {
-      await testInfo.attach(`studio-${format}-footer-readbacks`, { body: Buffer.from(JSON.stringify(footerReadbacks, null, 2)), contentType: 'application/json' });
-    }
-    const footer = footerReadbacks.at(-1);
-    expect(footer.dark).toBeGreaterThan(100);
-    expect(footer.light).toBeGreaterThan(1000);
-    expect(footer.opaque).toBe(footer.pixels);
     await expect(action(page, 'share')).toBeHidden();
     await expect(control(page, 'share-help')).toContainText('保存してから共有');
     const promise = page.waitForEvent('download');
@@ -311,6 +314,17 @@ for (const [format, width, height] of [['square', 1400, 1400], ['portrait', 1400
     expect(bytes.readUInt32BE(16)).toBe(width);
     expect(bytes.readUInt32BE(20)).toBe(height);
     expect(download.suggestedFilename()).toBe(`buncho-${format}.png`);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(previewHash);
+    const pixels = await readExportPixelGates(bytes, width, height);
+    await testInfo.attach(`studio-${format}-pixel-gates`, {
+      body: Buffer.from(JSON.stringify({ previewHash, ...pixels }, null, 2)), contentType: 'application/json'
+    });
+    expect(pixels.green).toBeGreaterThan(200);
+    expect(pixels.red).toBeGreaterThan(30);
+    expect(pixels.headerOpaque).toBe(pixels.headerPixels);
+    expect(pixels.dark).toBeGreaterThan(100);
+    expect(pixels.light).toBeGreaterThan(1000);
+    expect(pixels.opaque).toBe(pixels.pixels);
     await testInfo.attach(`studio-${format}-export`, { body: bytes, contentType: 'image/png' });
   });
 }
